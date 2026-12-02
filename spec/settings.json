@@ -1,0 +1,443 @@
+{
+  "project": "Quantum Neural Core",
+  "kind": "one-page-demo",
+  "stack": [
+    "react18",
+    "typescript-strict",
+    "vite",
+    "npm",
+    "canvas2d",
+    "web-audio"
+  ],
+  "forbidden": [
+    "three.js",
+    "mui",
+    "antd",
+    "audio-files",
+    "stubs"
+  ],
+  "viewport": {
+    "width": 1280,
+    "height": 900
+  },
+  "scene": {
+    "particleCount": 150,
+    "topologyDefault": "sphere",
+    "rotation": "custom X/Y/Z + perspective",
+    "morphMs": 850
+  },
+  "topologyBase": "sphere",
+  "topologyLibrary": [
+    {
+      "id": "sphere",
+      "label": "Fibonacci sphere",
+      "family": "base",
+      "camera": "slight-tilt",
+      "links": "neighbour-by-radius"
+    },
+    {
+      "id": "torus",
+      "label": "Torus",
+      "family": "ring",
+      "plane": "XZ",
+      "camera": "above-ring",
+      "links": "ring-and-cross"
+    },
+    {
+      "id": "disc",
+      "label": "Disc",
+      "family": "ring",
+      "plane": "XZ",
+      "camera": "near-top",
+      "links": "radial-spiral"
+    },
+    {
+      "id": "helix",
+      "label": "Double helix",
+      "family": "spiral",
+      "camera": "along-axis",
+      "links": "along-strands"
+    },
+    {
+      "id": "bundle",
+      "label": "Bundle",
+      "family": "bundle",
+      "camera": "along-axis",
+      "links": "along-axis",
+      "litNodes": true
+    },
+    {
+      "id": "bundle-broken",
+      "label": "Broken bundle",
+      "family": "bundle",
+      "camera": "across-axis",
+      "links": "segmented-with-sparks",
+      "litNodes": true,
+      "jagged": true
+    },
+    {
+      "id": "fractal-tree",
+      "label": "Fractal tree",
+      "family": "fractal",
+      "recursionDepth": 5,
+      "camera": "into-root",
+      "links": "branches"
+    },
+    {
+      "id": "fractal-shell",
+      "label": "Fractal shell",
+      "family": "fractal",
+      "recursionDepth": 4,
+      "camera": "slow-orbit",
+      "links": "layer-surfaces"
+    },
+    {
+      "id": "fractal-snowflake",
+      "label": "Fractal snowflake",
+      "family": "fractal",
+      "recursionDepth": 4,
+      "camera": "near-frontal",
+      "links": "recursive-arms"
+    },
+    {
+      "id": "fractal-tetra",
+      "label": "Sierpinski tetra",
+      "family": "fractal",
+      "recursionDepth": 4,
+      "camera": "isometric",
+      "links": "sub-tetra-edges"
+    },
+    {
+      "id": "shard-field",
+      "label": "Shard field",
+      "family": "cluster",
+      "camera": "low-orbit",
+      "links": "rare-long"
+    },
+    {
+      "id": "vortex",
+      "label": "Vortex",
+      "family": "spiral",
+      "camera": "into-throat",
+      "links": "spiral-funnel"
+    },
+    {
+      "id": "lattice-cube",
+      "label": "Cube lattice",
+      "family": "lattice",
+      "camera": "isometric",
+      "links": "axis-aligned"
+    },
+    {
+      "id": "nebula",
+      "label": "Nebula",
+      "family": "cloud",
+      "camera": "slow-orbit",
+      "links": "dense-core-sparse-edge"
+    }
+  ],
+  "topologyRules": [
+    "каждая топология отличима с одного взгляда по силуэту",
+    "фракталы и ломанные формы — настоящая рекурсия по глубине, не случайные точки",
+    "рисунок связей у каждой формы свой",
+    "переход между топологиями — морфинг ~0.85 с, не мгновенная подмена",
+    "придумал интереснее — добавляй, лишь бы форма читалась и клик давал видимую разницу"
+  ],
+  "linkStyle": {
+    "maxPerNode": 5,
+    "cutoffDefault": 0.42,
+    "gradientTransparency": true,
+    "flicker": true,
+    "glowOnlyWhenFocused": true,
+    "width": 0.8,
+    "decimation": "uniform-stride",
+    "focusLink": {
+      "alpha": [
+        0.15,
+        0.42
+      ],
+      "pulse": true,
+      "dashFlow": [
+        6,
+        7
+      ],
+      "lineWidth": 1.25,
+      "glow": "faint",
+      "note": "связь выделенного узла — мягкая и пульсирующая, не сплошная: не закрывает сцену"
+    },
+    "note": "связь только между близкими частицами: длинные прямые читаются как верёвки; прореживание равномерное по структуре"
+  },
+  "logStyle": {
+    "animated": true,
+    "animMs": 240,
+    "onlyNewItemAnimates": true,
+    "othersSlide": true,
+    "stableKeys": true,
+    "smoothScrollMs": 180,
+    "stickToBottomUntilUserScrolls": true,
+    "historyLimit": 240
+  },
+  "widgets": [
+    {
+      "id": "eq-spectrograph",
+      "label": "ЭКВАЛАЙЗЕР-СПЕКТРОГРАФ",
+      "kind": "equalizer",
+      "bandsFrom": "nodes",
+      "barsPerNode": 6,
+      "colorFrom": "node.hue",
+      "levelFrom": "engine.clusterDepthHistograms(6)",
+      "binMeaning": "бин 0 — ближние к камере ноты, дальше по возрастанию глубины",
+      "live": [
+        "rotation",
+        "tilt",
+        "morph"
+      ],
+      "highlight": "preset.activeNodes + focus",
+      "tempoFrom": "scene-rotation",
+      "peakHold": true,
+      "nodeTicks": true,
+      "note": "показывает сами ноты (распределение частиц по глубине); НЕ привязан к осциллографу"
+    },
+    {
+      "id": "energy-locus",
+      "label": "ЛОКУС РАСПРЕДЕЛЕНИЯ ЭНЕРГИИ",
+      "kind": "locus",
+      "pointsFrom": "engine.clusterStats()",
+      "math": [
+        "centroid",
+        "rms",
+        "covariance",
+        "1-sigma-ellipse"
+      ],
+      "energyFrom": "node.load * node.voltage * clusterCount",
+      "sizeFrom": "sqrt(energy)",
+      "colorFrom": "node.hue",
+      "uniformScale": true,
+      "highlightSelected": true,
+      "note": "математическая модель распределения: моменты облака частиц текущего кадра"
+    }
+  ],
+  "widgetBinding": {
+    "countMustEqualNodeCount": true,
+    "colorsFromData": true,
+    "energiesFromData": true,
+    "locusFollowsSceneGeometry": true,
+    "oscilloscopeChannelsNotUsedInWidgets": true,
+    "oscillatorDoesNotDriveWidgets": true,
+    "selectionDrivesPulsation": "preset.activeNodes + focus",
+    "captions": [
+      "N NODES · M BANDS · SEL k",
+      "N NODES · LOCUS · ΣE ..."
+    ],
+    "eqShowsParticlesByDepth": true
+  },
+  "scrollbars": {
+    "styled": true,
+    "thumbFrom": "accent",
+    "trackFrom": "theme-background",
+    "width": "10px",
+    "hoverGlow": true,
+    "firefoxSupport": "scrollbar-color/scrollbar-width (только внутри @supports not selector(::-webkit-scrollbar))",
+    "chromiumPath": "::-webkit-scrollbar, ::-webkit-scrollbar-thumb, ::-webkit-scrollbar-track",
+    "colorsViaCssVars": [
+      "--scroll-thumb",
+      "--scroll-thumb-hot",
+      "--scroll-track"
+    ],
+    "pitfall": "НЕ задавать scrollbar-color в Chromium: движок уходит на системную полосу и ::-webkit-* игнорируются — полоса выглядит белым бельмом; color-mix в scrollbar-color не поддержан и откатывается к системному серому"
+  },
+  "accents": [
+    {
+      "id": "auto",
+      "label": "Авто (по пресету)",
+      "hex": ""
+    },
+    {
+      "id": "cyan",
+      "label": "Циан",
+      "hex": "#00f0ff"
+    },
+    {
+      "id": "magenta",
+      "label": "Магента",
+      "hex": "#ff0055"
+    },
+    {
+      "id": "blue",
+      "label": "Синий",
+      "hex": "#0066ff"
+    },
+    {
+      "id": "amber",
+      "label": "Янтарь",
+      "hex": "#ff8a00"
+    },
+    {
+      "id": "green",
+      "label": "Зелень",
+      "hex": "#3ddc84"
+    },
+    {
+      "id": "violet",
+      "label": "Фиолет",
+      "hex": "#a06cff"
+    }
+  ],
+  "accentControl": {
+    "kind": "select",
+    "default": "auto",
+    "bindsTo": [
+      "panel-borders",
+      "sliders",
+      "zone-titles",
+      "indicators",
+      "active-buttons",
+      "widgets",
+      "log-source",
+      "scene"
+    ],
+    "priority": "manual-overrides-preset-until-auto"
+  },
+  "presets": [
+    {
+      "id": "neuronal-calm",
+      "label": "Neuronal Calm",
+      "accent": "#00f0ff",
+      "topology": "sphere",
+      "speed": 1.0,
+      "linkDensity": 0.55,
+      "pulseHz": 1.2,
+      "logMood": "calm"
+    },
+    {
+      "id": "synaptic-storm",
+      "label": "Synaptic Storm",
+      "accent": "#ff0055",
+      "topology": "bundle",
+      "topologyAlt": "bundle-broken",
+      "speed": 2.4,
+      "linkDensity": 0.85,
+      "pulseHz": 3.2,
+      "logMood": "warn"
+    },
+    {
+      "id": "quantum-drift",
+      "label": "Quantum Drift",
+      "accent": "#0066ff",
+      "topology": "vortex",
+      "topologyAlt": "helix",
+      "speed": 1.8,
+      "linkDensity": 0.7,
+      "pulseHz": 2.2,
+      "logMood": "info"
+    },
+    {
+      "id": "core-overclock",
+      "label": "Core Overclock",
+      "accent": "#ff8a00",
+      "topology": "torus",
+      "speed": 3.0,
+      "linkDensity": 1.0,
+      "pulseHz": 4.5,
+      "logMood": "pulse"
+    }
+  ],
+  "nodes": {
+    "count": 8,
+    "idPrefix": "NX-",
+    "channelPrefix": "QCH-"
+  },
+  "data": {
+    "dir": "src/data",
+    "minFiles": 4,
+    "loading": "dynamic-import-literal"
+  },
+  "themes": [
+    "dark",
+    "light"
+  ],
+  "sound": {
+    "default": "off",
+    "gestureRequired": true,
+    "kind": "procedural-web-audio"
+  },
+  "acceptance": "visual-pw-clickthrough",
+  "nodeClusters": {
+    "mapping": "contiguous-index-block",
+    "formula": "k = floor(i * nodeCount / particleCount)",
+    "why": "i % nodeCount перемешивает кластеры: центроиды совпадают, локус приборов схлопывается"
+  },
+  "particleRings": {
+    "rule": "no-particle-rings",
+    "selection": {
+      "shownBy": [
+        "node.hue",
+        "brightness",
+        "glow"
+      ],
+      "note": "выбор узла показан цветом и свечением; контуров-обводок нет ни у кого"
+    },
+    "forbidden": [
+      "обводки-контуры вокруг частиц",
+      "«эхо» (разрежённые кольца по раскладке)",
+      "кольца в цвете акцента",
+      "произвольное «каждая N-я»"
+    ],
+    "checkedBy": "детектор формы в приёмке (самопроверяется на синтетике)"
+  },
+  "particleGlow": {
+    "rule": "selected-only",
+    "source": [
+      "preset.activeNodes",
+      "focus (клик в инспекторе)"
+    ],
+    "markedIn": "инспектор: .node[data-selected=true]",
+    "topologyLitInert": true,
+    "note": "свечение без выбора узла — дефект; метки топологии (lit) на отрисовку не влияют"
+  },
+  "layout": {
+    "rightColumn": {
+      "order": [
+        "лог TERMINAL",
+        "ОСЦИЛЛОГРАФ",
+        "датчики: ЭКВАЛАЙЗЕР + ЛОКУС"
+      ],
+      "widgets": {
+        "columns": 1,
+        "note": "датчики друг под другом, каждый во всю ширину колонки; делить ширину пополам нельзя — вытягиваются в полосы",
+        "canvasMinHeightPx": 84,
+        "scope": {
+          "heightPx": 88,
+          "note": "ниже, чем было (было 132)"
+        },
+        "log": {
+          "flex": "1 1 26%",
+          "minHeightPx": 88,
+          "note": "компактный: место уступает приборам"
+        }
+      },
+      "scope": {
+        "heightPx": 88,
+        "note": "ниже, чем было (было 132)"
+      },
+      "log": {
+        "flex": "1 1 26%",
+        "minHeightPx": 88,
+        "note": "компактный: место уступает приборам"
+      }
+    },
+    "rule": "датчики крупнее, осциллограф ниже — в ущерб логу"
+  },
+  "nodeSelection": {
+    "mode": "multi",
+    "initial": [],
+    "toggle": "клик по строке узла в инспекторе: выбирает, повторный — снимает",
+    "presetDoesNotSelect": true,
+    "sharedWith": [
+      "scene",
+      "inspector",
+      "widgets (эквалайзер, локус)"
+    ],
+    "note": "при старте не выбрано ничего; снять можно все"
+  }
+}

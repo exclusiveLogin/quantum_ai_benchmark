@@ -1,0 +1,23 @@
+{
+  "sandbox": "cursor",
+  "agent": "Cursor / cursor-agent",
+  "spec": "../../spec",
+  "run_dir": "runs/cursor/<model>/<utc>-<note>",
+  "differs": [
+    "правила в `.cursor/rules/*` и/или `AGENTS.md` каталога прогона",
+    "агент ходит своим демоном; прокси берёт только из `HTTPS_PROXY`",
+    "`-p` не используем: нужен вердикт из сессии, а не один проход"
+  ],
+  "notes": "это API-модель через прокси — «локально» тут только машина, веса в облаке",
+  "identity": {
+    "markers": [
+      "cursor-agent / Cursor в PATH",
+      "каталог .cursor/rules"
+    ],
+    "ifUnknown": "спросить человека, какой агент имелся в виду"
+  },
+  "modelCheck": {
+    "how": "модели Cursor в аккаунте/конфиге; ключи в переменных",
+    "ifUnavailable": "спросить человека; модель не подменять"
+  }
+}

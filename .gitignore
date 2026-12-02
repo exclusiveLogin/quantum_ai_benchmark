@@ -1,0 +1,15 @@
+# зависимости и сборки прогонов
+node_modules/
+dist/
+build.out
+accept.out
+*.out
+*.log
+
+# локальные конфиги и ключи: в репозиторий не попадают
+.env
+.env.*
+*.key
+*.pem
+**/config.local.*
+**/secrets.*

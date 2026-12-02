@@ -1,0 +1,23 @@
+{
+  "sandbox": "codex",
+  "agent": "OpenAI Codex CLI",
+  "spec": "../../spec",
+  "run_dir": "runs/codex/<model>/<utc>-<note>",
+  "differs": [
+    "инструкции — `AGENTS.md` в корне каталога прогона",
+    "профиль/ключи — локально"
+  ],
+  "notes": "облачная модель: параллелить можно, если разрешает таблица",
+  "identity": {
+    "markers": [
+      "CLI `codex` в PATH",
+      "AGENTS.md",
+      "переменные CODEX_*"
+    ],
+    "ifUnknown": "спросить человека, какой агент имелся в виду"
+  },
+  "modelCheck": {
+    "how": "ключ OpenAI в переменных/конфиге",
+    "ifUnavailable": "спросить человека; модель не подменять"
+  }
+}

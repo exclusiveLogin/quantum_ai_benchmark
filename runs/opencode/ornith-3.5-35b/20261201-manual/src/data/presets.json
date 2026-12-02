@@ -1,0 +1,6 @@
+[
+  { "id": "neuronal-calm", "label": "Neuronal Calm", "rotationSpeed": 1.0, "bondDensity": 55, "pulseFrequency": 1.2, "hue": "#00f0ff" },
+  { "id": "synaptic-storm", "label": "Synaptic Storm", "rotationSpeed": 2.4, "bondDensity": 85, "pulseFrequency": 3.2, "hue": "#ff0055" },
+  { "id": "quantum-drift", "label": "Quantum Drift", "rotationSpeed": 1.1, "bondDensity": 55, "pulseFrequency": 1.4, "hue": "#0066ff" },
+  { "id": "core-overclock", "label": "Core Overclock", "rotationSpeed": 3.0, "bondDensity": 100, "pulseFrequency": 4.5, "hue": "#ffb347" }
+]

@@ -1,0 +1,12 @@
+{
+  "name": "qnc-example-acceptance",
+  "private": true,
+  "type": "module",
+  "description": "Приёмка примера глазами: прокликивание UI в headless-браузере со скриншотами. Не часть приложения.",
+  "scripts": {
+    "accept": "node acceptance.mjs ../dist ."
+  },
+  "dependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}

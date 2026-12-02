@@ -1,0 +1,9 @@
+# Единые окончания строк: хост — Windows, репозиторий читают все ОС.
+# Иначе git на каждом файле предупреждает про LF -> CRLF и диффы «шумят».
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.woff binary
+*.woff2 binary

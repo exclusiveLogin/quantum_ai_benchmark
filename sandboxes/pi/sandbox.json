@@ -1,0 +1,24 @@
+{
+  "sandbox": "pi",
+  "agent": "Pi",
+  "spec": "../../spec",
+  "run_dir": "runs/pi/<model>/<utc>-<note>",
+  "differs": [
+    "роли в `~/.pi/agent/roles/*.md` и агенты `agents/*.md` (хардлинки) — локально",
+    "`--thinking` передаётся всегда; модели — в `models-store.json` (локально, не в репо)",
+    "у лида `--model` не передаётся: модель берётся из роли; в роли поля `model:` быть не должно",
+    "брифы пишутся файлом в рабочий каталог прогона (`.factory/briefs/`)"
+  ],
+  "notes": "роль developer пишет код сама (read/write/edit/bash), без внешних прослоек",
+  "identity": {
+    "markers": [
+      "CLI `pi` в PATH",
+      "конфиг ~/.pi/agent (роли, agents, models-store.json)"
+    ],
+    "ifUnknown": "спросить человека, какой агент имелся в виду"
+  },
+  "modelCheck": {
+    "how": "облачная — ключ провайдера; локальная — шлюз localhost:1234 и веса",
+    "ifUnavailable": "спросить человека; модель не подменять"
+  }
+}

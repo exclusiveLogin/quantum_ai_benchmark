@@ -1,0 +1,11 @@
+{
+  "name": "QNC-CORE-150",
+  "subtitle": "монитор нейро-ядра и телеметрии",
+  "status": "CORE ONLINE",
+  "particleCount": 150,
+  "historyLimit": 240,
+  "morphMs": 850,
+  "cursorRadius": 160,
+  "cursorForce": 5200,
+  "springStrength": 3.4
+}

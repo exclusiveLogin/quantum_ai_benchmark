@@ -1,0 +1,23 @@
+{
+  "sandbox": "claude",
+  "agent": "Claude Code",
+  "spec": "../../spec",
+  "run_dir": "runs/claude/<model>/<utc>-<note>",
+  "differs": [
+    "память проекта — `CLAUDE.md` в корне каталога прогона",
+    "разрешения/allowlist — локальный файл настроек, в репозиторий не переносится"
+  ],
+  "notes": "облачная модель: параллелить можно, если разрешает таблица",
+  "identity": {
+    "markers": [
+      "CLI `claude` в PATH",
+      "CLAUDE.md",
+      "переменные CLAUDE_*"
+    ],
+    "ifUnknown": "спросить человека, какой агент имелся в виду"
+  },
+  "modelCheck": {
+    "how": "ключ Anthropic в переменных/конфиге",
+    "ifUnavailable": "спросить человека; модель не подменять"
+  }
+}

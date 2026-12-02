@@ -1,0 +1,24 @@
+{
+  "sandbox": "opencode",
+  "agent": "OpenCode CLI",
+  "spec": "../../spec",
+  "run_dir": "runs/opencode/<model>/<utc>-<note>",
+  "differs": [
+    "`AGENTS.md` в корне каталога прогона + `opencode.json`",
+    "каталог прогона не должен лежать внутри чужого git-репозитория, иначе OpenCode привяжет его к проекту выше по дереву",
+    "для изоляции: `git init` в каталоге прогона (свой VCS-корень)"
+  ],
+  "notes": "ручные прогоны заказчика лежат отдельно и в стенд не копируются",
+  "identity": {
+    "markers": [
+      "CLI `opencode` в PATH",
+      "база opencode.db",
+      "свой AGENTS.md в проекте"
+    ],
+    "ifUnknown": "спросить человека, какой агент имелся в виду"
+  },
+  "modelCheck": {
+    "how": "провайдер в конфиге opencode; локальные — шлюз",
+    "ifUnavailable": "спросить человека; модель не подменять"
+  }
+}

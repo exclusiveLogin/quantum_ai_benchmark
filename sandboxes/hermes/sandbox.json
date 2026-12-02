@@ -1,0 +1,25 @@
+{
+  "sandbox": "hermes",
+  "agent": "Hermes Agent",
+  "spec": "../../spec",
+  "run_dir": "runs/hermes/<model>/<utc>-<note>",
+  "differs": [
+    "профиль Hermes: скиллы в `skills/`, плагины, `config.yaml` профиля — живут локально",
+    "промпт подаётся задачей в сессии (файл ТЗ читается из `../../spec/PROMPT.md`)",
+    "локальные модели — через провайдер шлюза (LM Studio/Bionic, `localhost:1234`)",
+    "приёмка — скиллом прокликивания; скриншоты кладём в `runs/.../acceptance/`"
+  ],
+  "notes": "файл-конфиг профиля (~/.local/share/hermes/profiles/<профиль>/config.yaml) НЕ копируется в репозиторий",
+  "identity": {
+    "markers": [
+      "переменные окружения HERMES_*",
+      "каталог профиля Hermes (~/AppData/Local/hermes)",
+      "наличие скиллов/плагинов Hermes"
+    ],
+    "ifUnknown": "спросить человека, какой агент имелся в виду"
+  },
+  "modelCheck": {
+    "how": "провайдер в конфиге профиля; локальные — шлюз localhost:1234",
+    "ifUnavailable": "спросить человека; модель не подменять"
+  }
+}

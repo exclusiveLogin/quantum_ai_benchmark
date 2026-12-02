@@ -1,0 +1,14 @@
+[
+  { "source": "CORE", "level": "BOOT", "message": "synaptic relay handshake nominal", "mood": "calm" },
+  { "source": "CORE", "level": "BOOT", "message": "lattice calibration locked", "mood": "calm" },
+  { "source": "NODE", "level": "INFO", "message": "dendrite buffer rotated", "mood": "calm" },
+  { "source": "NODE", "level": "INFO", "message": "coherence pool balanced", "mood": "calm" },
+  { "source": "NODE", "level": "PULSE", "message": "axon spike relayed", "mood": "pulse" },
+  { "source": "NODE", "level": "PULSE", "message": "quantum gate latched", "mood": "pulse" },
+  { "source": "NODE", "level": "DRIFT", "message": "phase offset wandering", "mood": "drift" },
+  { "source": "NODE", "level": "DRIFT", "message": "myelin sheath relaxing", "mood": "drift" },
+  { "source": "NODE", "level": "WARN", "message": "thermal envelope exceeded", "mood": "warn" },
+  { "source": "NODE", "level": "WARN", "message": "jitter above tolerance", "mood": "warn" },
+  { "source": "CORE", "level": "INFO", "message": "topology morphed cleanly", "mood": "any" },
+  { "source": "CORE", "level": "PULSE", "message": "shockwave acknowledged", "mood": "any" }
+]
