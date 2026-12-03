@@ -118,6 +118,24 @@ await browser.close();
   }
 }
 
+// 5. опубликованная площадка (только с --live: нужна сеть и включённый Pages)
+if (process.argv.includes('--live')) {
+  const SITE = process.env.BENCH_SITE_URL || 'https://exclusivelogin.github.io/quantum_ai_benchmark';
+  const probe = async (p) => { try { return (await fetch(SITE + p, { redirect: 'follow' })).status } catch { return 0 } };
+  const dashboard = await probe('/dashboard/');
+  const artifact = await probe('/reports/index.json');
+  const schema = await probe('/schema/reports.mjs');
+  const repoFile = await probe('/AGENTS.md');
+  const bad = [];
+  if (dashboard !== 200) bad.push(`дашборд не отвечает (${dashboard})`);
+  if (artifact !== 200) bad.push(`артефакт отчётов не опубликован (${artifact})`);
+  if (schema !== 200) bad.push(`схема не опубликована (${schema})`);
+  // в артефакте нет AGENTS.md: если он отдаётся, Pages собирает ветку, а не наш артефакт
+  if (repoFile === 200) bad.push('в корне сайта лежат файлы репозитория (AGENTS.md) — Pages собирается из ветки, а не из Actions');
+  step('опубликованная площадка', bad.length ? 'НЕТ' : 'ok',
+    bad.join('; ') || `дашборд, артефакт и схема на месте (${SITE})`);
+}
+
 console.log('самопроверка стенда:');
 for (const { name, state, note } of results) {
   const mark = state === 'ok' ? 'ok  ' : state === 'пропуск' ? 'проп ' : 'НЕТ ';

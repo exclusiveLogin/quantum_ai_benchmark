@@ -81,3 +81,10 @@ node tools/selftest.mjs
 `.github/workflows/pages.yml`: собирает отчёты, публикует `dashboard/`, `schema/`, `reports/` и
 `node_modules/zod`, плюс статические демо-прогоны; корень ведёт на `./dashboard/`. Серверные и
 fullstack-прогоны не публикуются и помечены «нужен сервер».
+
+**Один ручной шаг.** Pages включается **один раз руками**: Settings → Pages → Build and deployment →
+Source: **GitHub Actions**. Автоматически включить нельзя: создать сайт Pages может только
+админ-токен, а у токена workflow это отвечает `Resource not accessible by integration`
+(именно на этом падал `deploy-pages`). В workflow поэтому стоит `configure-pages` без автовключения
+и предупреждение, если сайт ещё не включён: сборка и артефакт при этом готовы, после включения
+достаточно «Re-run failed jobs» — пересобирать не нужно.

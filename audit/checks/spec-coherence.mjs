@@ -390,6 +390,37 @@ console.log('13) метаинфа прогона и группировка по 
   else bad('нет схемы метаинфы');
 }
 
+// 14. workflow публикации: Pages включается руками, деплой не падает молча
+console.log('14) workflow публикации');
+{
+  const wf = read(path.join('.github', 'workflows', 'pages.yml'));
+  const wfLines = wf.split('\n');
+  // шаги бывают и с name:, и с uses: — сравниваем СТРОКИ шагов, а не подстроки файла:
+  // слова «enablement» и «npm run prep» встречаются в пояснительных комментариях
+  const stepLine = (pat) => wfLines.findIndex((l) => new RegExp('^\\s*- (?:name: "?|uses: )' + pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(l));
+  const iCfg = stepLine('Настроить Pages');
+  const iChk = stepLine('Проверить, что Pages включён');
+  const iDep = stepLine('Зависимости стенда');
+  const iUp = stepLine('actions/upload-pages-artifact');
+  const cfg = (wf.match(/- name: "Настроить Pages"[\s\S]{0,200}/) || [''])[0];
+  const rules = [
+    ['шаг настройки Pages есть', iCfg > 0],
+    ['автовключение не пытается (невозможно: у токена нет прав)', !/with:\s*\n\s*enablement/.test(cfg)],
+    ['настройка терпима к отсутствию сайта', cfg.includes('continue-on-error: true')],
+    ['есть шаг проверки Pages с инструкцией', iChk > 0 && wf.includes('Source: GitHub Actions')],
+    ['проверка идёт до зависимостей и подготовки', iChk > 0 && iChk < iDep],
+    ['настройка идёт до заливки артефакта', iCfg > 0 && iCfg < iUp],
+    ['отсутствие Pages — предупреждение, не падение', wf.includes('::warning') && !wf.includes('::error')],
+    ['права pages и id-token', /pages:\s*write/.test(wf) && /id-token:\s*write/.test(wf)],
+    ['деплой в environment github-pages', /environment:\s*\n\s*name:\s*github-pages/.test(wf)],
+    ['артефакт берётся из _site', /upload-pages-artifact[\s\S]{0,120}?path:\s*_site/.test(wf)],
+  ];
+  for (const [what, okk] of rules) {
+    if (okk) ok('pages.yml: ' + what);
+    else bad('pages.yml: ' + what);
+  }
+}
+
 console.log();
 if (problems.length) {
   console.log(`VERIFY:SPEC — FAIL, проблем ${problems.length}`);

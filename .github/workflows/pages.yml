@@ -29,12 +29,27 @@ jobs:
         with:
           node-version: '20'
 
-      # Включает Pages у репозитория (Source: GitHub Actions), если он ещё не включён.
-      # Без этого шага deploy-pages падает: сайта нет, деплоить некуда.
-      - name: "Включить Pages"
+      # Pages надо один раз включить руками: Settings → Pages → Build and deployment →
+      # Source: GitHub Actions. Автовключение (enablement: true) невозможно — создать сайт Pages
+      # может только админ-токен, а у GITHUB_TOKEN это отвечает «Resource not accessible by
+      # integration». Поэтому шаг только настраивает пути, а ниже мы явно предупреждаем, если
+      # сайт ещё не включён (иначе deploy-pages падает невнятной ошибкой).
+      - name: "Настроить Pages"
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
+        continue-on-error: true
+
+      - name: "Проверить, что Pages включён"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages")
+          if [ "$code" != "200" ]; then
+            echo "::warning title=Pages не включён::Открой Settings → Pages → Build and deployment → Source: GitHub Actions и перезапусти упавший job. Автовключение токеном workflow невозможно (Resource not accessible by integration). Сборка и артефакт при этом готовы — после включения достаточно Re-run failed jobs."
+          else
+            echo "Pages включён (HTTP $code)"
+          fi
 
       - name: "Зависимости стенда (только zod)"
         run: npm ci --omit=dev
@@ -66,6 +81,8 @@ jobs:
           '
           # корень ведёт на дашборд — так же, как локально
           printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./dashboard/"><title>Quantum AI Benchmark</title>' > _site/index.html
+          # .nojekyll: страховка от Jekyll (он выкидывает node_modules и папки с подчёркиванием)
+          touch _site/.nojekyll
 
       - uses: actions/upload-pages-artifact@v3
         with:
