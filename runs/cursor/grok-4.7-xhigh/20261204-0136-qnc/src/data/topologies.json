@@ -1,0 +1,16 @@
+[
+  { "id": "sphere", "label": "Fibonacci sphere", "blurb": "particles on a golden-ratio spiral", "pitch": 0.42, "family": "base" },
+  { "id": "torus", "label": "Torus XZ", "blurb": "кольцо-бублик в плоскости XZ", "pitch": 0.92, "family": "ring" },
+  { "id": "disc", "label": "Disc", "blurb": "плоский диск в XZ, спираль заполнения", "pitch": 1.28, "family": "ring" },
+  { "id": "helix", "label": "Double helix", "blurb": "две нити со сдвигом 180°", "pitch": 0.48, "family": "spiral" },
+  { "id": "bundle", "label": "Bundle", "blurb": "плотный рой вокруг общей оси", "pitch": 0.32, "family": "bundle" },
+  { "id": "bundle-broken", "label": "Broken bundle", "blurb": "пучок сегментами, вспышки на стыках", "pitch": 1.12, "family": "bundle" },
+  { "id": "fractal-tree", "label": "Fractal tree", "blurb": "рекурсия 5 уровней, яркость к листьям падает", "pitch": 0.4, "family": "fractal" },
+  { "id": "fractal-shell", "label": "Fractal shell", "blurb": "вложенные сферы, радиус примерно вдвое", "pitch": 0.5, "family": "fractal" },
+  { "id": "fractal-snowflake", "label": "Fractal snowflake", "blurb": "шестилучевая рекурсивная звезда", "pitch": 0.08, "family": "fractal" },
+  { "id": "fractal-tetra", "label": "Sierpinski tetra", "blurb": "тетраэдр, подразбитый рекурсией", "pitch": 0.62, "family": "fractal" },
+  { "id": "shard-field", "label": "Shard field", "blurb": "плотные осколки и редкие длинные связи", "pitch": -0.42, "family": "cluster" },
+  { "id": "vortex", "label": "Vortex", "blurb": "воронка с закруткой к горловине", "pitch": 1.05, "family": "spiral" },
+  { "id": "lattice-cube", "label": "Cube lattice", "blurb": "3D-сетка, связи строго по осям", "pitch": 0.62, "family": "lattice" },
+  { "id": "nebula", "label": "Nebula", "blurb": "плотное ядро и рваный край", "pitch": 0.46, "family": "cloud" }
+]

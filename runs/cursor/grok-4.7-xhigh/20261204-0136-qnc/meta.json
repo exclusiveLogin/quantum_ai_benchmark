@@ -1,0 +1,13 @@
+{
+  "driver": "cursor",
+  "model": "grok-4.7-xhigh",
+  "startedAt": "2026-12-04T01:36:00+03:00",
+  "finishedAt": "2026-12-04T02:20:00+03:00",
+  "skills": [],
+  "setup": [
+    "Windows 11, Node 20.19.2",
+    "React 18.3, TypeScript 5.6, Vite 5.4",
+    "Playwright 1.49, Chromium headless, окно 1280×900"
+  ],
+  "note": "первый проход, тест spec/ — статика без сервера"
+}

@@ -1,0 +1,18 @@
+{
+  "title": "QUANTUM NEURAL CORE",
+  "subtitle": "монитор нейро-ядра и телеметрии",
+  "status": "CORE ONLINE",
+  "sceneCaption": "Canvas 2D",
+  "sceneDetail": "custom X/Y/Z matrices and perspective",
+  "scopeCaption": "dual-channel scope",
+  "particleDefault": 150,
+  "particleMin": 60,
+  "particleMax": 400,
+  "particleStep": 10,
+  "morphMs": 850,
+  "historyLimit": 240,
+  "bandsPerNode": 6,
+  "speed": { "min": 0.2, "max": 3.5, "step": 0.01 },
+  "density": { "min": 0.08, "max": 1, "step": 0.01 },
+  "pulse": { "min": 0.4, "max": 6, "step": 0.1 }
+}

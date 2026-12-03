@@ -1,0 +1,14 @@
+[
+  { "level": "BOOT", "source": "CORE", "tone": "boot" },
+  { "level": "INFO", "source": "CORE", "tone": "info" },
+  { "level": "INFO", "source": "NODE", "tone": "info" },
+  { "level": "INFO", "source": "NODE", "tone": "info" },
+  { "level": "PULSE", "source": "NODE", "tone": "pulse" },
+  { "level": "PULSE", "source": "CORE", "tone": "pulse" },
+  { "level": "WARN", "source": "NODE", "tone": "warn" },
+  { "level": "WARN", "source": "CORE", "tone": "warn" },
+  { "level": "DRIFT", "source": "CORE", "tone": "drift" },
+  { "level": "DRIFT", "source": "NODE", "tone": "drift" },
+  { "level": "BOOT", "source": "CORE", "tone": "boot" },
+  { "level": "PULSE", "source": "NODE", "tone": "pulse" }
+]
