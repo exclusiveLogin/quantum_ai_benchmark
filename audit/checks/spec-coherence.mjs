@@ -355,6 +355,41 @@ console.log('12) правило вложенного пути: битую сбо
   else bad('spec/ACCEPTANCE.md: нет пункта про открытие сборки из вложенного пути');
 }
 
+// 13. метаинфа прогона: есть, с источником, незаполненное честно помечено; дашборд группирует по моделям
+console.log('13) метаинфа прогона и группировка по моделям');
+{
+  const idx = path.join(ROOT, 'reports', 'index.json');
+  if (!fs.existsSync(idx)) bad('нет reports/index.json — мету не проверить (npm run reports)');
+  else {
+    const rep = JSON.parse(fs.readFileSync(idx, 'utf8'));
+    const runs = rep.runs || [];
+    const noMeta = runs.filter((r) => !r.meta);
+    if (noMeta.length) bad('в отчёте нет метаинфы: ' + noMeta.map((r) => r.name).join(', '));
+    else ok(`метаинфа есть у всех прогонов (${runs.length})`);
+    const FIELDS = ['author', 'driver', 'model', 'startedAt', 'finishedAt', 'skills', 'setup', 'note'];
+    const badField = runs.filter((r) => r.meta && FIELDS.some((k) => !r.meta[k] || !['meta', 'journal', 'folder', 'placeholder'].includes(r.meta[k].src)));
+    if (badField.length) bad('метаинфа без источника значения: ' + badField.map((r) => r.name).join(', '));
+    else ok('у каждого поля меты указан источник (meta/journal/folder/placeholder)');
+    const lying = runs.filter((r) => {
+      const hasFile = fs.existsSync(path.join(ROOT, 'runs', r.sandbox, r.model, r.name, 'meta.json'));
+      return !hasFile && r.meta.author.src !== 'placeholder';
+    });
+    if (lying.length) bad('автор показан без meta.json (выдумка): ' + lying.map((r) => r.name).join(', '));
+    else ok('без meta.json автор помечен как незаполненный, а не выдуман');
+  }
+  const app = read(path.join('dashboard', 'app.js'));
+  if (app.includes('renderGroup') && /groups\.set\(key/.test(app)) ok('дашборд группирует прогоны по моделям');
+  else bad('дашборд не группирует прогоны по моделям (нет аккордеона)');
+  if (app.includes('<details class="group"')) ok('группа модели — раскрывающийся блок');
+  else bad('группа модели не раскрывающаяся');
+  if (app.includes('id="q"')) ok('есть фильтр по прогонам');
+  else bad('нет фильтра по прогонам (десятки прогонов не найти)');
+  if (exists(path.join('tools', 'meta.mjs'))) ok('tools/meta.mjs — заполнение меты');
+  else bad('нет tools/meta.mjs');
+  if (/RunMeta/.test(read(path.join('schema', 'reports.mjs')))) ok('схема метаинфы в schema/reports.mjs');
+  else bad('нет схемы метаинфы');
+}
+
 console.log();
 if (problems.length) {
   console.log(`VERIFY:SPEC — FAIL, проблем ${problems.length}`);

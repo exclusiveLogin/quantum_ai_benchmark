@@ -69,6 +69,36 @@ export const JudgeVerdict = z.object({
   }
 });
 
+/** Откуда взято значение метаинфы. Важно для честности: placeholder нельзя принять за факт. */
+export const MetaSource = z.enum(['meta', 'journal', 'folder', 'placeholder']);
+
+/** Поле метаинфы: значение + источник. */
+const F = (t) => z.object({ v: t, src: MetaSource });
+
+/** Метаинфа прогона: кто, чем, когда и с какими скиллами. Незаполненное — placeholder, не выдумка. */
+export const RunMeta = z.object({
+  author: F(z.string().nullable()),        // кто вёл прогон
+  driver: F(z.string().nullable()),        // чем вели: hermes / opencode / cursor / человек
+  model: F(z.string().nullable()),         // какая модель исполняла
+  startedAt: F(z.string().nullable()),
+  finishedAt: F(z.string().nullable()),
+  skills: F(z.array(z.string())),          // применимые скиллы
+  setup: F(z.array(z.string())),           // устройство: окружение, версии, параметры
+  note: F(z.string().nullable()),
+});
+
+/** Файл `<прогон>/meta.json`, который может написать прогон (или человек через tools/meta.mjs). */
+export const MetaFile = z.object({
+  author: z.string().optional(),
+  driver: z.string().optional(),
+  model: z.string().optional(),
+  startedAt: z.string().optional(),
+  finishedAt: z.string().optional(),
+  skills: z.array(z.string()).optional(),
+  setup: z.array(z.string()).optional(),
+  note: z.string().optional(),
+});
+
 /** Отчёт по одному прогону — то, что дашборд рисует карточкой. */
 export const RunReport = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
@@ -78,6 +108,7 @@ export const RunReport = z.object({
   name: z.string().min(1),
   test: Test,
   date: z.string().min(1),
+  meta: RunMeta,
   modes: z.object({ static: z.boolean(), fullstack: z.boolean(), docker: z.boolean() }),
   build: z.object({
     hasDist: z.boolean(),

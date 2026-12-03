@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+// Самопроверка стенда: одна команда отвечает «стенд в порядке?».
+// Запуск: node tools/selftest.mjs
+//
+// Шаги: отчёты → связность канона → раздача (самопроверка) → дашборд в браузере.
+// Браузер берётся из CHROME_PATH/PW_EXE или из известных мест; нет браузера — шаг помечается
+// ПРОПУСК, и это честно: «в браузере не проверяли», а не зелёная галочка.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = 5691;
+const results = [];
+const step = (name, state, note = '') => { results.push({ name, state, note }); };
+
+const node = (rel, extra = [], timeout = 300000) =>
+  spawnSync(process.execPath, [path.join(ROOT, ...rel.split('/')), ...extra], { cwd: ROOT, encoding: 'utf8', timeout });
+
+function findBrowser() {
+  const env = [process.env.CHROME_PATH, process.env.PW_EXE].filter(Boolean);
+  const known = [
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Yandex/YandexBrowser/Application/browser.exe',
+    path.join(os.homedir(), 'AppData/Local/Google/Chrome/Application/chrome.exe'),
+  ];
+  for (const p of [...env, ...known]) { try { if (fs.existsSync(p)) return p } catch { /* ищем дальше */ } }
+  return null;
+}
+
+async function fetchCode(url) {
+  try { const r = await fetch(url); return r.status } catch { return 0 }
+}
+
+// 1. отчёты
+{
+  const r = node('tools/reports.mjs');
+  const out = (r.stdout || '') + (r.stderr || '');
+  step('отчёты', /REPORTS — PASS/.test(out) ? 'ok' : 'НЕТ', (out.match(/REPORTS —.*/) || [''])[0]);
+}
+
+// 2. связность канона
+{
+  const r = node('audit/checks/spec-coherence.mjs');
+  const out = (r.stdout || '') + (r.stderr || '');
+  step('канон и стенд', /VERIFY:SPEC — PASS/.test(out) ? 'ok' : 'НЕТ', (out.match(/VERIFY:SPEC —.*/) || [''])[0]);
+}
+
+// 3. раздача
+{
+  const r = node('tools/serve.mjs', ['--port', '5692', '--selftest']);
+  const out = (r.stdout || '') + (r.stderr || '');
+  step('раздача и артефакт', /DASH:SELFTEST — PASS/.test(out) ? 'ok' : 'НЕТ', (out.match(/DASH:SELFTEST —.*/) || [''])[0]);
+}
+
+// 4. дашборд в браузере
+const browserPath = findBrowser();
+if (!browserPath) {
+  step('дашборд в браузере', 'пропуск', 'браузер не найден: задай CHROME_PATH или PW_EXE');
+} else {
+  const pw = path.join(ROOT, 'node_modules', 'playwright-core', 'index.mjs');
+  if (!fs.existsSync(pw)) step('дашборд в браузере', 'пропуск', 'нет playwright-core: npm install');
+  else {
+    const srv = spawn(process.execPath, [path.join(ROOT, 'tools', 'serve.mjs'), '--port', String(PORT), '--no-build'],
+      { cwd: ROOT, stdio: 'ignore' });
+    const probe = path.join(os.tmpdir(), `stand-selftest-${process.pid}.mjs`);
+    try {
+      for (let i = 0; i < 30; i++) { if (await fetchCode(`http://127.0.0.1:${PORT}/dashboard/`) === 200) break; await new Promise((s) => setTimeout(s, 500)) }
+      const rep = JSON.parse(fs.readFileSync(path.join(ROOT, 'reports', 'index.json'), 'utf8'));
+      const models = [...new Set(rep.runs.map((r) => r.model))];
+      fs.writeFileSync(probe, `
+import { chromium } from ${JSON.stringify('file:///' + pw.replace(/\\/g, '/'))};
+const browser = await chromium.launch({ executablePath: ${JSON.stringify(browserPath)}, headless: true });
+const page = await browser.newPage();
+const errors = [], bad = [];
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) });
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('response', (r) => { if (r.status() >= 400) bad.push(r.status() + ' ' + r.url()) });
+await page.goto('http://127.0.0.1:${PORT}/dashboard/', { waitUntil: 'networkidle' });
+const groups = await page.locator('.group').count();
+const runsInGroups = await page.locator('.group .run').count();
+const fatal = await page.locator('.fatal').count();
+await page.locator('#q').fill(${JSON.stringify(models[0] || 'x')}.slice(0, 6));
+await page.waitForTimeout(250);
+const visible = await page.locator('.group:visible').count();
+await page.locator('#q').fill('нет-такого-xyz');
+await page.waitForTimeout(250);
+const hidden = await page.locator('.group:visible').count();
+console.log(JSON.stringify({ groups, runsInGroups, fatal, visible, hidden, errors, bad }));
+await browser.close();
+`, 'utf8');
+      const r = spawnSync(process.execPath, [probe], { cwd: ROOT, encoding: 'utf8', timeout: 180000 });
+      const line = ((r.stdout || '') + (r.stderr || '')).split('\n').find((l) => l.startsWith('{'));
+      if (!line) step('дашборд в браузере', 'НЕТ', ((r.stderr || '').split('\n').filter(Boolean).pop() || 'браузер не ответил').slice(0, 160));
+      else {
+        const d = JSON.parse(line);
+        const problems = [];
+        if (d.groups !== models.length) problems.push(`групп ${d.groups} != моделей ${models.length}`);
+        if (d.runsInGroups !== rep.runs.length) problems.push(`прогонов в группах ${d.runsInGroups} != ${rep.runs.length}`);
+        if (d.fatal) problems.push('аварийный экран');
+        if (models.length > 1 && d.visible >= d.groups) problems.push('фильтр не сузил список');
+        if (d.hidden !== 0) problems.push('фильтр по мусору не спрятал прогоны');
+        if (d.errors.length || d.bad.length) problems.push('консоль/ответы: ' + (d.bad[0] || d.errors[0]).slice(0, 120));
+        step('дашборд в браузере', problems.length ? 'НЕТ' : 'ok',
+          problems.length ? problems.join('; ') : `групп ${d.groups}, прогонов ${d.runsInGroups}, фильтр ${d.visible}→${d.hidden}, консоль чистая`);
+      }
+    } finally {
+      try { fs.unlinkSync(probe) } catch { /* уже нет */ }
+      srv.kill();
+      await new Promise((s) => setTimeout(s, 500));
+    }
+  }
+}
+
+console.log('самопроверка стенда:');
+for (const { name, state, note } of results) {
+  const mark = state === 'ok' ? 'ok  ' : state === 'пропуск' ? 'проп ' : 'НЕТ ';
+  console.log(`  ${mark} ${name.padEnd(20)} ${note || ''}`);
+}
+const failed = results.filter((r) => r.state === 'НЕТ');
+const skipped = results.filter((r) => r.state === 'пропуск');
+console.log(failed.length
+  ? `SELFTEST — FAIL: не прошло ${failed.length} из ${results.length}`
+  : `SELFTEST — PASS: ${results.length - skipped.length} проверок${skipped.length ? `, ${skipped.length} пропущено (см. выше)` : ''}`);
+process.exit(failed.length ? 1 : 0);

@@ -106,7 +106,7 @@ orchestrators/   правила ведения прогона + таблица r
 audit/           АУДИТ: протокол прокликивания (clickthrough.mjs + steps.json), правила глубокой
                  оценки по блокам (rules/), рубрика судьи (judge/), машинные пробы (probes/).
                  Исполнителю читать НЕЛЬЗЯ — только роли проверяющего
-runs/            прогоны: тут работают и тут же лежит результат (src, acceptance, verdict, .factory)
+runs/            прогоны: тут работают и тут же лежит результат (src, acceptance, verdict, meta.json, .factory)
 doc/             bench.md (что за тест), fleet.md (наш комбайн), reference.md (как это создавали),
                  run-log.md (формат журнала прогона), metrics.md (оси метрик),
                  run-modes.md (режимы запуска прогона и паритет статики локально == Pages),

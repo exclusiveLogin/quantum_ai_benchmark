@@ -1,12 +1,12 @@
 // Дашборд стенда: читает ТОЛЬКО финальный артефакт (reports/index.json) и валидирует его схемой.
-// Никакой статики не генерируется: страница подтягивает отчёт в рантайме и рисует UI.
-// Если артефакт не проходит схему — это видно сразу, с разбором от zod.
+// Прогоны сгруппированы по моделям аккордеоном: прогонов бывают десятки, и списком их не читают.
+// Метаинфа прогона показывается как есть: незаполненное помечено, а не додумано.
 import { ProjectReport, check } from '../schema/reports.mjs';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-const VERDICT_CLASS = { PASS: 'ok', FAIL: 'bad', WARN: 'warn', SKIP: 'dim', UNVERIFIABLE: 'warn' };
+const VC = { PASS: 'ok', FAIL: 'bad', WARN: 'warn', SKIP: 'dim', UNVERIFIABLE: 'warn' };
+const SRC_TAG = { journal: 'из журнала', folder: 'из папки', placeholder: 'не заполнено' };
 
 function renderFatal(title, detail) {
   app.innerHTML = `<section class="fatal">
@@ -16,66 +16,136 @@ function renderFatal(title, detail) {
   </section>`;
 }
 
-function badge(label, value, cls) {
-  return `<span class="badge ${cls || 'dim'}"><i>${esc(label)}</i>${esc(value ?? '—')}</span>`;
+const badge = (label, value, cls) =>
+  `<span class="badge ${cls || 'dim'}"><i>${esc(label)}</i>${esc(value ?? '—')}</span>`;
+
+/** Значение метаинфы: незаполненное честно помечаем и подсказываем, как заполнить. */
+function metaVal(f, empty = 'нет') {
+  const isEmpty = !f || f.v === null || (Array.isArray(f.v) && f.v.length === 0);
+  if (isEmpty) return `<span class="ph" title="не заполнено — node tools/meta.mjs <папка прогона>">${esc(empty)}</span>`;
+  const text = Array.isArray(f.v) ? f.v.join(', ') : f.v;
+  const tag = f.src && f.src !== 'meta' ? `<span class="src" title="источник: ${SRC_TAG[f.src] || f.src}">${esc(SRC_TAG[f.src] || f.src)}</span>` : '';
+  return esc(text) + tag;
 }
 
 function renderRun(r) {
-  const self = badge('прогон', r.selfReport || 'нет отчёта', r.selfReport ? VERDICT_CLASS[r.selfReport] : 'dim');
+  const m = r.meta;
+  const self = badge('прогон', r.selfReport || 'нет отчёта', r.selfReport ? VC[r.selfReport] : 'dim');
   const aud = badge(r.audit.source === 'judge' ? 'аудит' : (r.audit.source === 'machine' ? 'аудит · маш.' : 'аудит'),
-    r.audit.verdict || 'не проводился', r.audit.verdict ? VERDICT_CLASS[r.audit.verdict] : 'dim');
+    r.audit.verdict || 'не проводился', r.audit.verdict ? VC[r.audit.verdict] : 'dim');
   const modes = ['static', 'fullstack', 'docker']
-    .map((m) => `<span class="chip ${r.modes[m] ? 'on' : 'off'}">${m}</span>`).join('');
+    .map((k) => `<span class="chip ${r.modes[k] ? 'on' : 'off'}">${k}</span>`).join('');
   const link = r.build.link
-    ? `<a href="../${esc(r.build.link)}">открыть демо →</a>`   // страница на /dashboard/, ссылка — от корня
+    ? `<a href="../${esc(r.build.link)}">открыть демо →</a>`
     : (r.build.hasDist
-      ? '<span class="warn">сборка есть, но не открывается из своей папки (ресурсы от корня)</span>'
+      ? '<span class="warn">сборка есть, но не открывается из своей папки</span>'
       : (r.test === 'demo' ? '<span class="dim">нет сборки</span>' : '<span class="dim">нужен сервер — из статики не запускается</span>'));
-  const journal = r.journal.present
-    ? `журнал: ${r.journal.events} событий${r.journal.chainOk === false ? ' · цепочка бита' : ''}`
-    : 'журнал: нет';
 
   const blocks = r.audit.blocksList.length
     ? `<details><summary>блоки вердикта (${r.audit.blocksList.length})</summary><ul class="blocks">${
-      r.audit.blocksList.map((b) => `<li><span class="v ${VERDICT_CLASS[b.verdict] || 'dim'}">${esc(b.verdict)}</span>
-        <b>${esc(b.id)}</b> ${esc(b.title)}${b.note ? `<div class="note">${esc(b.note)}</div>` : ''}</li>`).join('')
+      r.audit.blocksList.map((b) => `<li><span class="v ${VC[b.verdict] || 'dim'}">${esc(b.verdict)}</span><b>${esc(b.id)}</b> ${esc(b.title)}${b.note ? `<div class="note">${esc(b.note)}</div>` : ''}</li>`).join('')
     }</ul></details>` : '';
-
   const findings = r.audit.findingsList.length
     ? `<details><summary>замечания (${r.audit.findingsList.length})</summary><ul class="findings">${
       r.audit.findingsList.map((f) => `<li><span class="sev ${f.severity.toLowerCase()}">${esc(f.severity)}</span> ${esc(f.text)}</li>`).join('')
     }</ul></details>` : '';
-
   const problems = r.problems.length
     ? `<ul class="problems">${r.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '';
+  const skills = m.skills.v.length ? `<div class="meta-line"><b>скиллы:</b> ${m.skills.v.map((s) => `<span class="skill">${esc(s)}</span>`).join('')}</div>` : '';
+  const setup = m.setup.v.length ? `<div class="meta-line"><b>устройство:</b> ${esc(m.setup.v.join(' · '))}</div>` : '';
 
-  return `<article class="card">
-    <header><b>${esc(r.model)}</b><span class="badges">${self}${aud}</span></header>
-    <div class="meta">${esc(r.test)} · ${esc(r.date)} · ${esc(r.sandbox)}</div>
-    <div class="name">${esc(r.name)}</div>
+  return `<article class="run" data-search="${esc([r.name, r.test, r.date, r.selfReport, r.audit.verdict, m.author.v, m.driver.v, m.model.v, m.skills.v.join(' '), m.note.v].filter(Boolean).join(' ').toLowerCase())}">
+    <header class="run__head">
+      <b class="run__name">${esc(r.name)}</b>
+      <span class="badges">${self}${aud}</span>
+    </header>
+    <div class="meta">${esc(r.test)} · ${esc(m.startedAt.v || r.date)}${m.finishedAt.v ? ' → ' + esc(m.finishedAt.v) : ''}</div>
+    <div class="meta-line"><b>автор:</b> ${metaVal(m.author)} &nbsp; <b>вёл:</b> ${metaVal(m.driver)} &nbsp; <b>модель:</b> ${metaVal(m.model)}</div>
+    ${skills}${setup}
+    ${m.note.v ? `<div class="note">${esc(m.note.v)}</div>` : ''}
     <div class="chips">${modes}</div>
-    <div class="foot">${link}<span class="dim">${esc(journal)}</span></div>
+    <div class="foot">${link}<span class="dim">${esc(r.journal.present ? `журнал: ${r.journal.events} событий${r.journal.chainOk === false ? ' · цепочка бита' : ''}` : 'журнал: нет')}</span></div>
     ${r.audit.judge ? `<div class="meta">судья: ${esc(r.audit.judge)}</div>` : ''}
-    ${r.audit.note ? `<div class="note">${esc(r.audit.note)}</div>` : ''}
     ${blocks}${findings}${problems}
   </article>`;
+}
+
+/** Группа = модель. Внутри — её прогоны, свежие выше. */
+function renderGroup(model, runs) {
+  const pass = runs.filter((r) => r.selfReport === 'PASS').length;
+  const audited = runs.filter((r) => r.audit.verdict).length;
+  const audPass = runs.filter((r) => r.audit.verdict === 'PASS').length;
+  const drivers = [...new Set(runs.map((r) => r.meta.driver.v).filter(Boolean))].join(', ');
+  const dates = runs.map((r) => r.meta.startedAt.v || r.date).filter(Boolean).sort();
+  const range = dates.length ? (dates[0] === dates[dates.length - 1] ? dates[0].slice(0, 10) : `${dates[0].slice(0, 10)} → ${dates[dates.length - 1].slice(0, 10)}`) : '';
+  const open = runs.some((r) => r.build.link) || runs.length <= 2 ? ' open' : '';
+  return `<details class="group"${open} data-search="${esc([model, drivers].join(' ').toLowerCase())}">
+    <summary>
+      <b>${esc(model)}</b>
+      <span class="dim">${runs.length} ${runs.length === 1 ? 'прогон' : 'прогонов'}${drivers ? ' · ' + esc(drivers) : ''}${range ? ' · ' + esc(range) : ''}</span>
+      <span class="badges">
+        ${badge('прогон PASS', `${pass}/${runs.length}`, pass === runs.length ? 'ok' : 'dim')}
+        ${badge('аудит', audited ? `${audPass}/${audited}` : 'нет', audited && audPass === audited ? 'ok' : 'dim')}
+      </span>
+    </summary>
+    <div class="runs">${runs.map(renderRun).join('')}</div>
+  </details>`;
 }
 
 function render(data) {
   const c = data.counts;
   const byTest = Object.entries(c.byTest).map(([k, v]) => `${v} · ${esc(k)}`).join(' &nbsp;|&nbsp; ') || '—';
-  const stand = data.stand.ok
-    ? `<span class="ok">стенд связен</span>`
-    : `<span class="bad">канон и стенд разошлись: проблем ${data.stand.problems}</span>`;
+  const stand = data.stand.ok ? '<span class="ok">стенд связен</span>' : `<span class="bad">канон и стенд разошлись: проблем ${data.stand.problems}</span>`;
+
+  const groups = new Map();
+  for (const r of data.runs) {
+    const key = r.model;                       // группируем по модели из папки прогона
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  }
+  for (const list of groups.values()) list.sort((a, b) => String(b.meta.startedAt.v || b.date).localeCompare(String(a.meta.startedAt.v || a.date)));
+  const ordered = [...groups.entries()].sort((a, b) => b[1].length - a[1].length);
+
   app.innerHTML = `
     <header class="top">
       <h1>Quantum AI Benchmark <span>· отчёты прогонов</span></h1>
       <div class="stats">${c.runs} прогонов &nbsp;|&nbsp; ${byTest} &nbsp;|&nbsp; со сборкой: ${c.withBuild} &nbsp;|&nbsp; проверено аудитом: ${c.audited} &nbsp;|&nbsp; принято судьёй: ${c.passed}</div>
       <div class="stats">${stand} &nbsp;|&nbsp; артефакт от ${esc(data.generated)} &nbsp;|&nbsp; схема v${data.schemaVersion} — проверена zod</div>
     </header>
-    <section class="grid">${data.runs.map(renderRun).join('') || '<p class="dim">прогонов нет</p>'}</section>
+    <div class="controls">
+      <input id="q" type="search" placeholder="фильтр: модель, прогон, автор, вердикт…">
+      <button id="expand">развернуть все</button>
+      <button id="collapse">свернуть все</button>
+      <span class="dim" id="shown"></span>
+    </div>
+    <section class="groups">${ordered.map(([m, rs]) => renderGroup(m, rs)).join('') || '<p class="dim">прогонов нет</p>'}</section>
     <footer class="dim">Дашборд читает только <code>reports/index.json</code> и валидирует его схемой.
-    Пересобрать: <code>npm run reports</code>. Демо без сервера публикуются статикой; серверные и fullstack запускаются локально.</footer>`;
+    Метаинфу прогона заполняет сам прогон (<code>meta.json</code>) или человек: <code>node tools/meta.mjs &lt;папка прогона&gt;</code>.
+    Пересобрать отчёты: <code>npm run reports</code>.</footer>`;
+
+  // фильтр: прячем неподходящие прогоны и группы, считаем показанное
+  const q = document.getElementById('q');
+  const shown = document.getElementById('shown');
+  const apply = () => {
+    const needle = q.value.trim().toLowerCase();
+    let visibleRuns = 0, visibleGroups = 0;
+    for (const g of document.querySelectorAll('.group')) {
+      const gHit = !needle || g.dataset.search.includes(needle);
+      let hits = 0;
+      for (const run of g.querySelectorAll('.run')) {
+        const ok = gHit || !needle || run.dataset.search.includes(needle);
+        run.hidden = !ok;
+        if (ok) hits++;
+      }
+      g.hidden = hits === 0;
+      if (hits) { visibleGroups++; visibleRuns += hits; if (needle) g.open = true; }
+    }
+    shown.textContent = needle ? `показано: ${visibleRuns} в ${visibleGroups} группах` : '';
+  };
+  q.addEventListener('input', apply);
+  document.getElementById('expand').addEventListener('click', () => document.querySelectorAll('details').forEach((d) => { d.open = true }));
+  document.getElementById('collapse').addEventListener('click', () => document.querySelectorAll('details').forEach((d) => { d.open = false }));
+  apply();
 }
 
 // ---- рантайм ----
@@ -90,8 +160,5 @@ try {
 }
 
 const v = check(ProjectReport, raw, 'reports/index.json');
-if (!v.ok) {
-  renderFatal('Артефакт не проходит схему', v.issues.join('\n'));
-} else {
-  render(v.data);
-}
+if (!v.ok) renderFatal('Артефакт не проходит схему', v.issues.join('\n'));
+else render(v.data);

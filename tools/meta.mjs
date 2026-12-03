@@ -1,0 +1,91 @@
+#!/usr/bin/env node
+// Метаинфа прогона: кто вёл, чем, когда, какие скиллы и устройство. Пишет <прогон>/meta.json.
+// Запуск (по пути; в корне команд не плодим):
+//   node tools/meta.mjs --list                          # у кого мета заполнена, а у кого нет
+//   node tools/meta.mjs <папка прогона> --show          # что уже записано
+//   node tools/meta.mjs <папка прогона> --author "…" --skill a --skill b --setup "…" --note "…"
+//   node tools/meta.mjs <папка прогона>                 # спросит по очереди (Enter — оставить как есть)
+//
+// Незаполненное остаётся placeholder в отчёте и в дашборде помечено «нет» — выдумывать не нужно.
+import fs from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+import readline from 'node:readline/promises';
+import { fileURLToPath } from 'node:url';
+import { MetaFile, check } from '../schema/reports.mjs';
+import { scanRuns } from './scan.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const argv = process.argv.slice(2);
+const flags = {};
+for (let i = 0; i < argv.length; i++) {
+  if (!argv[i].startsWith('--')) continue;
+  const k = argv[i].slice(2);
+  const v = argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true;
+  if (k === 'skill' || k === 'setup') (flags[k] = flags[k] || []).push(v);
+  else flags[k] = v;
+}
+const runs = scanRuns(path.join(ROOT, 'runs'));
+const readMeta = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')) } catch { return {} } };
+const filled = (m) => ['author', 'driver', 'model', 'startedAt', 'finishedAt'].filter((k) => m[k]).length + (m.skills || []).length + (m.setup || []).length;
+
+if (flags.list) {
+  console.log('метаинфа прогонов:');
+  for (const r of runs) {
+    const m = readMeta(r.dir);
+    const n = filled(m);
+    console.log(`  ${n ? 'ok  ' : 'НЕТ '} ${r.rel} — заполнено полей: ${n}${m.author ? `, автор: ${m.author}` : ''}`);
+  }
+  const missing = runs.filter((r) => !filled(readMeta(r.dir))).length;
+  console.log(missing ? `\nбез меты: ${missing} — заполнить: node tools/meta.mjs <папка прогона>` : '\nмета есть у всех прогонов');
+  process.exit(0);
+}
+
+const rel = argv.find((a) => !a.startsWith('--'));
+const run = runs.find((r) => r.rel === rel || r.rel.endsWith(rel || '\u0000') || r.dir === path.resolve(rel || '\u0000'));
+if (!run) {
+  console.error('не нашла прогон. Кандидаты:');
+  for (const r of runs) console.error('  ' + r.rel);
+  process.exit(2);
+}
+
+const current = readMeta(run.dir);
+if (flags.show) {
+  console.log(`${run.rel}:`);
+  console.log(JSON.stringify(current, null, 2));
+  process.exit(0);
+}
+
+const next = { ...current };
+const setIf = (k, v) => { if (v !== undefined && v !== true && v !== '') next[k] = v; };
+setIf('author', flags.author); setIf('driver', flags.driver); setIf('model', flags.model);
+setIf('startedAt', flags.startedAt); setIf('finishedAt', flags.finishedAt); setIf('note', flags.note);
+if (flags.skill) next.skills = [...new Set([...(current.skills || []), ...flags.skill])];
+if (flags.setup) next.setup = [...(current.setup || []), ...flags.setup];
+
+// если флагов не дали — спрашиваем (Enter = оставить)
+const asked = !flags.author && !flags.driver && !flags.model && !flags.skill && !flags.setup && !flags.note && !flags.startedAt && !flags.finishedAt;
+if (asked) {
+  if (!process.stdin.isTTY) { console.error('нет TTY для вопросов — задай значения флагами (--author, --skill, --setup, --note)'); process.exit(2); }
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const ask = async (k, hint) => {
+    const cur = current[k] ? ` [${Array.isArray(current[k]) ? current[k].join(', ') : current[k]}]` : '';
+    const a = (await rl.question(`${hint}${cur}: `)).trim();
+    if (a) next[k] = k === 'skills' || k === 'setup' ? a.split(/\s*;\s*/).filter(Boolean) : a;
+  };
+  await ask('author', 'кто вёл прогон (автор)');
+  await ask('driver', 'чем вели (hermes/opencode/cursor/человек)');
+  await ask('model', 'какая модель исполняла');
+  await ask('startedAt', 'начало (ISO или как удобно)');
+  await ask('finishedAt', 'финиш');
+  await ask('skills', 'применимые скиллы (через ;)');
+  await ask('setup', 'устройство: окружение, версии, параметры (через ;)');
+  await ask('note', 'примечание');
+  rl.close();
+}
+
+const v = check(MetaFile, next, 'meta.json');
+if (!v.ok) { console.error('не записано — не проходит схему:'); for (const i of v.issues) console.error('  - ' + i); process.exit(1); }
+fs.writeFileSync(path.join(run.dir, 'meta.json'), JSON.stringify(next, null, 2) + '\n', 'utf8');
+console.log(`${run.rel}: мета записана (полей: ${filled(next)})`);
+console.log('пересобрать отчёты: npm run reports');

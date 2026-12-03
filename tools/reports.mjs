@@ -12,7 +12,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { SCHEMA_VERSION, RunReport, ProjectReport, JudgeVerdict, check } from '../schema/reports.mjs';
+import { SCHEMA_VERSION, RunReport, ProjectReport, JudgeVerdict, MetaFile, check } from '../schema/reports.mjs';
 import { detectModes } from './run.mjs';
 import { scanRuns, detectTest, isDir, isFile } from './scan.mjs';
 
@@ -80,11 +80,49 @@ function readAudit(runDir, name, problems) {
 
 function readJournal(runDir) {
   const j = path.join(runDir, '.factory', 'journal.jsonl');
-  if (!isFile(j)) return { present: false, events: 0, chainOk: null };
-  const events = fs.readFileSync(j, 'utf8').split(/\r?\n/).filter(Boolean).length;
+  if (!isFile(j)) return { present: false, events: 0, chainOk: null, first: null, last: null };
+  const lines = fs.readFileSync(j, 'utf8').split(/\r?\n/).filter(Boolean);
+  const parse = (l) => { try { return JSON.parse(l) } catch { return null } };
+  const first = lines.length ? parse(lines[0]) : null;
+  const last = lines.length ? parse(lines[lines.length - 1]) : null;
   const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'factory-log.mjs'), 'check', '--dir', runDir],
     { encoding: 'utf8', timeout: 60000 });
-  return { present: true, events, chainOk: r.status === 0 };
+  return { present: true, events: lines.length, chainOk: r.status === 0, first, last };
+}
+
+/** Метаинфа прогона: из meta.json, иначе из журнала, иначе из папки. Незаполненное — placeholder. */
+function buildMeta(runDir, sandbox, modelDir, journal, problems) {
+  const file = path.join(runDir, 'meta.json');
+  let m = null;
+  if (isFile(file)) {
+    let raw = null;
+    try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); }
+    catch (e) { problems.push('meta.json не читается как JSON: ' + e.message); }
+    if (raw) {
+      const r = check(MetaFile, raw, 'meta.json');
+      if (r.ok) m = r.data; else problems.push(...r.issues);
+    }
+  }
+  const j = (journal.first && journal.first.data) || {};
+  const one = (fileVal, journalVal, folderVal) => {
+    if (m && fileVal) return { v: fileVal, src: 'meta' };
+    if (journalVal) return { v: journalVal, src: 'journal' };
+    if (folderVal) return { v: folderVal, src: 'folder' };
+    return { v: null, src: 'placeholder' };
+  };
+  const list = (fileVal) => (m && Array.isArray(fileVal) && fileVal.length ? { v: fileVal, src: 'meta' } : { v: [], src: 'placeholder' });
+  const setupFromJournal = j.brief ? [{ v: [`ТЗ: ${j.brief}`], src: 'journal' }] : [];
+  const setup = (m && Array.isArray(m.setup) && m.setup.length) ? { v: m.setup, src: 'meta' } : (setupFromJournal[0] || { v: [], src: 'placeholder' });
+  return {
+    author: one(m && m.author, null, null),
+    driver: one(m && m.driver, j.agent, sandbox),
+    model: one(m && m.model, j.model, modelDir),
+    startedAt: one(m && m.startedAt, journal.first && journal.first.ts, null),
+    finishedAt: one(m && m.finishedAt, journal.last && journal.last.ts, null),
+    skills: list(m && m.skills),
+    setup,
+    note: one(m && m.note, null, null),
+  };
 }
 
 function collectRuns() {
@@ -112,6 +150,7 @@ function collectRuns() {
       id: `${sandbox}__${model}__${name}`,
       sandbox, model, name, test,
       date: fs.statSync(runDir).mtime.toISOString().slice(0, 10),
+      meta: buildMeta(runDir, sandbox, model, journal, problems),
       modes: { static: modes.static.supported, fullstack: modes.fullstack.supported, docker: modes.docker.supported },
       build: { hasDist, nestedOk, link: hasDist && nestedOk && !needsServer ? `runs/${sandbox}/${model}/${name}/` : null },
       selfReport, audit, journal, problems,
@@ -173,6 +212,8 @@ for (const r of runs) {
   const flags = [r.modes.static ? 'static' : null, r.modes.fullstack ? 'fullstack' : null, r.modes.docker ? 'docker' : null].filter(Boolean).join('+') || '—';
   console.log(`  · ${r.test.padEnd(9)} ${r.model}/${r.name}`);
   console.log(`      прогон: ${r.selfReport || '—'} | аудит: ${aud} | режимы: ${flags} | журнал: ${r.journal.present ? `${r.journal.events} событий${r.journal.chainOk === false ? ', ЦЕПОЧКА БИТА' : ''}` : 'нет'}`);
+  const metaShort = ['author', 'driver', 'startedAt'].map((k) => `${k}=${r.meta[k].v || '—'}${r.meta[k].src === 'placeholder' ? '(нет)' : ''}`).join(' ');
+  console.log(`      мета: ${metaShort} | скиллов: ${r.meta.skills.v.length} | устройство: ${r.meta.setup.v.length}`);
   for (const p of r.problems) console.log(`      ! ${p}`);
 }
 if (schemaIssues.length) {

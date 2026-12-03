@@ -1,0 +1,16 @@
+{
+  "author": "Serenity",
+  "driver": "hermes",
+  "model": "deepseek-v4.1-flash",
+  "startedAt": "2026-12-02T10:00:00+03:00",
+  "finishedAt": "2026-12-02T14:30:00+03:00",
+  "note": "эталон стенда",
+  "skills": [
+    "agent-fleet-routing",
+    "pi-state-inspection"
+  ],
+  "setup": [
+    "node 24.12, Windows 11",
+    "vite 5, playwright-core"
+  ]
+}
