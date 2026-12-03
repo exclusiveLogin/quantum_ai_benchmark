@@ -29,6 +29,13 @@ jobs:
         with:
           node-version: '20'
 
+      # Включает Pages у репозитория (Source: GitHub Actions), если он ещё не включён.
+      # Без этого шага deploy-pages падает: сайта нет, деплоить некуда.
+      - name: "Включить Pages"
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
       - name: "Зависимости стенда (только zod)"
         run: npm ci --omit=dev
 
