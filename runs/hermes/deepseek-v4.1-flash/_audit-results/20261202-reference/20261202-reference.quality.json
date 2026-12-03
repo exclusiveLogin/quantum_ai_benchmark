@@ -1,0 +1,131 @@
+{
+  "target": "C:\\Users\\Fox\\OneDrive\\Рабочий стол\\AI\\quantum_ai_benchmark\\runs\\hermes\\deepseek-v4.1-flash\\20261202-reference",
+  "summary": {
+    "files": 16,
+    "loc": 1609,
+    "loc_p50": 56,
+    "loc_p95": 343,
+    "loc_max": 343,
+    "funcs": 108,
+    "max_func": 158,
+    "max_depth": 7,
+    "any": 0,
+    "ts_ignore": 0,
+    "todo": 0,
+    "stubs": 0,
+    "dup_windows": 1,
+    "barrels": 0,
+    "passthrough": 0,
+    "one_impl_interfaces": 19,
+    "deep_imports": 0,
+    "dead_files": 0
+  },
+  "findings": [
+    {
+      "id": "file_too_long_p95",
+      "severity": "warn",
+      "detail": "P95 файла 343 строк (порог 250)"
+    },
+    {
+      "id": "long_function",
+      "severity": "warn",
+      "detail": "макс. функция 158 строк"
+    },
+    {
+      "id": "speculative_interfaces",
+      "severity": "warn",
+      "detail": "интерфейсов без реализации: 19"
+    },
+    {
+      "id": "god_module",
+      "severity": "warn",
+      "detail": "модуль-центр: src/domain/types.ts(10), src/domain/engine.ts(4)"
+    }
+  ],
+  "worst_files": [
+    {
+      "file": "src/domain/engine.ts",
+      "loc": 343,
+      "max_func": 51,
+      "max_depth": 5,
+      "funcs": 21,
+      "any_cast": 0,
+      "any_type": 0,
+      "ts_ignore": 0,
+      "todo": 0,
+      "stubs": 0,
+      "magic": 7,
+      "long_params": 0
+    },
+    {
+      "file": "src/domain/topologies.ts",
+      "loc": 341,
+      "max_func": 54,
+      "max_depth": 6,
+      "funcs": 49,
+      "any_cast": 0,
+      "any_type": 0,
+      "ts_ignore": 0,
+      "todo": 0,
+      "stubs": 0,
+      "magic": 2,
+      "long_params": 1
+    },
+    {
+      "file": "src/presentation/Widgets.tsx",
+      "loc": 220,
+      "max_func": 26,
+      "max_depth": 5,
+      "funcs": 11,
+      "any_cast": 0,
+      "any_type": 0,
+      "ts_ignore": 0,
+      "todo": 0,
+      "stubs": 0,
+      "magic": 3,
+      "long_params": 0
+    },
+    {
+      "file": "src/App.tsx",
+      "loc": 153,
+      "max_func": 158,
+      "max_depth": 5,
+      "funcs": 3,
+      "any_cast": 0,
+      "any_type": 0,
+      "ts_ignore": 0,
+      "todo": 0,
+      "stubs": 0,
+      "magic": 7,
+      "long_params": 1
+    },
+    {
+      "file": "src/presentation/Telemetry.tsx",
+      "loc": 124,
+      "max_func": 12,
+      "max_depth": 6,
+      "funcs": 5,
+      "any_cast": 0,
+      "any_type": 0,
+      "ts_ignore": 0,
+      "todo": 0,
+      "stubs": 0,
+      "magic": 5,
+      "long_params": 1
+    },
+    {
+      "file": "src/domain/math.ts",
+      "loc": 65,
+      "max_func": 12,
+      "max_depth": 2,
+      "funcs": 8,
+      "any_cast": 0,
+      "any_type": 0,
+      "ts_ignore": 0,
+      "todo": 0,
+      "stubs": 0,
+      "magic": 15,
+      "long_params": 0
+    }
+  ]
+}

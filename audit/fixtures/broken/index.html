@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>broken — обязан провалить ровно свои пункты</title>
+<style>
+  body { margin: 0; background: #0b0f14; color: #e8eef5; font: 14px/1.4 system-ui, sans-serif; }
+  main { position: relative; padding: 12px; }
+  .panel { background: #141b24; border: 1px solid #223041; border-radius: 8px; padding: 12px; }
+  .a { position: absolute; top: 12px; left: 12px; width: 420px; height: 220px; }
+  .b { position: absolute; top: 60px; left: 200px; width: 420px; height: 220px; }
+  .wide { width: 3000px; height: 20px; background: #223041; }
+  .dim { color: #1b2430; background: #141b24; }
+  canvas { width: 400px; height: 200px; display: block; background: #0b0f14; }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel a"><h2>Панель A</h2><span class="dim">почти невидимый текст</span></div>
+  <div class="panel b"><h2>Панель B</h2><canvas id="c"></canvas></div>
+  <div class="wide"></div>
+  <div class="panel" id="val">Ядро: 42 %</div>
+</main>
+<script>
+  console.error('broken: консольная ошибка');
+  const g = document.getElementById('c').getContext('2d');
+  g.fillStyle = '#0b0f14'; g.fillRect(0, 0, 400, 200);   // один цвет — «нарисовано» нет
+  throw new Error('broken: падение при загрузке');
+</script>
+</body>
+</html>

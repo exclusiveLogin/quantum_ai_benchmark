@@ -1,0 +1,204 @@
+{
+  "generated": "2026-12-03T19:06:06.666Z",
+  "count": 6,
+  "runs": [
+    {
+      "sandbox": "hermes",
+      "model": "deepseek-v4.1-flash",
+      "run": "20261202-reference",
+      "test": "демо",
+      "selfReport": "PASS",
+      "audit": {
+        "audited": true,
+        "findings": 0,
+        "verdict": "PASS",
+        "layer": "machine"
+      },
+      "modes": {
+        "static": {
+          "supported": true,
+          "entry": "dist/index.html"
+        },
+        "fullstack": {
+          "supported": true,
+          "entry": "npm run dev"
+        },
+        "docker": {
+          "supported": false,
+          "entry": null
+        }
+      },
+      "buildable": true,
+      "hasDist": true,
+      "hasSrc": true,
+      "needsServer": false,
+      "link": "runs/hermes/deepseek-v4.1-flash/20261202-reference/",
+      "mtime": "2026-12-03"
+    },
+    {
+      "sandbox": "opencode",
+      "model": "deepseek-v4.1-flash",
+      "run": "20261201-legacy-arena",
+      "test": "демо",
+      "selfReport": null,
+      "audit": {
+        "audited": false,
+        "findings": null,
+        "verdict": null,
+        "layer": null
+      },
+      "modes": {
+        "static": {
+          "supported": false,
+          "entry": null
+        },
+        "fullstack": {
+          "supported": true,
+          "entry": "npm run dev"
+        },
+        "docker": {
+          "supported": false,
+          "entry": null
+        }
+      },
+      "buildable": true,
+      "hasDist": false,
+      "hasSrc": true,
+      "needsServer": false,
+      "link": null,
+      "mtime": "2026-12-03"
+    },
+    {
+      "sandbox": "opencode",
+      "model": "ornith-1.5-122b",
+      "run": "20261201-manual",
+      "test": "демо",
+      "selfReport": null,
+      "audit": {
+        "audited": false,
+        "findings": null,
+        "verdict": null,
+        "layer": null
+      },
+      "modes": {
+        "static": {
+          "supported": false,
+          "entry": null
+        },
+        "fullstack": {
+          "supported": false,
+          "entry": null
+        },
+        "docker": {
+          "supported": false,
+          "entry": null
+        }
+      },
+      "buildable": false,
+      "hasDist": false,
+      "hasSrc": false,
+      "needsServer": false,
+      "link": null,
+      "mtime": "2026-12-02"
+    },
+    {
+      "sandbox": "opencode",
+      "model": "ornith-1.5-9b",
+      "run": "20261201-manual",
+      "test": "демо",
+      "selfReport": null,
+      "audit": {
+        "audited": false,
+        "findings": null,
+        "verdict": null,
+        "layer": null
+      },
+      "modes": {
+        "static": {
+          "supported": false,
+          "entry": null
+        },
+        "fullstack": {
+          "supported": false,
+          "entry": null
+        },
+        "docker": {
+          "supported": false,
+          "entry": null
+        }
+      },
+      "buildable": false,
+      "hasDist": false,
+      "hasSrc": false,
+      "needsServer": false,
+      "link": null,
+      "mtime": "2026-12-02"
+    },
+    {
+      "sandbox": "opencode",
+      "model": "ornith-3.5-35b",
+      "run": "20261201-manual",
+      "test": "демо",
+      "selfReport": null,
+      "audit": {
+        "audited": false,
+        "findings": null,
+        "verdict": null,
+        "layer": null
+      },
+      "modes": {
+        "static": {
+          "supported": false,
+          "entry": null
+        },
+        "fullstack": {
+          "supported": true,
+          "entry": "npm run dev"
+        },
+        "docker": {
+          "supported": false,
+          "entry": null
+        }
+      },
+      "buildable": true,
+      "hasDist": false,
+      "hasSrc": true,
+      "needsServer": false,
+      "link": null,
+      "mtime": "2026-12-02"
+    },
+    {
+      "sandbox": "opencode",
+      "model": "qwen3.8-flash-next",
+      "run": "20261203-1810-first-pass",
+      "test": "демо",
+      "selfReport": "PASS",
+      "audit": {
+        "audited": true,
+        "findings": 0,
+        "verdict": null,
+        "layer": null
+      },
+      "modes": {
+        "static": {
+          "supported": false,
+          "entry": null
+        },
+        "fullstack": {
+          "supported": true,
+          "entry": "npm run dev"
+        },
+        "docker": {
+          "supported": false,
+          "entry": null
+        }
+      },
+      "buildable": true,
+      "hasDist": false,
+      "hasSrc": true,
+      "needsServer": false,
+      "link": null,
+      "mtime": "2026-12-03"
+    }
+  ]
+}

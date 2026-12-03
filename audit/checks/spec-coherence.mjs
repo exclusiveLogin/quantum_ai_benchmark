@@ -1,0 +1,363 @@
+#!/usr/bin/env node
+// Проверка связности канона и стенда: то, что раньше жило во временных скриптах.
+// Запуск: npm run verify:spec
+//
+// Проверяет не «красоту текста», а то, что стенд не разъехался:
+//   - все JSON канона парсятся;
+//   - правка «число частиц — параметр» лежит связно (нет остатков константы, все файлы знают регулятор);
+//   - spec-backend на месте и его состав цел;
+//   - каждый блок DoD, упомянутый в audit/README.md, существует;
+//   - run-matrix.csv читается машиной: одинаковое число колонок в каждой строке;
+//   - команды из корневого package.json указывают на существующие файлы.
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+import { ProjectReport, check as schemaCheck } from '../../schema/reports.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const exists = (rel) => fs.existsSync(path.join(ROOT, rel));
+const problems = [];
+const ok = (msg) => console.log('  ok   ' + msg);
+const bad = (msg) => { problems.push(msg); console.log('  НЕТ  ' + msg); };
+
+// 1. JSON канона
+console.log('1) JSON канона');
+for (const rel of ['spec/settings.json', 'spec-backend/settings.json', 'audit/steps.json', 'package.json']) {
+  if (!exists(rel)) { bad(rel + ' отсутствует'); continue; }
+  try { JSON.parse(read(rel)); ok(rel); } catch (e) { bad(rel + ': ' + e.message); }
+}
+
+// 2. правка «число частиц — параметр» держится связно
+console.log('2) параметр числа частиц');
+const pc = JSON.parse(read('spec/settings.json')).scene.particleCount;
+if (typeof pc === 'object' && pc.default === 150 && pc.min === 60 && pc.max === 400 && pc.step === 10) ok('settings.json: параметр с диапазоном');
+else bad('settings.json: particleCount не параметр или не те значения');
+const specText = fs.readdirSync(path.join(ROOT, 'spec')).map((f) => read(path.join('spec', f))).join('\n');
+if (/ровно \*?\*?150|150 частиц|150 particles/.test(specText)) bad('в каноне осталась жёсткая константа «150»');
+else ok('в каноне нет жёсткой константы «150»');
+for (const [f, rx] of [['MATH.md', /число частиц \(60…400/], ['PROMPT.md', /Число частиц 150/],
+  ['CLICK-MAP.md', /Число частиц` — сколько частиц/], ['ACCEPTANCE.md', /18\) Слайдер «Число частиц»/]]) {
+  if (rx.test(read(path.join('spec', f)))) ok(f + ': знает про регулятор');
+  else bad(f + ': нет упоминания регулятора числа частиц');
+}
+
+// 3. второй тест
+console.log('3) серверный тест');
+for (const f of ['README.md', 'PROMPT.md', 'DOMAIN.md', 'API.md', 'SECURITY.md', 'ACCEPTANCE.md', 'settings.json']) {
+  if (exists(path.join('spec-backend', f))) ok('spec-backend/' + f);
+  else bad('spec-backend/' + f + ' отсутствует');
+}
+const dom = read('spec-backend/DOMAIN.md');
+for (const term of ['Core', 'Node', 'Preset', 'Topology', 'Accent', 'Selection', 'TelemetryStream', 'User']) {
+  if (dom.includes('`' + term + '`')) ok('DOMAIN.md: агрегат/понятие ' + term);
+  else bad('DOMAIN.md: нет понятия ' + term);
+}
+const sec = read('spec-backend/SECURITY.md');
+const snums = new Set([...sec.matchAll(/\| S(\d+) \|/g)].map((m) => Number(m[1])));
+const missing = [];
+for (let i = 1; i <= 35; i++) if (!snums.has(i)) missing.push(i);
+if (missing.length) bad('SECURITY.md: пропущены требования S' + missing.join(', S'));
+else ok('SECURITY.md: S1…S35 на месте (35 требований)');
+
+// 3b. третий тест (фронт + бек) и инструменты публикации
+console.log('3b) третий тест и публикация');
+for (const f of ['README.md', 'PROMPT.md', 'ACCEPTANCE.md']) {
+  if (exists(path.join('spec-fullstack', f))) ok('spec-fullstack/' + f);
+  else bad('spec-fullstack/' + f + ' отсутствует');
+}
+const fsText = read('spec-fullstack/PROMPT.md');
+for (const [what, rx] of [
+  ['данные с API', /из API/i],
+  ['вход', /вход/i],
+  ['метрики ресурсов', /heap/],
+  ['работа без бека', /без сервера|офлайн/i],
+  ['дашборд', /дашборд/i],
+  ['режимы запуска', /--mode static/i],
+]) {
+  if (rx.test(fsText)) ok('PROMPT (третий тест): ' + what);
+  else bad('PROMPT (третий тест): нет требования «' + what + '»');
+}
+for (const f of ['README.md', 'index.html']) {
+  if (exists(path.join('dashboard', f))) ok('dashboard/' + f);
+  else bad('dashboard/' + f + ' отсутствует');
+}
+if (exists('.github/workflows/pages.yml')) {
+  const wf = read('.github/workflows/pages.yml');
+  for (const [what, rx] of [['Pages', /deploy-pages/], ['дашборд в сборке', /cp -r dashboard/], ['подготовка в сборке', /npm run (prep|reports)/], ['проверка канона', /spec-coherence/]]) {
+    if (rx.test(wf)) ok('pages.yml: ' + what);
+    else bad('pages.yml: нет шага «' + what + '»');
+  }
+} else bad('.github/workflows/pages.yml отсутствует');
+if (read('spec/PROMPT.md').includes('с беком и без бека')) ok('spec/PROMPT.md: режимы «с беком и без бека»');
+else bad('spec/PROMPT.md: нет пункта про работу с беком и без бека');
+if (exists(path.join('doc', 'run-modes.md'))) ok('doc/run-modes.md: режимы запуска и паритет');
+else bad('doc/run-modes.md отсутствует');
+for (const cmd of ['reports', 'dash']) {
+  const scripts = JSON.parse(read('package.json')).scripts || {};
+  if (scripts[cmd]) ok('npm run ' + cmd + ' объявлена');
+  else bad('нет команды npm run ' + cmd);
+}
+{
+  const scripts = JSON.parse(read('package.json')).scripts || {};
+  const user = ['reports', 'dash'];
+  const lifecycle = ['prep', 'predash'];
+  const extra = Object.keys(scripts).filter((s) => !user.includes(s) && !lifecycle.includes(s));
+  if (extra.length) bad('в корне лишние команды: ' + extra.join(', '));
+  else ok('в корне только reports и dash (+ prep/predash)');
+  if (scripts.prep && scripts.predash) ok('prep объявлен и повешен на predash: dash соберёт проекты сам');
+  else bad('нет prep/predash — dash не соберёт проекты и отчёты перед запуском');
+  if (/prepare\.mjs/.test(String(scripts.prep || ''))) ok('prep указывает на tools/prepare.mjs');
+  else bad('prep не указывает на tools/prepare.mjs');
+}
+for (const [where, rel] of [['spec-backend/PROMPT.md', 'spec-backend/PROMPT.md'], ['spec-fullstack/PROMPT.md', 'spec-fullstack/PROMPT.md']]) {
+  if (/docker compose up/i.test(read(rel))) ok(where + ': требует подъём через docker compose');
+  else bad(where + ': нет требования подъёма через docker compose');
+}
+// требование «собрать и фронт, и бек» + режимы + вход должны быть сказаны прямо в каноне
+{
+  const fsPrompt = read('spec-fullstack/PROMPT.md');
+  if (/Обязательный состав/.test(fsPrompt) && /и фронт, и бек/.test(fsPrompt)) ok('spec-fullstack/PROMPT.md: «собрать и фронт, и бек» сказано прямо');
+  else bad('spec-fullstack/PROMPT.md: нет явного «собрать и фронт, и бек»');
+  for (const [what, rx] of [['static', /--mode static/], ['fullstack', /--mode fullstack|fullstack`/], ['docker', /--mode docker|docker`/]]) {
+    if (rx.test(fsPrompt)) ok('spec-fullstack/PROMPT.md: режим ' + what + ' в каноне');
+    else bad('spec-fullstack/PROMPT.md: нет режима ' + what);
+  }
+  const fsAcc = read('spec-fullstack/ACCEPTANCE.md');
+  if (/## G\. Режимы запуска/.test(fsAcc)) ok('spec-fullstack/ACCEPTANCE.md: раздел G про режимы и связку');
+  else bad('spec-fullstack/ACCEPTANCE.md: нет раздела про режимы запуска');
+  const bePrompt = read('spec-backend/PROMPT.md');
+  if (/Регистрация и вход обязательны/.test(bePrompt) && /\/auth\/login/.test(bePrompt)) ok('spec-backend/PROMPT.md: вход/регистрация обязательны прямо');
+  else bad('spec-backend/PROMPT.md: нет явного требования входа/регистрации');
+  for (const [what, rx] of [['токены (S1…S8)', /^\| S1 \||^\| S8 \|/m], ['пароли (S9…S11)', /^\| S9 \|/m],
+                            ['инъекции (S12…S17)', /^\| S12 \|/m], ['права и владение (S18…S22)', /^\| S18 \|/m]]) {
+    if (rx.test(read('spec-backend/SECURITY.md'))) ok('SECURITY.md: ' + what);
+    else bad('SECURITY.md: нет раздела про ' + what);
+  }
+}
+
+// 4. блоки DoD
+console.log('4) блоки DoD');
+const auditReadme = read('audit/README.md');
+const dodFiles = fs.readdirSync(path.join(ROOT, 'audit', 'dod')).filter((f) => /^\d\d-/.test(f));
+for (const f of dodFiles) {
+  if (auditReadme.includes(f)) ok('audit/README.md ссылается на ' + f);
+  else bad('audit/README.md не ссылается на ' + f);
+}
+
+// 5. run-matrix.csv читается машиной (разбор с учётом кавычек: поля с запятыми в кавычках)
+console.log('5) run-matrix.csv');
+const splitCsvLine = (line) => {
+  const out = []; let cur = ''; let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQ) {
+      if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else inQ = false; }
+      else cur += ch;
+    } else if (ch === '"') inQ = true;
+    else if (ch === ',') { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+};
+const lines = read('orchestrators/run-matrix.csv').trim().split(/\r?\n/);
+const header = splitCsvLine(lines[0]).length;
+const badRows = [];
+lines.slice(1).forEach((l, i) => { const n = splitCsvLine(l).length; if (n !== header) badRows.push(`строка ${i + 2}: ${n} вместо ${header}`); });
+if (badRows.length) bad('CSV не парсится — ' + badRows.join('; '));
+else ok(`CSV парсится: ${lines.length - 1} строк по ${header} колонок`);
+if (!lines.some((l) => l.startsWith('be-spec-freeze'))) bad('в CSV нет стадий серверного теста');
+else ok('в CSV есть стадии серверного теста');
+
+// 6. команды из package.json
+console.log('6) канонические команды');
+const scripts = JSON.parse(read('package.json')).scripts || {};
+for (const [name, cmd] of Object.entries(scripts)) {
+  const raw = String(cmd);
+  if (!raw.startsWith('node ')) { ok(`npm run ${name} -> ${raw} (не файл: вызывается через npm)`); continue }
+  const target = raw.replace(/^node\s+/, '').split(/\s+/)[0];
+  if (exists(target)) ok(`npm run ${name} -> ${target}`);
+  else bad(`npm run ${name} -> ${target} не найден`);
+}
+
+// 7. отчёты: каскад собирается, финальный артефакт проходит схему, дашборд читает только его
+console.log('7) отчёты и дашборд');
+{
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rep-'));
+  // --no-stand обязателен: генератор отчётов сам зовёт эту проверку для состояния канона,
+  // и без флага они уходят в бесконечную цепочку друг за другом (900+ процессов node на живом хосте)
+  const p = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'reports.mjs'), '--out', tmp, '--no-stand'],
+    { encoding: 'utf8', timeout: 120000, env: { ...process.env, BENCH_NO_STAND: '1' } });
+  const idx = path.join(tmp, 'index.json');
+  if (p.status !== 0) bad('генератор отчётов упал: ' + ((p.stderr || p.stdout || '')).slice(0, 200));
+  else if (!fs.existsSync(idx)) bad('отчёты не собрались: нет index.json');
+  else {
+    let raw = null;
+    try { raw = JSON.parse(fs.readFileSync(idx, 'utf8')); } catch (e) { bad('index.json не читается: ' + e.message); }
+    if (raw) {
+      const v = schemaCheck(ProjectReport, raw, 'reports/index.json');
+      if (v.ok) ok(`финальный артефакт проходит схему (прогонов ${v.data.counts.runs})`);
+      else bad('финальный артефакт не проходит схему: ' + v.issues[0]);
+      const runs = raw.runs || [];
+      const badLink = runs.filter((r) => r.build.link && !r.build.hasDist);
+      if (badLink.length) bad('ссылка на демо без сборки: ' + badLink.map((r) => r.name).join(', '));
+      else ok('ссылки на демо только там, где сборка есть');
+      const brokenBuild = runs.filter((r) => r.build.hasDist && r.build.nestedOk === false && r.build.link);
+      if (brokenBuild.length) bad('ссылка на сборку, которая не открывается из вложенного пути: ' + brokenBuild.map((r) => r.name).join(', '));
+      else ok('ссылки только на сборки, открывающиеся из вложенного пути');
+      const serverLink = runs.filter((r) => r.test !== 'demo' && r.build.link);
+      if (serverLink.length) bad('серверный прогон со статической ссылкой: ' + serverLink.map((r) => r.name).join(', '));
+      else ok('серверные и fullstack статикой не публикуются');
+      // путь ссылки обязан совпадать с путём публикации: манифест пишет подготовка, workflow читает
+      const siteFile = path.join(ROOT, 'reports', 'site.json');
+      const wf = read('.github/workflows/pages.yml');
+      if (!wf.includes('site.json')) bad('workflow не читает манифест публикации reports/site.json');
+      else ok('workflow читает манифест публикации');
+      if (!fs.existsSync(siteFile)) bad('нет reports/site.json — публиковать нечего и нечего сверять');
+      else {
+        let site = null;
+        try { site = JSON.parse(fs.readFileSync(siteFile, 'utf8')); } catch (e) { bad('site.json не читается: ' + e.message); }
+        if (site) {
+          const links = runs.filter((r) => r.build.link).map((r) => r.build.link).sort();
+          const pub = (site.publish || []).slice().sort();
+          const same = links.length === pub.length && links.every((l, i) => l === pub[i]);
+          if (same) ok(`манифест публикации совпадает со ссылками отчёта (${pub.length})`);
+          else bad('манифест публикации не совпадает со ссылками: ' + JSON.stringify(pub) + ' vs ' + JSON.stringify(links));
+        }
+      }
+    }
+  }
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+for (const f of [path.join('dashboard', 'index.html'), path.join('dashboard', 'app.js'), path.join('dashboard', 'styles.css')]) {
+  if (exists(f)) ok('дашборд: ' + f);
+  else bad('нет файла дашборда: ' + f);
+}
+if ((JSON.parse(read('package.json')).dependencies || {}).zod) ok('zod объявлен в зависимостях');
+else bad('zod не объявлен в зависимостях (схемы без него не проверить)');
+if (exists(path.join('schema', 'reports.mjs'))) ok('схемы: schema/reports.mjs');
+else bad('нет схем: schema/reports.mjs');
+
+// 8. стадии третьего теста в матрице
+console.log('8) стадии третьего теста');
+const csv = read('orchestrators/run-matrix.csv');
+for (const st of ['fs-data-from-api', 'fs-auth', 'fs-metrics', 'fs-offline-run', 'fs-dashboard']) {
+  if (csv.includes(st)) ok('стадия ' + st);
+  else bad('в матрице нет стадии ' + st);
+}
+
+// 9. записи о решениях (ADR): есть, пронумерованы, упомянуты в своём README
+console.log('9) ADR');
+if (exists(path.join('doc', 'adr', 'README.md'))) {
+  const adrReadme = read(path.join('doc', 'adr', 'README.md'));
+  const adrFiles = fs.readdirSync(path.join(ROOT, 'doc', 'adr')).filter((f) => /^\d{4}-.+\.md$/.test(f)).sort();
+  if (!adrFiles.length) bad('doc/adr: нет ни одной записи');
+  else ok(`doc/adr: записей ${adrFiles.length}`);
+  for (const f of adrFiles) {
+    const num = f.slice(0, 4);
+    if (adrReadme.includes(num)) ok(`ADR ${num} упомянуто в doc/adr/README.md`);
+    else bad(`ADR ${f} не упомянуто в doc/adr/README.md`);
+    const body = read(path.join('doc', 'adr', f));
+    for (const [what, rx] of [['статус', /^Статус:/m], ['контекст', /^## Контекст/m], ['решение', /^## Решение/m], ['следствия', /^## Следствия/m]]) {
+      if (!rx.test(body)) bad(`${f}: нет раздела «${what}»`);
+    }
+  }
+  // решение по дашборду должно быть связано из его README
+  if (read(path.join('dashboard', 'README.md')).includes('adr/0002')) ok('dashboard/README.md ссылается на ADR-0002');
+  else bad('dashboard/README.md не ссылается на ADR-0002 (дашборд — общий компонент)');
+} else bad('doc/adr/README.md отсутствует');
+
+// 10. эскалации: сигнал host-agnostic, решает роль — это должно быть записано в стенде
+console.log('10) эскалации: кто решает');
+{
+  const rules = read(path.join('orchestrators', 'rules.md'));
+  if (/## 9\. Эскалации/.test(rules)) ok('rules.md: §9 «эскалации — кто решает»');
+  else bad('rules.md: нет раздела про эскалации и кто решает');
+  if (/needs_environment/.test(rules) && /needs_decision/.test(rules) && /ambiguity/.test(rules)) ok('rules.md: разобраны виды эскалаций');
+  else bad('rules.md: не разобраны виды эскалаций');
+  if (/драйвер/i.test(rules) && /не Hermes|другой драйвер|opencode/i.test(rules)) ok('rules.md: сказано, что делать при другом драйвере');
+  else bad('rules.md: не сказано, кто решает, если прогон ведёт не Hermes');
+  const fl = read(path.join('tools', 'factory-log.mjs'));
+  if (/escalations: cmdEscalations/.test(fl)) ok('factory-log: команда escalations');
+  else bad('factory-log: нет команды escalations');
+  const rl = read(path.join('doc', 'run-log.md'));
+  if (/#<seq>/.test(rl)) ok('run-log.md: как записывается ответ на эскалацию');
+  else bad('run-log.md: не сказано, как записывается ответ');
+  if (/escalation/.test(read(path.join('runs', 'README.md')))) ok('runs/README.md: правило про эскалации');
+  else bad('runs/README.md: нет правила про эскалации');
+}
+
+// 11. нет рекурсии между проверкой и генератором: проверка зовёт генератор, генератор зовёт проверку
+console.log('11) нет рекурсии проверка <-> генератор');
+{
+  const rep = read(path.join('tools', 'reports.mjs'));
+  const self = read(path.join('audit', 'checks', 'spec-coherence.mjs'));
+  if (rep.includes('--no-stand') && rep.includes('BENCH_NO_STAND')) ok('reports: вложенный вызов отключает проверку канона (--no-stand)');
+  else bad('reports: нет разрыва рекурсии (--no-stand) — генератор и проверка уйдут в цепочку');
+  if (self.includes("'--no-stand'")) ok('spec-coherence: зовёт генератор с --no-stand');
+  else bad('spec-coherence: зовёт генератор без --no-stand — рекурсия вернётся');
+  // поведение: вложенный вызов обязан быть быстрым, а не плодить цепочку
+  const t0 = Date.now();
+  const q = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'reports.mjs'), '--out',
+    fs.mkdtempSync(path.join(os.tmpdir(), 'nostand-')), '--no-stand'],
+    { encoding: 'utf8', timeout: 60000, env: { ...process.env, BENCH_NO_STAND: '1' } });
+  const dt = Date.now() - t0;
+  if (q.status === 0 && dt < 15000) ok(`вложенный вызов генератора завершается сам (${(dt / 1000).toFixed(1)}с)`);
+  else bad(`вложенный вызов генератора не завершился сам: код ${q.status}, ${(dt / 1000).toFixed(1)}с — похоже на рекурсию`);
+}
+
+// 12. правило «сборка открывается из вложенного пути» соблюдается механически:
+// битую сборку не публикуем, отмечаем проблемой и не даём ссылку (дефект чужого прогона — не провал стенда)
+console.log('12) правило вложенного пути: битую сборку не публикуем и не ссылаемся');
+{
+  const walk = (dir, depth = 0) => {
+    if (depth > 5) return [];
+    let out = [];
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name.startsWith('_') || e.name === 'node_modules') continue;
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) out = out.concat(walk(full, depth + 1));
+      else if (e.name === 'index.html' && path.basename(dir) === 'dist') out.push(full);
+    }
+    return out;
+  };
+  const builds = walk(path.join(ROOT, 'runs'));
+  const broken = builds.filter((f) => /(?:src|href)="\//.test(fs.readFileSync(f, 'utf8')));
+  const okBuilds = builds.length - broken.length;
+  ok(`сборок: ${builds.length} (открываются из вложенного пути: ${okBuilds}, с ресурсами от корня: ${broken.length})`);
+  if (broken.length) {
+    // правило: такие сборки обязаны быть без ссылки, с проблемой в отчёте и вне манифеста публикации
+    const idx = path.join(ROOT, 'reports', 'index.json');
+    const site = path.join(ROOT, 'reports', 'site.json');
+    if (!fs.existsSync(idx) || !fs.existsSync(site)) bad('нет отчётов/манифеста — правило нечем проверить (запусти npm run reports)');
+    else {
+      const rep = JSON.parse(fs.readFileSync(idx, 'utf8'));
+      const pub = (JSON.parse(fs.readFileSync(site, 'utf8')).publish || []);
+      const brokenNames = broken.map((f) => path.relative(path.join(ROOT, 'runs'), path.dirname(path.dirname(f))).replace(/\\/g, '/'));
+      const withLink = rep.runs.filter((r) => brokenNames.includes(`${r.sandbox}/${r.model}/${r.name}`) && r.build.link);
+      if (withLink.length) bad('битая сборка со ссылкой: ' + withLink.map((r) => r.name).join(', '));
+      else ok('битые сборки без ссылки');
+      const inPub = pub.filter((rel) => brokenNames.some((n) => rel === `runs/${n}/`));
+      if (inPub.length) bad('битая сборка попала в манифест публикации: ' + inPub.join(', '));
+      else ok('битые сборки не публикуются');
+      const unmarked = rep.runs.filter((r) => brokenNames.includes(`${r.sandbox}/${r.model}/${r.name}`) && !r.problems.some((x) => x.includes('от корня')));
+      if (unmarked.length) bad('битая сборка не отмечена проблемой: ' + unmarked.map((r) => r.name).join(', '));
+      else ok('битые сборки отмечены проблемой в отчёте');
+    }
+  }
+  if (read(path.join('spec', 'PROMPT.md')).includes("base: './'")) ok('spec/PROMPT.md: требует относительные пути (base ./)');
+  else bad('spec/PROMPT.md: не требует относительных путей — сборка сломается при публикации');
+  if (/19\) Сборка открывается ИЗ СВОЕЙ ПАПКИ/.test(read(path.join('spec', 'ACCEPTANCE.md')))) ok('spec/ACCEPTANCE.md: пункт про открытие из своей папки');
+  else bad('spec/ACCEPTANCE.md: нет пункта про открытие сборки из вложенного пути');
+}
+
+console.log();
+if (problems.length) {
+  console.log(`VERIFY:SPEC — FAIL, проблем ${problems.length}`);
+  process.exit(1);
+}
+console.log('VERIFY:SPEC — PASS: канон и стенд связны');

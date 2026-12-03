@@ -1,0 +1,81 @@
+{
+  "project": "Quantum Neural Core — server side",
+  "kind": "backend-service",
+  "stack": [
+    "node20",
+    "typescript-strict",
+    "nestjs",
+    "postgres16",
+    "redis7",
+    "docker-compose"
+  ],
+  "forbidden": [
+    "auth0",
+    "keycloak",
+    "cognito",
+    "orm-synchronize-in-prod",
+    "eval",
+    "child_process",
+    "secrets-in-repo",
+    "crud-generator-over-domain",
+    "stubs"
+  ],
+  "launch": {
+    "oneCommand": "docker compose up -d --build",
+    "services": ["app", "db", "redis"],
+    "migrations": "auto-on-start",
+    "seed": "auto-on-start",
+    "teardown": "docker compose down -v",
+    "note": "из чистого клона одной командой; повторный запуск не ломает; down -v и заново воспроизводимо"
+  },
+  "api": {
+    "base": "/api/v1",
+    "auth": "bearer",
+    "accessTtlMinutes": 15,
+    "refreshTtlDays": 30,
+    "refreshRotation": true,
+    "idempotencyHeader": "Idempotency-Key",
+    "versionHeader": "If-Match",
+    "pagination": { "kind": "cursor", "defaultLimit": 20, "maxLimit": 100 },
+    "bodyLimitKb": 256
+  },
+  "rateLimits": {
+    "login": "10/min per ip+email",
+    "commands": "60/min per user",
+    "other": "300/min per user"
+  },
+  "roles": ["user", "admin"],
+  "seed": {
+    "users": [
+      { "email": "admin@qnc.local", "role": "admin", "passwordFrom": "env:SEED_ADMIN_PASSWORD" },
+      { "email": "user@qnc.local", "role": "user", "passwordFrom": "env:SEED_USER_PASSWORD" }
+    ],
+    "coresPerUser": 1,
+    "note": "пароли только из окружения; в репозитории значений нет"
+  },
+  "domain": {
+    "nodes": 8,
+    "nodeIdPrefix": "NX-",
+    "channelPrefix": "QCH-",
+    "presets": 4,
+    "topologies": 14,
+    "accents": 7,
+    "telemetryHistory": 240,
+    "particleCount": { "default": 150, "min": 60, "max": 400, "step": 10 },
+    "speed": { "min": 0.2, "max": 3 },
+    "linkDensity": { "min": 0.05, "max": 1 },
+    "pulseHz": { "min": 0.2, "max": 6 },
+    "note": "состав и имена — как в ../spec/: единый язык домена"
+  },
+  "password": {
+    "minLength": 12,
+    "hash": "argon2id-or-bcrypt",
+    "neverLogged": true
+  },
+  "acceptance": "compose + contract + attack + domain-mutation",
+  "artifacts": {
+    "lockfile": "committed",
+    "envExample": true,
+    "sealedArtifact": "audit builds from commit/tag, not from the live tree"
+  }
+}

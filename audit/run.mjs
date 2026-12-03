@@ -1,0 +1,84 @@
+#!/usr/bin/env node
+// Аудит — сборка всех проб по одному прогону. Пишет результат РЯДОМ с прогоном, но вне его
+// папки (чтобы исполнитель не подглядел пороги), и печатает сводку.
+//
+// Запуск:
+//   node run.mjs <папка прогона> [--modules <node_modules прогона>] [--exe <браузер>]
+//                [--app <каталог со сборкой>] [--concept <понятие>]... [--out <каталог>]
+
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const arg = (n, d = null) => { const i = process.argv.indexOf('--' + n); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
+const argAll = (n) => { const o = []; process.argv.forEach((a, i) => { if (a === '--' + n) o.push(process.argv[i + 1]); }); return o; };
+
+const runDir = path.resolve(process.argv[2] || '.');
+if (!fs.existsSync(runDir)) { console.error('нет папки прогона: ' + runDir); process.exit(2); }
+const outDir = path.resolve(arg('out') || path.join(path.dirname(runDir), '_audit-results', path.basename(runDir)));
+fs.mkdirSync(outDir, { recursive: true });
+const stamp = path.basename(runDir);
+const modules = arg('modules');
+const exe = arg('exe');
+
+function probe(script, args, outName) {
+  const out = path.join(outDir, `${stamp}.${outName}.json`);
+  const r = spawnSync(process.execPath, [path.join(HERE, 'probes', script), ...args, '--json', out],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  let data = null;
+  try { data = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : null; } catch { data = null; }
+  return { script, code: r.status, data, stdout: (r.stdout || '').trim(), stderr: (r.stderr || '').trim().slice(0, 400) };
+}
+
+const results = { run: runDir, generated: new Date().toISOString(), probes: {} };
+
+// 1) качество кода (статически, всегда)
+results.probes.quality = probe('quality.mjs', ['--dir', runDir], 'quality');
+
+// 2) поведение (нужна сборка; берём --app, иначе dist/, иначе папку прогона)
+const appDir = arg('app') || (fs.existsSync(path.join(runDir, 'dist')) ? path.join(runDir, 'dist') : null);
+if (appDir && fs.existsSync(path.join(appDir, 'index.html'))) {
+  const a = ['--dir', appDir];
+  if (modules) a.push('--modules', modules);
+  if (exe) a.push('--exe', exe);
+  results.probes.behavior = probe('behavior.mjs', a, 'behavior');
+} else {
+  results.probes.behavior = { script: 'behavior.mjs', code: null, skipped: true,
+    reason: 'нет собранного приложения (dist/index.html или --app) — сначала сборка прогона' };
+}
+
+// 3) задел под масштабируемость
+const concepts = argAll('concept');
+if (concepts.length || arg('patch')) {
+  const a = ['--dir', runDir];
+  for (const c of concepts) a.push('--concept', c);
+  if (arg('patch')) a.push('--patch', arg('patch'));
+  results.probes.extension = probe('extension.mjs', a, 'extension');
+}
+
+const verdict = (p) => p.skipped ? 'SKIP' : (p.code === 0 ? 'PASS' : p.code === null ? 'SKIP' : 'FAIL');
+console.log(`audit: ${stamp}`);
+for (const [name, p] of Object.entries(results.probes)) {
+  console.log(`  ${name.padEnd(10)} ${verdict(p)}${p.reason ? ' — ' + p.reason : ''}${p.stdout ? '\n     ' + p.stdout.split('\n').join('\n     ') : ''}`);
+}
+const checks = Object.fromEntries(Object.entries(results.probes).map(([k, v]) => [k, { verdict: verdict(v), code: v.code, skipped: !!v.skipped, reason: v.reason || null }]));
+fs.writeFileSync(path.join(outDir, `${stamp}.summary.json`), JSON.stringify({
+  run: runDir, generated: results.generated, probes: checks,
+}, null, 2) + '\n', 'utf8');
+
+// Вердикт машинного слоя — отдельным файлом, чтобы дашборд не выдавал его за приговор.
+// Машинный слой это ПОЛ: «ничего не сломалось». Приговор выносит судья и пишет СВОЙ файл
+// (judge-verdict.json); этот файл его не подменяет.
+const probed = Object.values(results.probes).filter((p) => !p.skipped);
+const vals = probed.map(verdict);
+const machineVerdict = vals.includes('FAIL') ? 'FAIL' : (vals.length ? 'PASS' : 'SKIP');
+fs.writeFileSync(path.join(outDir, `${stamp}.verdict.json`), JSON.stringify({
+  run: path.basename(runDir), generated: results.generated,
+  layer: 'machine', verdict: machineVerdict, checks,
+  note: 'машинный слой: пол, а не приговор; вердикт судьи пишется отдельным файлом judge-verdict.json',
+}, null, 2) + '\n', 'utf8');
+console.log(`вердикт (машинный слой): ${machineVerdict}`);
+console.log(`результаты: ${outDir}`);

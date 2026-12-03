@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>protocol-broken — мёртвые кнопки, шаги обязаны провалиться</title>
+<style>
+  body { margin: 0; background: #0b0f14; color: #e8eef5; font: 14px/1.4 system-ui, sans-serif; }
+  main { display: grid; grid-template-columns: 1fr 320px; gap: 12px; padding: 12px; }
+  section { background: #141b24; border: 1px solid #223041; border-radius: 8px; padding: 12px; }
+  canvas { width: 100%; height: 420px; display: block; background: #0b0f14; }
+  button { margin: 2px; padding: 6px 10px; background: #1d2836; color: #e8eef5; border: 1px solid #2b3b4f; border-radius: 6px; }
+  label { display: block; margin-top: 10px; }
+  #dock { margin-top: 10px; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <section><h2>Сцена</h2><canvas id="c"></canvas></section>
+  <section>
+    <h2>Управление</h2>
+    <div>
+      <button id="pA">Пресет A</button>
+      <button id="pB">Пресет B</button>
+      <button id="theme">тема</button>
+    </div>
+    <label>Плотность связей <input id="d" type="range" min="0" max="100" value="20"></label>
+    <div id="dock">A · плотность 20 · тон циан</div>
+  </section>
+</main>
+<script>
+  const c = document.getElementById('c');
+  c.width = 800; c.height = 420;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0b0f14'; g.fillRect(0, 0, 800, 420);
+  g.strokeStyle = '#39d0ff'; g.lineWidth = 1;
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * Math.PI * 2;
+    g.beginPath(); g.moveTo(400, 210); g.lineTo(400 + 140 * Math.cos(a), 210 + 140 * Math.sin(a)); g.stroke();
+  }
+  g.fillStyle = '#39d0ff'; g.beginPath(); g.arc(400, 210, 70, 0, Math.PI * 2); g.fill();
+  // кнопки и слайдер ничего не делают: состояние не меняется
+  document.getElementById('pA').onclick = () => {};
+  document.getElementById('pB').onclick = () => {};
+  document.getElementById('theme').onclick = () => {};
+  document.getElementById('d').oninput = () => {};
+</script>
+</body>
+</html>

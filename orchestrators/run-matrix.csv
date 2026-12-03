@@ -1,15 +1,42 @@
 stage,goal,runner,locality,parallel,gate,artifact,forbidden
-spec-freeze,заморозить ТЗ на раунд,human,none,n/a,—,spec/ + запись в runs/,править ТЗ внутри раунда
-sandbox-prep,изолированный каталог прогона и зависимости,terminal,cloud,yes,spec-freeze,каталог прогона, node_modules,запускать локальные модели параллельно
+spec-freeze,заморозить ТЗ первого теста на раунд,human,none,n/a,—,spec/ + запись в runs/,править ТЗ внутри раунда
+sandbox-prep,изолированный каталог прогона и зависимости,terminal,cloud,yes,spec-freeze,"каталог прогона, node_modules",запускать локальные модели параллельно
 plan,лид режет ТЗ на задачи,agent,cloud,no,sandbox-prep,plan.md,подсказки по коду вместо ТЗ
 art-scaffold,каркас приложения,agent,cloud,no,plan,src/ + лог,править ТЗ
 art-data,данные и слои,agent,cloud,no,art-scaffold,src/data/*.json,моковые данные вместо файлов
-art-scene,сцена: частицы, связи, морфинг,agent,cloud,no,art-data,src/domain/*,3D-библиотеки
-art-telemetry,телеметрия, лог, приборы,agent,cloud,no,art-scene,src/presentation/*,мерцающий лог
-art-dock,док, пресеты, темы, акцент,agent,cloud,no,art-telemetry,src/presentation/Dock*,несвязанные с данными виджеты
+art-scene,"сцена: частицы, связи, морфинг",agent,cloud,no,art-data,src/domain/*,3D-библиотеки
+art-telemetry,"телеметрия, лог, приборы",agent,cloud,no,art-scene,src/presentation/*,мерцающий лог
+art-dock,"док, пресеты, темы, акцент",agent,cloud,no,art-telemetry,src/presentation/Dock*,"несвязанные с данными виджеты"
 art-audio,звук по жесту,agent,cloud,no,art-dock,src/application/audio.ts,аудиофайлы
-build,сборка приложения,terminal,local,yes,art-audio,dist/ + build.log,править код руками
+build,сборка приложения,terminal,local,yes,art-audio,dist/ + build.out,править код руками
 accept,приёмка прокликиванием,terminal,local,yes,build,acceptance/*.png + отчёт,вердикт по строкам кода
 verdict,разбор глазами и вердикт,human+agent,cloud,yes,accept,verdict.md,PASS без приёмки
 local-experiments,локальные модели (опыты),agent,local,NO — по одной,verdict,лог GPU + runs/...,параллельный выхлоп локальных
 summary,свести раунд,agent,cloud,yes,verdict,runs/summary.md,переписывать прошедшие прогоны
+be-spec-freeze,заморозить канон серверного теста на раунд,human,none,n/a,—,spec-backend/ + запись в runs/,править ТЗ внутри раунда
+be-scaffold,"каркас: Nest, compose, health, логи",agent,cloud,no,be-spec-freeze,src/ + docker-compose.yml,секреты в репозитории
+be-domain,"домен: агрегаты, инварианты, события",agent,cloud,no,be-scaffold,src/domain/*,правила вне домена
+be-persistence,"схема, миграции, репозитории, seed",agent,cloud,no,be-domain,migrations/ + seed,synchronize вместо миграций
+be-cqrs,команды и запросы,agent,cloud,no,be-persistence,src/application/*,команда без доменного поведения
+be-api,контроллеры и контракт,agent,cloud,no,be-cqrs,src/api/*,ORM-сущности в ответах
+be-security,"токены, права, лимиты, гигиена",agent,cloud,no,be-api,src/auth/* + заголовки,секреты и пароли в репозитории
+be-compose-up,поднять стенд одной командой,terminal,local,yes,be-security,лог up + health 200,править код руками
+be-contract,контрактный прогон,terminal,local,yes,be-compose-up,contract-*.json,вердикт по строкам кода
+be-attack,прогон атак,terminal,local,yes,be-compose-up,attack-*.json,принимать атаку за норму
+be-domain-mutation,мутационные пробы домена и CQRS,terminal,local,yes,be-compose-up,mutation-*.json,правило вне домена считать нормой
+be-down-up,"down -v и заново: воспроизводимость",terminal,local,yes,be-attack,лог повторного up,оставлять тома и мусор
+be-verdict,вердикт по блокам 10-12,human+agent,cloud,yes,be-domain-mutation,verdict.md,PASS без прогона атак
+be-local-experiments,локальные модели (опыты),agent,local,NO — по одной,be-verdict,лог GPU + runs/...,параллельный выхлоп локальных
+fs-spec-freeze,заморозить канон третьего теста на раунд,human,none,n/a,—,spec-fullstack/ + запись в runs/,править ТЗ внутри раунда
+fs-scaffold,"монорепо: front + back + compose",agent,cloud,no,fs-spec-freeze,front/ + back/ + docker-compose.yml,секреты в репозитории
+fs-backend,сервис по канону spec-backend,agent,cloud,no,fs-scaffold,back/src/*,правила вне домена
+fs-data-from-api,данные сцены из API,agent,cloud,no,fs-backend,front/src/api/*,свой источник данных во фронте
+fs-auth,"экран входа, access+refresh",agent,cloud,no,fs-data-from-api,front/src/auth/*,токен без срока и обновления
+fs-metrics,метрики ресурсов рядом с приборами,agent,cloud,no,fs-auth,front/src/metrics/*,нули вместо «недоступно»
+fs-offline,"офлайн: снимок данных, явное состояние",agent,cloud,no,fs-metrics,front/src/offline/*,"белый экран, тихая подмена данных"
+fs-compose-up,поднять связку одной командой,terminal,local,yes,fs-offline,лог up + health 200,править код руками
+fs-contract,контракт и прокликивание,terminal,local,yes,fs-compose-up,contract-*.json + кадры,вердикт по строкам кода
+fs-attack,прогон атак,terminal,local,yes,fs-compose-up,attack-*.json,принимать атаку за норму
+fs-offline-run,прогон офлайна: остановить сервис,terminal,local,yes,fs-compose-up,кадры офлайна и возврата,падать вместо деградации
+fs-dashboard,собрать дашборд,terminal,local,yes,fs-offline-run,dashboard/index.html,править карточки руками
+fs-verdict,вердикт по блоку 13,human+agent,cloud,yes,fs-dashboard,verdict.md,PASS без прогона офлайна

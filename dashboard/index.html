@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quantum AI Benchmark — отчёты прогонов</title>
+<link rel="stylesheet" href="./styles.css">
+<!-- zod берём из установленного пакета: схемы валидируются в браузере тем же кодом, что и в генераторе.
+     Страница живёт по /dashboard/, поэтому путь к пакету — на уровень выше -->
+<script type="importmap">
+{ "imports": { "zod": "../node_modules/zod/index.js" } }
+</script>
+</head>
+<body>
+<main id="app"><p class="loading">читаю reports/index.json…</p></main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

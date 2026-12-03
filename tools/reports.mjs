@@ -1,0 +1,185 @@
+#!/usr/bin/env node
+// ОДНА команда стенда: каскадом обходит runs/ и собирает отчёты для дашборда.
+// Запуск: node tools/reports.mjs [--out reports] [--strict]
+//
+// Каскад: прогон -> отчёт прогона -> финальный отчёт проекта (единственное, что читает дашборд).
+// Всё, что попадает в отчёт, проверяется схемой (schema/reports.mjs): вердикт аудитора — тоже.
+// Невалидный артефакт не «частично проходит»: он помечается проблемой и виден в дашборде.
+//
+// Ничего статического не генерируется: только JSON-артефакты. UI читает их в рантайме.
+import fs from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { SCHEMA_VERSION, RunReport, ProjectReport, JudgeVerdict, check } from '../schema/reports.mjs';
+import { detectModes } from './run.mjs';
+import { scanRuns, detectTest, isDir, isFile } from './scan.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const RUNS = path.join(ROOT, 'runs');
+const arg = (n, d = null) => { const i = process.argv.indexOf('--' + n); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
+
+const readVerdictMd = (runDir) => {
+  const p = path.join(runDir, 'verdict.md');
+  if (!isFile(p)) return null;
+  for (const line of fs.readFileSync(p, 'utf8').split(/\r?\n/).slice(0, 60)) {
+    const m = line.match(/(?:\*\*)?\s*\b(PASS|FAIL)\b/i);
+    if (m) return m[1].toUpperCase();
+  }
+  return null;
+};
+
+/** Результаты аудита: машина пишет <прогон>.verdict.json, судья — <прогон>.judge-verdict.json. */
+function readAudit(runDir, name, problems) {
+  const dir = path.join(path.dirname(runDir), '_audit-results', name);
+  const out = { verdict: null, source: null, findings: 0, blocks: 0, judge: null, blocksList: [], findingsList: [], note: null };
+  if (!isDir(dir)) return out;
+  const files = fs.readdirSync(dir);
+
+  const judgeFile = files.find((f) => f.includes('judge-verdict'));
+  if (judgeFile) {
+    let raw = null;
+    try { raw = JSON.parse(fs.readFileSync(path.join(dir, judgeFile), 'utf8')); }
+    catch (e) { problems.push(`вердикт судьи не читается как JSON: ${judgeFile} (${e.message})`); }
+    if (raw) {
+      const r = check(JudgeVerdict, raw, `вердикт судьи ${judgeFile}`);
+      if (r.ok) {
+        out.verdict = r.data.verdict; out.source = 'judge';
+        out.findings = r.data.findings.length;
+        out.blocks = r.data.blocks.length;
+        out.judge = r.data.judge.model;
+        out.blocksList = r.data.blocks.map((b) => ({ id: b.id, title: b.title, verdict: b.verdict, note: b.note ?? null }));
+        out.findingsList = r.data.findings.map((f) => ({ severity: f.severity, text: f.text }));
+        out.note = r.data.note ?? null;
+      } else problems.push(...r.issues);
+    }
+  }
+
+  const machineFile = files.find((f) => f.endsWith('.verdict.json') && !f.includes('judge'));
+  if (machineFile && !out.verdict) {
+    try {
+      const v = JSON.parse(fs.readFileSync(path.join(dir, machineFile), 'utf8'));
+      if (v.verdict) { out.verdict = v.verdict === 'PASS' || v.verdict === 'FAIL' ? v.verdict : 'UNVERIFIABLE'; out.source = 'machine'; }
+      const checks = v.checks || {};
+      out.findings = Object.values(checks).filter((c) => c && c.verdict === 'FAIL').length;
+    } catch { problems.push(`вердикт машинного слоя не читается: ${machineFile}`); }
+  }
+
+  const summary = files.find((f) => f.endsWith('.summary.json'));
+  if (summary && !out.findings) {
+    try {
+      const s = JSON.parse(fs.readFileSync(path.join(dir, summary), 'utf8'));
+      let n = 0;
+      const walk = (v) => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') { if (Array.isArray(v.findings)) n += v.findings.length; if (Array.isArray(v.warnings)) n += v.warnings.length; Object.values(v).forEach(walk); } };
+      walk(s); out.findings = n;
+    } catch { /* сводка — вспомогательная, молчание допустимо */ }
+  }
+  return out;
+}
+
+function readJournal(runDir) {
+  const j = path.join(runDir, '.factory', 'journal.jsonl');
+  if (!isFile(j)) return { present: false, events: 0, chainOk: null };
+  const events = fs.readFileSync(j, 'utf8').split(/\r?\n/).filter(Boolean).length;
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'factory-log.mjs'), 'check', '--dir', runDir],
+    { encoding: 'utf8', timeout: 60000 });
+  return { present: true, events, chainOk: r.status === 0 };
+}
+
+function collectRuns() {
+  const runs = [];
+  for (const { sandbox, model, name, dir: runDir } of scanRuns(RUNS)) {
+    const problems = [];
+    const test = detectTest(runDir, name);
+    const modes = detectModes(runDir);
+    const distIndex = path.join(runDir, 'dist', 'index.html');
+    const hasDist = isFile(distIndex);
+    // сборка обязана открываться из вложенного пути: ссылки на ресурсы от корня дают 404
+    const nestedOk = hasDist ? !/(?:src|href)="\//.test(fs.readFileSync(distIndex, 'utf8')) : false;
+    const selfReport = readVerdictMd(runDir);
+    const audit = readAudit(runDir, name, problems);
+    const journal = readJournal(runDir);
+    const needsServer = test !== 'demo';
+
+    if (hasDist && needsServer) problems.push('у серверного прогона есть статика — так не должно быть');
+    if (hasDist && !nestedOk) problems.push('сборка ссылается на ресурсы от корня — из вложенного пути 404 (base: "./" в сборке)');
+    if (!journal.present) problems.push('нет журнала .factory/journal.jsonl');
+    else if (journal.chainOk === false) problems.push('хеш-цепочка журнала не сходится');
+
+    runs.push({
+      schemaVersion: SCHEMA_VERSION,
+      id: `${sandbox}__${model}__${name}`,
+      sandbox, model, name, test,
+      date: fs.statSync(runDir).mtime.toISOString().slice(0, 10),
+      modes: { static: modes.static.supported, fullstack: modes.fullstack.supported, docker: modes.docker.supported },
+      build: { hasDist, nestedOk, link: hasDist && nestedOk && !needsServer ? `runs/${sandbox}/${model}/${name}/` : null },
+      selfReport, audit, journal, problems,
+    });
+  }
+  return runs;
+}
+
+/** Состояние канона. ВАЖНО: spec-coherence сам гоняет генератор отчётов, поэтому вложенный вызов
+ *  обязан идти с --no-stand — иначе reports и spec-coherence уходят в бесконечную цепочку друг за
+ *  другом (проверено на живом хосте: 900+ процессов node). */
+function standState() {
+  if (process.argv.includes('--no-stand') || process.env.BENCH_NO_STAND === '1') {
+    return { ok: true, problems: 0, note: 'не проверялось (вложенный вызов)' };
+  }
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'audit', 'checks', 'spec-coherence.mjs')],
+    { encoding: 'utf8', timeout: 120000, env: { ...process.env, BENCH_NO_STAND: '1', BENCH_NO_CANON: '1' } });
+  const out = (r.stdout || '') + (r.stderr || '');
+  const m = out.match(/проблем (\d+)/);
+  return { ok: r.status === 0, problems: m ? Number(m[1]) : (r.status === 0 ? 0 : 1) };
+}
+
+// ---------- каскад ----------
+const runs = collectRuns();
+const outDir = path.resolve(arg('out', path.join(ROOT, 'reports')));
+fs.mkdirSync(path.join(outDir, 'runs'), { recursive: true });
+
+const schemaIssues = [];
+for (const r of runs) {
+  const v = check(RunReport, r, `отчёт прогона ${r.name}`);
+  if (!v.ok) { schemaIssues.push(...v.issues); r.problems.push(...v.issues); }
+  fs.writeFileSync(path.join(outDir, 'runs', `${r.id}.json`), JSON.stringify(r, null, 2) + '\n', 'utf8');
+}
+
+const stand = standState();
+const project = {
+  schemaVersion: SCHEMA_VERSION,
+  generated: new Date().toISOString(),
+  stand: { ok: stand.ok, problems: stand.problems, note: stand.ok ? 'канон и стенд связны' : 'канон и стенд разошлись' },
+  counts: {
+    runs: runs.length,
+    withBuild: runs.filter((r) => r.build.hasDist).length,
+    audited: runs.filter((r) => r.audit.source !== null).length,
+    passed: runs.filter((r) => r.audit.verdict === 'PASS' && r.audit.source === 'judge').length,
+    byTest: runs.reduce((a, r) => { a[r.test] = (a[r.test] || 0) + 1; return a; }, {}),
+  },
+  runs,
+};
+const pv = check(ProjectReport, project, 'финальный отчёт');
+if (!pv.ok) schemaIssues.push(...pv.issues);
+fs.writeFileSync(path.join(outDir, 'index.json'), JSON.stringify(project, null, 2) + '\n', 'utf8');
+
+// ---------- сводка ----------
+console.log(`reports -> ${path.join(outDir, 'index.json')}`);
+console.log(`  прогонов: ${project.counts.runs} | со сборкой: ${project.counts.withBuild} | проверено аудитом: ${project.counts.audited} | принято судьёй: ${project.counts.passed}`);
+console.log(`  стенд: ${stand.ok ? 'ок' : `проблем ${stand.problems}`} | схемных нарушений: ${schemaIssues.length}`);
+for (const r of runs) {
+  const aud = r.audit.verdict ? `${r.audit.verdict}${r.audit.source === 'judge' ? '' : ' (маш.)'}` : 'нет';
+  const flags = [r.modes.static ? 'static' : null, r.modes.fullstack ? 'fullstack' : null, r.modes.docker ? 'docker' : null].filter(Boolean).join('+') || '—';
+  console.log(`  · ${r.test.padEnd(9)} ${r.model}/${r.name}`);
+  console.log(`      прогон: ${r.selfReport || '—'} | аудит: ${aud} | режимы: ${flags} | журнал: ${r.journal.present ? `${r.journal.events} событий${r.journal.chainOk === false ? ', ЦЕПОЧКА БИТА' : ''}` : 'нет'}`);
+  for (const p of r.problems) console.log(`      ! ${p}`);
+}
+if (schemaIssues.length) {
+  console.log('\nсхема не прошла:');
+  for (const s of schemaIssues) console.log('  - ' + s);
+}
+const strict = process.argv.includes('--strict');
+const fail = schemaIssues.length > 0 || (strict && (stand.problems > 0 || runs.some((r) => r.problems.length)));
+console.log(fail ? '\nREPORTS — FAIL' : '\nREPORTS — PASS: отчёты собраны и валидны');
+process.exit(fail ? 1 : 0);

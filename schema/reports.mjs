@@ -1,0 +1,141 @@
+// Схемы отчётов стенда. Один источник правды и для генератора, и для дашборда:
+// генератор валидирует артефакты при сборке, дашборд — при чтении в рантайме.
+//
+// Контракт жёсткий: если артефакт не проходит схему, он не «частично валиден» — он недействителен.
+// Это же и есть формат, в котором аудитор обязан оставить вердикт.
+import { z } from 'zod';
+
+export const SCHEMA_VERSION = 1;
+
+export const Verdict = z.enum(['PASS', 'FAIL', 'WARN', 'SKIP', 'UNVERIFIABLE']);
+export const Test = z.enum(['demo', 'backend', 'fullstack']);
+
+/** Ссылка на доказательство. Без доказательства вердикт недействителен — это проверяет схема. */
+export const Evidence = z.object({
+  kind: z.enum(['file', 'frame', 'number', 'journal', 'cmd', 'code']),
+  ref: z.string().min(1),           // "src/domain/engine.ts:42", "acceptance/01.png", "npm run build -> 0"
+  note: z.string().optional(),
+});
+
+/** Блок вердикта судьи: пункт критериев и что по нему решено. */
+export const JudgeBlock = z.object({
+  id: z.string().min(1),            // "10.1", "03-instruments"
+  title: z.string().min(1),
+  verdict: Verdict,
+  evidence: z.array(Evidence).default([]),
+  note: z.string().optional(),
+}).superRefine((b, ctx) => {
+  // PASS/FAIL по блоку без доказательства — не вердикт, а мнение
+  if ((b.verdict === 'PASS' || b.verdict === 'FAIL') && b.evidence.length === 0) {
+    ctx.addIssue({ code: 'custom', message: `блок ${b.id}: вердикт ${b.verdict} без доказательства` });
+  }
+});
+
+export const Finding = z.object({
+  id: z.string().min(1),
+  severity: z.enum(['BLOCKER', 'MAJOR', 'MINOR']),
+  text: z.string().min(1),
+  evidence: z.array(Evidence).default([]),
+});
+
+/**
+ * ВЕРДИКТ АУДИТОРА — формат, который обязана оставить модель-судья
+ * (файл `<прогон>.judge-verdict.json` в результатах аудита).
+ */
+export const JudgeVerdict = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  run: z.string().min(1),
+  test: Test,
+  judge: z.object({
+    model: z.string().min(1),        // кто судил
+    at: z.string().min(1),           // ISO-время
+    method: z.string().optional(),   // чем смотрел
+  }),
+  verdict: z.enum(['PASS', 'FAIL', 'UNVERIFIABLE']),
+  blocks: z.array(JudgeBlock).min(1),
+  findings: z.array(Finding).default([]),
+  note: z.string().optional(),
+}).superRefine((v, ctx) => {
+  const blockers = v.findings.filter((f) => f.severity === 'BLOCKER');
+  const failed = v.blocks.filter((b) => b.verdict === 'FAIL');
+  if (v.verdict === 'PASS' && blockers.length) {
+    ctx.addIssue({ code: 'custom', message: `PASS при ${blockers.length} BLOCKER — так нельзя` });
+  }
+  if (v.verdict === 'PASS' && failed.length) {
+    ctx.addIssue({ code: 'custom', message: `PASS при проваленных блоках: ${failed.map((b) => b.id).join(', ')}` });
+  }
+  if (v.verdict === 'FAIL' && !blockers.length && !failed.length) {
+    ctx.addIssue({ code: 'custom', message: 'FAIL без BLOCKER и без проваленных блоков — не обоснован' });
+  }
+});
+
+/** Отчёт по одному прогону — то, что дашборд рисует карточкой. */
+export const RunReport = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  id: z.string().min(1),
+  sandbox: z.string().min(1),
+  model: z.string().min(1),
+  name: z.string().min(1),
+  test: Test,
+  date: z.string().min(1),
+  modes: z.object({ static: z.boolean(), fullstack: z.boolean(), docker: z.boolean() }),
+  build: z.object({
+    hasDist: z.boolean(),
+    nestedOk: z.boolean(),   // открывается из вложенного пути: ресурсы относительные
+    link: z.string().nullable(),
+  }),
+  selfReport: z.enum(['PASS', 'FAIL']).nullable(),
+  audit: z.object({
+    verdict: z.enum(['PASS', 'FAIL', 'UNVERIFIABLE']).nullable(),
+    source: z.enum(['judge', 'machine']).nullable(),
+    findings: z.number().int().min(0),
+    blocks: z.number().int().min(0),
+    judge: z.string().nullable(),
+    // детали вердикта: дашборд показывает их, а не только итог
+    blocksList: z.array(z.object({
+      id: z.string(), title: z.string(), verdict: Verdict, note: z.string().nullable(),
+    })).default([]),
+    findingsList: z.array(z.object({
+      severity: z.enum(['BLOCKER', 'MAJOR', 'MINOR']), text: z.string(),
+    })).default([]),
+    note: z.string().nullable().default(null),
+  }),
+  journal: z.object({
+    present: z.boolean(),
+    events: z.number().int().min(0),
+    chainOk: z.boolean().nullable(),
+  }),
+  problems: z.array(z.string()),
+});
+
+/** Финальный артефакт: единственное, что читает дашборд. */
+export const ProjectReport = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  generated: z.string().min(1),
+  stand: z.object({
+    ok: z.boolean(),
+    problems: z.number().int().min(0),
+    note: z.string().optional(),
+  }),
+  counts: z.object({
+    runs: z.number().int().min(0),
+    withBuild: z.number().int().min(0),
+    audited: z.number().int().min(0),
+    passed: z.number().int().min(0),
+    byTest: z.record(z.string(), z.number().int().min(0)),
+  }),
+  runs: z.array(RunReport),
+});
+
+/** Разбор без исключений: возвращает либо данные, либо читаемые проблемы. */
+export function check(schema, data, label = 'артефакт') {
+  const r = schema.safeParse(data);
+  if (r.success) return { ok: true, data: r.data, issues: [] };
+  return { ok: false, data: null, issues: r.error.issues.map((i) => `${label}${i.path.length ? '.' + i.path.join('.') : ''}: ${i.message}`) };
+}
+
+export function mustParse(schema, data, label = 'артефакт') {
+  const r = check(schema, data, label);
+  if (!r.ok) throw new Error(`${label} не проходит схему:\n  - ${r.issues.join('\n  - ')}`);
+  return r.data;
+}

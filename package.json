@@ -1,0 +1,22 @@
+{
+  "name": "quantum-ai-benchmark",
+  "private": true,
+  "type": "module",
+  "description": "Стенд сравнения моделей: три теста (демо, сервис, фронт+бек), отчёты каскадом и дашборд, читающий финальный артефакт",
+  "scripts": {
+    "reports": "node tools/reports.mjs",
+    "prep": "node tools/prepare.mjs",
+    "predash": "npm run prep",
+    "dash": "node tools/serve.mjs"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.49.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "comment": "Две команды для человека: `dash` (дашборд) и `reports` (только отчёты). Перед `dash` автоматически выполняется `prep`: собирает демо-прогоны (пропуская уже собранные) и собирает отчёты. Инструменты аудита живут в audit/ и вызываются ролью проверяющего."
+}

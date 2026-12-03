@@ -21,7 +21,15 @@
     "height": 900
   },
   "scene": {
-    "particleCount": 150,
+    "particleCount": {
+      "default": 150,
+      "min": 60,
+      "max": 400,
+      "step": 10,
+      "control": "dock-slider",
+      "notAConstant": true,
+      "note": "число частиц — параметр данных, не константа в коде; регулируется из UI. Все законы сцены, связей и приборов обязаны соблюдаться при любом значении диапазона"
+    },
     "topologyDefault": "sphere",
     "rotation": "custom X/Y/Z + perspective",
     "morphMs": 850

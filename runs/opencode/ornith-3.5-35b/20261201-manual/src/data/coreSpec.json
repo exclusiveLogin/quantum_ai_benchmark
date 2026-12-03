@@ -1,9 +1,0 @@
-{
-  "title": "Fibonacci sphere",
-  "subtitle": "150 particles on a golden-ratio spiral",
-  "features": [
-    { "title": "Canvas 2D", "description": "custom X/Y/Z rotation matrices and perspective" },
-    { "title": "dual-channel scope", "description": "Bezier curves with a fading trail" },
-    { "title": "Procedural audio", "description": "Web Audio oscillators, no audio files" }
-  ]
-}

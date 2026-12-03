@@ -61,7 +61,7 @@
 - 8 строк: слева ID узла цианом (`NX-01`), рядом имя (`Cortex Alpha`), справа служебное
   `QCH-01 • 0.84 V` (номер канала + напряжение). Строка тонкая, разделители — волосяные линии.
 - Ниже `СПЕЦИФИКАЦИЯ ЯДРА` — карточки: заголовок + 1–2 строки описания мелким кеглем
-  (`Fibonacci sphere` / `150 particles on a golden-ratio spiral`; `Canvas 2D` /
+  (`Fibonacci sphere` / `particles on a golden-ratio spiral`; `Canvas 2D` /
   `custom X/Y/Z matrices and perspective`; `dual-channel scope` / осциллограф со шлейфом).
 
 ## Телеметрия

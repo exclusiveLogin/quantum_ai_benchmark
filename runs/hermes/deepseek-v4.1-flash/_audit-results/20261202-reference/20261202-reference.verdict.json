@@ -1,0 +1,21 @@
+{
+  "run": "20261202-reference",
+  "generated": "2026-12-03T18:18:25.028Z",
+  "layer": "machine",
+  "verdict": "PASS",
+  "checks": {
+    "quality": {
+      "verdict": "PASS",
+      "code": 0,
+      "skipped": false,
+      "reason": null
+    },
+    "behavior": {
+      "verdict": "PASS",
+      "code": 0,
+      "skipped": false,
+      "reason": null
+    }
+  },
+  "note": "машинный слой: пол, а не приговор; вердикт судьи пишется отдельным файлом judge-verdict.json"
+}

@@ -1,0 +1,75 @@
+name: pages
+
+# Публикация статики стенда: отчёты + дашборд + демо без сервера.
+# Правила сборки и список публикуемого живут в tools/prepare.mjs (npm run prep) — workflow их не
+# дублирует, а только читает манифест reports/site.json.
+# Дашборд — обычная страница, читающая reports/index.json в рантайме.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: "Зависимости стенда (только zod)"
+        run: npm ci --omit=dev
+
+      - name: "Подготовка: собрать демо-прогоны и отчёты"
+        run: npm run prep   # без --strict: несобравшийся прогон не блокирует сайт, но виден в отчётах и в дашборде
+
+      - name: "Связность канона и стенда"
+        run: node audit/checks/spec-coherence.mjs
+
+      - name: "Собрать площадку"
+        run: |
+          set -e
+          mkdir -p _site
+          # то, что дашборд читает в рантайме: страница, схемы, отчёты (включая site.json) и zod
+          cp -r dashboard schema reports _site/
+          mkdir -p _site/node_modules
+          cp -r node_modules/zod _site/node_modules/
+          # демо-прогоны — ровно те, что перечислены в манифесте подготовки
+          node -e '
+            const fs = require("fs"), path = require("path");
+            const { publish } = JSON.parse(fs.readFileSync("reports/site.json", "utf8"));
+            for (const rel of publish) {
+              fs.mkdirSync(path.join("_site", rel), { recursive: true });
+              fs.cpSync(path.join(rel, "dist"), path.join("_site", rel), { recursive: true });
+              console.log("опубликовано: " + rel);
+            }
+            if (!publish.length) console.log("демо для публикации нет");
+          '
+          # корень ведёт на дашборд — так же, как локально
+          printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./dashboard/"><title>Quantum AI Benchmark</title>' > _site/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

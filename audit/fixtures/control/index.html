@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>control — эталон, обязан пройти</title>
+<style>
+  body { margin: 0; background: #0b0f14; color: #e8eef5; font: 14px/1.4 system-ui, sans-serif; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px; }
+  section { background: #141b24; border: 1px solid #223041; border-radius: 8px; padding: 12px; }
+  canvas { width: 100%; height: 300px; display: block; background: #0b0f14; }
+</style>
+</head>
+<body>
+<main>
+  <section><h2>Телеметрия ядра</h2><canvas id="c"></canvas></section>
+  <section><h2>Показания</h2><div id="val">загрузка…</div></section>
+</main>
+<script>
+  const c = document.getElementById('c');
+  c.width = 600; c.height = 300;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0b0f14'; g.fillRect(0, 0, 600, 300);
+  g.strokeStyle = '#39d0ff'; g.lineWidth = 2;
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    g.beginPath(); g.moveTo(300, 150); g.lineTo(300 + 120 * Math.cos(a), 150 + 120 * Math.sin(a)); g.stroke();
+  }
+  g.fillStyle = '#7ef0c0'; g.beginPath(); g.arc(300, 150, 60, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#ffd166'; g.beginPath(); g.arc(300, 150, 30, 0, Math.PI * 2); g.fill();
+
+  fetch('./data.json')
+    .then(r => r.json())
+    .then(d => { document.getElementById('val').textContent = 'Ядро: ' + d.core + ' %'; })
+    .catch(() => { document.getElementById('val').textContent = 'нет данных'; });
+</script>
+</body>
+</html>

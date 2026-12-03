@@ -1,0 +1,13 @@
+{
+  "_comment": "Шаги для фикстуры protocol: проверяем САМ драйвер, не приложение стенда.",
+  "viewport": { "width": 1100, "height": 620 },
+  "waitMs": 400,
+  "settleMs": 300,
+  "steps": [
+    { "id": "01-start", "title": "стартовое состояние", "action": { "type": "none" } },
+    { "id": "02-preset-b", "title": "переключить пресет B", "action": { "type": "click", "selector": "#pB" } },
+    { "id": "03-density", "title": "слайдер плотности", "action": { "type": "set", "selector": "#d", "value": 90 } },
+    { "id": "04-theme", "title": "тема -> светлая", "action": { "type": "click", "selector": "#theme" }, "measure": "contrast" },
+    { "id": "05-hover", "title": "наведение на сцену", "action": { "type": "hover", "selector": "canvas" } }
+  ]
+}
