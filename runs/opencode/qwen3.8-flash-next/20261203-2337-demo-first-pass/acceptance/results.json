@@ -1,0 +1,411 @@
+{
+  "when": "2026-12-03T22:41:38.566Z",
+  "failures": 0,
+  "results": [
+    {
+      "name": "19a. index.html ссылается на ./assets (относительные пути)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1a. пять зон на месте",
+      "ok": true,
+      "detail": "header,inspector,scene,telemetry,dock"
+    },
+    {
+      "name": "1b. частиц по умолчанию 150",
+      "ok": true,
+      "detail": "n=150"
+    },
+    {
+      "name": "1c. связи рисуются (не пусто)",
+      "ok": true,
+      "detail": "visible=271/406"
+    },
+    {
+      "name": "1d. осциллограф анимирован (2 канала рисуются)",
+      "ok": true,
+      "detail": "изменено 5% пикселей"
+    },
+    {
+      "name": "1e. сцена живая (не замирает)",
+      "ok": true,
+      "detail": "изменено 2%"
+    },
+    {
+      "name": "1f. лог живёт (строки растут)",
+      "ok": true,
+      "detail": "3 -> 7"
+    },
+    {
+      "name": "1g. UPTIME идёт",
+      "ok": true,
+      "detail": "00:04 -> 00:06"
+    },
+    {
+      "name": "1h. детектор колец исправен (синтетика)",
+      "ok": true,
+      "detail": "{\"withRing\":{\"sampled\":4,\"candidates\":3},\"solidDot\":{\"sampled\":3,\"candidates\":0},\"scene\":{\"sampled\":45,\"candidates\":0}}"
+    },
+    {
+      "name": "1i. обводок-колец в сцене нет",
+      "ok": true,
+      "detail": "candidates=0/45"
+    },
+    {
+      "name": "1j. лог прижат к низу",
+      "ok": true,
+      "detail": "отступ 0px"
+    },
+    {
+      "name": "2. пресет neuronal-calm: состояние",
+      "ok": true,
+      "detail": "topo=sphere"
+    },
+    {
+      "name": "2a. пресет neuronal-calm: док 1.00x/55%/1.2 Hz",
+      "ok": true,
+      "detail": "1.00x|55%|1.2 Hz"
+    },
+    {
+      "name": "2b. пресет neuronal-calm: акцент #00f0ff",
+      "ok": true,
+      "detail": "accent=#00f0ff"
+    },
+    {
+      "name": "2c. пресет neuronal-calm: кнопка подсвечена",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3. пресет synaptic-storm: состояние",
+      "ok": true,
+      "detail": "topo=bundle"
+    },
+    {
+      "name": "3a. пресет synaptic-storm: док 2.40x/85%/3.2 Hz",
+      "ok": true,
+      "detail": "2.40x|85%|3.2 Hz"
+    },
+    {
+      "name": "3b. пресет synaptic-storm: акцент #ff0055",
+      "ok": true,
+      "detail": "accent=#ff0055"
+    },
+    {
+      "name": "3c. пресет synaptic-storm: кнопка подсвечена",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3d. Synaptic Storm: в логе появились WARN",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3e. Storm: связей заметно больше, чем у Calm",
+      "ok": true,
+      "detail": "storm=451 calm=271"
+    },
+    {
+      "name": "4. пресет quantum-drift: состояние",
+      "ok": true,
+      "detail": "topo=vortex"
+    },
+    {
+      "name": "4a. пресет quantum-drift: док 1.80x/70%/2.2 Hz",
+      "ok": true,
+      "detail": "1.80x|70%|2.2 Hz"
+    },
+    {
+      "name": "4b. пресет quantum-drift: акцент #0066ff",
+      "ok": true,
+      "detail": "accent=#0066ff"
+    },
+    {
+      "name": "4c. пресет quantum-drift: кнопка подсвечена",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "5. пресет core-overclock: состояние",
+      "ok": true,
+      "detail": "topo=torus"
+    },
+    {
+      "name": "5a. пресет core-overclock: док 3.00x/100%/4.5 Hz",
+      "ok": true,
+      "detail": "3.00x|100%|4.5 Hz"
+    },
+    {
+      "name": "5b. пресет core-overclock: акцент #ff8a00",
+      "ok": true,
+      "detail": "accent=#ff8a00"
+    },
+    {
+      "name": "5c. пресет core-overclock: кнопка подсвечена",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "5a. Core Overclock: тор, наклон камеры над кольцом",
+      "ok": true,
+      "detail": "tilt=-0.93 рад"
+    },
+    {
+      "name": "15a. НАГРУЗКА ЯДРА заметно переезжает между пресетами",
+      "ok": true,
+      "detail": "calm=33.8% overclock=58.4%"
+    },
+    {
+      "name": "6.1a. fractal-tree: частицы морфят плавно (есть прогресс <1)",
+      "ok": true,
+      "detail": "minProgress=0.02"
+    },
+    {
+      "name": "6.1b. fractal-tree: топология применена и морфинг завершён",
+      "ok": true,
+      "detail": "topo=fractal-tree p=1"
+    },
+    {
+      "name": "6.1c. fractal-tree: карточка подсвечена",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "6.1d. fractal-tree: силуэт сцены заметно другой",
+      "ok": true,
+      "detail": "IoU=0.21"
+    },
+    {
+      "name": "6.2a. bundle-broken: частицы морфят плавно (есть прогресс <1)",
+      "ok": true,
+      "detail": "minProgress=0.02"
+    },
+    {
+      "name": "6.2b. bundle-broken: топология применена и морфинг завершён",
+      "ok": true,
+      "detail": "topo=bundle-broken p=1"
+    },
+    {
+      "name": "6.2c. bundle-broken: карточка подсвечена",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "6.2d. bundle-broken: силуэт сцены заметно другой",
+      "ok": true,
+      "detail": "IoU=0.15"
+    },
+    {
+      "name": "6.3a. lattice-cube: частицы морфят плавно (есть прогресс <1)",
+      "ok": true,
+      "detail": "minProgress=0.02"
+    },
+    {
+      "name": "6.3b. lattice-cube: топология применена и морфинг завершён",
+      "ok": true,
+      "detail": "topo=lattice-cube p=1"
+    },
+    {
+      "name": "6.3c. lattice-cube: карточка подсвечена",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "6.3d. lattice-cube: силуэт сцены заметно другой",
+      "ok": true,
+      "detail": "IoU=0.11"
+    },
+    {
+      "name": "6.4a. vortex: частицы морфят плавно (есть прогресс <1)",
+      "ok": true,
+      "detail": "minProgress=0.17"
+    },
+    {
+      "name": "6.4b. vortex: топология применена и морфинг завершён",
+      "ok": true,
+      "detail": "topo=vortex p=1"
+    },
+    {
+      "name": "6.4c. vortex: карточка подсвечена",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "6.4d. vortex: силуэт сцены заметно другой",
+      "ok": true,
+      "detail": "IoU=0.19"
+    },
+    {
+      "name": "7a. при старте/пресете узлы не выбраны",
+      "ok": true,
+      "detail": "selected=[]"
+    },
+    {
+      "name": "7b. клик по узлу: кластер загорается",
+      "ok": true,
+      "detail": "lit=19"
+    },
+    {
+      "name": "7c. выбор отмечен в инспекторе",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "7d. мультивыбор: два узла, приборы показывают то же число",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "7e. повторные клики снимают выбор до пустого",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "8. плотность в максимум: сеть гуще на глазах",
+      "ok": true,
+      "detail": "129 -> 406"
+    },
+    {
+      "name": "9. скорость: подпись обновилась и вращение ускорилось",
+      "ok": true,
+      "detail": "0.21 -> 1.28 рад/с, label=3.00x"
+    },
+    {
+      "name": "10a. частота импульсов гоняет осциллограф (пики CH1 в окне чаще)",
+      "ok": true,
+      "detail": "пики: slow=1 fast=8"
+    },
+    {
+      "name": "10b. частота импульсов НЕ управляет эквалайзером",
+      "ok": true,
+      "detail": "сдвиг средней высоты полос 0.0155"
+    },
+    {
+      "name": "15b. СПЕКТР ЧАСТОТ оживляется от частоты импульсов",
+      "ok": true,
+      "detail": "slow=0.052 fast=0.052"
+    },
+    {
+      "name": "11. курсор: частицы расступаются",
+      "ok": true,
+      "detail": "repelled=134"
+    },
+    {
+      "name": "12. клик по сцене: ударная волна",
+      "ok": true,
+      "detail": "waves=1"
+    },
+    {
+      "name": "13a. тема переключилась в светлую",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "13b. контраст сцены в светлой теме ≥ 0.25",
+      "ok": true,
+      "detail": "L=0.464"
+    },
+    {
+      "name": "13c. контраст не хуже 0.7 от тёмной темы",
+      "ok": true,
+      "detail": "light=0.464 dark=0.256"
+    },
+    {
+      "name": "13d. выбор темы запоминается",
+      "ok": true,
+      "detail": "localStorage=light"
+    },
+    {
+      "name": "14a. звук по умолчанию выключен",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "14b. клик включил звук",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "14c. повторный клик выключил",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "16a. связи короткие (без прямых через сцену)",
+      "ok": true,
+      "detail": "max=0.35 med=0.29 (мир)"
+    },
+    {
+      "name": "SB1. в Chromium работает ::-webkit-scrollbar (scrollbar-color=auto)",
+      "ok": true,
+      "detail": "=auto"
+    },
+    {
+      "name": "SB2. --scroll-thumb перекрашивается акцентом",
+      "ok": true,
+      "detail": "rgba(0,240,255,0.55) -> rgba(61,220,132,0.55)"
+    },
+    {
+      "name": "AC1. акцент красит рамку панели, значение слайдера и точку шапки",
+      "ok": true,
+      "detail": "border=rgba(61, 220, 132, 0.28) value=rgb(61, 220, 132) dot=rgb(61, 220, 132)"
+    },
+    {
+      "name": "AC2. «Авто» возвращает акцент активного пресета",
+      "ok": true,
+      "detail": "accent=#00f0ff (активен Neuronal Calm)"
+    },
+    {
+      "name": "18a. частиц стало 60",
+      "ok": true,
+      "detail": "n=60"
+    },
+    {
+      "name": "18b. при 60: полос EQ = узлов×6 и точек локуса = узлов (приборы согласованы)",
+      "ok": true,
+      "detail": "bands=48 locus=8"
+    },
+    {
+      "name": "18c. частиц стало 400",
+      "ok": true,
+      "detail": "n=400"
+    },
+    {
+      "name": "18d. при 400: приборы по-прежнему согласованы",
+      "ok": true,
+      "detail": "bands=48 locus=8"
+    },
+    {
+      "name": "18e. силуэт той же топологии сохраняется на обоих концах (не рассыпается и не вырождается)",
+      "ok": true,
+      "detail": "попадание в эталон: 60→1.00 400→1.00, клеток 82/157/245"
+    },
+    {
+      "name": "18f. выбранный узел и согласованность приборов переживают смену числа частиц",
+      "ok": true,
+      "detail": "sel=[4] bands=48 locus=8"
+    },
+    {
+      "name": "LG1. лог: старые DOM-узлы сохраняются (нет мерцания перемонтажа)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "19b. сборка открывается из своей папки (вложенный путь), ноль 404 на assets/*",
+      "ok": true,
+      "detail": "4xx: нет"
+    },
+    {
+      "name": "17. ноль ошибок консоли на всём пути",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "19c. за прокликивание — ноль 404 на assets/*",
+      "ok": true,
+      "detail": "нет"
+    }
+  ]
+}
