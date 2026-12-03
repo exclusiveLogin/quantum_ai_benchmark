@@ -1,0 +1,4 @@
+[
+  { "id": "ch1", "label": "CH1 импульсы", "role": "pulses", "hex": "#00e5ff" },
+  { "id": "ch2", "label": "CH2 энергия ядра", "role": "energy", "hex": "#ff4d8d" }
+]
