@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.out
+*.log
+.env*
+*.key
+*.pem
+**/config.local.*
+**/secrets.*
