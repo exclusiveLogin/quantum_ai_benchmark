@@ -13,17 +13,33 @@ import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SCHEMA_VERSION, RunReport, ProjectReport, JudgeVerdict, MetaFile, check } from '../schema/reports.mjs';
-import { detectModes } from './run.mjs';
-import { scanRuns, detectTest, isDir, isFile } from './scan.mjs';
+import { scanRuns, detectTest, buildDir, composeFile, dataFile, isDir, isFile } from './scan.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RUNS = path.join(ROOT, 'runs');
 const arg = (n, d = null) => { const i = process.argv.indexOf('--' + n); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
 
+/**
+ * Вердикт-самоотчёт остался шаблоном: в файле не заполнены заглушки вида `<PASS|FAIL>`.
+ * Такой прогон нельзя считать отчитавшимся — иначе «пустой шаблон» выглядит как отсутствие
+ * вердикта, а не как незакрытый пункт процесса.
+ */
+const verdictIsTemplate = (runDir) => {
+  const p = path.join(runDir, 'verdict.md');
+  if (!isFile(p)) return false;
+  const t = fs.readFileSync(p, 'utf8');
+  return /<PASS\|FAIL>|<N\/N шагов>|<песочница>|<модель>|<дата>|<N>|<M>|<K>/.test(t);
+};
+
 const readVerdictMd = (runDir) => {
   const p = path.join(runDir, 'verdict.md');
   if (!isFile(p)) return null;
-  for (const line of fs.readFileSync(p, 'utf8').split(/\r?\n/).slice(0, 60)) {
+  const text = fs.readFileSync(p, 'utf8');
+  // Шаблон вердиктом не считается: иначе заглушка `<PASS|FAIL>` из шаблона читается как
+  // настоящий PASS, и прогон без отчёта выглядит принятым (проверка, которая врёт).
+  if (/<PASS\|FAIL>/.test(text)) return null;
+  for (const line of text.split(/\r?\n/).slice(0, 60)) {
+    if (/<[^>]*>/.test(line)) continue;          // строки с заглушками пропускаем
     const m = line.match(/(?:\*\*)?\s*\b(PASS|FAIL)\b/i);
     if (m) return m[1].toUpperCase();
   }
@@ -130,18 +146,28 @@ function collectRuns() {
   for (const { sandbox, model, name, dir: runDir } of scanRuns(RUNS)) {
     const problems = [];
     const test = detectTest(runDir, name);
-    const modes = detectModes(runDir);
-    const distIndex = path.join(runDir, 'dist', 'index.html');
-    const hasDist = isFile(distIndex);
+    // Сборка фронта: front/dist (частей две) либо dist в корне (часть одна). Форма — doc/target-run.md.
+    const build = buildDir(runDir);
+    const hasDist = Boolean(build);
+    const compose = composeFile(runDir);
     // сборка обязана открываться из вложенного пути: ссылки на ресурсы от корня дают 404
-    const nestedOk = hasDist ? !/(?:src|href)="\//.test(fs.readFileSync(distIndex, 'utf8')) : false;
+    const nestedOk = hasDist ? !/(?:src|href)="\//.test(fs.readFileSync(path.join(build.dir, 'index.html'), 'utf8')) : false;
     const selfReport = readVerdictMd(runDir);
+    if (verdictIsTemplate(runDir)) problems.push('вердикт-самоотчёт не заполнен: verdict.md — шаблон с заглушками');
     const audit = readAudit(runDir, name, problems);
     const journal = readJournal(runDir);
-    const needsServer = test !== 'demo';
-
-    if (hasDist && needsServer) problems.push('у серверного прогона есть статика — так не должно быть');
     if (hasDist && !nestedOk) problems.push('сборка ссылается на ресурсы от корня — из вложенного пути 404 (base: "./" в сборке)');
+    // данные сцены обязательны там, где есть фронт: их читает режим lite и офлайн-снимок
+    if (hasDist && !dataFile(runDir)) problems.push('нет data.json — данные сцены обязательны в корне прогона');
+    // compose обещает пример окружения — значит файл обязан быть. Если его съел .gitignore
+    // прогона (типовой шаблон `.env*` ест и `.env.example`), из чистого клона стенд не поднять.
+    const composePath = ['docker-compose.yml', 'docker-compose.yaml'].map((f) => path.join(runDir, f)).find((f) => isFile(f));
+    if (composePath) {
+      const ctext = fs.readFileSync(composePath, 'utf8');
+      if (/\.env\.example/.test(ctext) && !isFile(path.join(runDir, '.env.example'))) {
+        problems.push('compose ссылается на .env.example, а файла нет (проверь .gitignore прогона: шаблон «.env*» съедает и пример)');
+      }
+    }
     if (!journal.present) problems.push('нет журнала .factory/journal.jsonl');
     else if (journal.chainOk === false) problems.push('хеш-цепочка журнала не сходится');
 
@@ -151,8 +177,9 @@ function collectRuns() {
       sandbox, model, name, test,
       date: fs.statSync(runDir).mtime.toISOString().slice(0, 10),
       meta: buildMeta(runDir, sandbox, model, journal, problems),
-      modes: { static: modes.static.supported, fullstack: modes.fullstack.supported, docker: modes.docker.supported },
-      build: { hasDist, nestedOk, link: hasDist && nestedOk && !needsServer ? `runs/${sandbox}/${model}/${name}/` : null },
+      modes: { lite: hasDist, full: Boolean(compose) },
+      // ссылка только у того, что реально публикуется: сборка + данные сцены (data.json) на месте
+      build: { hasDist, nestedOk, link: hasDist && nestedOk && Boolean(dataFile(runDir)) ? `runs/${sandbox}/${model}/${name}/` : null },
       selfReport, audit, journal, problems,
     });
   }

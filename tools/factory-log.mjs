@@ -112,12 +112,16 @@ function appendEvent(dir, type, actor, data) {
   const p = factoryPaths(dir);
   const events = readJournal(p.journal);
   const prev = events.length ? events[events.length - 1].hash : 'genesis';
+  // Прогоняем через JSON ДО хеширования: JSON.stringify выбрасывает ключи со значением
+  // undefined, а canon() превращал их в null — хеш записанного события потом не сходился
+  // при проверке. Теперь хеш считается ровно по тому, что ляжет в файл.
+  const plain = (v) => JSON.parse(JSON.stringify(v ?? {}));
   const e = {
     seq: events.length + 1,
     ts: new Date().toISOString(),
     type,
-    actor: actor || {},
-    data: data || {},
+    actor: plain(actor),
+    data: plain(data),
     prev,
   };
   e.hash = hashEvent(e);
@@ -283,9 +287,14 @@ function cmdVerdict(args) {
   const dir = findRunDir(args);
   const result = String(args.result || '').toUpperCase();
   if (!['PASS', 'FAIL'].includes(result)) die('verdict: нужен --result PASS|FAIL');
-  const dod = (args.multi.dod || []).map(s => {
-    const [item, signal] = String(s).split('=').map(x => (x ?? '').trim());
-    return { item, signal };
+  // Делим по ПЕРВОМУ '=': в самом тексте пункта знак встречается («полос = узлов x 6»),
+  // и разделение по всем знакам рвало формулировку на куски.
+  const dod = (args.multi.dod || []).map((s) => {
+    const str = String(s);
+    const i = str.indexOf('=');
+    const item = (i >= 0 ? str.slice(0, i) : str).trim();
+    const signal = i >= 0 ? str.slice(i + 1).trim() : '';
+    return signal ? { item, signal } : { item };
   });
   const e = appendEvent(dir, 'verdict', { role: args.role || 'developer' }, {
     result, role: args.role || 'developer', dod,
