@@ -1,10 +1,16 @@
 {
   "run": "20261202-reference",
-  "generated": "2026-12-04T15:53:24.297Z",
+  "generated": "2026-12-04T23:17:05.841Z",
   "layer": "machine",
   "verdict": "PASS",
   "checks": {
     "quality": {
+      "verdict": "PASS",
+      "code": 0,
+      "skipped": false,
+      "reason": null
+    },
+    "foreign": {
       "verdict": "PASS",
       "code": 0,
       "skipped": false,

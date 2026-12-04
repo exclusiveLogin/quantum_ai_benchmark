@@ -1,0 +1,12 @@
+{
+  "target": "C:\\Users\\Fox\\OneDrive\\Рабочий стол\\AI\\quantum_ai_benchmark\\runs\\hermes\\deepseek-v4.1-flash\\20261202-reference",
+  "summary": {
+    "run": "20261202-reference",
+    "own_path": "hermes/deepseek-v4.1-flash/20261202-reference",
+    "runs_root": "C:\\Users\\Fox\\OneDrive\\Рабочий стол\\AI\\quantum_ai_benchmark\\runs",
+    "foreign_runs_known": 4,
+    "files_scanned": 40,
+    "findings": 0
+  },
+  "findings": []
+}
