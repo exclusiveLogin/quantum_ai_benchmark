@@ -446,6 +446,17 @@ console.log('13) метаинфа прогона и группировка по 
   if (/startedByUs/.test(read(path.join('audit', 'attack.mjs')))) ok('аудит: проба стека сносит за собой то, что подняла');
   else bad('проба стека не убирает за собой');
 
+  // Анонимный вход: требование в ТЗ и приёмке связки, критерии — в DoD.
+  const tzAnon = read(path.join('spec-fullstack', 'PROMPT.md'));
+  if (/Анонимный вход одной кнопкой/.test(tzAnon) && /Плашка анонимного режима/.test(tzAnon)) ok('ТЗ связки: анонимный вход одной кнопкой и плашка режима');
+  else bad('ТЗ связки не требует анонимного входа одной кнопкой и плашки');
+  const accAnon = read(path.join('spec-fullstack', 'ACCEPTANCE.md'));
+  if (/C6\)/.test(accAnon) && /C7\)/.test(accAnon) && /C8\)/.test(accAnon)) ok('приёмка связки: анонимный вход, плашка, путь назад (C6-C8)');
+  else bad('приёмка связки не проверяет анонимный вход');
+  const dodAnon = read(path.join('audit', 'dod', '13-fullstack-and-publishing.md'));
+  if (/Анонимный вход \(full\)/.test(dodAnon) && /13\.29/.test(dodAnon) && /13\.30/.test(dodAnon) && /13\.31/.test(dodAnon)) ok('DoD: анонимный вход и плашка — 13.29-13.31');
+  else bad('DoD не описывает анонимный вход и плашку');
+
   // Свободная заметка меты: описана в каноне, тул принимает многострочную, дашборд сворачивает длинную.
   const metaDocNote = read(path.join('doc', 'run-meta.md'));
   if (/Свободная заметка/.test(metaDocNote) && /развернуть заметку/.test(metaDocNote)) {
