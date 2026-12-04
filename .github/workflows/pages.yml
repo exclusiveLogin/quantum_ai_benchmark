@@ -8,6 +8,10 @@ name: pages
 on:
   push:
     branches: [main]
+  # PR проверяется ДО мержа: собирается ли площадка и не разошёлся ли канон.
+  # Публикация при этом не идёт — deploy выполняется только на push в main.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -39,6 +43,7 @@ jobs:
         continue-on-error: true
 
       - name: "Проверить, что Pages включён"
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -60,6 +65,11 @@ jobs:
       - name: "Связность канона и стенда"
         run: node audit/checks/spec-coherence.mjs
 
+      # Отчёты, связность, раздача и артефакт — одной командой. Шаг браузера без playwright
+      # честно помечается пропуском, а не зелёным.
+      - name: "Самопроверка стенда"
+        run: node tools/selftest.mjs
+
       - name: "Собрать площадку"
         run: |
           set -e
@@ -72,10 +82,13 @@ jobs:
           node -e '
             const fs = require("fs"), path = require("path");
             const { publish } = JSON.parse(fs.readFileSync("reports/site.json", "utf8"));
-            for (const rel of publish) {
+            // запись манифеста: { rel, build } — папка прогона и папка сборки фронта внутри неё
+            for (const e of publish) {
+              const rel = typeof e === "string" ? e : e.rel;
+              const build = typeof e === "string" ? "dist" : e.build;
               fs.mkdirSync(path.join("_site", rel), { recursive: true });
-              fs.cpSync(path.join(rel, "dist"), path.join("_site", rel), { recursive: true });
-              console.log("опубликовано: " + rel);
+              fs.cpSync(path.join(rel, build), path.join("_site", rel), { recursive: true });
+              console.log("опубликовано: " + rel + " (из " + build + ")");
             }
             if (!publish.length) console.log("демо для публикации нет");
           '
@@ -90,6 +103,8 @@ jobs:
 
   deploy:
     needs: build
+    # Только публикация из main: PR собирается, но сайт не подменяет.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
