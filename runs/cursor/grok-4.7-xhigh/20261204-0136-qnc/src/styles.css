@@ -93,6 +93,14 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .uptime { color: var(--accent); }
 .status { color: var(--online); display: flex; align-items: center; gap: 6px; }
 .status-dot { background: var(--online); box-shadow: 0 0 8px var(--online); }
+.link-state {
+  color: var(--warn);
+  border: 1px solid var(--warn);
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+}
 .theme-btn, .sound {
   background: transparent;
   border: 1px solid var(--frame);

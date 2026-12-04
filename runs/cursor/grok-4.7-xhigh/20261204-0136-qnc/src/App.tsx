@@ -39,6 +39,10 @@ function pickLog(pool: LogRec[], mood: string, salt: number): LogRec {
   return src[Math.floor(hash01(salt + 3) * src.length)] ?? pool[0];
 }
 
+/**
+ * Корень экрана. Каталог грузится один раз из `data.json`, канва и приборы живут отдельно.
+ * Состояние не дублирует числа сцены: они остаются в снимке.
+ */
 export function App() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [state, setState] = useState<UiState | null>(null);

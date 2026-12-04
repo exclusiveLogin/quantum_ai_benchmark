@@ -1,0 +1,355 @@
+{
+  "nodes": [
+    {
+      "id": "NX-01",
+      "name": "Cortex Alpha",
+      "channel": "QCH-01",
+      "voltage": 0.84,
+      "load": 0.41,
+      "hue": 196
+    },
+    {
+      "id": "NX-02",
+      "name": "Cortex Beta",
+      "channel": "QCH-02",
+      "voltage": 0.77,
+      "load": 0.35,
+      "hue": 220
+    },
+    {
+      "id": "NX-03",
+      "name": "Synapse Ring",
+      "channel": "QCH-03",
+      "voltage": 1.12,
+      "load": 0.72,
+      "hue": 244
+    },
+    {
+      "id": "NX-04",
+      "name": "Axon Bridge",
+      "channel": "QCH-04",
+      "voltage": 0.65,
+      "load": 0.28,
+      "hue": 268
+    },
+    {
+      "id": "NX-05",
+      "name": "Dendrite Halo",
+      "channel": "QCH-05",
+      "voltage": 0.93,
+      "load": 0.55,
+      "hue": 292
+    },
+    {
+      "id": "NX-06",
+      "name": "Myelin Lattice",
+      "channel": "QCH-06",
+      "voltage": 0.58,
+      "load": 0.22,
+      "hue": 316
+    },
+    {
+      "id": "NX-07",
+      "name": "Quantum Gate",
+      "channel": "QCH-07",
+      "voltage": 1.26,
+      "load": 0.88,
+      "hue": 340
+    },
+    {
+      "id": "NX-08",
+      "name": "Coherence Pool",
+      "channel": "QCH-08",
+      "voltage": 0.71,
+      "load": 0.33,
+      "hue": 4
+    }
+  ],
+  "presets": [
+    {
+      "id": "neuronal-calm",
+      "label": "Neuronal Calm",
+      "accent": "#00f0ff",
+      "topology": "sphere",
+      "speed": 1,
+      "linkDensity": 0.55,
+      "pulseHz": 1.2,
+      "logMood": "calm"
+    },
+    {
+      "id": "synaptic-storm",
+      "label": "Synaptic Storm",
+      "accent": "#ff0055",
+      "topology": "bundle",
+      "speed": 2.4,
+      "linkDensity": 0.85,
+      "pulseHz": 3.2,
+      "logMood": "warn"
+    },
+    {
+      "id": "quantum-drift",
+      "label": "Quantum Drift",
+      "accent": "#0066ff",
+      "topology": "vortex",
+      "speed": 1.8,
+      "linkDensity": 0.7,
+      "pulseHz": 2.2,
+      "logMood": "info"
+    },
+    {
+      "id": "core-overclock",
+      "label": "Core Overclock",
+      "accent": "#ff8a00",
+      "topology": "torus",
+      "speed": 3,
+      "linkDensity": 1,
+      "pulseHz": 4.5,
+      "logMood": "pulse"
+    }
+  ],
+  "accents": [
+    {
+      "id": "auto",
+      "label": "Авто (по пресету)",
+      "hex": ""
+    },
+    {
+      "id": "cyan",
+      "label": "Циан",
+      "hex": "#00f0ff"
+    },
+    {
+      "id": "magenta",
+      "label": "Магента",
+      "hex": "#ff0055"
+    },
+    {
+      "id": "blue",
+      "label": "Синий",
+      "hex": "#0066ff"
+    },
+    {
+      "id": "amber",
+      "label": "Янтарь",
+      "hex": "#ff8a00"
+    },
+    {
+      "id": "green",
+      "label": "Зелень",
+      "hex": "#3ddc84"
+    },
+    {
+      "id": "violet",
+      "label": "Фиолет",
+      "hex": "#a06cff"
+    }
+  ],
+  "channels": [
+    {
+      "id": "ch1",
+      "label": "CH1 импульсы",
+      "role": "pulses",
+      "hex": "#00e5ff"
+    },
+    {
+      "id": "ch2",
+      "label": "CH2 энергия ядра",
+      "role": "energy",
+      "hex": "#ff4d8d"
+    }
+  ],
+  "logs": [
+    {
+      "level": "BOOT",
+      "source": "CORE",
+      "tone": "boot"
+    },
+    {
+      "level": "INFO",
+      "source": "CORE",
+      "tone": "info"
+    },
+    {
+      "level": "INFO",
+      "source": "NODE",
+      "tone": "info"
+    },
+    {
+      "level": "INFO",
+      "source": "NODE",
+      "tone": "info"
+    },
+    {
+      "level": "PULSE",
+      "source": "NODE",
+      "tone": "pulse"
+    },
+    {
+      "level": "PULSE",
+      "source": "CORE",
+      "tone": "pulse"
+    },
+    {
+      "level": "WARN",
+      "source": "NODE",
+      "tone": "warn"
+    },
+    {
+      "level": "WARN",
+      "source": "CORE",
+      "tone": "warn"
+    },
+    {
+      "level": "DRIFT",
+      "source": "CORE",
+      "tone": "drift"
+    },
+    {
+      "level": "DRIFT",
+      "source": "NODE",
+      "tone": "drift"
+    },
+    {
+      "level": "BOOT",
+      "source": "CORE",
+      "tone": "boot"
+    },
+    {
+      "level": "PULSE",
+      "source": "NODE",
+      "tone": "pulse"
+    }
+  ],
+  "topologies": [
+    {
+      "id": "sphere",
+      "label": "Fibonacci sphere",
+      "blurb": "particles on a golden-ratio spiral",
+      "pitch": 0.42,
+      "family": "base"
+    },
+    {
+      "id": "torus",
+      "label": "Torus XZ",
+      "blurb": "кольцо-бублик в плоскости XZ",
+      "pitch": 0.92,
+      "family": "ring"
+    },
+    {
+      "id": "disc",
+      "label": "Disc",
+      "blurb": "плоский диск в XZ, спираль заполнения",
+      "pitch": 1.28,
+      "family": "ring"
+    },
+    {
+      "id": "helix",
+      "label": "Double helix",
+      "blurb": "две нити со сдвигом 180°",
+      "pitch": 0.48,
+      "family": "spiral"
+    },
+    {
+      "id": "bundle",
+      "label": "Bundle",
+      "blurb": "плотный рой вокруг общей оси",
+      "pitch": 0.32,
+      "family": "bundle"
+    },
+    {
+      "id": "bundle-broken",
+      "label": "Broken bundle",
+      "blurb": "пучок сегментами, вспышки на стыках",
+      "pitch": 1.12,
+      "family": "bundle"
+    },
+    {
+      "id": "fractal-tree",
+      "label": "Fractal tree",
+      "blurb": "рекурсия 5 уровней, яркость к листьям падает",
+      "pitch": 0.4,
+      "family": "fractal"
+    },
+    {
+      "id": "fractal-shell",
+      "label": "Fractal shell",
+      "blurb": "вложенные сферы, радиус примерно вдвое",
+      "pitch": 0.5,
+      "family": "fractal"
+    },
+    {
+      "id": "fractal-snowflake",
+      "label": "Fractal snowflake",
+      "blurb": "шестилучевая рекурсивная звезда",
+      "pitch": 0.08,
+      "family": "fractal"
+    },
+    {
+      "id": "fractal-tetra",
+      "label": "Sierpinski tetra",
+      "blurb": "тетраэдр, подразбитый рекурсией",
+      "pitch": 0.62,
+      "family": "fractal"
+    },
+    {
+      "id": "shard-field",
+      "label": "Shard field",
+      "blurb": "плотные осколки и редкие длинные связи",
+      "pitch": -0.42,
+      "family": "cluster"
+    },
+    {
+      "id": "vortex",
+      "label": "Vortex",
+      "blurb": "воронка с закруткой к горловине",
+      "pitch": 1.05,
+      "family": "spiral"
+    },
+    {
+      "id": "lattice-cube",
+      "label": "Cube lattice",
+      "blurb": "3D-сетка, связи строго по осям",
+      "pitch": 0.62,
+      "family": "lattice"
+    },
+    {
+      "id": "nebula",
+      "label": "Nebula",
+      "blurb": "плотное ядро и рваный край",
+      "pitch": 0.46,
+      "family": "cloud"
+    }
+  ],
+  "core": {
+    "title": "QUANTUM NEURAL CORE",
+    "subtitle": "монитор нейро-ядра и телеметрии",
+    "status": "CORE ONLINE",
+    "linkState": "offline",
+    "linkLabel": "ОФЛАЙН",
+    "sceneCaption": "Canvas 2D",
+    "sceneDetail": "custom X/Y/Z matrices and perspective",
+    "scopeCaption": "dual-channel scope",
+    "particleDefault": 150,
+    "particleMin": 60,
+    "particleMax": 400,
+    "particleStep": 10,
+    "morphMs": 850,
+    "historyLimit": 240,
+    "bandsPerNode": 6,
+    "speed": {
+      "min": 0.2,
+      "max": 3.5,
+      "step": 0.01
+    },
+    "density": {
+      "min": 0.08,
+      "max": 1,
+      "step": 0.01
+    },
+    "pulse": {
+      "min": 0.4,
+      "max": 6,
+      "step": 0.1
+    }
+  }
+}

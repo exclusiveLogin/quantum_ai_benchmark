@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+/** Одна строка терминала. `id` стабилен, чтобы анимация вспышки не переигрывалась на старых строках. */
 export interface LogLine {
   id: number;
   clock: string;

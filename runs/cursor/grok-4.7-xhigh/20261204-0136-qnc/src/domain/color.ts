@@ -1,5 +1,8 @@
-/** Цвет: hex, HSL узлов, чернила светлой темы. */
-
+/**
+ * Hex акцента из данных в каналы 0…255. Короткий `#rgb` разворачивается.
+ * @param hex цвет из `accents.json`
+ * @returns красный, зелёный, синий
+ */
 export function hexToRgb(hex: string): [number, number, number] {
   const h = hex.replace('#', '').trim();
   const n = h.length === 3
@@ -9,6 +12,11 @@ export function hexToRgb(hex: string): [number, number, number] {
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
 }
 
+/**
+ * Каналы в `rgba(...)` для канвы. CSS-переменные акцента сюда не подходят: канва их не читает.
+ * @param rgb каналы 0…255
+ * @param a непрозрачность
+ */
 export function rgbCss(rgb: [number, number, number], a = 1): string {
   return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a})`;
 }
@@ -20,6 +28,12 @@ export function hueRgb(hue: number, theme: 'dark' | 'light'): [number, number, n
   return hslRgb(hue, s, l);
 }
 
+/**
+ * HSL в RGB без библиотеки. Оттенок узла так и хранится в снимке — числом градусов.
+ * @param h градусы
+ * @param s насыщенность 0…1
+ * @param l светлота 0…1
+ */
 export function hslRgb(h: number, s: number, l: number): [number, number, number] {
   const hh = ((h % 360) + 360) % 360;
   const c = (1 - Math.abs(2 * l - 1)) * s;
