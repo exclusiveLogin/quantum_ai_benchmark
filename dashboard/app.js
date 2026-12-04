@@ -33,13 +33,42 @@ function renderRun(r) {
   const self = badge('прогон', r.selfReport || 'нет отчёта', r.selfReport ? VC[r.selfReport] : 'dim');
   const aud = badge(r.audit.source === 'judge' ? 'аудит' : (r.audit.source === 'machine' ? 'аудит · маш.' : 'аудит'),
     r.audit.verdict || 'не проводился', r.audit.verdict ? VC[r.audit.verdict] : 'dim');
-  const modes = ['lite', 'full']
-    .map((k) => `<span class="chip ${r.modes[k] ? 'on' : 'off'}">${k}</span>`).join('');
+  // Режимы — тремя состояниями, а не одним: заказано пользователем · доставлено по факту ·
+  // подтверждено аудитом. «Папка с compose лежит» и «full проверен» — разные вещи.
+  const MODE_TXT = {
+    ok: ['clean', 'проверен аудитом'], fail: ['bad', 'провален аудитом'],
+    not_checked: ['off', 'аудитом не проверялся'], unknown: ['off', 'аудит не смотрел'],
+  };
+  const modes = ['lite', 'full'].map((k) => {
+    const ord = r.ordered[k]
+      ? '<span class="chip on" title="заказано пользователем">заказан</span>'
+      : '<span class="chip off" title="не заказан пользователем">не заказан</span>';
+    const fact = `<span class="chip ${r.modes[k] ? 'on' : 'off'}" title="есть ли режим в папке прогона">${r.modes[k] ? 'есть' : 'нет'}</span>`;
+    const st = (r.audit.modes && r.audit.modes[k]) || { state: 'unknown', how: '' };
+    const [cls, txt] = MODE_TXT[st.state] || MODE_TXT.unknown;
+    return `<div class="meta-line"><b>${k}:</b> ${ord}${fact}<span class="chip ${cls}" title="${esc(st.how || '')}">${txt}</span></div>`;
+  }).join('');
   const link = r.build.link
     ? `<a href="../${esc(r.build.link)}">открыть демо →</a>`
     : (r.build.hasDist
       ? '<span class="warn">сборка есть, но не открывается из своей папки</span>'
       : (r.test === 'demo' ? '<span class="dim">нет сборки</span>' : '<span class="dim">нужен сервер — из статики не запускается</span>'));
+
+  // Зачётка: балл выведен из уровней судьи и весов DoD (audit/score.mjs). Показываем вместе с
+  // ПОКРЫТИЕМ: высокий балл при низком покрытии — не «хорошо», а «почти не смотрели».
+  const sc = r.score;
+  const scoreLine = sc
+    ? `<div class="meta-line"><b>зачётка:</b> <span class="score">${sc.total ?? '—'}</span>/100
+         &nbsp; <span class="dim">покрытие ${sc.coverage ?? '—'}%</span>
+         &nbsp; <span class="chip ${sc.accepted ? 'clean' : 'bad'}">${sc.accepted ? 'принят' : 'НЕ принят'}</span>
+         ${sc.gates.length ? `<span class="chip bad" title="ворота: BLOCKER уровня «нет»">ворота: ${esc(sc.gates.map((g) => g.id).join(', '))}</span>` : ''}</div>`
+    : '';
+  const scoreBlocks = sc
+    ? `<details><summary>зачётка по блокам (${sc.blocks.length})</summary><ul class="blocks">${
+        sc.blocks.map((b) => `<li><span class="bar"><i style="width:${b.score ?? 0}%"></i></span>
+          <b>${b.score ?? '—'}</b> <span class="dim">${esc(b.block)} · покрытие ${b.coverage ?? '—'}% · вес ${b.weight}</span></li>`).join('')
+      }</ul><div class="dim">критериев проверено ${sc.criteria.checked} из ${sc.criteria.total}${sc.notJudged.count ? ` · судья не дошёл до ${sc.notJudged.count}` : ''}</div></details>`
+    : '';
 
   const blocks = r.audit.blocksList.length
     ? `<details><summary>блоки вердикта (${r.audit.blocksList.length})</summary><ul class="blocks">${
@@ -65,17 +94,41 @@ function renderRun(r) {
       <span class="badges">${self}${aud}</span>
     </header>
     <div class="meta">${esc(r.test)} · ${esc(m.startedAt.v || r.date)}${m.finishedAt.v ? ' → ' + esc(m.finishedAt.v) : ''}</div>
-    <div class="meta-line"><b>автор:</b> ${metaVal(m.author)} &nbsp; <b>вёл:</b> ${metaVal(m.driver)} &nbsp; <b>модель:</b> ${metaVal(m.model)}</div>
+    <div class="meta-line"><b>автор:</b> ${metaVal(m.author)} &nbsp; <b>вёл:</b> ${metaVal(m.driver)} &nbsp; <b>модель:</b> ${metaVal(m.model)}${m.provider.v ? ` &nbsp; <b>провайдер:</b> ${metaVal(m.provider)}` : ''}</div>
     ${skills}${setup}
     ${m.note.v ? `<div class="note">${esc(m.note.v)}</div>` : ''}
-    <div class="chips">${modes}</div>
+    <div class="modes">${modes}</div>
     <div class="foot">${link}<span class="dim">${esc(r.journal.present ? `журнал: ${r.journal.events} событий${r.journal.chainOk === false ? ' · цепочка бита' : ''}` : 'журнал: нет')}</span></div>
+    ${scoreLine}${scoreBlocks}
     ${r.audit.judge ? `<div class="meta">судья: ${esc(r.audit.judge)}</div>` : ''}
     ${blocks}${findings}${problems}
   </article>`;
 }
 
 /** Группа = модель. Внутри — её прогоны, свежие выше. */
+/** Рейтинг: зачётки сравнимы ТОЛЬКО внутри одного теста — у тестов разные наборы критериев. */
+function renderRanking(runs) {
+  const withScore = runs.filter((r) => r.score && r.score.total !== null);
+  if (!withScore.length) return '';
+  const byTest = new Map();
+  for (const r of withScore) {
+    if (!byTest.has(r.test)) byTest.set(r.test, []);
+    byTest.get(r.test).push(r);
+  }
+  const blocks = [...byTest.entries()].sort().map(([test, list]) => {
+    const sorted = [...list].sort((a, b) => (b.score.total ?? 0) - (a.score.total ?? 0));
+    const rows = sorted.map((r, i) => `<li>
+      <span class="place">${i + 1}</span>
+      <span class="bar"><i style="width:${r.score.total}%"></i></span>
+      <b>${r.score.total}</b>
+      <span class="dim">${esc(r.model)} · ${esc(r.name)} · покрытие ${r.score.coverage}%</span>
+      ${r.score.accepted ? '' : '<span class="chip bad">НЕ принят</span>'}
+    </li>`).join('');
+    return `<div class="rank-test"><h4>${esc(test)}</h4><ul class="rank">${rows}</ul></div>`;
+  }).join('');
+  return `<section class="ranking"><h3>Рейтинг по зачёткам <span class="dim">(внутри одного теста: наборы критериев разные)</span></h3>${blocks}</section>`;
+}
+
 function renderGroup(model, runs) {
   const pass = runs.filter((r) => r.selfReport === 'PASS').length;
   const audited = runs.filter((r) => r.audit.verdict).length;
@@ -125,6 +178,7 @@ function render(data) {
       <button id="collapse">свернуть все</button>
       <span class="dim" id="shown"></span>
     </div>
+    ${renderRanking(data.runs)}
     <section class="groups">${ordered.map(([m, rs]) => renderGroup(m, rs)).join('') || '<p class="dim">прогонов нет</p>'}</section>
     <footer class="dim">Дашборд читает только <code>reports/index.json</code> и валидирует его схемой.
     Метаинфу прогона заполняет сам прогон (<code>meta.json</code>) или человек: <code>node tools/meta.mjs &lt;папка прогона&gt;</code>.

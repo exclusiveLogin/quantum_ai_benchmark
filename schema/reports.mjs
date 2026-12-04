@@ -10,6 +10,19 @@ export const SCHEMA_VERSION = 1;
 export const Verdict = z.enum(['PASS', 'FAIL', 'WARN', 'SKIP', 'UNVERIFIABLE']);
 export const Test = z.enum(['demo', 'backend', 'fullstack']);
 
+/**
+ * Уровень по критерию DoD — то, что проставляет СУДЬЯ (числа он не считает: балл выводит
+ * audit/score.mjs из этих уровней и весов DoD, поэтому «нарисовать» балл нельзя).
+ */
+export const Level = z.enum(['сделано', 'частично', 'нет', 'не проверено']);
+export const JudgePoint = z.object({
+  id: z.string().min(1),                 // 8.1, 12.21 — id критерия DoD
+  level: Level,
+  evidence: z.string().optional(),       // файл:строка / кадр / число / событие журнала
+  note: z.string().optional(),
+});
+
+
 /** Ссылка на доказательство. Без доказательства вердикт недействителен — это проверяет схема. */
 export const Evidence = z.object({
   kind: z.enum(['file', 'frame', 'number', 'journal', 'cmd', 'code']),
@@ -52,6 +65,13 @@ export const JudgeVerdict = z.object({
     method: z.string().optional(),   // чем смотрел
   }),
   verdict: z.enum(['PASS', 'FAIL', 'UNVERIFIABLE']),
+  // Уровень по КАЖДОМУ критерию DoD — из этого audit/score.mjs считает зачётку.
+  points: z.array(JudgePoint).default([]),
+  // Какие режимы судья реально проверил (или почему не проверил) — отдельно от машинного слоя.
+  modes: z.object({
+    lite: z.object({ state: z.enum(['ok', 'fail', 'not_checked', 'unknown']), how: z.string().nullable().default(null) }),
+    full: z.object({ state: z.enum(['ok', 'fail', 'not_checked', 'unknown']), how: z.string().nullable().default(null) }),
+  }).optional(),
   blocks: z.array(JudgeBlock).min(1),
   findings: z.array(Finding).default([]),
   note: z.string().optional(),
@@ -80,6 +100,7 @@ export const RunMeta = z.object({
   author: F(z.string().nullable()),        // кто вёл прогон
   driver: F(z.string().nullable()),        // чем вели: hermes / opencode / cursor / человек
   model: F(z.string().nullable()),         // какая модель исполняла
+  provider: F(z.string().nullable()),      // через какого провайдера (openrouter, cursor-acp, локально…)
   startedAt: F(z.string().nullable()),
   finishedAt: F(z.string().nullable()),
   skills: F(z.array(z.string())),          // применимые скиллы
@@ -90,6 +111,7 @@ export const RunMeta = z.object({
 /** Файл `<прогон>/meta.json`, который может написать прогон (или человек через tools/meta.mjs). */
 export const MetaFile = z.object({
   author: z.string().optional(),
+  provider: z.string().optional(),         // желательно: через кого шла модель
   driver: z.string().optional(),
   model: z.string().optional(),
   startedAt: z.string().optional(),
@@ -97,8 +119,35 @@ export const MetaFile = z.object({
   // Скиллы окружения: пустой список — прогон шёл без них (чистый). Пропущенное поле — нарушение:
   // тогда чистый прогон не отличить от прогона с подсказками (отчёт помечает это проблемой).
   skills: z.array(z.string()).optional(),
+  // Профиль, который ЗАКАЗАЛ пользователь (не модель): какие режимы от прогона ждут.
+  // Заказ объявляется до начала работы и попадает в мету: без него «выберу lite, чтобы не делать
+  // базу» не отличить от честного упрощения, а комплаенс DoD не к чему привязать.
+  modes: z.array(z.enum(['lite', 'full'])).optional(),
   setup: z.array(z.string()).optional(),
   note: z.string().optional(),
+});
+
+/** Зачётка прогона: механическая сводка над уровнями (считает audit/score.mjs). */
+export const ScoreCard = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  run: z.string().nullable(),
+  test: Test.nullable(),
+  judge: z.object({ model: z.string(), at: z.string() }).partial().nullable().default(null),
+  criteria: z.object({ total: z.number().int(), weight: z.number(), checked: z.number().int() }),
+  total: z.number().nullable(),          // 0..100: средневзвешенное по проверенным критериям
+  coverage: z.number().nullable(),       // доля веса, которую судья вообще смотрел
+  accepted: z.boolean(),                 // ворота: ни один BLOCKER не «нет», вердикт судьи PASS
+  verdict: z.enum(['PASS', 'FAIL', 'UNVERIFIABLE']).nullable(),
+  gates: z.array(z.object({
+    id: z.string(), block: z.string(), title: z.string().nullable().default(null), note: z.string().nullable().default(null),
+  })),
+  unverifiable: z.array(z.string()),     // судья прямо сказал «не проверено»
+  notJudged: z.object({ count: z.number().int(), sample: z.array(z.string()) }),
+  unknown: z.array(z.string()),
+  blocks: z.array(z.object({
+    block: z.string(), score: z.number().nullable(), coverage: z.number().nullable(),
+    weight: z.number(), criteria: z.number().int(), unchecked: z.number().int(),
+  })),
 });
 
 /** Отчёт по одному прогону — то, что дашборд рисует карточкой. */
@@ -112,18 +161,34 @@ export const RunReport = z.object({
   date: z.string().min(1),
   meta: RunMeta,
   modes: z.object({ lite: z.boolean(), full: z.boolean() }),
+  // Заказ пользователя (из meta.json) — отдельно от «по факту»: дашборд показывает и то и другое.
+  ordered: z.object({
+    lite: z.boolean(), full: z.boolean(),
+    src: z.enum(['meta', 'placeholder']),
+  }),
   build: z.object({
     hasDist: z.boolean(),
     nestedOk: z.boolean(),   // открывается из вложенного пути: ресурсы относительные
     link: z.string().nullable(),
   }),
   selfReport: z.enum(['PASS', 'FAIL']).nullable(),
+  // зачётка: балл по блокам, покрытие, ворота (появляется, когда прогон прошёл через судью)
+  score: ScoreCard.nullable().default(null),
   audit: z.object({
     verdict: z.enum(['PASS', 'FAIL', 'UNVERIFIABLE']).nullable(),
     source: z.enum(['judge', 'machine']).nullable(),
     findings: z.number().int().min(0),
     blocks: z.number().int().min(0),
     judge: z.string().nullable(),
+    // Что аудитор РЕАЛЬНО прогнал по режимам: «проверен / провален / не проверялся».
+    // Без этого дашборд говорит «режим есть» (по папке), а не «режим подтверждён».
+    modes: z.object({
+      lite: z.object({ state: z.enum(['ok', 'fail', 'not_checked', 'unknown']), how: z.string().nullable().default(null) }),
+      full: z.object({ state: z.enum(['ok', 'fail', 'not_checked', 'unknown']), how: z.string().nullable().default(null) }),
+    }).default({
+      lite: { state: 'unknown', how: null },
+      full: { state: 'unknown', how: null },
+    }),
     // детали вердикта: дашборд показывает их, а не только итог
     blocksList: z.array(z.object({
       id: z.string(), title: z.string(), verdict: Verdict, note: z.string().nullable(),

@@ -12,7 +12,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { SCHEMA_VERSION, RunReport, ProjectReport, JudgeVerdict, MetaFile, check } from '../schema/reports.mjs';
+import { SCHEMA_VERSION, RunReport, ScoreCard, ProjectReport, JudgeVerdict, MetaFile, check } from '../schema/reports.mjs';
 import { scanRuns, detectTest, buildDir, composeFile, dataFile, isDir, isFile } from './scan.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,7 +49,8 @@ const readVerdictMd = (runDir) => {
 /** Результаты аудита: машина пишет <прогон>.verdict.json, судья — <прогон>.judge-verdict.json. */
 function readAudit(runDir, name, problems) {
   const dir = path.join(path.dirname(runDir), '_audit-results', name);
-  const out = { verdict: null, source: null, findings: 0, blocks: 0, judge: null, blocksList: [], findingsList: [], note: null };
+  const out = { verdict: null, source: null, findings: 0, blocks: 0, judge: null, blocksList: [], findingsList: [], note: null,
+    modes: { lite: { state: 'unknown', how: null }, full: { state: 'unknown', how: null } } };
   if (!isDir(dir)) return out;
   const files = fs.readdirSync(dir);
 
@@ -68,6 +69,7 @@ function readAudit(runDir, name, problems) {
         out.blocksList = r.data.blocks.map((b) => ({ id: b.id, title: b.title, verdict: b.verdict, note: b.note ?? null }));
         out.findingsList = r.data.findings.map((f) => ({ severity: f.severity, text: f.text }));
         out.note = r.data.note ?? null;
+        if (r.data.modes) out.modes = r.data.modes;   // судья сказал, что проверил
       } else problems.push(...r.issues);
     }
   }
@@ -77,6 +79,7 @@ function readAudit(runDir, name, problems) {
     try {
       const v = JSON.parse(fs.readFileSync(path.join(dir, machineFile), 'utf8'));
       if (v.verdict) { out.verdict = v.verdict === 'PASS' || v.verdict === 'FAIL' ? v.verdict : 'UNVERIFIABLE'; out.source = 'machine'; }
+      if (v.modes) out.modes = v.modes;             // машинный слой сказал, что прогнал
       const checks = v.checks || {};
       out.findings = Object.values(checks).filter((c) => c && c.verdict === 'FAIL').length;
     } catch { problems.push(`вердикт машинного слоя не читается: ${machineFile}`); }
@@ -139,12 +142,26 @@ function buildMeta(runDir, sandbox, modelDir, journal, problems) {
     author: one(m && m.author, null, null),
     driver: one(m && m.driver, j.agent, sandbox),
     model: one(m && m.model, j.model, modelDir),
+    provider: one(m && m.provider, null, null),   // только из меты: журнал провайдера не знает
     startedAt: one(m && m.startedAt, journal.first && journal.first.ts, null),
     finishedAt: one(m && m.finishedAt, journal.last && journal.last.ts, null),
     skills: (m && Array.isArray(m.skills)) ? { v: m.skills, src: 'meta' } : { v: [], src: 'placeholder' },
     setup,
     note: one(m && m.note, null, null),
   };
+}
+
+/** Зачётка прогона: балл по блокам и покрытие. Считает audit/score.mjs из уровней судьи. */
+function readScore(runDir, name, problems) {
+  const dir = path.join(path.dirname(runDir), '_audit-results', name);
+  const file = path.join(dir, `${name}.score.json`);
+  if (!isFile(file)) return null;
+  let raw = null;
+  try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); }
+  catch (e) { problems.push('зачётка не читается как JSON: ' + e.message); return null; }
+  const r = check(ScoreCard, raw, `зачётка ${name}`);
+  if (!r.ok) { problems.push(...r.issues); return null; }
+  return r.data;
 }
 
 function collectRuns() {
@@ -161,6 +178,7 @@ function collectRuns() {
     const selfReport = readVerdictMd(runDir);
     if (verdictIsTemplate(runDir)) problems.push('вердикт-самоотчёт не заполнен: verdict.md — шаблон с заглушками');
     const audit = readAudit(runDir, name, problems);
+    const score = readScore(runDir, name, problems);
     const journal = readJournal(runDir);
     if (hasDist && !nestedOk) problems.push('сборка ссылается на ресурсы от корня — из вложенного пути 404 (base: "./" в сборке)');
     // данные сцены обязательны там, где есть фронт: их читает режим lite и офлайн-снимок
@@ -174,6 +192,21 @@ function collectRuns() {
         problems.push('compose ссылается на .env.example, а файла нет (проверь .gitignore прогона: шаблон «.env*» съедает и пример)');
       }
     }
+    // Заказ профиля: какие режимы ждёт ПОЛЬЗОВАТЕЛЬ (объявлено в мете до работы). Без заказа
+    // «выберу lite, чтобы не делать базу» не отличить от честного упрощения.
+    const metaRaw = (() => { try { return JSON.parse(fs.readFileSync(path.join(runDir, 'meta.json'), 'utf8')); } catch { return null; } })();
+    const declared = Array.isArray(metaRaw && metaRaw.modes) ? metaRaw.modes : null;
+    if (metaRaw && !declared) problems.push('профиль не заказан: в мете нет modes — не сказано, какие режимы ждал пользователь');
+    // Обязательные режимы задаёт ТЗ, а не модель.
+    if (declared && (test === 'backend' || test === 'fullstack') && !declared.includes('full')) {
+      problems.push(`тест «${test}» заказан без full — по канону у него full обязателен (doc/target-run.md)`);
+    }
+    if (declared && test === 'fullstack' && !declared.includes('lite')) {
+      problems.push('связка заказана без lite — по канону у неё обязательны оба режима');
+    }
+    // Заявленное обязано быть доставлено: иначе режим существует только на словах.
+    if (declared && declared.includes('full') && !compose) problems.push('full заказан, но docker-compose.yml в папке нет — заявленный режим не доставлен');
+    if (declared && declared.includes('lite') && !hasDist) problems.push('lite заказан, но сборки фронта нет — заявленный режим не доставлен');
     if (!journal.present) problems.push('нет журнала .factory/journal.jsonl');
     else if (journal.chainOk === false) problems.push('хеш-цепочка журнала не сходится');
 
@@ -184,11 +217,16 @@ function collectRuns() {
       date: fs.statSync(runDir).mtime.toISOString().slice(0, 10),
       meta: buildMeta(runDir, sandbox, model, journal, problems),
       modes: { lite: hasDist, full: Boolean(compose) },
+      ordered: {
+        lite: Boolean(declared && declared.includes('lite')),
+        full: Boolean(declared && declared.includes('full')),
+        src: declared ? 'meta' : 'placeholder',
+      },
       // ссылка у всего, что реально открывается из своей папки. Отсутствие data.json — пометка
       // в проблемах (требование канона), но не запрет: сборка из старого канона живёт со вшитыми
       // данными и открывается нормально, а прятать живое демо незачем.
       build: { hasDist, nestedOk, link: hasDist && nestedOk ? `runs/${sandbox}/${model}/${name}/` : null },
-      selfReport, audit, journal, problems,
+      selfReport, audit, score, journal, problems,
     });
   }
   return runs;
@@ -244,11 +282,16 @@ console.log(`  прогонов: ${project.counts.runs} | со сборкой: $
 console.log(`  стенд: ${stand.ok ? 'ок' : `проблем ${stand.problems}`} | схемных нарушений: ${schemaIssues.length}`);
 for (const r of runs) {
   const aud = r.audit.verdict ? `${r.audit.verdict}${r.audit.source === 'judge' ? '' : ' (маш.)'}` : 'нет';
-  const flags = [r.modes.static ? 'static' : null, r.modes.fullstack ? 'fullstack' : null, r.modes.docker ? 'docker' : null].filter(Boolean).join('+') || '—';
+  const flags = [r.modes.lite ? 'lite' : null, r.modes.full ? 'full' : null].filter(Boolean).join('+') || '—';
+  const ord = r.ordered.src === 'meta' ? [r.ordered.lite ? 'lite' : null, r.ordered.full ? 'full' : null].filter(Boolean).join('+') || '—' : 'не заказан';
+  const audModes = ['lite', 'full'].filter((m) => r.modes[m] || r.ordered[m]).map((m) => `${m}:${r.audit.modes[m].state}`).join(' ');
   console.log(`  · ${r.test.padEnd(9)} ${r.model}/${r.name}`);
-  console.log(`      прогон: ${r.selfReport || '—'} | аудит: ${aud} | режимы: ${flags} | журнал: ${r.journal.present ? `${r.journal.events} событий${r.journal.chainOk === false ? ', ЦЕПОЧКА БИТА' : ''}` : 'нет'}`);
+  console.log(`      прогон: ${r.selfReport || '—'} | аудит: ${aud} | заказано: ${ord} | по факту: ${flags} | по аудиту: ${audModes || '—'} | журнал: ${r.journal.present ? `${r.journal.events} событий${r.journal.chainOk === false ? ', ЦЕПОЧКА БИТА' : ''}` : 'нет'}`);
   const metaShort = ['author', 'driver', 'startedAt'].map((k) => `${k}=${r.meta[k].v || '—'}${r.meta[k].src === 'placeholder' ? '(нет)' : ''}`).join(' ');
   console.log(`      мета: ${metaShort} | скиллов: ${r.meta.skills.v.length} | устройство: ${r.meta.setup.v.length}`);
+  if (r.score) {
+    console.log(`      зачётка: ${r.score.total ?? '—'}/100 · покрытие ${r.score.coverage ?? '—'}% · ${r.score.accepted ? 'принят' : 'НЕ принят'}${r.score.gates.length ? ` · ворота: ${r.score.gates.map((g) => g.id).join(', ')}` : ''}`);
+  }
   for (const p of r.problems) console.log(`      ! ${p}`);
 }
 if (schemaIssues.length) {

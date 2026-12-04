@@ -387,6 +387,66 @@ console.log('13) метаинфа прогона и группировка по 
     if (lying.length) bad('автор показан без meta.json (выдумка): ' + lying.map((r) => r.name).join(', '));
     else ok('без meta.json автор помечен как незаполненный, а не выдуман');
   }
+  // Профиль заказывает пользователь, а режимы подтверждает аудит. Проверяем всю цепочку: правило в
+  // каноне, сверка «заказано / доставлено» в отчёте, машинная проба стека и три состояния в дашборде.
+  const trDoc = read(path.join('doc', 'target-run.md'));
+  if (/Профиль заказывает пользователь/.test(trDoc) && /Самодостаточность прогона/.test(trDoc)) {
+    ok('канон: профиль заказывает пользователь, прогон самодостаточен');
+  } else bad('канон не описывает заказ профиля и самодостаточность прогона');
+  if (/"modes"/.test(read(path.join('doc', 'run-meta.md')))) ok('канон: заказ профиля записывается в мете (modes)');
+  else bad('канон не требует записывать заказ профиля в мете');
+  const repSrc = read(path.join('tools', 'reports.mjs'));
+  if (/ordered/.test(repSrc) && /заказан без full/.test(repSrc)) ok('отчёт: заказ профиля и обязательные режимы по тесту');
+  else bad('отчёт не сверяет заказ профиля с обязательными режимами теста');
+  if (/заявленный режим не доставлен/.test(repSrc)) ok('отчёт: заказанный режим обязан быть доставлен');
+  else bad('отчёт не проверяет, доставлен ли заказанный режим');
+  if (/attack\.mjs/.test(read(path.join('audit', 'run.mjs')))) ok('аудит: серверный стек проверяется машинной пробой');
+  else bad('аудит не проверяет серверный стек машинно (attack.mjs)');
+  if (/preflight/.test(read(path.join('tools', 'run.mjs')))) ok('инструмент: предполётная проверка full (--preflight)');
+  else bad('нет предполётной проверки для full');
+  const dashSrc = read(path.join('dashboard', 'app.js'));
+  if (/проверен аудитом/.test(dashSrc) && /не заказан/.test(dashSrc)) ok('дашборд: заказано / доставлено / по аудиту');
+  else bad('дашборд не различает заказ, факт и подтверждение аудитом');
+  const allRuns = JSON.parse(fs.readFileSync(path.join(ROOT, 'reports', 'index.json'), 'utf8')).runs || [];
+  const noModes = allRuns.filter((r) => !r.audit.modes || !r.audit.modes.lite || !r.audit.modes.full);
+  if (noModes.length) bad('у прогонов нет режимов аудита: ' + noModes.map((r) => r.name).join(', '));
+  else ok('у каждого прогона есть режимы аудита (проверен / провален / не проверялся)');
+
+  // Провайдер модели — желательное поле меты: без него два прогона «одной модели» несравнимы.
+  if (/provider/.test(read(path.join('doc', 'run-meta.md')))) ok('канон меты: провайдер модели (желательно)');
+  else bad('doc/run-meta.md не описывает поле provider');
+  if (/provider/.test(read(path.join('tools', 'meta.mjs')))) ok('инструмент меты: провайдер заполняется');
+  else bad('tools/meta.mjs не умеет заполнять provider');
+  if (/provider/.test(read(path.join('dashboard', 'app.js')))) ok('дашборд: провайдер показан рядом с моделью');
+  else bad('дашборд не показывает провайдера');
+
+  // Балл и зачётка: уровни ставит судья, числа считает скрипт из весов DoD (нарисовать нельзя).
+  const rub = read(path.join('audit', 'judge', 'rubric.md'));
+  if (/Уровень по каждому критерию/.test(rub) && /points/.test(rub)) ok('рубрика: уровни по критериям и поле points');
+  else bad('рубрика не описывает уровни по критериям (points)');
+  if (/Балл и зачётка/.test(read(path.join('audit', 'dod', 'README.md')))) ok('DoD: правило балла и зачётки (первичен вердикт по пункту)');
+  else bad('DoD README не описывает балл и зачётку');
+  const sc = read(path.join('audit', 'score.mjs'));
+  if (/SEV_WEIGHT/.test(sc) && /readCriteria/.test(sc)) ok('балл считает audit/score.mjs из весов DoD');
+  else bad('нет скрипта подсчёта балла из весов DoD');
+  if (/readScore/.test(read(path.join('tools', 'reports.mjs')))) ok('отчёт несёт зачётку прогона');
+  else bad('отчёт не несёт зачётку');
+  if (/renderRanking/.test(read(path.join('dashboard', 'app.js')))) ok('дашборд: зачётка и рейтинг внутри одного теста');
+  else bad('дашборд не показывает зачётку и рейтинг');
+
+  // Комментарии — JSDoc: требование живёт в каноне (его видит исполнитель), критерий — в DoD судьи,
+  // метод — в правилах блока. Машинного сигнала нет, поэтому проверяем связность всей цепочки.
+  const jsdocDocs = ['spec/PROMPT.md', 'spec-backend/PROMPT.md', 'spec-fullstack/PROMPT.md'];
+  const jsdocMissing = jsdocDocs.filter((f) => !/JSDoc/.test(read(path.join(...f.split('/')))));
+  if (jsdocMissing.length) bad('канон не требует JSDoc-комментарии: ' + jsdocMissing.join(', '));
+  else ok('канон: комментарии JSDoc (демо, сервер, связка)');
+  if (/6\.22/.test(read(path.join('audit', 'dod', '06-code-and-honesty.md')))) ok('DoD: критерий 6.22 про JSDoc (читает судья, машинного сигнала нет)');
+  else bad('в DoD нет критерия про JSDoc');
+  if (/JSDoc/.test(read(path.join('audit', 'rules', 'code.md')))) ok('правила блока «код»: как смотреть документацию');
+  else bad('правила блока «код» не говорят про документацию');
+  if (/Критерии без машинного сигнала/.test(read(path.join('audit', 'judge', 'rubric.md')))) ok('рубрика судьи: критерии без машинного сигнала судятся чтением кода');
+  else bad('рубрика судьи молчит о критериях без машинного сигнала');
+
   // Скиллы окружения: канон требует называть их в мете, иначе чистый прогон не отличить от прогона
   // с подсказками — а стенд сравнивает именно это. Проверяем и правило в каноне, и что отчёт с
   // дашбордом различие держат, и что у каждого прогона поле скиллов вообще есть.

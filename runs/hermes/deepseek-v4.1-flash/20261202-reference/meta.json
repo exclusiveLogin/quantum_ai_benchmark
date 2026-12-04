@@ -15,5 +15,9 @@
     "режим прогона: lite (без сервера)",
     "данные сцены: data.json, чтение в рантайме",
     "приёмка: playwright-core + Edge (ms-playwright нет)"
-  ]
+  ],
+  "modes": [
+    "lite"
+  ],
+  "provider": "openrouter"
 }
