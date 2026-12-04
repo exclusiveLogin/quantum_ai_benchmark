@@ -664,6 +664,36 @@ async function main() {
       pBack.value === 150 && pBack.shown === '150' && (await selState()).marked === 0,
       `подпись ${pBack.shown} · отмечено ${(await selState()).marked}`);
 
+    // Источник данных — файл data.json, который читается В РАНТАЙМЕ, а не вшивается в бандл.
+    // Меняем число в файле и смотрим, что интерфейс показывает новое после перезагрузки: если данные
+    // были вшиты при сборке, интерфейс не изменится — и это видно.
+    {
+      const dataPath = path.join(DIST, 'data.json');
+      if (!fs.existsSync(dataPath)) {
+        note('данные лежат в data.json и читаются в рантайме', false, 'в сборке нет data.json');
+      } else {
+        const orig = fs.readFileSync(dataPath, 'utf8');
+        const m = orig.match(/\d+(\.\d+)?/);
+        const marker = String(Number(m[0]) + 111);
+        try {
+          fs.writeFileSync(dataPath, orig.replace(m[0], marker), 'utf8');
+          await page.reload({ waitUntil: 'load' });
+          await page.waitForTimeout(900);
+          const pMut = await pRead();
+          // Подпись — то, что видит человек; ползунок при значении не по сетке шага встаёт на ближайшую
+          // ступень (261 → 260), поэтому сверяем именно подпись, а расхождение показываем в детали.
+          note('данные читаются из data.json в рантайме: правка файла видна в интерфейсе',
+            !!pMut && pMut.shown === marker,
+            `в файле ${m[0]} → ${marker}, интерфейс показал ${pMut && pMut.shown}`
+            + (pMut && String(pMut.value) !== marker ? ` (ползунок на сетке шага: ${pMut.value})` : ''));
+        } finally {
+          fs.writeFileSync(dataPath, orig, 'utf8');
+          await page.reload({ waitUntil: 'load' });
+          await page.waitForTimeout(700);
+        }
+      }
+    }
+
     note('консоль браузера без ошибок', errors.length === 0, errors.slice(0, 1).join(' | '));
 
     const failed = results.filter((r) => !r.ok);
