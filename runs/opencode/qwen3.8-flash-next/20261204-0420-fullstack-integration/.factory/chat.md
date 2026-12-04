@@ -63,3 +63,7 @@
 **2026-12-04 14:55:55 · developer** — проверка `node acceptance/run.mjs (пересдача, форма front/dist+data.json)` -> 0
 
 **2026-12-04 14:55:55 · qa** — вердикт PASS
+
+**2026-12-04 19:55:46 · lead** — сверка с каноном 04.12 (doc/target-run.md + doc/run-meta.md): meta.json — заказ modes=[lite,full] и provider; добавлен scripts/db-init.mjs — схема и дамп одной командой с нуля
+
+**2026-12-04 19:55:47 · developer** — проверка `npm run db:init (down -v + up --build, migrator сам)` -> 0

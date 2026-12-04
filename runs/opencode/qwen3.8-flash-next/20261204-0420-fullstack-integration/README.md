@@ -28,6 +28,8 @@ verdict.md            итог: PASS; аддендум пересдачи под
 
 ```bash
 docker compose up -d --build   # full-режим: http://127.0.0.1:3021 (фронт), :3020 (бек напрямую)
+npm run db:init                # схема и дамп одной командой с нуля: down -v + up -d --build,
+                               # migrator применит back/migrations/ и дождётся health (:3020)
 node tools/run.mjs <папка> --mode lite --check    # lite-режим стендом: раздача front/dist + data.json
 node tools/run.mjs <папка> --mode full --check    # full-режим стендом: compose валиден, сервисы на месте
 npm run dev                    # convenience: бек :3020 + vite :5173 (БД/Redis в docker); не режим стенда
