@@ -106,11 +106,11 @@ for (const cmd of ['reports', 'dash']) {
 }
 {
   const scripts = JSON.parse(read('package.json')).scripts || {};
-  const user = ['reports', 'dash'];
+  const user = ['reports', 'dash', 'bundle'];
   const lifecycle = ['prep', 'predash'];
   const extra = Object.keys(scripts).filter((s) => !user.includes(s) && !lifecycle.includes(s));
   if (extra.length) bad('в корне лишние команды: ' + extra.join(', '));
-  else ok('в корне только reports и dash (+ prep/predash)');
+  else ok('в корне только reports, dash, bundle (+ prep/predash)');
   if (scripts.prep && scripts.predash) ok('prep объявлен и повешен на predash: dash соберёт проекты сам');
   else bad('нет prep/predash — dash не соберёт проекты и отчёты перед запуском');
   if (/prepare\.mjs/.test(String(scripts.prep || ''))) ok('prep указывает на tools/prepare.mjs');
@@ -447,6 +447,15 @@ console.log('13) метаинфа прогона и группировка по 
   if (/Критерии без машинного сигнала/.test(read(path.join('audit', 'judge', 'rubric.md')))) ok('рубрика судьи: критерии без машинного сигнала судятся чтением кода');
   else bad('рубрика судьи молчит о критериях без машинного сигнала');
 
+  // Дашборд собирается сборщиком: страница самодостаточна, площадка не везёт node_modules.
+  const wfB = read(path.join('.github', 'workflows', 'pages.yml'));
+  if (!/node_modules\/zod/.test(wfB)) ok('workflow: площадка не везёт node_modules (дашборд собран)');
+  else bad('workflow копирует node_modules на площадку — дашборд должен быть собран сборщиком');
+  if (/app\.bundle\.js/.test(read(path.join('dashboard', 'index.html')))) ok('дашборд: страница грузит собранный файл');
+  else bad('дашборд грузит несобранный app.js — сборка не подключена');
+  if (/dash\.mjs/.test(read(path.join('tools', 'prepare.mjs')))) ok('подготовка стенда собирает дашборд');
+  else bad('подготовка стенда не собирает дашборд');
+
   // Скиллы окружения: канон требует называть их в мете, иначе чистый прогон не отличить от прогона
   // с подсказками — а стенд сравнивает именно это. Проверяем и правило в каноне, и что отчёт с
   // дашбордом различие держат, и что у каждого прогона поле скиллов вообще есть.
@@ -518,19 +527,13 @@ console.log('14) workflow публикации');
   // шаги бывают и с name:, и с uses: — сравниваем СТРОКИ шагов, а не подстроки файла:
   // слова «enablement» и «npm run prep» встречаются в пояснительных комментариях
   const stepLine = (pat) => wfLines.findIndex((l) => new RegExp('^\\s*- (?:name: "?|uses: )' + pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(l));
-  const iCfg = stepLine('Настроить Pages');
-  const iChk = stepLine('Проверить, что Pages включён');
   const iDep = stepLine('Зависимости стенда');
   const iUp = stepLine('actions/upload-pages-artifact');
-  const cfg = (wf.match(/- name: "Настроить Pages"[\s\S]{0,200}/) || [''])[0];
   const rules = [
-    ['шаг настройки Pages есть', iCfg > 0],
-    ['автовключение не пытается (невозможно: у токена нет прав)', !/with:\s*\n\s*enablement/.test(cfg)],
-    ['настройка терпима к отсутствию сайта', cfg.includes('continue-on-error: true')],
-    ['есть шаг проверки Pages с инструкцией', iChk > 0 && wf.includes('Source: GitHub Actions')],
-    ['проверка идёт до зависимостей и подготовки', iChk > 0 && iChk < iDep],
-    ['настройка идёт до заливки артефакта', iCfg > 0 && iCfg < iUp],
-    ['отсутствие Pages — предупреждение, не падение', wf.includes('::warning') && !wf.includes('::error')],
+    ['зависимости ставятся целиком (npm ci): сборщику дашборда нужен esbuild', /run:\s*npm ci\b/.test(wf)],
+    ['подпорки про включение Pages нет (включается один раз руками)', !/Настроить Pages|Проверить, что Pages включён/.test(wf)],
+    ['подготовка стенда идёт до заливки артефакта', iDep > 0 && iDep < iUp],
+    ['площадка не везёт node_modules: дашборд собран', !/_site\/node_modules/.test(wf)],
     ['права pages и id-token', /pages:\s*write/.test(wf) && /id-token:\s*write/.test(wf)],
     ['деплой в environment github-pages', /environment:\s*\n\s*name:\s*github-pages/.test(wf)],
     ['артефакт берётся из _site', /upload-pages-artifact[\s\S]{0,120}?path:\s*_site/.test(wf)],
