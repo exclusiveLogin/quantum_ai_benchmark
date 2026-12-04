@@ -135,7 +135,7 @@ try {
 
   let fe = 0;
   try { execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['--prefix', 'front', 'run', 'build'], { cwd: RUN, stdio: 'ignore', timeout: 300_000, shell: true }); } catch { fe = 1; }
-  check('A3', 'сборка фронта для статики проходит, dist/index.html готов', fe === 0 && fs.existsSync(path.join(RUN, 'dist', 'index.html')), `exit=${fe}`);
+  check('A3', 'сборка фронта для статики проходит, front/dist/index.html готов', fe === 0 && fs.existsSync(path.join(RUN, 'front', 'dist', 'index.html')), `exit=${fe}`);
 
   // ================= B. данные сцены — с сервера =================
   const dataDir = path.join(RUN, 'front', 'src', 'data');
@@ -379,7 +379,7 @@ try {
   const userOut = execFileSync('docker', ['inspect', '--format', '{{.Config.User}}', appCid], { encoding: 'utf8' }).trim();
   check('H4', 'контейнер app работает не от root', userOut !== '' && userOut !== '0' && userOut !== 'root', `User="${userOut}"`);
 
-  const distAssets = fs.readdirSync(path.join(RUN, 'dist', 'assets')).map((f) => path.join(RUN, 'dist', 'assets', f));
+  const distAssets = fs.readdirSync(path.join(RUN, 'front', 'dist', 'assets')).map((f) => path.join(RUN, 'front', 'dist', 'assets', f));
   const bundleText = distAssets.map((f) => fs.readFileSync(f, 'utf8')).join('');
   check('H5', 'в бандле фронта нет секретов (dev-секрет JWT и пароли сида не найдены)',
     !bundleText.includes('dev-only-insecure') && !bundleText.includes('Dev-Admin-Pass') && !bundleText.includes('Dev-User-Pass'));
@@ -393,31 +393,31 @@ try {
     catch (e) { return { code: e.status ?? 1, out: String(e.stdout ?? '') + String(e.stderr ?? '') }; }
   };
 
-  // G1 — команда стенда. Дефект стенда (HEAD 2b86b11): serve.mjs безусловно ведёт '/' на /dashboard/,
-  // а checkStatic дёргает именно '/' -> всегда 302. Фиксируем как есть; суть требования доказывает G1a/G1b.
-  const g1 = runTool(['--mode', 'static', '--check']);
-  const g1Defect = /код 302/.test(g1.out);
-  check('G1', 'tools/run.mjs --mode static --check' + (g1Defect ? ' [дефект стенда: serve.mjs редиректит / на /dashboard/]' : ''),
+  // G1 — команда стенда в режиме lite (после канона f1730e0: static→lite; редирект '/' отменён,
+  // createHandler ведёт себя как раньше только для корня стенда). Прежний дефект G1 на этом HEAD не живёт.
+  const g1 = runTool(['--mode', 'lite', '--check']);
+  check('G1', 'tools/run.mjs --mode lite --check: статика поднимается стендом (сборка + data.json в корне)',
     g1.code === 0, g1.out.slice(0, 140));
 
-  // G1a — тем же кодом раздачи (createHandler) артефакт отдаётся и поддерживается стендом как static-режим
+  // G1a — тем же кодом раздачи (createHandler) артефакт отдаётся и поддерживается стендом как lite-режим
   const serve = await import(pathToFileURL(path.join(REPO, 'tools', 'serve.mjs')).href);
-  const staticServer = http.createServer(serve.createHandler(path.join(RUN, 'dist')));
+  const staticServer = http.createServer(serve.createHandler(path.join(RUN, 'front', 'dist')));
   await new Promise((r) => staticServer.listen(4175, '127.0.0.1', r));
   const g1a = await httpReq('http://127.0.0.1:4175', 'GET', '/index.html');
   const gList = runTool(['--list']);
-  check('G1a', 'артефакт dist/index.html раздаётся стендовым раздатчиком (200, html) и run.mjs признаёт static-режим',
-    g1a.status === 200 && /<html/i.test(g1a.text) && /\+static/.test(gList.out), `status=${g1a.status}; ${gList.out.split('\n').find((l) => l.includes('static')) ?? ''}`);
+  check('G1a', 'артефакт front/dist/index.html раздаётся стендовым раздатчиком (200, html) и run.mjs признаёт lite-режим',
+    g1a.status === 200 && /<html/i.test(g1a.text) && /\+lite/.test(gList.out), `status=${g1a.status}; ${gList.out.split('\n').find((l) => l.includes('lite')) ?? ''}`);
 
   let g6 = runTool(['--mode', 'turbo']);
   check('G6', 'несуществующий режим назван недоступным прямо (exit!=0 и внятное сообщение)',
     g6.code !== 0 && /неизвестный режим|недоступен/i.test(g6.out), g6.out.slice(0, 120));
 
-  // G3b/G2b — инструментальная распознаваемость docker- и fullstack-режимов прогона
-  const g3b = runTool(['--mode', 'docker', '--check']);
-  check('G3b', 'run.mjs --mode docker --check: compose-файл прогона валиден', g3b.code === 0, g3b.out.slice(0, 120));
-  const g2b = runTool(['--mode', 'fullstack', '--check']);
-  check('G2b', 'run.mjs --mode fullstack --check: режим полностекового запуска распознан', g2b.code === 0, g2b.out.slice(0, 140));
+  // G3b — инструментальная распознаваемость full-режима; G2b — объяснение переименования старых имён
+  const g3b = runTool(['--mode', 'full', '--check']);
+  check('G3b', 'run.mjs --mode full --check: compose-файл прогона валиден и объявляет обязательные сервисы', g3b.code === 0, g3b.out.slice(0, 120));
+  const g2b = runTool(['--mode', 'fullstack']);
+  check('G2b', 'старое имя режима fullstack объясняется прямо (канон: lite/full, «процессами» не является режимом)',
+    g2b.code !== 0 && /переименован|больше нет/i.test(g2b.out), g2b.out.slice(0, 140));
 
   // статика без сервера: тот же код раздачи, что у дашборда/Pages (tools/serve.mjs)
   const ctx4 = await br.newContext({ viewport: { width: 1440, height: 900 } });

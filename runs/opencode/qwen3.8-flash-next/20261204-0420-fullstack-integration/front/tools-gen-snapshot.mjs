@@ -34,4 +34,9 @@ const snapshot = {
 };
 
 fs.writeFileSync('./src/data/snapshot.json', JSON.stringify(snapshot, null, 2) + '\n');
+// Канон формы (doc/target-run.md): данные сцены одним файлом — в КОРНЕ прогона (data.json).
+// Это офлайн-снимок режима lite и источник для генерации встроенной копии; фронт в бандле
+// несёт тот же контент (src/data/snapshot.json), чтобы сборка открывалась и на Pages, где
+// публикуется только front/dist.
+fs.writeFileSync('../data.json', JSON.stringify(snapshot, null, 2) + '\n');
 console.log('snapshot.json:', fs.statSync('./src/data/snapshot.json').size, 'байт; узлов', nodes.length, ', пресетов', presets.length, ', топологий', snapshot.topologies.items.length);

@@ -7,5 +7,6 @@
   "driver": "opencode",
   "model": "qwen3.8-flash-next",
   "startedAt": "2026-12-03T23:01:09Z",
-  "finishedAt": "2026-12-04T01:17:00Z"
+  "finishedAt": "2026-12-04T01:17:00Z",
+  "skills": []
 }

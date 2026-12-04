@@ -1,7 +1,7 @@
 {
-  "finishedAt": "2026-12-04T03:42:56.554Z",
+  "finishedAt": "2026-12-04T14:52:52.935Z",
   "total": 43,
-  "failed": 1,
+  "failed": 0,
   "results": [
     {
       "id": "A1a",
@@ -23,7 +23,7 @@
     },
     {
       "id": "A3",
-      "name": "сборка фронта для статики проходит, dist/index.html готов",
+      "name": "сборка фронта для статики проходит, front/dist/index.html готов",
       "ok": true,
       "detail": "exit=0"
     },
@@ -73,19 +73,19 @@
       "id": "D2",
       "name": "серверные метрики присутствуют: heap, cpu, latency, eventLoopLag, sessions",
       "ok": true,
-      "detail": "{\"heap\":\"18/21 МБ\",\"cpu\":\"7.9%\",\"lag\":\"20.25 мс\"}"
+      "detail": "{\"heap\":\"18/22 МБ\",\"cpu\":\"7.5%\",\"lag\":\"20.38 мс\"}"
     },
     {
       "id": "D3",
       "name": "фронтовые метрики присутствуют: fps (число), lastRequestMs, heapClient (или честная пометка)",
       "ok": true,
-      "detail": "{\"fps\":\"60\",\"req\":\"11.8 мс\",\"heapC\":\"11 МБ\"}"
+      "detail": "{\"fps\":\"61\",\"req\":\"15.2 мс\",\"heapC\":\"12 МБ\"}"
     },
     {
       "id": "D1",
       "name": "панель рядом с приборами, значения меняются вживую (поллинг 5 с)",
       "ok": true,
-      "detail": "heap 18/21 МБ->17/21 МБ, req 11.8 мс->6.2 мс"
+      "detail": "heap 18/22 МБ->18/22 МБ, req 15.2 мс->16.5 мс"
     },
     {
       "id": "D4",
@@ -163,13 +163,13 @@
       "id": "H1",
       "name": "в логах сервера нет access/refresh-токенов и Bearer (свежая пара токенов не найдена)",
       "ok": true,
-      "detail": "длина лога=2047"
+      "detail": "длина лога=699"
     },
     {
       "id": "H2",
       "name": "логи сервера содержат requestId из ответа об ошибке (связь ответ<->лог)",
       "ok": true,
-      "detail": "requestId=e79b96f3-4995-4bbd-8e79-fc9d9b378fc7"
+      "detail": "requestId=09c70e65-b52d-4d86-bf18-d895d206dab8"
     },
     {
       "id": "H3",
@@ -197,33 +197,33 @@
     },
     {
       "id": "G1",
-      "name": "tools/run.mjs --mode static --check [дефект стенда: serve.mjs редиректит / на /dashboard/]",
-      "ok": false,
-      "detail": "static: НЕТ — код 302, 0 байт\n"
+      "name": "tools/run.mjs --mode lite --check: статика поднимается стендом (сборка + data.json в корне)",
+      "ok": true,
+      "detail": "lite: ok — страница отвечает (478 байт), data.json на месте"
     },
     {
       "id": "G1a",
-      "name": "артефакт dist/index.html раздаётся стендовым раздатчиком (200, html) и run.mjs признаёт static-режим",
+      "name": "артефакт front/dist/index.html раздаётся стендовым раздатчиком (200, html) и run.mjs признаёт lite-режим",
       "ok": true,
-      "detail": "status=200;   20261204-0420-fullstack-integration            +static +fullstack +docker"
+      "detail": "status=200;   20261204-0420-fullstack-integration            +lite +full"
     },
     {
       "id": "G6",
       "name": "несуществующий режим назван недоступным прямо (exit!=0 и внятное сообщение)",
       "ok": true,
-      "detail": "неизвестный режим: turbo (есть static, fullstack, docker)\n"
+      "detail": "неизвестный режим: turbo (есть lite, full)\n"
     },
     {
       "id": "G3b",
-      "name": "run.mjs --mode docker --check: compose-файл прогона валиден",
+      "name": "run.mjs --mode full --check: compose-файл прогона валиден и объявляет обязательные сервисы",
       "ok": true,
-      "detail": "docker: ok — compose-файл валиден"
+      "detail": "full: ok — compose валиден — сервисы: db, redis, app, front"
     },
     {
       "id": "G2b",
-      "name": "run.mjs --mode fullstack --check: режим полностекового запуска распознан",
+      "name": "старое имя режима fullstack объясняется прямо (канон: lite/full, «процессами» не является режимом)",
       "ok": true,
-      "detail": "fullstack: ok — локальный dev-режим: запускается командой npm run dev"
+      "detail": "неизвестный режим: fullstack (режима fullstack больше нет: локальный запуск процессами не проверяется)\n"
     },
     {
       "id": "G1b",

@@ -4,3 +4,5 @@ dist/
 *.log
 .env
 .env.local*
+# шаблон «.env*» в корневом gitignore съедает и пример — возвращаем его в прогон
+!.env.example

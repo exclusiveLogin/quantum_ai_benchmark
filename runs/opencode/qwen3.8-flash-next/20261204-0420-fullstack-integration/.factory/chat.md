@@ -55,3 +55,11 @@
 **2026-12-04 03:54:29 · lead** — задача T9: doing -> done
 
 **2026-12-04 03:54:29 · lead** — финиш: done
+
+**2026-12-04 14:51:25 · lead** — пересдача под канон 04.12 (doc/target-run.md, ab0f496/f1730e0): meta skills=[], .env.example возвращён из-под gitignore, сборка переведена на front/dist/, добавлен корневой data.json; режимы стенда переименованы static/docker -> lite/full
+
+**2026-12-04 14:51:25 · developer** — проверка `node tools/run.mjs <прогон> --mode lite --check && --mode full --check` -> 0
+
+**2026-12-04 14:55:55 · developer** — проверка `node acceptance/run.mjs (пересдача, форма front/dist+data.json)` -> 0
+
+**2026-12-04 14:55:55 · qa** — вердикт PASS
