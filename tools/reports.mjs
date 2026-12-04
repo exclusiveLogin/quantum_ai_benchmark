@@ -142,6 +142,7 @@ function buildMeta(runDir, sandbox, modelDir, journal, problems) {
     author: one(m && m.author, null, null),
     driver: one(m && m.driver, j.agent, sandbox),
     model: one(m && m.model, j.model, modelDir),
+    provider: one(m && m.provider, null, null),   // только из меты: журнал провайдера не знает
     startedAt: one(m && m.startedAt, journal.first && journal.first.ts, null),
     finishedAt: one(m && m.finishedAt, journal.last && journal.last.ts, null),
     skills: (m && Array.isArray(m.skills)) ? { v: m.skills, src: 'meta' } : { v: [], src: 'placeholder' },

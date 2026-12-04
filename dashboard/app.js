@@ -78,7 +78,7 @@ function renderRun(r) {
       <span class="badges">${self}${aud}</span>
     </header>
     <div class="meta">${esc(r.test)} · ${esc(m.startedAt.v || r.date)}${m.finishedAt.v ? ' → ' + esc(m.finishedAt.v) : ''}</div>
-    <div class="meta-line"><b>автор:</b> ${metaVal(m.author)} &nbsp; <b>вёл:</b> ${metaVal(m.driver)} &nbsp; <b>модель:</b> ${metaVal(m.model)}</div>
+    <div class="meta-line"><b>автор:</b> ${metaVal(m.author)} &nbsp; <b>вёл:</b> ${metaVal(m.driver)} &nbsp; <b>модель:</b> ${metaVal(m.model)}${m.provider.v ? ` &nbsp; <b>провайдер:</b> ${metaVal(m.provider)}` : ''}</div>
     ${skills}${setup}
     ${m.note.v ? `<div class="note">${esc(m.note.v)}</div>` : ''}
     <div class="modes">${modes}</div>

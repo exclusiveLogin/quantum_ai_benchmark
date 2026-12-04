@@ -63,6 +63,7 @@ const next = { ...current };
 const setIf = (k, v) => { if (v !== undefined && v !== true && v !== '') next[k] = v; };
 setIf('author', flags.author); setIf('driver', flags.driver); setIf('model', flags.model);
 setIf('startedAt', flags.startedAt); setIf('finishedAt', flags.finishedAt); setIf('note', flags.note);
+setIf('provider', flags.provider);
 if (flags.skill) next.skills = [...new Set([...(current.skills || []), ...flags.skill])];
 if (flags.modes) next.modes = String(flags.modes).split(/[\s,;]+/).filter((x) => MODES.includes(x));
 if (flags.setup) next.setup = [...(current.setup || []), ...flags.setup];
@@ -80,6 +81,7 @@ if (asked) {
   await ask('author', 'кто вёл прогон (автор)');
   await ask('driver', 'чем вели (hermes/opencode/cursor/человек)');
   await ask('model', 'какая модель исполняла');
+  await ask('provider', 'через какого провайдера шла модель (openrouter / cursor-acp / локально)');
   await ask('startedAt', 'начало (ISO или как удобно)');
   await ask('finishedAt', 'финиш');
   await ask('skills', 'применимые скиллы (через ;)');

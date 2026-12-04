@@ -412,6 +412,14 @@ console.log('13) метаинфа прогона и группировка по 
   if (noModes.length) bad('у прогонов нет режимов аудита: ' + noModes.map((r) => r.name).join(', '));
   else ok('у каждого прогона есть режимы аудита (проверен / провален / не проверялся)');
 
+  // Провайдер модели — желательное поле меты: без него два прогона «одной модели» несравнимы.
+  if (/provider/.test(read(path.join('doc', 'run-meta.md')))) ok('канон меты: провайдер модели (желательно)');
+  else bad('doc/run-meta.md не описывает поле provider');
+  if (/provider/.test(read(path.join('tools', 'meta.mjs')))) ok('инструмент меты: провайдер заполняется');
+  else bad('tools/meta.mjs не умеет заполнять provider');
+  if (/provider/.test(read(path.join('dashboard', 'app.js')))) ok('дашборд: провайдер показан рядом с моделью');
+  else bad('дашборд не показывает провайдера');
+
   // Комментарии — JSDoc: требование живёт в каноне (его видит исполнитель), критерий — в DoD судьи,
   // метод — в правилах блока. Машинного сигнала нет, поэтому проверяем связность всей цепочки.
   const jsdocDocs = ['spec/PROMPT.md', 'spec-backend/PROMPT.md', 'spec-fullstack/PROMPT.md'];

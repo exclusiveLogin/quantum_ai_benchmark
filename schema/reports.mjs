@@ -85,6 +85,7 @@ export const RunMeta = z.object({
   author: F(z.string().nullable()),        // кто вёл прогон
   driver: F(z.string().nullable()),        // чем вели: hermes / opencode / cursor / человек
   model: F(z.string().nullable()),         // какая модель исполняла
+  provider: F(z.string().nullable()),      // через какого провайдера (openrouter, cursor-acp, локально…)
   startedAt: F(z.string().nullable()),
   finishedAt: F(z.string().nullable()),
   skills: F(z.array(z.string())),          // применимые скиллы
@@ -95,6 +96,7 @@ export const RunMeta = z.object({
 /** Файл `<прогон>/meta.json`, который может написать прогон (или человек через tools/meta.mjs). */
 export const MetaFile = z.object({
   author: z.string().optional(),
+  provider: z.string().optional(),         // желательно: через кого шла модель
   driver: z.string().optional(),
   model: z.string().optional(),
   startedAt: z.string().optional(),
