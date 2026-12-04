@@ -3,8 +3,8 @@
   "driver": "hermes",
   "model": "deepseek-v4.1-flash",
   "startedAt": "2026-12-02T10:00:00+03:00",
-  "finishedAt": "2026-12-04T00:12:04.835Z",
-  "note": "эталон стенда",
+  "finishedAt": "2026-12-04T14:03:33.166Z",
+  "note": "эталон стенда: доведён под новый канон (режим lite, данные одним файлом, приёмка 55/55)",
   "skills": [
     "agent-fleet-routing",
     "pi-state-inspection"
