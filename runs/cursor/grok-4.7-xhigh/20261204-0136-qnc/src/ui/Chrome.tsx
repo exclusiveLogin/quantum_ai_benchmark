@@ -1,6 +1,7 @@
 import type { Catalog } from '../domain/types';
 import { fmtDensity, fmtHz, fmtSpeed, fmtUptime } from '../domain/format';
 
+/** Живое состояние экрана. Стартует из снимка, дальше его двигают только жесты. */
 export interface UiState {
   theme: 'dark' | 'light';
   accentId: string;
@@ -22,6 +23,10 @@ interface HeaderProps {
   onTheme: () => void;
 }
 
+/**
+ * Шапка: акцент, аптайм, статус ядра и метка источника данных.
+ * Метка «ОФЛАЙН» обязана быть видна: в lite сервера нет, и это нельзя маскировать статусом ядра.
+ */
 export function Header({ catalog, state, accentHex, uptimeMs, onAccent, onTheme }: HeaderProps) {
   return (
     <header className="header panel" data-zone="header">
@@ -51,6 +56,9 @@ export function Header({ catalog, state, accentHex, uptimeMs, onAccent, onTheme 
           <i className="status-dot" />
           {catalog.core.status}
         </span>
+        <span className="link-state" data-link={catalog.core.linkState} title="сервера нет, сцена из снимка">
+          {catalog.core.linkLabel}
+        </span>
         <button type="button" className="theme-btn" data-theme={state.theme} onClick={onTheme}>
           {state.theme === 'dark' ? '☀ light' : '☾ dark'}
         </button>
@@ -66,6 +74,10 @@ interface InspectorProps {
   onTopology: (id: string) => void;
 }
 
+/**
+ * Инспектор: восемь узлов и карточки топологий.
+ * Повторный клик по узлу снимает выбор, пресет сюда не пишет.
+ */
 export function Inspector({ catalog, state, onNode, onTopology }: InspectorProps) {
   return (
     <aside className="inspector panel" data-zone="inspector" data-selected-count={state.selected.length}>
@@ -125,6 +137,10 @@ interface DockProps {
   onSound: () => void;
 }
 
+/**
+ * Док: четыре слайдера из диапазонов снимка, четыре пресета и звук.
+ * Пресет возвращает ручки к эталону и сбрасывает ручной акцент на «авто».
+ */
 export function Dock({
   catalog, state, sound, onSpeed, onDensity, onPulse, onParticles, onPreset, onSound,
 }: DockProps) {

@@ -113,6 +113,8 @@ async function main() {
     const up2 = await page.locator('[data-uptime]').getAttribute('data-uptime');
     if (up1 === up2) fail('01', `uptime не идёт: ${up1}`);
     else note(`uptime ${up1} -> ${up2}`);
+    const link = await page.locator('[data-link="offline"]').innerText();
+    if (!link.includes('ОФЛАЙН')) fail('01', `нет явного офлайна: ${link}`);
     const scene0 = await sig(page, '[data-scene="core"]');
     if (!scene0.ink) fail('01', 'сцена пустая');
     const selected0 = await page.locator('[data-selected="true"]').count();
@@ -378,7 +380,7 @@ async function main() {
     server.close();
   }
 
-  const check = spawn(process.execPath, [path.join(repoDir, 'tools', 'run.mjs'), runDir, '--mode', 'static', '--check', '--port', '5521'], {
+  const check = spawn(process.execPath, [path.join(repoDir, 'tools', 'run.mjs'), runDir, '--mode', 'lite', '--check', '--port', '5521'], {
     cwd: repoDir,
     stdio: 'inherit',
   });
@@ -390,13 +392,11 @@ async function main() {
   const index = await stand.get('http://127.0.0.1:5523/index.html');
   const asset = await stand.get('http://127.0.0.1:5523/assets/' + fs.readdirSync(path.join(dist, 'assets')).find((name) => name.endsWith('.js')));
   probe.close();
-  note(`static --check код ${code}; index.html ${index.code}; asset ${asset.code}`);
+  note(`lite --check код ${code}; index.html ${index.code}; asset ${asset.code}`);
   if (!(index.code === 200 && /<html/i.test(index.body) && asset.code === 200)) {
     fail('20', `сборка не отдаётся: index ${index.code}, asset ${asset.code}`);
   }
-  if (code !== 0) {
-    note('tools/run.mjs --check на / получает 302: обработчик корня уводит на /dashboard/ даже когда корень — dist/');
-  }
+  if (code !== 0) fail('19', 'режим lite --check не прошёл');
 
   const report = { fails, notes, shots: fs.readdirSync(shotDir).filter((f) => f.endsWith('.png')) };
   fs.writeFileSync(path.join(shotDir, 'report.json'), JSON.stringify(report, null, 2));

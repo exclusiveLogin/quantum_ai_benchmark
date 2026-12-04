@@ -2,6 +2,8 @@
   "title": "QUANTUM NEURAL CORE",
   "subtitle": "монитор нейро-ядра и телеметрии",
   "status": "CORE ONLINE",
+  "linkState": "offline",
+  "linkLabel": "ОФЛАЙН",
   "sceneCaption": "Canvas 2D",
   "sceneDetail": "custom X/Y/Z matrices and perspective",
   "scopeCaption": "dual-channel scope",

@@ -39,3 +39,19 @@
 **2026-12-03 23:16:22 · developer** — вердикт PASS
 
 **2026-12-03 23:16:22 · lead** — финиш: done
+
+**2026-12-04 14:08:19 · developer** — канон lite/full: снимок data.json, метка ОФЛАЙН, проверка lite
+
+**2026-12-04 14:08:19 · developer** — нарезка: T7
+
+**2026-12-04 14:08:19 · developer** — задача T7: — -> doing (data.json и метка)
+
+**2026-12-04 14:08:19 · developer** — проверка `npm run verify` -> 0
+
+**2026-12-04 14:08:19 · developer** — задача T7: doing -> done (lite --check ok, 0 провалов)
+
+**2026-12-04 14:08:19 · developer** — вердикт PASS
+
+**2026-12-04 18:38:04 · developer** — вычитка канона a440fba: заказ modes=[lite], код в корне, data.json, JSDoc; npm run verify 0
+
+**2026-12-04 18:38:04 · developer** — проверка `npm run verify` -> 0
