@@ -6,14 +6,11 @@
 <title>Quantum AI Benchmark — отчёты прогонов</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./styles.css">
-<!-- zod берём из установленного пакета: схемы валидируются в браузере тем же кодом, что и в генераторе.
-     Страница живёт по /dashboard/, поэтому путь к пакету — на уровень выше -->
-<script type="importmap">
-{ "imports": { "zod": "../node_modules/zod/index.js" } }
-</script>
+<!-- Грузим СОБРАННЫЙ файл: zod и схема отчётов вшиты (tools/dash.mjs, npm run bundle).
+     Раньше страница тянула их из node_modules по importmap, и площадка везла node_modules с собой. -->
 </head>
 <body>
 <main id="app"><p class="loading">читаю reports/index.json…</p></main>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.bundle.js"></script>
 </body>
 </html>

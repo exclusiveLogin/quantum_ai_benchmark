@@ -127,7 +127,10 @@ if (isMain) {
   const ROOTDIR = arg('root') ? path.resolve(arg('root')) : REPO;
 
   if (ROOTDIR === REPO && !process.argv.includes('--no-build')) {
-    // отчёты пересобираем на старте: дашборд читает финальный артефакт, он должен быть свежим
+    // на старте: сборка дашборда (zod и схема вшиваются в один файл) и свежие отчёты —
+    // дашборд читает финальный артефакт, он должен быть свежим
+    const b = spawnSync(process.execPath, [path.join(REPO, 'tools', 'dash.mjs')], { encoding: 'utf8' });
+    process.stdout.write(((b.stdout || '').split('\n')[0] || '') + '\n');
     const r = spawnSync(process.execPath, [path.join(REPO, 'tools', 'reports.mjs')], { encoding: 'utf8' });
     process.stdout.write(((r.stdout || '').split('\n')[0] || '') + '\n');
   }
@@ -147,17 +150,17 @@ if (isMain) {
     const root = await get(base + '/');
     check('корень ведёт на дашборд', root.code === 302 && String(root.headers.location || '') === '/dashboard/', `код ${root.code} → ${root.headers.location || '—'}`);
     const page = await get(`${base}/dashboard/`);
-    check('страница дашборда отдаётся', page.code === 200 && page.body.includes('app.js'), `код ${page.code}`);
-    const script = await get(`${base}/dashboard/app.js`);
-    check('скрипт дашборда отдаётся', script.code === 200 && script.body.includes('ProjectReport'), `код ${script.code}`);
+    check('страница дашборда отдаётся', page.code === 200 && page.body.includes('app.bundle.js'), `код ${page.code}`);
+    const script = await get(`${base}/dashboard/app.bundle.js`);
+    check('собранный скрипт дашборда отдаётся', script.code === 200 && script.body.length > 100000, `код ${script.code}, ${script.body.length} байт`);
     const rep = await get(`${base}/reports/index.json`);
     let repOk = false;
     try { repOk = rep.code === 200 && typeof JSON.parse(rep.body).counts === 'object'; } catch { repOk = false; }
     check('финальный артефакт раздаётся и читается', repOk, `код ${rep.code}`);
     const schema = await get(`${base}/schema/reports.mjs`);
     check('схема доступна браузеру', schema.code === 200, `код ${schema.code}`);
-    const zod = await get(`${base}/node_modules/zod/index.js`);
-    check('zod доступен браузеру', zod.code === 200, `код ${zod.code}`);
+    // Сборка самодостаточна: zod внутри файла, браузеру node_modules не нужен (площадка его не везёт)
+    check('сборка самодостаточна (zod внутри)', script.code === 200 && script.body.includes('ZodError'), 'zod вшит в app.bundle.js');
     const runDir = await get(`${base}/${ref}/`);
     check('папка прогона ведёт в сборку фронта', runDir.code === 302 && /(?:front\/)?dist\/$/.test(String(runDir.headers.location || '')), `код ${runDir.code} → ${runDir.headers.location || '—'}`);
     const escape = await get(`${base}/../../Windows/win.ini`);

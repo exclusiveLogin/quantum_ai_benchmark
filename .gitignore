@@ -18,3 +18,6 @@ reports/
 *.pem
 **/config.local.*
 **/secrets.*
+
+# сборка дашборда (npm run bundle) — артефакт, не исходник
+dashboard/app.bundle.js
