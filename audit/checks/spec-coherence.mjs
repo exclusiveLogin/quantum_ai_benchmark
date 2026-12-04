@@ -420,6 +420,15 @@ console.log('13) метаинфа прогона и группировка по 
   if (/provider/.test(read(path.join('dashboard', 'app.js')))) ok('дашборд: провайдер показан рядом с моделью');
   else bad('дашборд не показывает провайдера');
 
+  // Фронт определяется по index.html: одного package.json мало — иначе серверный прогон принимается
+  // за фронт, подготовка пытается «собрать» бек и пишет ложную ошибку (так и было на живом прогоне).
+  const scanSrc = read(path.join('tools', 'scan.mjs'));
+  // Смотрим на САМО условие, а не на текст вокруг: пояснение может упоминать package.json законно.
+  const frontByHtml = /isFile\(path\.join\(base, 'index\.html'\)\)/.test(scanSrc)
+    && !/\|\|\s*isFile\(path\.join\(base, 'package\.json'\)\)/.test(scanSrc);
+  if (frontByHtml) ok('подготовка считает фронтом только папку с index.html');
+  else bad('frontPart может принять серверный прогон за фронт (package.json вместо index.html)');
+
   // Балл и зачётка: уровни ставит судья, числа считает скрипт из весов DoD (нарисовать нельзя).
   const rub = read(path.join('audit', 'judge', 'rubric.md'));
   if (/Уровень по каждому критерию/.test(rub) && /points/.test(rub)) ok('рубрика: уровни по критериям и поле points');
