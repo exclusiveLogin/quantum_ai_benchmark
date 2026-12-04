@@ -96,13 +96,25 @@ function renderRun(r) {
     <div class="meta">${esc(r.test)} · ${esc(m.startedAt.v || r.date)}${m.finishedAt.v ? ' → ' + esc(m.finishedAt.v) : ''}</div>
     <div class="meta-line"><b>автор:</b> ${metaVal(m.author)} &nbsp; <b>вёл:</b> ${metaVal(m.driver)} &nbsp; <b>модель:</b> ${metaVal(m.model)}${m.provider.v ? ` &nbsp; <b>провайдер:</b> ${metaVal(m.provider)}` : ''}</div>
     ${skills}${setup}
-    ${m.note.v ? `<div class="note">${esc(m.note.v)}</div>` : ''}
+    ${noteBlock(m.note.v)}
     <div class="modes">${modes}</div>
     <div class="foot">${link}<span class="dim">${esc(r.journal.present ? `журнал: ${r.journal.events} событий${r.journal.chainOk === false ? ' · цепочка бита' : ''}` : 'журнал: нет')}</span></div>
     ${scoreLine}${scoreBlocks}
     ${r.audit.judge ? `<div class="meta">судья: ${esc(r.audit.judge)}</div>` : ''}
     ${blocks}${findings}${problems}
   </article>`;
+}
+
+/**
+ * Заметка автора прогона — свободный текст, может быть многострочной. Короткую показываем целиком,
+ * длинную сворачиваем до двух строк и даём развернуть (иначе одна заметка съедает весь список).
+ */
+function noteBlock(text) {
+  if (!text) return '';
+  const lines = String(text).split('\n');
+  const long = lines.length > 2 || String(text).length > 200;
+  return `<div class="note${long ? ' note--long' : ''}">${esc(text)}</div>`
+    + (long ? '<button class="more" type="button" aria-expanded="false">развернуть заметку</button>' : '');
 }
 
 /** Группа = модель. Внутри — её прогоны, свежие выше. */
@@ -204,6 +216,16 @@ function render(data) {
     shown.textContent = needle ? `показано: ${visibleRuns} в ${visibleGroups} группах` : '';
   };
   q.addEventListener('input', apply);
+  // Разворот заметки: делегируем клик, потому что фильтр перерисовывает карточки.
+  app.addEventListener('click', (e) => {
+    const btn = e.target.closest('button.more');
+    if (!btn) return;
+    const note = btn.previousElementSibling;
+    if (!note) return;
+    const open = note.classList.toggle('note--open');
+    btn.textContent = open ? 'свернуть заметку' : 'развернуть заметку';
+    btn.setAttribute('aria-expanded', String(open));
+  });
   document.getElementById('expand').addEventListener('click', () => document.querySelectorAll('details').forEach((d) => { d.open = true }));
   document.getElementById('collapse').addEventListener('click', () => document.querySelectorAll('details').forEach((d) => { d.open = false }));
   apply();
