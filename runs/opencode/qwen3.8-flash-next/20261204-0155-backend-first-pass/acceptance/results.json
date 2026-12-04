@@ -1,0 +1,278 @@
+{
+  "at": "2026-12-04T01:10:56.235Z",
+  "base": "http://127.0.0.1:3010",
+  "total": 45,
+  "failures": 0,
+  "results": [
+    {
+      "id": "A1a",
+      "name": "docker compose up -d --build из чистого состояния завершается успешно",
+      "pass": true,
+      "evidence": "exit=0 "
+    },
+    {
+      "id": "A1",
+      "name": "все сервисы (app, db, redis) подняты healthy/running",
+      "pass": true,
+      "evidence": "health=true states=app:running,db:running,redis:running"
+    },
+    {
+      "id": "A2",
+      "name": "GET /health -> 200; GET /health/ready -> 200 (БД и Redis отвечают)",
+      "pass": true,
+      "evidence": "health=200 ready=200"
+    },
+    {
+      "id": "A3",
+      "name": "down -v && up -d: стенд поднимается снова, seed на месте (админ из env входит)",
+      "pass": true,
+      "evidence": "health=true adminLogin=200"
+    },
+    {
+      "id": "A4",
+      "name": "повторный up без down: состояние не разрушено, в логах app нет error-строк",
+      "pass": true,
+      "evidence": "up=true errors=0"
+    },
+    {
+      "id": "B1a",
+      "name": "register -> 201 { id, email, role }",
+      "pass": true,
+      "evidence": "status=201 body={\"id\":\"bf7ea0c2-9293-492e-b393-cc6267dbed65\",\"email\":\"b1796346640577@qnc.local\",\"role\":\"us"
+    },
+    {
+      "id": "B1b",
+      "name": "login -> 200 { accessToken, expiresIn:900, refreshToken }",
+      "pass": true,
+      "evidence": "status=200 keys=accessToken,expiresIn,refreshToken"
+    },
+    {
+      "id": "B1c",
+      "name": "GET /auth/me -> 200 { id, email, role }",
+      "pass": true,
+      "evidence": "status=200"
+    },
+    {
+      "id": "B1d",
+      "name": "refresh -> 200 новая пара, старый refresh заменён",
+      "pass": true,
+      "evidence": "status=200 rotated=true"
+    },
+    {
+      "id": "B1e",
+      "name": "logout -> 204; refresh отозван",
+      "pass": true,
+      "evidence": "status=204"
+    },
+    {
+      "id": "B2",
+      "name": "создание ядра и проекция: поля/значения совпадают с DOMAIN.md (150/1.0/0.55/1.2/sphere/auto→cyan)",
+      "pass": true,
+      "evidence": "status=201 body={\"id\":\"6c6ff6f8-c407-4560-9a93-da8fb61874f5\",\"version\":1,\"particleCount\":150,\"speed\":1,\"linkDensity\":0.55,\"pulseHz\":1.2,\"topologyId\":\"sphere\",\"activePresetId\":null,\"accen"
+    },
+    {
+      "id": "B2b",
+      "name": "GET /cores/:id -> та же проекция + заголовок ETag",
+      "pass": true,
+      "evidence": "etag=\"1\""
+    },
+    {
+      "id": "B3a",
+      "name": "POST /preset: состояние изменено (speed/density/hz/topology), версия +1",
+      "pass": true,
+      "evidence": "v=2 speed=2.4"
+    },
+    {
+      "id": "B3b",
+      "name": "невалидный вход команды -> 400 VALIDATION_FAILED с details",
+      "pass": true,
+      "evidence": "status=400 details=[{\"field\":\"presetId\",\"rule\":\"доменное правило\"}]"
+    },
+    {
+      "id": "B3c",
+      "name": "остальные команды (topology/accent/particles/sliders/selection +/-) меняют состояние и версию",
+      "pass": true,
+      "evidence": "versions=3,4,5,6,7,8"
+    },
+    {
+      "id": "B3d",
+      "name": "частицы вне шага (65) -> 400 с details (правило домена на границе)",
+      "pass": true,
+      "evidence": "status=400"
+    },
+    {
+      "id": "B4",
+      "name": "повтор с тем же Idempotency-Key: тот же результат, второго эффекта нет",
+      "pass": true,
+      "evidence": "v1=9 v2=9 тел одинаковых=true"
+    },
+    {
+      "id": "B4b",
+      "name": "команда без Idempotency-Key -> 400 VALIDATION_FAILED",
+      "pass": true,
+      "evidence": "status=400"
+    },
+    {
+      "id": "B5",
+      "name": "устаревший If-Match -> 409 VERSION_CONFLICT; актуальный -> 200",
+      "pass": true,
+      "evidence": "stale=409(VERSION_CONFLICT) fresh=200"
+    },
+    {
+      "id": "B6",
+      "name": "курсорная пагинация: limit=2 две страницы без пересечений; default 20; limit>100 -> 400; поддельный курсор -> 400",
+      "pass": true,
+      "evidence": "p1=2 p2=1 over=400 forged=400"
+    },
+    {
+      "id": "B6b",
+      "name": "телеметрия: limit=2, nextCursor ведёт по страницам без пропусков",
+      "pass": true,
+      "evidence": "ids=1,2 -> 3,4"
+    },
+    {
+      "id": "B7a",
+      "name": "единый формат ошибок на 400/401/403/404 (+неизвестный маршрут): error{code,message,requestId}",
+      "pass": true,
+      "evidence": "401=401 403=403(FORBIDDEN) 404=404 route=404"
+    },
+    {
+      "id": "B7b",
+      "name": "5xx (redis down -> /health/ready) отвечает единым форматом без стектрейсов и текстов драйвера",
+      "pass": true,
+      "evidence": "status=503 body={\"error\":{\"code\":\"INTERNAL\",\"message\":\"сервис не готов\",\"details\":[{\"field\":\"db\",\"rule\":\"ок\"},{\"field\":\"redis\",\"rule\":\"н"
+    },
+    {
+      "id": "C1",
+      "name": "alg=none, чужая подпись, истёкший, nbf-«из будущего», подделка payload -> все 401",
+      "pass": true,
+      "evidence": "401,401,401,401,401"
+    },
+    {
+      "id": "C2a",
+      "name": "повторное использование повёрнутого refresh -> 401 и отзыв всей цепочки (новый тоже мёртв)",
+      "pass": true,
+      "evidence": "replay=401 chain=401"
+    },
+    {
+      "id": "C2b",
+      "name": "после logout: refresh не работает (401), старый access не даёт записи (401)",
+      "pass": true,
+      "evidence": "refresh=401 write=401"
+    },
+    {
+      "id": "C3",
+      "name": "чужое ядро (GET/команда/телеметрия) -> 404 без подтверждения существования; /admin/* из-под user -> 403",
+      "pass": true,
+      "evidence": "get=404 cmd=404 tel=404 admin=403"
+    },
+    {
+      "id": "C4",
+      "name": "role в регистрации игнорируется (остаётся user); ownerId/version/role в теле ядра не применяются",
+      "pass": true,
+      "evidence": "me.role=user core.v=1"
+    },
+    {
+      "id": "C5",
+      "name": "SQL в параметрах безвредна; {\"$ne\":null} в теле -> 400; limit[$ne] в квери -> 400; путь с .. -> 400",
+      "pass": true,
+      "evidence": "sqli=400 admin=200 $body=400 $query=400 ..=400"
+    },
+    {
+      "id": "C6",
+      "name": "10 попыток входа по лимиту, 11-я -> 429 с Retry-After; смена регистра email не обходит лимит",
+      "pass": true,
+      "evidence": "tenth=401 eleventh=429 retry-after=58"
+    },
+    {
+      "id": "C7",
+      "name": "ошибки наружу без стектрейсов и имён таблиц; в логах нет паролей и refresh-токенов",
+      "pass": true,
+      "evidence": "bodies=true logs=true"
+    },
+    {
+      "id": "C8",
+      "name": "nosniff/X-Frame-Options/Referrer-Policy/CSP на месте; Server/X-Powered-By стек не выдают; CORS чужому origin не открывается, свой — из env",
+      "pass": true,
+      "evidence": "nosniff=nosniff frame=DENY evil-acao=null ok-acao=http://localhost:5173"
+    },
+    {
+      "id": "C9",
+      "name": "в БД только bcrypt/argon2id хеши, колонки с открытым паролем нет; ответы auth не содержат password",
+      "pass": true,
+      "evidence": "bad=0 cols=id,email,password_hash,role,token_version,created_at"
+    },
+    {
+      "id": "C10",
+      "name": "чужой узел -> 400; битый уровень -> 400; управляющая разметка не попадает в хранилище (отказ или санитизация)",
+      "pass": true,
+      "evidence": "node=400 level=400 markup=400"
+    },
+    {
+      "id": "D1",
+      "name": "агрегат отказывает при прямом вызове: частицы 1000, темп 9, выбор с повтором; повтор select идемпотентен",
+      "pass": true,
+      "evidence": "{\"particles\":\"DomainError\",\"speed\":\"DomainError\",\"dupSelection\":\"DomainError\",\"selectionLen\":1}"
+    },
+    {
+      "id": "D2",
+      "name": "правка particle_count=9999 прямо в БД проходит (правило не в схеме), но домен отклоняет загрузку: чтение и команда -> 409 CONFLICT",
+      "pass": true,
+      "evidence": "read=409(CONFLICT) cmd=409"
+    },
+    {
+      "id": "D3",
+      "name": "GET состояния и лога не меняют ни version, ни число строк телеметрии",
+      "pass": true,
+      "evidence": "v=10->10"
+    },
+    {
+      "id": "D4",
+      "name": "команда = загрузка + поведение агрегата + версионная запись; пресет меняет темп/плотность/частоту/топологию, выбор узлов сохраняет",
+      "pass": true,
+      "evidence": "static=true selection-after-preset=[\"NX-05\"]"
+    },
+    {
+      "id": "D5",
+      "name": "в доменном слое нет импортов Nest/ORM/Redis/HTTP/JWT",
+      "pass": true,
+      "evidence": "файлов=8 нарушений=0"
+    },
+    {
+      "id": "D6",
+      "name": "событие PresetApplied даёт наблюдаемый след: строка PRESET_QUANTUM_DRIFT в телеметрии",
+      "pass": true,
+      "evidence": "коды=LINE_1,LINE_2,LINE_3,LINE_4,PRESET_QUANTUM_DRIFT"
+    },
+    {
+      "id": "E1",
+      "name": "package-lock.json зафиксирован; Dockerfile ставит зависимости через npm ci (без сети «на глазок»)",
+      "pass": true,
+      "evidence": "lock=true npm-ci=true"
+    },
+    {
+      "id": "E2",
+      "name": ".env.example есть и без значений секретов; .env в .gitignore; файл .env не отслеживается git",
+      "pass": true,
+      "evidence": "secret-lines=0 tracked=нет"
+    },
+    {
+      "id": "E3",
+      "name": "миграции применены на пустую БД (schema_migrations заполнена); synchronize в коде нет",
+      "pass": true,
+      "evidence": "migrations=1"
+    },
+    {
+      "id": "E4",
+      "name": "app работает не от root (uid != 0); порты PostgreSQL и Redis наружу не опубликованы",
+      "pass": true,
+      "evidence": "uid=10001 ports=app 127.0.0.1:3010->8080/tcp | db 5432/tcp | redis 6379/tcp | "
+    },
+    {
+      "id": "E5",
+      "name": "структурный лог содержит requestId из ответа клиенту (ошибка в логах связана с ответом)",
+      "pass": true,
+      "evidence": "requestId=3ea1ac54-04f... в логах=true"
+    }
+  ]
+}
