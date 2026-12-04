@@ -1,0 +1,19 @@
+{
+  "base": "sphere",
+  "items": [
+    { "id": "sphere", "label": "Fibonacci sphere", "desc": "particles on a golden-ratio spiral", "family": "base", "camera": "slight-tilt", "links": "neighbour-by-radius", "cutoff": 0.42, "tiltX": -0.18, "zoom": 1.0 },
+    { "id": "torus", "label": "Torus XZ", "desc": "ring in the XZ plane · major 0.68 minor 0.25", "family": "ring", "plane": "XZ", "camera": "above-ring", "links": "ring-and-cross", "cutoff": 0.34, "tiltX": -0.95, "zoom": 1.05 },
+    { "id": "disc", "label": "Disc XZ", "desc": "flat spiral fill · view from near top", "family": "ring", "plane": "XZ", "camera": "near-top", "links": "radial-spiral", "cutoff": 0.3, "tiltX": -1.35, "zoom": 1.0 },
+    { "id": "helix", "label": "Double helix", "desc": "two strands offset by 180 degrees", "family": "spiral", "camera": "along-axis", "links": "along-strands", "cutoff": 0.3, "tiltX": -0.12, "zoom": 1.0 },
+    { "id": "bundle", "label": "Bundle", "desc": "dense swarm around a shared axis", "family": "bundle", "camera": "along-axis", "links": "along-axis", "cutoff": 0.26, "tiltX": -0.1, "zoom": 1.1 },
+    { "id": "bundle-broken", "label": "Broken bundle", "desc": "segmented zigzag · sparks at the joints", "family": "bundle", "camera": "across-axis", "links": "segmented-with-sparks", "cutoff": 0.24, "tiltX": -0.35, "zoom": 1.1, "jagged": true },
+    { "id": "fractal-tree", "label": "Fractal tree", "desc": "recursive branching · depth 5", "family": "fractal", "recursionDepth": 5, "camera": "into-root", "links": "branches", "cutoff": 0.26, "tiltX": -0.1, "zoom": 1.0 },
+    { "id": "fractal-shell", "label": "Fractal shell", "desc": "nested spheres · each half the radius", "family": "fractal", "recursionDepth": 4, "camera": "slow-orbit", "links": "layer-surfaces", "cutoff": 0.3, "tiltX": -0.25, "zoom": 1.0 },
+    { "id": "fractal-snowflake", "label": "Fractal snowflake", "desc": "six-arm recursive star · spins in 3D", "family": "fractal", "recursionDepth": 4, "camera": "near-frontal", "links": "recursive-arms", "cutoff": 0.26, "tiltX": -0.05, "zoom": 1.0 },
+    { "id": "fractal-tetra", "label": "Sierpinski tetra", "desc": "recursive tetrahedron subdivision · depth 4", "family": "fractal", "recursionDepth": 4, "camera": "isometric", "links": "sub-tetra-edges", "cutoff": 0.28, "tiltX": -0.5, "zoom": 1.0 },
+    { "id": "shard-field", "label": "Shard field", "desc": "dense angular clusters · rare bridges", "family": "cluster", "camera": "low-orbit", "links": "rare-long", "cutoff": 0.3, "bridgeCutoff": 0.62, "tiltX": -0.75, "zoom": 1.0 },
+    { "id": "vortex", "label": "Vortex", "desc": "spiral funnel narrowing to a throat", "family": "spiral", "camera": "into-throat", "links": "spiral-funnel", "cutoff": 0.3, "tiltX": -0.55, "zoom": 1.05 },
+    { "id": "lattice-cube", "label": "Cube lattice", "desc": "3D grid · links strictly axis-aligned", "family": "lattice", "camera": "isometric", "links": "axis-aligned", "cutoff": 0.24, "tiltX": -0.615, "zoom": 1.0 },
+    { "id": "nebula", "label": "Nebula", "desc": "dense core · ragged sparse rim", "family": "cloud", "camera": "slow-orbit", "links": "dense-core-sparse-edge", "cutoff": 0.32, "tiltX": -0.3, "zoom": 1.0 }
+  ]
+}

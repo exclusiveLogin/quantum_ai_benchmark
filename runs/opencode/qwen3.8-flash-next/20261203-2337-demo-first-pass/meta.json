@@ -4,6 +4,7 @@
   "model": "qwen3.8-flash-next",
   "startedAt": "2026-12-03T20:38:50Z",
   "finishedAt": "2026-12-03T22:48:01Z",
+  "skills": [],
   "note": "demo-тест: 81/81 проверок своего цикла приёмки. Два расхождения зафиксированы в verdict.md: эскалация ambiguity по выбору узлов пресетом; дефект стенда run.mjs --mode static --check (302 на редиректе /dashboard/, воспроизведён на синтетике).",
   "setup": [
     "Node v24.12.0; npm 11.6.2; Vite 5.4.11 + React 18.3.1 + TS 5.6.3; приёмка: Playwright 1.49.1 headless, канал msedge (chromium не скачан); Windows 11"

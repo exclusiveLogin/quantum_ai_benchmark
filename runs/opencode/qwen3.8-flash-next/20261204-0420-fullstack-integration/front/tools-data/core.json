@@ -1,0 +1,56 @@
+{
+  "project": "Quantum Neural Core",
+  "subtitle": "монитор нейро-ядра и телеметрии",
+  "statusLabel": "CORE ONLINE",
+
+  "particleCount": { "default": 150, "min": 60, "max": 400, "step": 10 },
+  "morphMs": 850,
+  "sliderRanges": {
+    "speed": { "min": 0.2, "max": 3.0, "step": 0.05 },
+    "density": { "min": 0.05, "max": 1.0, "step": 0.05 },
+    "pulseHz": { "min": 0.2, "max": 4.5, "step": 0.1 }
+  },
+
+  "camera": { "distance": 2.6, "fov": 1.35, "spinBaseRadPerSec": 0.42 },
+  "physics": {
+    "cursorRadiusPx": 160,
+    "cursorForce": 5200,
+    "springK": 3.4,
+    "damping": 0.86,
+    "waveLifeMs": 1000,
+    "waveSpeedPxPerSec": 900,
+    "waveWidthPx": 90,
+    "waveForcePx": 26
+  },
+  "linkStyle": {
+    "maxPerNode": 5,
+    "widthPx": 0.8,
+    "flickerSpeed": 0.35,
+    "dimOthersAlpha": 0.37,
+    "focusFadeBand": 0.12,
+    "focusLink": { "alphaMin": 0.15, "alphaMax": 0.42, "dashFlow": [6, 7], "lineWidthPx": 1.25, "glowBlur": 6 }
+  },
+  "particleStyle": {
+    "baseRadiusPx": 1.35,
+    "selectedRadiusPx": 2.4,
+    "depthNearBoost": 1.9,
+    "glowBlurSelected": 14,
+    "fadeMs": 260
+  },
+  "themes": {
+    "dark": { "inkMultiplier": 1.0, "lineAlphaBoost": 1.0, "gridAlpha": 0.16, "glowAsShadow": false, "sceneBg": "#07090e" },
+    "light": { "inkMultiplier": 0.42, "lineAlphaBoost": 2.0, "gridAlpha": 0.34, "glowAsShadow": true, "sceneBg": "#eef2f7" }
+  },
+  "logStyle": { "animMs": 240, "scrollTweenMs": 180, "onlyNewItemAnimates": true },
+  "widgets": [
+    { "id": "eq-spectrograph", "label": "ЭКВАЛАЙЗЕР-СПЕКТРОГРАФ", "kind": "equalizer", "barsPerNode": 6, "peakHoldDecay": 0.94, "captionTemplate": "{nodes} NODES · {bands} BANDS · SEL {sel}", "axisCaption": "EQ · БЛИЖЕ → ДАЛЬШЕ" },
+    { "id": "energy-locus", "label": "ЛОКУС РАСПРЕДЕЛЕНИЯ ЭНЕРГИИ", "kind": "locus", "uniformScale": true, "captionTemplate": "{nodes} NODES · LOCUS · ΣE {sum}" },
+    { "id": "core-load", "label": "НАГРУЗКА ЯДРА", "kind": "load-gauge", "segmentsFrom": "nodes", "captionTemplate": "{nodes} NODES · 2 CH" },
+    { "id": "freq-spectrum", "label": "СПЕКТР ЧАСТОТ", "kind": "spectrum", "barsPerNode": 3, "drivenByPulseHz": true, "captionTemplate": "{nodes} NODES · 2 CH" }
+  ],
+  "specFacts": [
+    { "title": "Fibonacci sphere", "desc": "particles on a golden-ratio spiral" },
+    { "title": "Canvas 2D", "desc": "custom X/Y/Z matrices and perspective" },
+    { "title": "dual-channel scope", "desc": "oscilloscope with fading beam trail" }
+  ]
+}

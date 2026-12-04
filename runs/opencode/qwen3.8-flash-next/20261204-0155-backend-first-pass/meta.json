@@ -1,0 +1,12 @@
+{
+  "author": "агент прогона (opencode)",
+  "note": "backend-тест: приёмка 45/45 (A запуск/живучесть, B контракт, C атаки, D мутационные пробы домена, E гигиена). Инварианты только в домене (CHECK на бизнес-диапазоны нет намеренно — доказано пробой D2). Три дефекта найдены и исправлены самой приёмкой (Lua ARGV, точность курсора, offline queue Redis) — в журнале.",
+  "setup": [
+    "Node v24.12.0; npm 11.6.2; NestJS 10 + pg + ioredis + jsonwebtoken + bcryptjs; Docker 29.10.1, Compose v5.8.1 (PostgreSQL 16, Redis 7); Windows 11"
+  ],
+  "driver": "opencode",
+  "model": "qwen3.8-flash-next",
+  "startedAt": "2026-12-03T23:01:09Z",
+  "finishedAt": "2026-12-04T01:17:00Z",
+  "skills": []
+}
