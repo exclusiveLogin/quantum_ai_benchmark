@@ -149,7 +149,7 @@ function tree(n: number): [number[], Array<[number, number]>] {
   };
   grow([0, -1, 0], 0, 0.02, 0.5, 4, -1);
 
-  // распределяем 150 частиц по сегментам пропорционально длине: длинные ветви — больше точек
+  // распределяем частицы по сегментам пропорционально длине: длинные ветви — больше точек
   const lengths = segs.map((s) => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]));
   const total = lengths.reduce((a, b) => a + b, 0);
   const pts: number[] = [];

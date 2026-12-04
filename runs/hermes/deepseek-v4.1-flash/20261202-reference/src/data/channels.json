@@ -1,4 +1,0 @@
-[
-  { "id": "CH1", "label": "импульсы", "color": "#00f0ff", "waveHz": 1.1, "amplitude": 0.55, "noise": 0.06, "kind": "pulse" },
-  { "id": "CH2", "label": "энергия ядра", "color": "#ff2d7a", "waveHz": 0.45, "amplitude": 0.3, "noise": 0.04, "kind": "energy" }
-]

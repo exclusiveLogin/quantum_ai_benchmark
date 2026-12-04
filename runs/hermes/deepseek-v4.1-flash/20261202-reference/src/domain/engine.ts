@@ -64,7 +64,7 @@ export class SceneEngine {
     this.cfg = opts.cfg;
     this.nodes = opts.nodes;
     this.accent = opts.accent;
-    this.count = opts.cfg.particleCount;
+    this.count = opts.cfg.particleCount.default;
     this.morphMs = opts.cfg.morphMs;
     const t = buildTopology('sphere', this.count);
     this.positions = t.positions.slice();
@@ -186,6 +186,36 @@ export class SceneEngine {
 
   activeClusters(): boolean[] {
     return Array.from({ length: this.nodes.length }, (_, k) => this.active[k] === 1);
+  }
+
+  /**
+   * Смена числа частиц в рантайме. Canvas НЕ пересоздаётся: пересобираем топологию и массивы на месте.
+   * Кластеры остаются непрерывными, потому что nodeOf считает блоки от нового count:
+   * `k = floor(i · узлов / count)` — при любом числе частиц узел получает свой непрерывный отрезок.
+   * Выбор узлов (active) и текущая топология сохраняются; волны сбрасываются.
+   */
+  setParticleCount(n: number): void {
+    const { min, max } = this.cfg.particleCount;
+    const next = Math.max(min, Math.min(max, Math.round(n)));
+    if (next === this.count) return;
+    this.count = next;
+    const t: Topology = buildTopology(this.topology, this.count);
+    this.positions = t.positions.slice();
+    this.from = t.positions.slice();
+    this.target = t.positions.slice();
+    this.lit = t.lit;
+    this.links = t.links;
+    this.broken = t.broken;
+    this.offX = new Float32Array(this.count);
+    this.offY = new Float32Array(this.count);
+    this.offZ = new Float32Array(this.count);
+    this.sxArr = new Float32Array(this.count);
+    this.syArr = new Float32Array(this.count);
+    this.depthArr = new Float32Array(this.count);
+    this.waves = [];
+    this.morph = 1;                      // новое состояние показываем сразу, без морфинга
+    this.rxTilt = t.tiltX; this.ryTilt = t.tiltY;
+    this.rxSw = t.tiltX; this.rySw = t.tiltY;
   }
 
   setTopology(id: TopologyId): void {

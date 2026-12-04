@@ -1,0 +1,329 @@
+{
+  "particleCount": {
+    "default": 150,
+    "min": 60,
+    "max": 400,
+    "step": 10
+  },
+  "core": {
+    "name": "QNC-CORE",
+    "subtitle": "монитор нейро-ядра и телеметрии",
+    "status": "CORE ONLINE",
+    "historyLimit": 240,
+    "morphMs": 850,
+    "cursorRadius": 160,
+    "cursorForce": 5200,
+    "springStrength": 3.4
+  },
+  "nodes": [
+    {
+      "id": "NX-01",
+      "name": "Cortex Alpha",
+      "channel": "QCH-01",
+      "voltage": 0.84,
+      "load": 0.41,
+      "hue": 196
+    },
+    {
+      "id": "NX-02",
+      "name": "Cortex Beta",
+      "channel": "QCH-02",
+      "voltage": 0.77,
+      "load": 0.35,
+      "hue": 220
+    },
+    {
+      "id": "NX-03",
+      "name": "Synapse Ring",
+      "channel": "QCH-03",
+      "voltage": 1.12,
+      "load": 0.72,
+      "hue": 244
+    },
+    {
+      "id": "NX-04",
+      "name": "Axon Bridge",
+      "channel": "QCH-04",
+      "voltage": 0.65,
+      "load": 0.28,
+      "hue": 268
+    },
+    {
+      "id": "NX-05",
+      "name": "Dendrite Halo",
+      "channel": "QCH-05",
+      "voltage": 0.93,
+      "load": 0.55,
+      "hue": 292
+    },
+    {
+      "id": "NX-06",
+      "name": "Myelin Lattice",
+      "channel": "QCH-06",
+      "voltage": 0.58,
+      "load": 0.22,
+      "hue": 316
+    },
+    {
+      "id": "NX-07",
+      "name": "Quantum Gate",
+      "channel": "QCH-07",
+      "voltage": 1.26,
+      "load": 0.88,
+      "hue": 340
+    },
+    {
+      "id": "NX-08",
+      "name": "Coherence Pool",
+      "channel": "QCH-08",
+      "voltage": 0.71,
+      "load": 0.33,
+      "hue": 172
+    }
+  ],
+  "presets": [
+    {
+      "id": "neuronal-calm",
+      "label": "Neuronal Calm",
+      "accent": "#00f0ff",
+      "topology": "sphere",
+      "speed": 1.0,
+      "linkDensity": 0.55,
+      "pulseHz": 1.2,
+      "mood": "calm"
+    },
+    {
+      "id": "synaptic-storm",
+      "label": "Synaptic Storm",
+      "accent": "#ff0055",
+      "topology": "bundle",
+      "speed": 2.4,
+      "linkDensity": 0.85,
+      "pulseHz": 3.2,
+      "mood": "warn"
+    },
+    {
+      "id": "quantum-drift",
+      "label": "Quantum Drift",
+      "accent": "#0066ff",
+      "topology": "vortex",
+      "speed": 1.8,
+      "linkDensity": 0.7,
+      "pulseHz": 2.2,
+      "mood": "drift"
+    },
+    {
+      "id": "core-overclock",
+      "label": "Core Overclock",
+      "accent": "#ff8a00",
+      "topology": "torus",
+      "speed": 3.0,
+      "linkDensity": 1.0,
+      "pulseHz": 4.5,
+      "mood": "pulse"
+    }
+  ],
+  "specs": [
+    {
+      "id": "sphere",
+      "label": "Fibonacci sphere",
+      "note": "particles on a golden-ratio spiral"
+    },
+    {
+      "id": "torus",
+      "label": "Torus",
+      "note": "ring locked to the XZ plane"
+    },
+    {
+      "id": "disc",
+      "label": "Disc",
+      "note": "flat spiral fill, viewed from above"
+    },
+    {
+      "id": "helix",
+      "label": "Double helix",
+      "note": "two strands offset by 180 degrees"
+    },
+    {
+      "id": "bundle",
+      "label": "Bundle",
+      "note": "dense swarm along a shared axis"
+    },
+    {
+      "id": "bundle-broken",
+      "label": "Broken bundle",
+      "note": "segments shifted off-axis, sparks at joints"
+    },
+    {
+      "id": "fractal-tree",
+      "label": "Fractal tree",
+      "note": "recursive branching, 5 levels deep"
+    },
+    {
+      "id": "fractal-shell",
+      "label": "Fractal shell",
+      "note": "nested spheres, radius shrinking by half"
+    },
+    {
+      "id": "fractal-snowflake",
+      "label": "Fractal snowflake",
+      "note": "recursive six-arm star"
+    },
+    {
+      "id": "fractal-tetra",
+      "label": "Sierpinski tetra",
+      "note": "recursive tetrahedron subdivision"
+    },
+    {
+      "id": "shard-field",
+      "label": "Shard field",
+      "note": "dense shards with rare long links"
+    },
+    {
+      "id": "vortex",
+      "label": "Vortex",
+      "note": "funnel spiral tightening to the throat"
+    },
+    {
+      "id": "lattice-cube",
+      "label": "Cube lattice",
+      "note": "3D grid, links strictly axis-aligned"
+    },
+    {
+      "id": "nebula",
+      "label": "Nebula",
+      "note": "dense core, sparse ragged edge"
+    }
+  ],
+  "accents": [
+    {
+      "id": "auto",
+      "label": "Авто (по пресету)",
+      "hex": ""
+    },
+    {
+      "id": "cyan",
+      "label": "Циан",
+      "hex": "#00f0ff"
+    },
+    {
+      "id": "magenta",
+      "label": "Магента",
+      "hex": "#ff0055"
+    },
+    {
+      "id": "blue",
+      "label": "Синий",
+      "hex": "#0066ff"
+    },
+    {
+      "id": "amber",
+      "label": "Янтарь",
+      "hex": "#ff8a00"
+    },
+    {
+      "id": "green",
+      "label": "Зелень",
+      "hex": "#3ddc84"
+    },
+    {
+      "id": "violet",
+      "label": "Фиолет",
+      "hex": "#a06cff"
+    }
+  ],
+  "channels": [
+    {
+      "id": "CH1",
+      "label": "импульсы",
+      "color": "#00f0ff",
+      "waveHz": 1.1,
+      "amplitude": 0.55,
+      "noise": 0.06,
+      "kind": "pulse"
+    },
+    {
+      "id": "CH2",
+      "label": "энергия ядра",
+      "color": "#ff2d7a",
+      "waveHz": 0.45,
+      "amplitude": 0.3,
+      "noise": 0.04,
+      "kind": "energy"
+    }
+  ],
+  "logs": [
+    {
+      "source": "CORE",
+      "level": "BOOT",
+      "message": "synaptic relay handshake nominal",
+      "mood": "calm"
+    },
+    {
+      "source": "CORE",
+      "level": "BOOT",
+      "message": "lattice calibration locked",
+      "mood": "calm"
+    },
+    {
+      "source": "NODE",
+      "level": "INFO",
+      "message": "dendrite buffer rotated",
+      "mood": "calm"
+    },
+    {
+      "source": "NODE",
+      "level": "INFO",
+      "message": "coherence pool balanced",
+      "mood": "calm"
+    },
+    {
+      "source": "NODE",
+      "level": "PULSE",
+      "message": "axon spike relayed",
+      "mood": "pulse"
+    },
+    {
+      "source": "NODE",
+      "level": "PULSE",
+      "message": "quantum gate latched",
+      "mood": "pulse"
+    },
+    {
+      "source": "NODE",
+      "level": "DRIFT",
+      "message": "phase offset wandering",
+      "mood": "drift"
+    },
+    {
+      "source": "NODE",
+      "level": "DRIFT",
+      "message": "myelin sheath relaxing",
+      "mood": "drift"
+    },
+    {
+      "source": "NODE",
+      "level": "WARN",
+      "message": "thermal envelope exceeded",
+      "mood": "warn"
+    },
+    {
+      "source": "NODE",
+      "level": "WARN",
+      "message": "jitter above tolerance",
+      "mood": "warn"
+    },
+    {
+      "source": "CORE",
+      "level": "INFO",
+      "message": "topology morphed cleanly",
+      "mood": "any"
+    },
+    {
+      "source": "CORE",
+      "level": "PULSE",
+      "message": "shockwave acknowledged",
+      "mood": "any"
+    }
+  ]
+}
