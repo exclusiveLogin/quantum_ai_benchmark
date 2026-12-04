@@ -3,7 +3,7 @@
 // Запуск (по пути; в корне команд не плодим):
 //   node tools/meta.mjs --list                          # у кого мета заполнена, а у кого нет
 //   node tools/meta.mjs <папка прогона> --show          # что уже записано
-//   node tools/meta.mjs <папка прогона> --author "…" --skill a --skill b --setup "…" --note "…"
+//   node tools/meta.mjs <папка прогона> --author "…" --skill a --skill b --modes lite,full --setup "…" --note "…"
 //   node tools/meta.mjs <папка прогона>                 # спросит по очереди (Enter — оставить как есть)
 //
 // Незаполненное остаётся placeholder в отчёте и в дашборде помечено «нет» — выдумывать не нужно.
@@ -13,7 +13,7 @@ import process from 'node:process';
 import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { MetaFile, check } from '../schema/reports.mjs';
-import { scanRuns } from './scan.mjs';
+import { scanRuns, detectTest } from './scan.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -27,7 +27,10 @@ for (let i = 0; i < argv.length; i++) {
 }
 const runs = scanRuns(path.join(ROOT, 'runs'));
 const readMeta = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')) } catch { return {} } };
-const filled = (m) => ['author', 'driver', 'model', 'startedAt', 'finishedAt'].filter((k) => m[k]).length + (m.skills || []).length + (m.setup || []).length;
+const filled = (m) => ['author', 'driver', 'model', 'startedAt', 'finishedAt'].filter((k) => m[k]).length + (m.skills || []).length + (m.setup || []).length + (m.modes || []).length;
+// Профиль, который ЗАКАЗАЛ пользователь: обязательные режимы задаёт ТЗ, а не модель.
+const MODES = ['lite', 'full'];
+const MANDATORY = { demo: ['lite'], backend: ['full'], fullstack: ['lite', 'full'] };
 
 if (flags.list) {
   console.log('метаинфа прогонов:');
@@ -61,12 +64,13 @@ const setIf = (k, v) => { if (v !== undefined && v !== true && v !== '') next[k]
 setIf('author', flags.author); setIf('driver', flags.driver); setIf('model', flags.model);
 setIf('startedAt', flags.startedAt); setIf('finishedAt', flags.finishedAt); setIf('note', flags.note);
 if (flags.skill) next.skills = [...new Set([...(current.skills || []), ...flags.skill])];
+if (flags.modes) next.modes = String(flags.modes).split(/[\s,;]+/).filter((x) => MODES.includes(x));
 if (flags.setup) next.setup = [...(current.setup || []), ...flags.setup];
 
 // если флагов не дали — спрашиваем (Enter = оставить)
-const asked = !flags.author && !flags.driver && !flags.model && !flags.skill && !flags.setup && !flags.note && !flags.startedAt && !flags.finishedAt;
+const asked = !flags.author && !flags.driver && !flags.model && !flags.skill && !flags.setup && !flags.note && !flags.startedAt && !flags.finishedAt && !flags.modes;
 if (asked) {
-  if (!process.stdin.isTTY) { console.error('нет TTY для вопросов — задай значения флагами (--author, --skill, --setup, --note)'); process.exit(2); }
+  if (!process.stdin.isTTY) { console.error('нет TTY для вопросов — задай значения флагами (--author, --skill, --modes, --setup, --note)'); process.exit(2); }
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   const ask = async (k, hint) => {
     const cur = current[k] ? ` [${Array.isArray(current[k]) ? current[k].join(', ') : current[k]}]` : '';
@@ -79,11 +83,26 @@ if (asked) {
   await ask('startedAt', 'начало (ISO или как удобно)');
   await ask('finishedAt', 'финиш');
   await ask('skills', 'применимые скиллы (через ;)');
+  const test = detectTest(run.dir, run.name);
+  const cur = current.modes ? ` [${current.modes.join(', ')}]` : '';
+  const a = (await rl.question(`профиль: какие режимы заказал пользователь (через ;), для теста «${test}» обязательны ${(MANDATORY[test] || []).join('+')}${cur}: `)).trim();
+  if (a) next.modes = a.split(/[\s,;]+/).filter((x) => MODES.includes(x));
   await ask('setup', 'устройство: окружение, версии, параметры (через ;)');
   await ask('note', 'примечание');
   rl.close();
 }
 
+// Заказ сверяем с обязательными режимами теста: серверный тест без full — невыполненное ТЗ, а не
+// упрощение. Это предупреждение (жёстко ловит отчёт), но сказать прямо обязаны здесь.
+{
+  const test = detectTest(run.dir, run.name);
+  const need = MANDATORY[test] || [];
+  const got = next.modes || [];
+  const missing = need.filter((m) => !got.includes(m));
+  if (need.length && missing.length) {
+    console.error(`! профиль неполный: для теста «${test}» обязательны ${need.join('+')}, а заказано ${got.join('+') || 'ничего'} — не хватает: ${missing.join('+')}`);
+  }
+}
 const v = check(MetaFile, next, 'meta.json');
 if (!v.ok) { console.error('не записано — не проходит схему:'); for (const i of v.issues) console.error('  - ' + i); process.exit(1); }
 fs.writeFileSync(path.join(run.dir, 'meta.json'), JSON.stringify(next, null, 2) + '\n', 'utf8');

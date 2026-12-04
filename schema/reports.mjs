@@ -52,6 +52,11 @@ export const JudgeVerdict = z.object({
     method: z.string().optional(),   // чем смотрел
   }),
   verdict: z.enum(['PASS', 'FAIL', 'UNVERIFIABLE']),
+  // Какие режимы судья реально проверил (или почему не проверил) — отдельно от машинного слоя.
+  modes: z.object({
+    lite: z.object({ state: z.enum(['ok', 'fail', 'not_checked', 'unknown']), how: z.string().nullable().default(null) }),
+    full: z.object({ state: z.enum(['ok', 'fail', 'not_checked', 'unknown']), how: z.string().nullable().default(null) }),
+  }).optional(),
   blocks: z.array(JudgeBlock).min(1),
   findings: z.array(Finding).default([]),
   note: z.string().optional(),
@@ -97,6 +102,10 @@ export const MetaFile = z.object({
   // Скиллы окружения: пустой список — прогон шёл без них (чистый). Пропущенное поле — нарушение:
   // тогда чистый прогон не отличить от прогона с подсказками (отчёт помечает это проблемой).
   skills: z.array(z.string()).optional(),
+  // Профиль, который ЗАКАЗАЛ пользователь (не модель): какие режимы от прогона ждут.
+  // Заказ объявляется до начала работы и попадает в мету: без него «выберу lite, чтобы не делать
+  // базу» не отличить от честного упрощения, а комплаенс DoD не к чему привязать.
+  modes: z.array(z.enum(['lite', 'full'])).optional(),
   setup: z.array(z.string()).optional(),
   note: z.string().optional(),
 });
@@ -112,6 +121,11 @@ export const RunReport = z.object({
   date: z.string().min(1),
   meta: RunMeta,
   modes: z.object({ lite: z.boolean(), full: z.boolean() }),
+  // Заказ пользователя (из meta.json) — отдельно от «по факту»: дашборд показывает и то и другое.
+  ordered: z.object({
+    lite: z.boolean(), full: z.boolean(),
+    src: z.enum(['meta', 'placeholder']),
+  }),
   build: z.object({
     hasDist: z.boolean(),
     nestedOk: z.boolean(),   // открывается из вложенного пути: ресурсы относительные
@@ -124,6 +138,15 @@ export const RunReport = z.object({
     findings: z.number().int().min(0),
     blocks: z.number().int().min(0),
     judge: z.string().nullable(),
+    // Что аудитор РЕАЛЬНО прогнал по режимам: «проверен / провален / не проверялся».
+    // Без этого дашборд говорит «режим есть» (по папке), а не «режим подтверждён».
+    modes: z.object({
+      lite: z.object({ state: z.enum(['ok', 'fail', 'not_checked', 'unknown']), how: z.string().nullable().default(null) }),
+      full: z.object({ state: z.enum(['ok', 'fail', 'not_checked', 'unknown']), how: z.string().nullable().default(null) }),
+    }).default({
+      lite: { state: 'unknown', how: null },
+      full: { state: 'unknown', how: null },
+    }),
     // детали вердикта: дашборд показывает их, а не только итог
     blocksList: z.array(z.object({
       id: z.string(), title: z.string(), verdict: Verdict, note: z.string().nullable(),

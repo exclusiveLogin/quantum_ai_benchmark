@@ -33,8 +33,21 @@ function renderRun(r) {
   const self = badge('прогон', r.selfReport || 'нет отчёта', r.selfReport ? VC[r.selfReport] : 'dim');
   const aud = badge(r.audit.source === 'judge' ? 'аудит' : (r.audit.source === 'machine' ? 'аудит · маш.' : 'аудит'),
     r.audit.verdict || 'не проводился', r.audit.verdict ? VC[r.audit.verdict] : 'dim');
-  const modes = ['lite', 'full']
-    .map((k) => `<span class="chip ${r.modes[k] ? 'on' : 'off'}">${k}</span>`).join('');
+  // Режимы — тремя состояниями, а не одним: заказано пользователем · доставлено по факту ·
+  // подтверждено аудитом. «Папка с compose лежит» и «full проверен» — разные вещи.
+  const MODE_TXT = {
+    ok: ['clean', 'проверен аудитом'], fail: ['bad', 'провален аудитом'],
+    not_checked: ['off', 'аудитом не проверялся'], unknown: ['off', 'аудит не смотрел'],
+  };
+  const modes = ['lite', 'full'].map((k) => {
+    const ord = r.ordered[k]
+      ? '<span class="chip on" title="заказано пользователем">заказан</span>'
+      : '<span class="chip off" title="не заказан пользователем">не заказан</span>';
+    const fact = `<span class="chip ${r.modes[k] ? 'on' : 'off'}" title="есть ли режим в папке прогона">${r.modes[k] ? 'есть' : 'нет'}</span>`;
+    const st = (r.audit.modes && r.audit.modes[k]) || { state: 'unknown', how: '' };
+    const [cls, txt] = MODE_TXT[st.state] || MODE_TXT.unknown;
+    return `<div class="meta-line"><b>${k}:</b> ${ord}${fact}<span class="chip ${cls}" title="${esc(st.how || '')}">${txt}</span></div>`;
+  }).join('');
   const link = r.build.link
     ? `<a href="../${esc(r.build.link)}">открыть демо →</a>`
     : (r.build.hasDist
@@ -68,7 +81,7 @@ function renderRun(r) {
     <div class="meta-line"><b>автор:</b> ${metaVal(m.author)} &nbsp; <b>вёл:</b> ${metaVal(m.driver)} &nbsp; <b>модель:</b> ${metaVal(m.model)}</div>
     ${skills}${setup}
     ${m.note.v ? `<div class="note">${esc(m.note.v)}</div>` : ''}
-    <div class="chips">${modes}</div>
+    <div class="modes">${modes}</div>
     <div class="foot">${link}<span class="dim">${esc(r.journal.present ? `журнал: ${r.journal.events} событий${r.journal.chainOk === false ? ' · цепочка бита' : ''}` : 'журнал: нет')}</span></div>
     ${r.audit.judge ? `<div class="meta">судья: ${esc(r.audit.judge)}</div>` : ''}
     ${blocks}${findings}${problems}
