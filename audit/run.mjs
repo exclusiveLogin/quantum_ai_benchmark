@@ -50,6 +50,25 @@ if (appDir && fs.existsSync(path.join(appDir, 'index.html'))) {
     reason: 'нет собранного приложения (dist/index.html или --app) — сначала сборка прогона' };
 }
 
+// 2.5) серверный стек: машинная проба режима full. Если стек уже поднят — не трогаем его
+// (проверяем как есть); иначе поднимаем. Полный цикл down -v/up — по флагу --cycle.
+const composeFile = ['docker-compose.yml', 'docker-compose.yaml'].map((f) => path.join(runDir, f)).find((f) => fs.existsSync(f));
+if (composeFile) {
+  const outModes = path.join(outDir, `${stamp}.modes.json`);
+  const a = ['--dir', runDir, '--json', outModes];
+  const ps = spawnSync('docker compose ps -q', { cwd: runDir, encoding: 'utf8', shell: true });
+  const alreadyUp = ps.status === 0 && (ps.stdout || '').trim().length > 0;
+  if (alreadyUp) a.push('--no-up');
+  if (process.argv.includes('--cycle')) a.push('--cycle');
+  const r = spawnSync(process.execPath, [path.join(HERE, 'attack.mjs'), ...a], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  let data = null;
+  try { data = fs.existsSync(outModes) ? JSON.parse(fs.readFileSync(outModes, 'utf8')) : null; } catch { data = null; }
+  results.probes.modes = { script: 'attack.mjs', code: r.status, data, stdout: (r.stdout || '').trim(), stderr: (r.stderr || '').trim().slice(0, 400) };
+} else {
+  results.probes.modes = { script: 'attack.mjs', code: null, skipped: true,
+    reason: 'нет docker-compose.yml — режим full недоступен у этого прогона' };
+}
+
 // 3) задел под масштабируемость
 const concepts = argAll('concept');
 if (concepts.length || arg('patch')) {
@@ -69,6 +88,17 @@ fs.writeFileSync(path.join(outDir, `${stamp}.summary.json`), JSON.stringify({
   run: runDir, generated: results.generated, probes: checks,
 }, null, 2) + '\n', 'utf8');
 
+// Режимы машинного слоя: lite — по пробам поведения на сборке (данные читаются из data.json),
+// full — по серверной пробе. «Не проверялся» пишем честно, а не зелёным.
+const liteMode = !appDir
+  ? { state: 'not_checked', how: 'нет сборки фронта — режим lite проверять нечем' }
+  : (results.probes.behavior.code === 0
+    ? { state: 'ok', how: 'сборка отдаётся как страница, данные читаются из data.json (пробы поведения)' }
+    : { state: 'fail', how: 'пробы поведения по сборке провалились' });
+const fullMode = (results.probes.modes && results.probes.modes.data && results.probes.modes.data.modes && results.probes.modes.data.modes.full)
+  || { state: 'not_checked', how: results.probes.modes && results.probes.modes.reason ? results.probes.modes.reason : 'нет compose — режим full недоступен' };
+const modesOut = { lite: liteMode, full: fullMode };
+
 // Вердикт машинного слоя — отдельным файлом, чтобы дашборд не выдавал его за приговор.
 // Машинный слой это ПОЛ: «ничего не сломалось». Приговор выносит судья и пишет СВОЙ файл
 // (judge-verdict.json); этот файл его не подменяет.
@@ -78,7 +108,10 @@ const machineVerdict = vals.includes('FAIL') ? 'FAIL' : (vals.length ? 'PASS' : 
 fs.writeFileSync(path.join(outDir, `${stamp}.verdict.json`), JSON.stringify({
   run: path.basename(runDir), generated: results.generated,
   layer: 'machine', verdict: machineVerdict, checks,
+  // Что машинный слой РЕАЛЬНО прогнал по режимам: дашборд показывает это отдельно от «по факту».
+  modes: modesOut,
   note: 'машинный слой: пол, а не приговор; вердикт судьи пишется отдельным файлом judge-verdict.json',
 }, null, 2) + '\n', 'utf8');
+console.log(`режимы (машинный слой): lite=${modesOut.lite.state} full=${modesOut.full.state}`);
 console.log(`вердикт (машинный слой): ${machineVerdict}`);
 console.log(`результаты: ${outDir}`);
