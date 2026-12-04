@@ -212,9 +212,16 @@ console.log('7) отчёты и дашборд');
       const brokenBuild = runs.filter((r) => r.build.hasDist && r.build.nestedOk === false && r.build.link);
       if (brokenBuild.length) bad('ссылка на сборку, которая не открывается из вложенного пути: ' + brokenBuild.map((r) => r.name).join(', '));
       else ok('ссылки только на сборки, открывающиеся из вложенного пути');
-      const serverLink = runs.filter((r) => r.test !== 'demo' && r.build.link);
-      if (serverLink.length) bad('серверный прогон со статической ссылкой: ' + serverLink.map((r) => r.name).join(', '));
-      else ok('серверные и fullstack статикой не публикуются');
+      // Связка (тест fullstack) обязана работать в режиме lite — значит её фронт публикуется.
+      // Прежнее правило «серверное статикой не публикуется» отменено: серверный тест без сборки
+      // фронта ссылки не получает, а у связки ссылка должна быть.
+      const link = runs.filter((r) => r.test === 'fullstack');
+      const linkNoRef = link.filter((r) => r.build.hasDist && !r.build.link);
+      if (linkNoRef.length) bad('у связки есть сборка, но нет ссылки: ' + linkNoRef.map((r) => r.name).join(', '));
+      else ok(`связка публикуется статикой (режим lite): прогонов ${link.length}`);
+      const beLink = runs.filter((r) => r.test === 'backend' && r.build.link);
+      if (beLink.length) bad('серверный прогон без фронта получил ссылку: ' + beLink.map((r) => r.name).join(', '));
+      else ok('серверный прогон без фронта ссылки не получает («нужен сервер»)');
       // путь ссылки обязан совпадать с путём публикации: манифест пишет подготовка, workflow читает
       const siteFile = path.join(ROOT, 'reports', 'site.json');
       const wf = read('.github/workflows/pages.yml');
@@ -380,6 +387,22 @@ console.log('13) метаинфа прогона и группировка по 
     if (lying.length) bad('автор показан без meta.json (выдумка): ' + lying.map((r) => r.name).join(', '));
     else ok('без meta.json автор помечен как незаполненный, а не выдуман');
   }
+  // Скиллы окружения: канон требует называть их в мете, иначе чистый прогон не отличить от прогона
+  // с подсказками — а стенд сравнивает именно это. Проверяем и правило в каноне, и что отчёт с
+  // дашбордом различие держат, и что у каждого прогона поле скиллов вообще есть.
+  const metaDoc = read(path.join('doc', 'run-meta.md'));
+  if (/скилл/i.test(metaDoc) && /чист/i.test(metaDoc)) ok('канон: скиллы окружения обязательны в мете, чистый прогон отличим');
+  else bad('канон не требует называть скиллы окружения в мете');
+  if (/мета без списка скиллов/.test(read(path.join('tools', 'reports.mjs')))) ok('отчёт помечает мету без списка скиллов');
+  else bad('отчёт молчит, когда мета не называет скиллы');
+  const appJs = read(path.join('dashboard', 'app.js'));
+  if (/чистый прогон/.test(appJs) && /неизвестно/.test(appJs)) ok('дашборд различает: чистый / со скиллами / неизвестно');
+  else bad('дашборд не различает чистый прогон и прогон со скиллами');
+  const skillsBad = (JSON.parse(fs.readFileSync(path.join(ROOT, 'reports', 'index.json'), 'utf8')).runs || [])
+    .filter((r) => !r.meta.skills || !['meta', 'placeholder'].includes(r.meta.skills.src));
+  if (skillsBad.length) bad('у прогонов нет поля скиллов с источником: ' + skillsBad.map((r) => r.name).join(', '));
+  else ok('у каждого прогона скиллы с источником (meta/placeholder)');
+
   // Журнал прогона — источник правды для метрик, поэтому проверяем ЦЕЛОСТНОСТЬ цепочки: правка
   // истории видна сразу. Ловит и случай, когда событие записано с хешем, который потом не сходится
   // (например, в данных был undefined, а JSON его выбросил).

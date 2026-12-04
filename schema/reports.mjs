@@ -94,6 +94,8 @@ export const MetaFile = z.object({
   model: z.string().optional(),
   startedAt: z.string().optional(),
   finishedAt: z.string().optional(),
+  // Скиллы окружения: пустой список — прогон шёл без них (чистый). Пропущенное поле — нарушение:
+  // тогда чистый прогон не отличить от прогона с подсказками (отчёт помечает это проблемой).
   skills: z.array(z.string()).optional(),
   setup: z.array(z.string()).optional(),
   note: z.string().optional(),

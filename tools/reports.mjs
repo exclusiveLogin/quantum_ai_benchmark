@@ -127,6 +127,12 @@ function buildMeta(runDir, sandbox, modelDir, journal, problems) {
     return { v: null, src: 'placeholder' };
   };
   const list = (fileVal) => (m && Array.isArray(fileVal) && fileVal.length ? { v: fileVal, src: 'meta' } : { v: [], src: 'placeholder' });
+  // Скиллы окружения — обязательная часть меты: по ним отличают ЧИСТЫЙ прогон (шёл от ТЗ и ничего
+  // больше) от прогона, которому подсказывали скиллами. Пустой список — это «шёл без скиллов»,
+  // а отсутствие поля — молчание, из-за которого чистое от подсказанного не отличить.
+  if (m && !Array.isArray(m.skills)) {
+    problems.push('мета без списка скиллов: непонятно, шёл прогон со скиллами окружения или без');
+  }
   const setupFromJournal = j.brief ? [{ v: [`ТЗ: ${j.brief}`], src: 'journal' }] : [];
   const setup = (m && Array.isArray(m.setup) && m.setup.length) ? { v: m.setup, src: 'meta' } : (setupFromJournal[0] || { v: [], src: 'placeholder' });
   return {
@@ -135,7 +141,7 @@ function buildMeta(runDir, sandbox, modelDir, journal, problems) {
     model: one(m && m.model, j.model, modelDir),
     startedAt: one(m && m.startedAt, journal.first && journal.first.ts, null),
     finishedAt: one(m && m.finishedAt, journal.last && journal.last.ts, null),
-    skills: list(m && m.skills),
+    skills: (m && Array.isArray(m.skills)) ? { v: m.skills, src: 'meta' } : { v: [], src: 'placeholder' },
     setup,
     note: one(m && m.note, null, null),
   };
@@ -178,8 +184,10 @@ function collectRuns() {
       date: fs.statSync(runDir).mtime.toISOString().slice(0, 10),
       meta: buildMeta(runDir, sandbox, model, journal, problems),
       modes: { lite: hasDist, full: Boolean(compose) },
-      // ссылка только у того, что реально публикуется: сборка + данные сцены (data.json) на месте
-      build: { hasDist, nestedOk, link: hasDist && nestedOk && Boolean(dataFile(runDir)) ? `runs/${sandbox}/${model}/${name}/` : null },
+      // ссылка у всего, что реально открывается из своей папки. Отсутствие data.json — пометка
+      // в проблемах (требование канона), но не запрет: сборка из старого канона живёт со вшитыми
+      // данными и открывается нормально, а прятать живое демо незачем.
+      build: { hasDist, nestedOk, link: hasDist && nestedOk ? `runs/${sandbox}/${model}/${name}/` : null },
       selfReport, audit, journal, problems,
     });
   }

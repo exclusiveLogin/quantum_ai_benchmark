@@ -65,6 +65,7 @@ h1 span { color: var(--muted); letter-spacing: .06em; text-transform: none; font
 .chip { font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--line); color: var(--muted) }
 .chip.on { color: var(--ok); border-color: #3ddc8455 }
 .chip.off { opacity: .4; text-decoration: line-through }
+.chip.clean { color: var(--ok); border-color: #3ddc8455; font-weight: 600 }   /* прогон без скиллов окружения */
 
 details details { margin-top: 8px }
 details details > summary { cursor: pointer; color: var(--muted); font-size: 12px }

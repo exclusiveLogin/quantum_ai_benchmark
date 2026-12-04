@@ -96,8 +96,8 @@ for (const r of runs) {
     results.push({ r, state: 'ОШИБКА', why: 'сборка ссылается на ресурсы от корня — не публикуется' });
     continue;
   }
-  // данные сцены обязательны там, где есть фронт: их читает режим lite
-  if (!dataFile(r.dir)) { results.push({ r, state: 'НЕ ПУБЛИКУЕТСЯ', why: 'нет data.json — данные сцены обязательны в корне прогона' }); continue; }
+  // Отсутствие data.json (требование канона для новых прогонов) помечается в отчёте проблемой,
+  // но публикацию не отменяет: сборка, которая открывается из своей папки, показывается как есть.
   // в манифесте указываем и папку прогона, и папку сборки: workflow копирует ровно это
   publish.push({ rel: r.rel + '/', build: build.rel });
 }
@@ -110,7 +110,6 @@ try {
 }
 
 const failed = results.filter((x) => x.state === 'ОШИБКА');
-const noPublish = results.filter((x) => x.state === 'НЕ ПУБЛИКУЕТСЯ');
 const built = results.filter((x) => x.state === 'собрано').length;
-console.log(`PREP — ${failed.length ? `не собрано: ${failed.length}` : 'PASS'}: собрано ${built}, пропущено ${results.length - built - failed.length}${noPublish.length ? `, не публикуется: ${noPublish.length} (нет data.json)` : ''}${rep.status === 0 ? ', отчёты собраны' : ', ОТЧЁТЫ НЕ СОБРАЛИСЬ'}`);
+console.log(`PREP — ${failed.length ? `не собрано: ${failed.length}` : 'PASS'}: собрано ${built}, пропущено ${results.length - built - failed.length}${rep.status === 0 ? ', отчёты собраны' : ', ОТЧЁТЫ НЕ СОБРАЛИСЬ'}`);
 process.exit(rep.status !== 0 || (STRICT && failed.length) ? 1 : 0);
