@@ -10,7 +10,8 @@
 //   - dist свежее исходников — пропускает: «уже собрано»;
 //   - иначе: ставит зависимости (если нет node_modules) и запускает сборку.
 // Затем собирает отчёты (tools/reports.mjs). Это единственное место, где живут правила сборки
-// демо: workflow их не дублирует.
+// демо: workflow их не дублирует. Первым делом собирается дашборд (tools/dash.mjs): его страница
+// должна быть самодостаточной — zod и схема вшиты, node_modules на площадку не едет.
 //
 // Код возврата: 0 — стенд подготовлен (даже если часть сборок не прошла: дашборд покажет это
 // отсутствием ссылки). С --strict несобранный прогон = ошибка (для CI).
@@ -29,6 +30,13 @@ const ONLY = arg('only');
 
 const readJson = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')) } catch { return null } };
 const run = (cmd, args, cwd) => spawnSync(cmd, args, { cwd, encoding: 'utf8', shell: process.platform === 'win32', timeout: 600000 });
+
+// дашборд: один собранный файл вместо страницы, тянущей zod из node_modules
+{
+  const d = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'dash.mjs')], { encoding: 'utf8', timeout: 120000 });
+  process.stdout.write(((d.stdout || '') + (d.stderr || '')).split('\n').slice(0, 2).join('\n') + '\n');
+  if (d.status !== 0) console.log('  ! дашборд не собрался — площадка будет без страницы');
+}
 
 const runs = scanRuns(path.join(ROOT, 'runs')).filter((r) => !ONLY || r.rel.includes(ONLY));
 const results = [];

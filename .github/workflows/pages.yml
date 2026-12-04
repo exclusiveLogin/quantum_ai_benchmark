@@ -20,7 +20,10 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  # Группа — НА ВЕТКУ, а не одна на все: иначе пуш в одну ветку отменяет проверки другой
+  # (живой пример: PR #8 получил «cancelled», потому что рядом шла проверка соседней ветки).
+  # Деплой остаётся сериализованным: он идёт только из main, то есть в одной группе pages-refs/heads/main.
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -33,31 +36,11 @@ jobs:
         with:
           node-version: '20'
 
-      # Pages надо один раз включить руками: Settings → Pages → Build and deployment →
-      # Source: GitHub Actions. Автовключение (enablement: true) невозможно — создать сайт Pages
-      # может только админ-токен, а у GITHUB_TOKEN это отвечает «Resource not accessible by
-      # integration». Поэтому шаг только настраивает пути, а ниже мы явно предупреждаем, если
-      # сайт ещё не включён (иначе deploy-pages падает невнятной ошибкой).
-      - name: "Настроить Pages"
-        uses: actions/configure-pages@v5
-        continue-on-error: true
-
-      - name: "Проверить, что Pages включён"
-        if: github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' \
-            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${{ github.repository }}/pages")
-          if [ "$code" != "200" ]; then
-            echo "::warning title=Pages не включён::Открой Settings → Pages → Build and deployment → Source: GitHub Actions и перезапусти упавший job. Автовключение токеном workflow невозможно (Resource not accessible by integration). Сборка и артефакт при этом готовы — после включения достаточно Re-run failed jobs."
-          else
-            echo "Pages включён (HTTP $code)"
-          fi
-
-      - name: "Зависимости стенда (только zod)"
-        run: npm ci --omit=dev
+      # Pages включается один раз руками: Settings → Pages → Build and deployment → Source:
+      # GitHub Actions. Если не включён, deploy-pages падает с понятной ошибкой — отдельные
+      # проверки и подпорки для этого не нужны.
+      - name: "Зависимости стенда (zod + сборщик дашборда)"
+        run: npm ci
 
       - name: "Подготовка: собрать демо-прогоны и отчёты"
         run: npm run prep   # без --strict: несобравшийся прогон не блокирует сайт, но виден в отчётах и в дашборде
@@ -75,9 +58,9 @@ jobs:
           set -e
           mkdir -p _site
           # то, что дашборд читает в рантайме: страница, схемы, отчёты (включая site.json) и zod
+          # то, что дашборд читает в рантайме: страница (собранная, самодостаточная), схема и отчёты.
+          # node_modules на площадку не едет: zod вшит в dashboard/app.bundle.js сборкой (npm run prep).
           cp -r dashboard schema reports _site/
-          mkdir -p _site/node_modules
-          cp -r node_modules/zod _site/node_modules/
           # демо-прогоны — ровно те, что перечислены в манифесте подготовки
           node -e '
             const fs = require("fs"), path = require("path");
