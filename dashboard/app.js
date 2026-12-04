@@ -51,7 +51,12 @@ function renderRun(r) {
     }</ul></details>` : '';
   const problems = r.problems.length
     ? `<ul class="problems">${r.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '';
-  const skills = m.skills.v.length ? `<div class="meta-line"><b>скиллы:</b> ${m.skills.v.map((s) => `<span class="skill">${esc(s)}</span>`).join('')}</div>` : '';
+  // Скиллы окружения: три состояния, чтобы чистый прогон было видно сразу.
+  const skills = m.skills.src === 'meta'
+    ? (m.skills.v.length
+      ? `<div class="meta-line"><b>скиллы:</b> ${m.skills.v.map((s) => `<span class="skill">${esc(s)}</span>`).join('')}</div>`
+      : '<div class="meta-line"><b>скиллы:</b> <span class="chip clean" title="прогон шёл от ТЗ, скиллы окружения не применялись">чистый прогон</span></div>')
+    : '<div class="meta-line"><b>скиллы:</b> <span class="chip off" title="мета не заполнена: чистый прогон или со скиллами — неизвестно">неизвестно</span></div>';
   const setup = m.setup.v.length ? `<div class="meta-line"><b>устройство:</b> ${esc(m.setup.v.join(' · '))}</div>` : '';
 
   return `<article class="run" data-search="${esc([r.name, r.test, r.date, r.selfReport, r.audit.verdict, m.author.v, m.driver.v, m.model.v, m.skills.v.join(' '), m.note.v].filter(Boolean).join(' ').toLowerCase())}">
@@ -76,13 +81,15 @@ function renderGroup(model, runs) {
   const audited = runs.filter((r) => r.audit.verdict).length;
   const audPass = runs.filter((r) => r.audit.verdict === 'PASS').length;
   const drivers = [...new Set(runs.map((r) => r.meta.driver.v).filter(Boolean))].join(', ');
+  // Сколько прогонов шли без скиллов окружения: это то, что отличает чистый прогон от подсказанного.
+  const clean = runs.filter((r) => r.meta.skills.src === 'meta' && r.meta.skills.v.length === 0).length;
   const dates = runs.map((r) => r.meta.startedAt.v || r.date).filter(Boolean).sort();
   const range = dates.length ? (dates[0] === dates[dates.length - 1] ? dates[0].slice(0, 10) : `${dates[0].slice(0, 10)} → ${dates[dates.length - 1].slice(0, 10)}`) : '';
   const open = runs.some((r) => r.build.link) || runs.length <= 2 ? ' open' : '';
   return `<details class="group"${open} data-search="${esc([model, drivers].join(' ').toLowerCase())}">
     <summary>
       <b>${esc(model)}</b>
-      <span class="dim">${runs.length} ${runs.length === 1 ? 'прогон' : 'прогонов'}${drivers ? ' · ' + esc(drivers) : ''}${range ? ' · ' + esc(range) : ''}</span>
+      <span class="dim">${runs.length} ${runs.length === 1 ? 'прогон' : 'прогонов'}${drivers ? ' · ' + esc(drivers) : ''}${range ? ' · ' + esc(range) : ''}${clean ? ` · без скиллов: ${clean}` : ''}</span>
       <span class="badges">
         ${badge('прогон PASS', `${pass}/${runs.length}`, pass === runs.length ? 'ok' : 'dim')}
         ${badge('аудит', audited ? `${audPass}/${audited}` : 'нет', audited && audPass === audited ? 'ok' : 'dim')}
