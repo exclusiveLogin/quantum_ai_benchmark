@@ -11,7 +11,8 @@ export interface ChannelRec {
 export interface SpecRec { id: TopologyId; label: string; note: string }
 export interface AccentRec { id: string; label: string; hex: string }
 export interface CoreCfg {
-  name: string; subtitle: string; status: string; particleCount: number; historyLimit: number;
+  name: string; subtitle: string; status: string;
+  particleCount: { default: number; min: number; max: number; step: number }; historyLimit: number;
   morphMs: number; cursorRadius: number; cursorForce: number; springStrength: number;
 }
 export interface LogLine { id: number; t: string; source: string; level: string; code: string; value: string; voltage: number }

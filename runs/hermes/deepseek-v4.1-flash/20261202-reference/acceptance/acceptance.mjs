@@ -77,6 +77,16 @@ async function main() {
       el.click();
       return true;
     }, re);
+    // Значение контролируемого ползунка: React держит свой value-tracker, прямая запись в el.value
+    // им игнорируется. Пишем нативным сеттером из прототипа — тогда onChange действительно срабатывает.
+    const setRange = (idx, val) => page.evaluate(([i, v]) => {
+      const el = document.querySelectorAll('.slider input[type=range]')[i];
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(el, String(v));
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, [idx, val]);
+
     const setSlider = (idx, ratio) => page.evaluate(([i, r]) => {
       const el = document.querySelectorAll('input[type=range]')[i];
       const min = Number(el.min), max = Number(el.max);
@@ -117,9 +127,9 @@ async function main() {
       sliders: document.querySelectorAll('input[type=range]').length, presets: document.querySelectorAll('.preset').length,
       specs: document.querySelectorAll('.spec').length, nodes: document.querySelectorAll('.node').length,
     }));
-    note('пять зон, осциллограф, 3 слайдера, 4 пресета, 14 спек, 8 узлов',
+    note('пять зон, осциллограф, 4 слайдера, 4 пресета, 14 спек, 8 узлов',
       zones.header && zones.inspector && zones.scene && zones.telemetry && zones.scope && zones.dock &&
-      zones.sliders === 3 && zones.presets === 4 && zones.specs === 14 && zones.nodes === 8, JSON.stringify(zones));
+      zones.sliders === 4 && zones.presets === 4 && zones.specs === 14 && zones.nodes === 8, JSON.stringify(zones));
 
     // Данные и диапазоны из ТЗ (spec/MATH.md): узлы, пресеты, ползунки — сходятся с UI
     const dataAudit = await page.evaluate(() => {
@@ -136,10 +146,11 @@ async function main() {
     ];
     const labelsOk = ['Скорость вращения', 'Плотность связей', 'Частота импульсов']
       .every((l, i) => dataAudit.sliders[i]?.label === l);
-    note('ползунки: три штуки со своими подписями, диапазоны покрывают состояния пресетов',
-      dataAudit.sliders.length === 3 && labelsOk
+    note('ползунки: четыре со своими подписями, диапазоны покрывают состояния пресетов и число частиц',
+      dataAudit.sliders.length === 4 && labelsOk
       && dataAudit.sliders[0].max >= 2.5 && dataAudit.sliders[1].max >= 0.9
       && dataAudit.sliders[2].max >= 4.5 && dataAudit.sliders[1].min <= 0.1
+      && dataAudit.sliders[3].min === 60 && dataAudit.sliders[3].max === 400 && dataAudit.sliders[3].step === 10
       && dataAudit.sliders.every((s) => s.max > s.min),
       dataAudit.sliders.map((s) => `${s.label} ${s.min}…${s.max}`).join(' · '));
     note('данные узлов и пресетов — как в ТЗ (8 строк с каналом и напряжением, 4 пресета)',
@@ -202,15 +213,15 @@ async function main() {
     await clickText('^NX-03'); await page.waitForTimeout(500);
 
     const slBefore = await canvasHash();
-    await page.evaluate(() => {
-      const el = document.querySelectorAll('input[type=range]')[1];
-      el.value = el.max;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    await setRange(1, 1);                       // плотность связей — на максимум
     await page.waitForTimeout(900);
+    const linksShown = await page.evaluate(() => document.querySelectorAll('.slider .slider__value')[1].textContent.trim());
     await shot('12-slider-density-max');
-    note('слайдер плотности связей меняет сцену', slBefore !== (await canvasHash()));
+    // Хеш сцены меняется и от одной анимации, поэтому одного его мало: требуем, чтобы подпись
+    // ползунка действительно стала 100% — иначе проверка «проходила» бы всегда.
+    note('слайдер плотности связей меняет сцену и своё значение',
+      slBefore !== (await canvasHash()) && linksShown === '100%',
+      `подпись ползунка: ${linksShown}`);
 
     const box = await page.locator('#qnc-scene').boundingBox();
     const curBefore = await canvasHash();
@@ -597,6 +608,61 @@ async function main() {
 
     await clickText('^Core Overclock$');
     await page.waitForTimeout(800);
+
+    // 24-25. Число частиц — ПАРАМЕТР данных, а не константа: регулятор в доке, диапазон из данных,
+    // смена в рантайме без перезагрузки, законы держатся на краях диапазона.
+    const pRead = () => page.evaluate(() => {
+      const el = document.querySelectorAll('.slider input[type=range]')[3];
+      if (!el) return null;
+      const label = el.closest('.slider');
+      return {
+        label: el.getAttribute('aria-label'),
+        min: Number(el.min), max: Number(el.max), step: Number(el.step), value: Number(el.value),
+        shown: label ? label.querySelector('.slider__value').textContent.trim() : '',
+      };
+    });
+    const pSet = (v) => setRange(3, v);
+
+    await clickText('^NX-02');
+    await page.waitForTimeout(500);
+    const p0 = await pRead();
+    note('в доке есть регулятор числа частиц: диапазон и шаг из данных, значение показано',
+      !!p0 && p0.label === 'Число частиц' && p0.min === 60 && p0.max === 400 && p0.step === 10 && p0.shown === String(p0.value),
+      p0 ? `«${p0.label}»: min=${p0.min} max=${p0.max} шаг=${p0.step} значение=${p0.value} подпись=${p0.shown}` : 'регулятора нет');
+
+    const sel0 = await selState();
+    const hashStart = await canvasHash();
+
+    await pSet(400);
+    await page.waitForTimeout(900);
+    await shot('24-particles-400');
+    const p400 = await pRead();
+    const sel400 = await selState();
+    const hash400 = await canvasHash();
+    note('на 400 частицах: сцена перестроилась без перезагрузки, приборы по-прежнему по узлам, выбор сохранён',
+      hash400 !== hashStart && p400.value === 400 && p400.shown === '400'
+      && sel400.eq === sel0.eq && sel400.locus === sel0.locus && sel400.marked === sel0.marked,
+      `подпись ${p400.shown} · выбор ${sel0.marked}→${sel400.marked} · эквалайзер ${sel0.eq}→${sel400.eq} · локус ${sel0.locus}→${sel400.locus}`);
+
+    await pSet(60);
+    await page.waitForTimeout(900);
+    await shot('25-particles-60');
+    const p60 = await pRead();
+    const sel60 = await selState();
+    const hash60 = await canvasHash();
+    note('на 60 частицах законы держатся: полос = узлов×6, точек локуса = узлов, выбор не сбит',
+      hash60 !== hash400 && p60.value === 60 && p60.shown === '60'
+      && sel60.eq === sel0.eq && sel60.locus === sel0.locus && sel60.marked === sel0.marked,
+      `подпись ${p60.shown} · выбор ${sel60.marked} · эквалайзер ${sel60.eq} · локус ${sel60.locus}`);
+
+    await pSet(150);
+    await page.waitForTimeout(700);
+    await clickText('^NX-02');
+    await page.waitForTimeout(400);
+    const pBack = await pRead();
+    note('возврат к 150 частицам и пустому выбору',
+      pBack.value === 150 && pBack.shown === '150' && (await selState()).marked === 0,
+      `подпись ${pBack.shown} · отмечено ${(await selState()).marked}`);
 
     note('консоль браузера без ошибок', errors.length === 0, errors.slice(0, 1).join(' | '));
 

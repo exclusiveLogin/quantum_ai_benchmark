@@ -10,22 +10,37 @@ export interface QncData {
   accents: AccentRec[];
 }
 
-/** Lazy, literal-specifier imports so Vite bundles every JSON into its own chunk. */
+/** Как выглядит файл данных сцены (data.json в корне прогона). */
+interface SceneFile {
+  particleCount: CoreCfg['particleCount'];
+  core: Omit<CoreCfg, 'particleCount'>;
+  nodes: NodeRec[];
+  presets: PresetRec[];
+  specs: SpecRec[];
+  accents: AccentRec[];
+  channels: ChannelRec[];
+  logs: LogRec[];
+}
+
+/**
+ * Данные сцены приходят ОДНИМ файлом и читаются В РАНТАЙМЕ.
+ *
+ * Почему не `import ... from '../data/*.json'`: тогда данные вшиваются в бандл при сборке, и правка
+ * файла не меняет ничего — источник оказывается не отделён от кода. Здесь наоборот: файл лежит в
+ * корне прогона (копия — рядом со сборкой), приложение его запрашивает, и изменение файла видно в
+ * интерфейсе после перезагрузки.
+ */
 export async function loadData(): Promise<QncData> {
-  const core = await import('../data/core.json');
-  const nodes = await import('../data/nodes.json');
-  const logs = await import('../data/logs.json');
-  const presets = await import('../data/presets.json');
-  const channels = await import('../data/channels.json');
-  const specs = await import('../data/specs.json');
-  const accents = await import('../data/accents.json');
+  const res = await fetch('./data.json', { cache: 'no-store' });
+  if (!res.ok) throw new Error(`data.json не прочитан: ${res.status}`);
+  const raw = (await res.json()) as SceneFile;
   return {
-    core: core.default as CoreCfg,
-    nodes: nodes.default as NodeRec[],
-    logs: logs.default as LogRec[],
-    presets: presets.default as PresetRec[],
-    channels: channels.default as ChannelRec[],
-    specs: specs.default as SpecRec[],
-    accents: accents.default as AccentRec[],
+    core: { ...raw.core, particleCount: raw.particleCount },
+    nodes: raw.nodes,
+    logs: raw.logs,
+    presets: raw.presets,
+    channels: raw.channels,
+    specs: raw.specs,
+    accents: raw.accents,
   };
 }

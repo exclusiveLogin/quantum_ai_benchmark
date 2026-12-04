@@ -23,6 +23,7 @@ export default function App(): JSX.Element {
   const [speed, setSpeed] = useState<number>(1);
   const [links, setLinks] = useState<number>(0.55);
   const [pulse, setPulse] = useState<number>(1.2);
+  const [particles, setParticles] = useState<number>(150);
   const [mood, setMood] = useState<string>('calm');
   const [sound, setSound] = useState<boolean>(false);
   const [lines, setLines] = useState<LogLine[]>([]);
@@ -44,6 +45,8 @@ export default function App(): JSX.Element {
   // При старте не выбрано ничего, пресет узлы не выбирает. Сцена и приборы берут один и тот же выбор.
   useEffect(() => { engineRef.current?.setActiveNodes(selected) }, [selected, engineReady]);
   useEffect(() => { void loadData().then(setData) }, []);
+  // стартовое число частиц — из данных (параметр, не константа в коде)
+  useEffect(() => { if (data) setParticles(data.core.particleCount.default) }, [data]);
 
   // Полосы прокрутки — в теме и в акценте. Значения кладём явными цветами (rgb/hex), а не color-mix:
   // в scrollbar-color смешение цветов не поддержано и полоса откатывается к системной.
@@ -71,7 +74,8 @@ export default function App(): JSX.Element {
     engine.setLinkDensity(links);
     engine.setPulseHz(pulse);
     engine.setTopology(topology);
-  }, [engineReady, light, accent, speed, links, pulse, topology]);
+    engine.setParticleCount(particles);
+  }, [engineReady, light, accent, speed, links, pulse, topology, particles]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = light ? 'light' : 'dark';
@@ -118,10 +122,11 @@ export default function App(): JSX.Element {
   const onSelect = useCallback((i: number): void => {
     setSelected((cur) => (cur.includes(i) ? cur.filter((k) => k !== i) : [...cur, i]));
   }, []);
-  const onSlider = useCallback((key: 'speed' | 'links' | 'pulse', value: number): void => {
+  const onSlider = useCallback((key: 'speed' | 'links' | 'pulse' | 'particles', value: number): void => {
     if (key === 'speed') setSpeed(value);
     if (key === 'links') setLinks(value);
     if (key === 'pulse') setPulse(value);
+    if (key === 'particles') setParticles(value);
   }, []);
 
   if (!data) {
@@ -163,6 +168,8 @@ export default function App(): JSX.Element {
         speed={speed}
         links={links}
         pulse={pulse}
+        particles={particles}
+        particleRange={data.core.particleCount}
         presets={data.presets}
         activePreset={presetId}
         sound={sound}
