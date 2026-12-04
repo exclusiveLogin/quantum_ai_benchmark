@@ -54,9 +54,10 @@ export function createHandler(rootDir, { rootIndex = null } = {}) {
       res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
       return res.end('403: за пределы раздаваемого каталога нельзя');
     }
-    // корень ведёт на дашборд: страница живёт по /dashboard/, чтобы относительные пути
-  // (схема, отчёты, zod) разрешались одинаково локально и на Pages
-  if (target === root && (req.url || '/') === '/') {
+    // Корень СТЕНДА ведёт на дашборд: страница живёт по /dashboard/, чтобы относительные пути
+  // (схема, отчёты, zod) разрешались одинаково локально и на Pages. Только для корня стенда:
+  // иначе редирект срабатывал бы и при раздаче папки прогона, и проверка сборки получала 302.
+  if (target === root && (req.url || '/') === '/' && root === path.resolve(REPO)) {
     res.writeHead(302, { location: '/dashboard/' });
     return res.end();
   }
@@ -65,14 +66,15 @@ export function createHandler(rootDir, { rootIndex = null } = {}) {
     try { stat = fs.statSync(target); } catch { stat = null; }
 
     if (stat && stat.isDirectory()) {
-      const hasDist = fs.existsSync(path.join(target, 'dist', 'index.html'));
-      const isRun = fs.existsSync(path.join(target, 'package.json'));
+      // Сборка фронта: front/dist (частей две) либо dist в корне (часть одна — демо).
+      const buildRel = ['front/dist', 'dist'].find((r) => fs.existsSync(path.join(target, ...r.split('/'), 'index.html')));
+      const isRun = fs.existsSync(path.join(target, 'package.json')) || fs.existsSync(path.join(target, 'front', 'package.json'));
       const idx = path.join(target, 'index.html');
-      // В корне прогона лежит ИСХОДНЫЙ index.html (вход сборщика); готовое демо — в dist/,
-      // и именно оно публикуется в корень прогона. Ведём себя как публикация.
-      if (hasDist && (isRun || !fs.existsSync(idx))) {
+      // В корне прогона лежит ИСХОДНЫЙ index.html (вход сборщика); готовое демо — в сборке фронта,
+      // и именно она публикуется в корень прогона. Ведём себя как публикация.
+      if (buildRel && (isRun || !fs.existsSync(idx))) {
         const base = (req.url || '/').split('?')[0].replace(/\/?$/, '/');
-        res.writeHead(302, { location: base + 'dist/' });
+        res.writeHead(302, { location: base + buildRel + '/' });
         return res.end();
       }
       if (fs.existsSync(idx)) target = idx;
@@ -157,7 +159,7 @@ if (isMain) {
     const zod = await get(`${base}/node_modules/zod/index.js`);
     check('zod доступен браузеру', zod.code === 200, `код ${zod.code}`);
     const runDir = await get(`${base}/${ref}/`);
-    check('папка прогона ведёт в сборку', runDir.code === 302 && String(runDir.headers.location || '').endsWith('dist/'), `код ${runDir.code} → ${runDir.headers.location || '—'}`);
+    check('папка прогона ведёт в сборку фронта', runDir.code === 302 && /(?:front\/)?dist\/$/.test(String(runDir.headers.location || '')), `код ${runDir.code} → ${runDir.headers.location || '—'}`);
     const escape = await get(`${base}/../../Windows/win.ini`);
     check('за пределы каталога не пускает', escape.code === 403 || escape.code === 404, `код ${escape.code}`);
     const missing = await get(`${base}/нет-такого/`);

@@ -33,7 +33,7 @@ function renderRun(r) {
   const self = badge('прогон', r.selfReport || 'нет отчёта', r.selfReport ? VC[r.selfReport] : 'dim');
   const aud = badge(r.audit.source === 'judge' ? 'аудит' : (r.audit.source === 'machine' ? 'аудит · маш.' : 'аудит'),
     r.audit.verdict || 'не проводился', r.audit.verdict ? VC[r.audit.verdict] : 'dim');
-  const modes = ['static', 'fullstack', 'docker']
+  const modes = ['lite', 'full']
     .map((k) => `<span class="chip ${r.modes[k] ? 'on' : 'off'}">${k}</span>`).join('');
   const link = r.build.link
     ? `<a href="../${esc(r.build.link)}">открыть демо →</a>`

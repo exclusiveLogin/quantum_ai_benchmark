@@ -109,7 +109,7 @@ export const RunReport = z.object({
   test: Test,
   date: z.string().min(1),
   meta: RunMeta,
-  modes: z.object({ static: z.boolean(), fullstack: z.boolean(), docker: z.boolean() }),
+  modes: z.object({ lite: z.boolean(), full: z.boolean() }),
   build: z.object({
     hasDist: z.boolean(),
     nestedOk: z.boolean(),   // открывается из вложенного пути: ресурсы относительные
