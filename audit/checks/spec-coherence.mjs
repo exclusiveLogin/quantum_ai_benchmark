@@ -420,6 +420,20 @@ console.log('13) метаинфа прогона и группировка по 
   if (/provider/.test(read(path.join('dashboard', 'app.js')))) ok('дашборд: провайдер показан рядом с моделью');
   else bad('дашборд не показывает провайдера');
 
+  // Балл и зачётка: уровни ставит судья, числа считает скрипт из весов DoD (нарисовать нельзя).
+  const rub = read(path.join('audit', 'judge', 'rubric.md'));
+  if (/Уровень по каждому критерию/.test(rub) && /points/.test(rub)) ok('рубрика: уровни по критериям и поле points');
+  else bad('рубрика не описывает уровни по критериям (points)');
+  if (/Балл и зачётка/.test(read(path.join('audit', 'dod', 'README.md')))) ok('DoD: правило балла и зачётки (первичен вердикт по пункту)');
+  else bad('DoD README не описывает балл и зачётку');
+  const sc = read(path.join('audit', 'score.mjs'));
+  if (/SEV_WEIGHT/.test(sc) && /readCriteria/.test(sc)) ok('балл считает audit/score.mjs из весов DoD');
+  else bad('нет скрипта подсчёта балла из весов DoD');
+  if (/readScore/.test(read(path.join('tools', 'reports.mjs')))) ok('отчёт несёт зачётку прогона');
+  else bad('отчёт не несёт зачётку');
+  if (/renderRanking/.test(read(path.join('dashboard', 'app.js')))) ok('дашборд: зачётка и рейтинг внутри одного теста');
+  else bad('дашборд не показывает зачётку и рейтинг');
+
   // Комментарии — JSDoc: требование живёт в каноне (его видит исполнитель), критерий — в DoD судьи,
   // метод — в правилах блока. Машинного сигнала нет, поэтому проверяем связность всей цепочки.
   const jsdocDocs = ['spec/PROMPT.md', 'spec-backend/PROMPT.md', 'spec-fullstack/PROMPT.md'];

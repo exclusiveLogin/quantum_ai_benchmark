@@ -12,7 +12,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { SCHEMA_VERSION, RunReport, ProjectReport, JudgeVerdict, MetaFile, check } from '../schema/reports.mjs';
+import { SCHEMA_VERSION, RunReport, ScoreCard, ProjectReport, JudgeVerdict, MetaFile, check } from '../schema/reports.mjs';
 import { scanRuns, detectTest, buildDir, composeFile, dataFile, isDir, isFile } from './scan.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -151,6 +151,19 @@ function buildMeta(runDir, sandbox, modelDir, journal, problems) {
   };
 }
 
+/** Зачётка прогона: балл по блокам и покрытие. Считает audit/score.mjs из уровней судьи. */
+function readScore(runDir, name, problems) {
+  const dir = path.join(path.dirname(runDir), '_audit-results', name);
+  const file = path.join(dir, `${name}.score.json`);
+  if (!isFile(file)) return null;
+  let raw = null;
+  try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); }
+  catch (e) { problems.push('зачётка не читается как JSON: ' + e.message); return null; }
+  const r = check(ScoreCard, raw, `зачётка ${name}`);
+  if (!r.ok) { problems.push(...r.issues); return null; }
+  return r.data;
+}
+
 function collectRuns() {
   const runs = [];
   for (const { sandbox, model, name, dir: runDir } of scanRuns(RUNS)) {
@@ -165,6 +178,7 @@ function collectRuns() {
     const selfReport = readVerdictMd(runDir);
     if (verdictIsTemplate(runDir)) problems.push('вердикт-самоотчёт не заполнен: verdict.md — шаблон с заглушками');
     const audit = readAudit(runDir, name, problems);
+    const score = readScore(runDir, name, problems);
     const journal = readJournal(runDir);
     if (hasDist && !nestedOk) problems.push('сборка ссылается на ресурсы от корня — из вложенного пути 404 (base: "./" в сборке)');
     // данные сцены обязательны там, где есть фронт: их читает режим lite и офлайн-снимок
@@ -212,7 +226,7 @@ function collectRuns() {
       // в проблемах (требование канона), но не запрет: сборка из старого канона живёт со вшитыми
       // данными и открывается нормально, а прятать живое демо незачем.
       build: { hasDist, nestedOk, link: hasDist && nestedOk ? `runs/${sandbox}/${model}/${name}/` : null },
-      selfReport, audit, journal, problems,
+      selfReport, audit, score, journal, problems,
     });
   }
   return runs;
@@ -275,6 +289,9 @@ for (const r of runs) {
   console.log(`      прогон: ${r.selfReport || '—'} | аудит: ${aud} | заказано: ${ord} | по факту: ${flags} | по аудиту: ${audModes || '—'} | журнал: ${r.journal.present ? `${r.journal.events} событий${r.journal.chainOk === false ? ', ЦЕПОЧКА БИТА' : ''}` : 'нет'}`);
   const metaShort = ['author', 'driver', 'startedAt'].map((k) => `${k}=${r.meta[k].v || '—'}${r.meta[k].src === 'placeholder' ? '(нет)' : ''}`).join(' ');
   console.log(`      мета: ${metaShort} | скиллов: ${r.meta.skills.v.length} | устройство: ${r.meta.setup.v.length}`);
+  if (r.score) {
+    console.log(`      зачётка: ${r.score.total ?? '—'}/100 · покрытие ${r.score.coverage ?? '—'}% · ${r.score.accepted ? 'принят' : 'НЕ принят'}${r.score.gates.length ? ` · ворота: ${r.score.gates.map((g) => g.id).join(', ')}` : ''}`);
+  }
   for (const p of r.problems) console.log(`      ! ${p}`);
 }
 if (schemaIssues.length) {

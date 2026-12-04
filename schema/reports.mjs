@@ -10,6 +10,19 @@ export const SCHEMA_VERSION = 1;
 export const Verdict = z.enum(['PASS', 'FAIL', 'WARN', 'SKIP', 'UNVERIFIABLE']);
 export const Test = z.enum(['demo', 'backend', 'fullstack']);
 
+/**
+ * Уровень по критерию DoD — то, что проставляет СУДЬЯ (числа он не считает: балл выводит
+ * audit/score.mjs из этих уровней и весов DoD, поэтому «нарисовать» балл нельзя).
+ */
+export const Level = z.enum(['сделано', 'частично', 'нет', 'не проверено']);
+export const JudgePoint = z.object({
+  id: z.string().min(1),                 // 8.1, 12.21 — id критерия DoD
+  level: Level,
+  evidence: z.string().optional(),       // файл:строка / кадр / число / событие журнала
+  note: z.string().optional(),
+});
+
+
 /** Ссылка на доказательство. Без доказательства вердикт недействителен — это проверяет схема. */
 export const Evidence = z.object({
   kind: z.enum(['file', 'frame', 'number', 'journal', 'cmd', 'code']),
@@ -52,6 +65,8 @@ export const JudgeVerdict = z.object({
     method: z.string().optional(),   // чем смотрел
   }),
   verdict: z.enum(['PASS', 'FAIL', 'UNVERIFIABLE']),
+  // Уровень по КАЖДОМУ критерию DoD — из этого audit/score.mjs считает зачётку.
+  points: z.array(JudgePoint).default([]),
   // Какие режимы судья реально проверил (или почему не проверил) — отдельно от машинного слоя.
   modes: z.object({
     lite: z.object({ state: z.enum(['ok', 'fail', 'not_checked', 'unknown']), how: z.string().nullable().default(null) }),
@@ -112,6 +127,29 @@ export const MetaFile = z.object({
   note: z.string().optional(),
 });
 
+/** Зачётка прогона: механическая сводка над уровнями (считает audit/score.mjs). */
+export const ScoreCard = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  run: z.string().nullable(),
+  test: Test.nullable(),
+  judge: z.object({ model: z.string(), at: z.string() }).partial().nullable().default(null),
+  criteria: z.object({ total: z.number().int(), weight: z.number(), checked: z.number().int() }),
+  total: z.number().nullable(),          // 0..100: средневзвешенное по проверенным критериям
+  coverage: z.number().nullable(),       // доля веса, которую судья вообще смотрел
+  accepted: z.boolean(),                 // ворота: ни один BLOCKER не «нет», вердикт судьи PASS
+  verdict: z.enum(['PASS', 'FAIL', 'UNVERIFIABLE']).nullable(),
+  gates: z.array(z.object({
+    id: z.string(), block: z.string(), title: z.string().nullable().default(null), note: z.string().nullable().default(null),
+  })),
+  unverifiable: z.array(z.string()),     // судья прямо сказал «не проверено»
+  notJudged: z.object({ count: z.number().int(), sample: z.array(z.string()) }),
+  unknown: z.array(z.string()),
+  blocks: z.array(z.object({
+    block: z.string(), score: z.number().nullable(), coverage: z.number().nullable(),
+    weight: z.number(), criteria: z.number().int(), unchecked: z.number().int(),
+  })),
+});
+
 /** Отчёт по одному прогону — то, что дашборд рисует карточкой. */
 export const RunReport = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
@@ -134,6 +172,8 @@ export const RunReport = z.object({
     link: z.string().nullable(),
   }),
   selfReport: z.enum(['PASS', 'FAIL']).nullable(),
+  // зачётка: балл по блокам, покрытие, ворота (появляется, когда прогон прошёл через судью)
+  score: ScoreCard.nullable().default(null),
   audit: z.object({
     verdict: z.enum(['PASS', 'FAIL', 'UNVERIFIABLE']).nullable(),
     source: z.enum(['judge', 'machine']).nullable(),
