@@ -1,0 +1,12 @@
+{
+  "name": "qnc-fullstack",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Quantum Neural Core — fullstack-прогон (фронт + сервис): opencode/qwen3.8-flash-next",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "npm --prefix back run build && npm --prefix front run build",
+    "accept": "node acceptance/run.mjs"
+  }
+}

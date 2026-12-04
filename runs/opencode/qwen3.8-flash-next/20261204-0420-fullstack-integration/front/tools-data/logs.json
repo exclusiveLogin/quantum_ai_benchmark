@@ -1,0 +1,25 @@
+{
+  "historyLimit": 240,
+  "pool": [
+    { "id": "boot-core", "level": "BOOT", "text": "CORE LATTICE SYNC", "source": "core", "valueFrom": "core.load", "moods": ["calm", "info", "warn", "pulse"] },
+    { "id": "info-coherence", "level": "INFO", "text": "COHERENCE LOCK", "source": "node", "valueFrom": "node.voltage", "moods": ["calm", "info"] },
+    { "id": "info-field", "level": "INFO", "text": "FIELD FLUX STABLE", "source": "core", "valueFrom": "channel.ch2", "moods": ["calm", "info"] },
+    { "id": "pulse-node", "level": "PULSE", "text": "NODE PULSE", "source": "node", "valueFrom": "node.voltage", "moods": ["calm", "info", "warn", "pulse"] },
+    { "id": "pulse-gate", "level": "PULSE", "text": "GATE EMIT", "source": "node", "valueFrom": "channel.ch1", "moods": ["info", "pulse"] },
+    { "id": "pulse-drain", "level": "PULSE", "text": "COHERENCE DRAIN", "source": "core", "valueFrom": "core.load", "moods": ["pulse"] },
+    { "id": "drift-band", "level": "DRIFT", "text": "PHASE DRIFT DETECTED", "source": "node", "valueFrom": "node.voltage", "moods": ["info"] },
+    { "id": "drift-lane", "level": "DRIFT", "text": "LANE REBEND", "source": "core", "valueFrom": "channel.ch2", "moods": ["info"] },
+    { "id": "warn-overload", "level": "WARN", "text": "CHANNEL OVERLOAD", "source": "node", "valueFrom": "node.voltage", "moods": ["warn", "pulse"] },
+    { "id": "warn-decoher", "level": "WARN", "text": "DECOHERENCE SPIKE", "source": "core", "valueFrom": "core.load", "moods": ["warn"] },
+    { "id": "warn-thermal", "level": "WARN", "text": "THERMAL ENVELOPE", "source": "node", "valueFrom": "channel.ch1", "moods": ["warn", "pulse"] },
+    { "id": "info-realign", "level": "INFO", "text": "TOPOLOGY REALIGN", "source": "core", "valueFrom": "core.load", "moods": ["calm", "info", "warn", "pulse"] }
+  ],
+  "levelColors": {
+    "BOOT": "#a06cff",
+    "INFO": "#8ea3b8",
+    "PULSE": "#00f0ff",
+    "DRIFT": "#7fd4ff",
+    "WARN": "#ff2d7a"
+  },
+  "sourceColors": { "core": "#a06cff", "node": "#00f0ff" }
+}

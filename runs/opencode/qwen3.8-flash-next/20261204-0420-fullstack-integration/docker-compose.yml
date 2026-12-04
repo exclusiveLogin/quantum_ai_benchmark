@@ -1,0 +1,77 @@
+# Стенд Quantum Neural Core — fullstack (фронт + сервис). Подъём одной командой:
+#   docker compose up -d --build
+# Фронт раздаёт статику и проксирует /api и /health на сервис — связка внутри контейнеров (G4).
+# Пароли по умолчанию — DEV-заглушки (внутренняя сеть, наружу не публикуются).
+# Боевые значения — только через .env (см. .env.example); секреты в репозитории отсутствуют.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: qnc
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-qnc-dev-db-pass}
+      POSTGRES_DB: qnc
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qnc -d qnc"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    # порты наружу НЕ публикуем — только внутренняя сеть (S32)
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: ./back
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      DATABASE_URL: postgres://qnc:${DB_PASSWORD:-qnc-dev-db-pass}@db:5432/qnc
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me-0123456789abcdef}
+      ACCESS_TOKEN_TTL_SEC: ${ACCESS_TOKEN_TTL_SEC:-900}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Dev-Admin-Pass-2026!}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-Dev-User-Pass-2026!!}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3021}
+    ports:
+      - "127.0.0.1:3020:8080"   # прямой доступ для приёмочного цикла; фронт ходит во внутреннюю сеть
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+
+  front:
+    build: ./front
+    environment:
+      BACKEND_HOST: app        # nginx-unprivileged подставляет upstream в конфиге (envsubst)
+      BACKEND_PORT: "8080"
+    ports:
+      - "127.0.0.1:3021:8080"  # только localhost
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 4s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:
+  redisdata:

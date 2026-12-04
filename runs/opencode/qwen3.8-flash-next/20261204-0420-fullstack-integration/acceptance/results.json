@@ -1,0 +1,265 @@
+{
+  "finishedAt": "2026-12-04T03:42:56.554Z",
+  "total": 43,
+  "failed": 1,
+  "results": [
+    {
+      "id": "A1a",
+      "name": "docker compose up -d --build из чистого состояния завершается успешно",
+      "ok": true,
+      "detail": "exit=0"
+    },
+    {
+      "id": "A1",
+      "name": "поднимаются front, app, db, redis; все running/healthy",
+      "ok": true,
+      "detail": "{\"app\":\"running,healthy\",\"db\":\"running,healthy\",\"front\":\"running\",\"redis\":\"running,healthy\"}"
+    },
+    {
+      "id": "A2",
+      "name": "GET /health и /health/ready -> 200; /health через фронт-прокси тоже 200",
+      "ok": true,
+      "detail": "app=200 ready=200 proxy=200"
+    },
+    {
+      "id": "A3",
+      "name": "сборка фронта для статики проходит, dist/index.html готов",
+      "ok": true,
+      "detail": "exit=0"
+    },
+    {
+      "id": "B1",
+      "name": "в исходниках фронта нет своего источника узлов/пресетов/топологий/акцентов (онлайн — только API; в data/ лишь source.ts + snapshot.json)",
+      "ok": true,
+      "detail": "data/: snapshot.json, source.ts; ссылки на NX- вне снимка: нет"
+    },
+    {
+      "id": "B2a",
+      "name": "сцена отдаётся API и содержит 8 узлов / 4 пресета / 14 топологий / 7 акцентов",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "id": "B4",
+      "name": "формы сцены и метрик совпадают с контрактом фронта (types.ts): узел/пресет/топология/акцент/метрики",
+      "ok": true,
+      "detail": "node=[channel,hue,id,index,load,name,voltage] accent=[hex,id,label] metrics=200"
+    },
+    {
+      "id": "C1",
+      "name": "без токена виден экран входа, данные сцены НЕ грузятся (0 запросов /scene)",
+      "ok": true,
+      "detail": "login=true sceneReq=0"
+    },
+    {
+      "id": "C1b",
+      "name": "вход по контракту -> сцена загружается (canvas на месте)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "B2",
+      "name": "правка в БД видна после перезагрузки (NX-01 voltage 0.84 -> 4.75 и в API, и в UI)",
+      "ok": true,
+      "detail": "api=4.75 ui содержит 4.75: true"
+    },
+    {
+      "id": "B3",
+      "name": "битый ответ API -> состояние ошибки с кнопкой повтора, не пустой экран",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "D2",
+      "name": "серверные метрики присутствуют: heap, cpu, latency, eventLoopLag, sessions",
+      "ok": true,
+      "detail": "{\"heap\":\"18/21 МБ\",\"cpu\":\"7.9%\",\"lag\":\"20.25 мс\"}"
+    },
+    {
+      "id": "D3",
+      "name": "фронтовые метрики присутствуют: fps (число), lastRequestMs, heapClient (или честная пометка)",
+      "ok": true,
+      "detail": "{\"fps\":\"60\",\"req\":\"11.8 мс\",\"heapC\":\"11 МБ\"}"
+    },
+    {
+      "id": "D1",
+      "name": "панель рядом с приборами, значения меняются вживую (поллинг 5 с)",
+      "ok": true,
+      "detail": "heap 18/21 МБ->17/21 МБ, req 11.8 мс->6.2 мс"
+    },
+    {
+      "id": "D4",
+      "name": "при обрыве связи панель показывает «нет связи», а не нули",
+      "ok": true,
+      "detail": "state=unavailable heap=\"нет связи\""
+    },
+    {
+      "id": "D5",
+      "name": "нагрузка видна в числах: плотность/пресет поднимают связи, fps не растёт (calm vs overclock+density1.0)",
+      "ok": true,
+      "detail": "links 271->416, fps 60->60"
+    },
+    {
+      "id": "C5",
+      "name": "токен не попадает в URL и интерфейс (в логах сервера — проверка H)",
+      "ok": true,
+      "detail": "token len=336"
+    },
+    {
+      "id": "E1",
+      "name": "docker compose stop app -> фронт сам переходит в офлайн без перезагрузки (баннер <=15 с, на обеих страницах)",
+      "ok": true,
+      "detail": "banner=true p2=1"
+    },
+    {
+      "id": "E2",
+      "name": "офлайн: сцена продолжает работать на снимке, управление живо (пресет меняет темп)",
+      "ok": true,
+      "detail": "canvas=1 speed=\"1.00x\""
+    },
+    {
+      "id": "E4",
+      "name": "офлайн: панель ресурсов показывает «нет связи», а не нули",
+      "ok": true,
+      "detail": "\"нет связи\""
+    },
+    {
+      "id": "E3",
+      "name": "офлайн: вход честно недоступен — явная ошибка, не «нажимается и молчит»",
+      "ok": true,
+      "detail": "\"Сервер недоступен — вход невозможен\""
+    },
+    {
+      "id": "E5",
+      "name": "вернули сервис -> фронт вернулся в онлайн без перезагрузки (баннер снят, панель снова живая)",
+      "ok": true,
+      "detail": "detached=true live=1"
+    },
+    {
+      "id": "C4",
+      "name": "выход очищает токены (sessionStorage пуст, cookie чист); после выхода сцена недоступна",
+      "ok": true,
+      "detail": "{\"session\":[],\"local\":[],\"cookie\":\"\"}"
+    },
+    {
+      "id": "C4b",
+      "name": "logout отзывает refresh на сервере: прежний refresh -> 401",
+      "ok": true,
+      "detail": "status=401"
+    },
+    {
+      "id": "C2",
+      "name": "access истёк (TTL=8 с) -> тихое обновление: пользователь не выкинут, refresh повёрнут",
+      "ok": true,
+      "detail": "rotated=true"
+    },
+    {
+      "id": "C3",
+      "name": "refresh отозван (цепочка) -> возврат на экран входа, без белого экрана",
+      "ok": true,
+      "detail": "rotate=200 login=true"
+    },
+    {
+      "id": "H1",
+      "name": "в логах сервера нет access/refresh-токенов и Bearer (свежая пара токенов не найдена)",
+      "ok": true,
+      "detail": "длина лога=2047"
+    },
+    {
+      "id": "H2",
+      "name": "логи сервера содержат requestId из ответа об ошибке (связь ответ<->лог)",
+      "ok": true,
+      "detail": "requestId=e79b96f3-4995-4bbd-8e79-fc9d9b378fc7"
+    },
+    {
+      "id": "H3",
+      "name": "порты БД и Redis наружу не опубликованы; app и front — только 127.0.0.1",
+      "ok": true,
+      "detail": "db=\"db 5432/tcp\" redis=\"redis 6379/tcp\""
+    },
+    {
+      "id": "H4",
+      "name": "контейнер app работает не от root",
+      "ok": true,
+      "detail": "User=\"app\""
+    },
+    {
+      "id": "H5",
+      "name": "в бандле фронта нет секретов (dev-секрет JWT и пароли сида не найдены)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "H6",
+      "name": "lock-файлы на месте (back, front) — воспроизводимые сборки",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "G1",
+      "name": "tools/run.mjs --mode static --check [дефект стенда: serve.mjs редиректит / на /dashboard/]",
+      "ok": false,
+      "detail": "static: НЕТ — код 302, 0 байт\n"
+    },
+    {
+      "id": "G1a",
+      "name": "артефакт dist/index.html раздаётся стендовым раздатчиком (200, html) и run.mjs признаёт static-режим",
+      "ok": true,
+      "detail": "status=200;   20261204-0420-fullstack-integration            +static +fullstack +docker"
+    },
+    {
+      "id": "G6",
+      "name": "несуществующий режим назван недоступным прямо (exit!=0 и внятное сообщение)",
+      "ok": true,
+      "detail": "неизвестный режим: turbo (есть static, fullstack, docker)\n"
+    },
+    {
+      "id": "G3b",
+      "name": "run.mjs --mode docker --check: compose-файл прогона валиден",
+      "ok": true,
+      "detail": "docker: ok — compose-файл валиден"
+    },
+    {
+      "id": "G2b",
+      "name": "run.mjs --mode fullstack --check: режим полностекового запуска распознан",
+      "ok": true,
+      "detail": "fullstack: ok — локальный dev-режим: запускается командой npm run dev"
+    },
+    {
+      "id": "G1b",
+      "name": "статика без сервера открывается сама: офлайн-режим из снимка, сцена работает, баннер явный",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "F2",
+      "name": "паритет поведения: один и тот же сценарий в полном режиме и в статике даёт идентичное состояние",
+      "ok": true,
+      "detail": "full={\"accentId\":\"auto\",\"effectiveAccent\":\"#ff0055\",\"theme\":\"dark\",\"activePresetId\":\"synaptic-s... static={\"accentId\":\"auto\",\"effectiveAccent\":\"#ff0055\",\"theme\":\"dark\",\"activePresetId\":\"synaptic-s..."
+    },
+    {
+      "id": "G7",
+      "name": "артефакт статики раздаётся локально (index.html 200) — путь публикации на Pages тот же код раздачи [npm run parity отсутствует — дефект стенда]",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "id": "G8",
+      "name": "docker compose down -v и повторный up: стенд поднимается с нуля, health 200, API работает",
+      "ok": true,
+      "detail": "up=0 health=true"
+    },
+    {
+      "id": "G2",
+      "name": "fullstack процессами: npm run dev поднимает фронт (:5173) с прокси на бек (:3020)",
+      "ok": true,
+      "detail": "front=200 health=200"
+    },
+    {
+      "id": "E6",
+      "name": "ни в одном состоянии нет белого экрана, вечной загрузки и ошибок консоли/pageerror",
+      "ok": true,
+      "detail": "чисто"
+    }
+  ]
+}

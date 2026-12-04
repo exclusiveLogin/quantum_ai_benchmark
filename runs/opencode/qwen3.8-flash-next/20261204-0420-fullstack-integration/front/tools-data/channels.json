@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "id": "ch1", "label": "CH1 импульсы", "color": "#00f0ff", "kind": "spikes",
+      "baseHzFactor": 1.0, "amplitude": 0.78, "jitter": 0.22, "decayMs": 260
+    },
+    {
+      "id": "ch2", "label": "CH2 энергия ядра", "color": "#ff2d7a", "kind": "slow-wave",
+      "baseHzFactor": 0.18, "amplitude": 0.52, "jitter": 0.06, "decayMs": 900
+    }
+  ],
+  "windowMs": 4200,
+  "trailFade": 0.12
+}

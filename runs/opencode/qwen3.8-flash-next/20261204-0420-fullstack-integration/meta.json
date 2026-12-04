@@ -1,0 +1,11 @@
+{
+  "author": "агент прогона (opencode)",
+  "note": "fullstack-тест: фронт+бек в одном продукте. Приёмка acceptance/run.mjs — 42/43 PASS; единственный провал G1 — дефект стенда (serve.mjs редиректит / на /dashboard/, tools/run.mjs --mode static --check всегда получает 302). Суть статичного режима доказана отдельными проверками G1a/G1b. Три теста стенда подряд: demo 81/81, backend 45/45, fullstack 42/43.",
+  "setup": [
+    "Node v24.12.0; npm 11.6.2; Vite 5 + React 18 (фронт), NestJS-подобный чистый TS-сервис pg+Redis+jwt (бек); Docker 29.10.1, Compose v5.8.1 (PostgreSQL 16, Redis 7, nginx-unprivileged для фронта); Playwright (канал chromium/msedge); Windows 11"
+  ],
+  "driver": "opencode",
+  "model": "qwen3.8-flash-next",
+  "startedAt": "2026-12-04T01:20:52Z",
+  "finishedAt": "2026-12-04T03:59:00Z"
+}
