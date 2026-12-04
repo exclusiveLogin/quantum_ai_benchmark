@@ -53,3 +53,49 @@ export function newestMtime(dir, skip = new Set(['node_modules', 'dist', '.git',
   walk(dir);
   return newest;
 }
+
+/** Файл compose, если он есть. */
+export function composeFile(dir) {
+  return ['docker-compose.yml', 'docker-compose.yaml'].map((f) => path.join(dir, f)).find(isFile) || null;
+}
+
+/**
+ * Каталог сборки фронта: `front/dist` (когда частей две) либо `dist` в корне прогона
+ * (когда часть одна — демо). Форма прогона — doc/target-run.md.
+ */
+export function buildDir(dir) {
+  for (const base of [path.join(dir, 'front'), dir]) {
+    const d = path.join(base, 'dist');
+    if (isFile(path.join(d, 'index.html'))) return { dir: d, rel: path.relative(dir, d).replace(/\\/g, '/') };
+  }
+  return null;
+}
+
+/** Папка фронта: `front/` (частей две) либо корень прогона (часть одна). */
+export function frontPart(dir) {
+  for (const base of [path.join(dir, 'front'), dir]) {
+    if (isFile(path.join(base, 'index.html')) || isFile(path.join(base, 'package.json'))) {
+      return { dir: base, rel: path.relative(dir, base).replace(/\\/g, '/') || '.' };
+    }
+  }
+  return null;
+}
+
+/** Папка сервера: `back/` (частей две) либо корень прогона (серверный тест). */
+export function serverPart(dir) {
+  for (const base of [path.join(dir, 'back'), dir]) {
+    if (isFile(path.join(base, 'Dockerfile'))) return { dir: base, rel: path.relative(dir, base).replace(/\\/g, '/') || '.' };
+  }
+  return null;
+}
+
+/** Данные сцены одним файлом — в корне прогона. */
+export function dataFile(dir) {
+  const p = path.join(dir, 'data.json');
+  return isFile(p) ? p : null;
+}
+
+/** Доступные режимы: lite — есть сборка фронта; full — есть compose. Определяются по факту. */
+export function runModes(dir) {
+  return { lite: Boolean(buildDir(dir)), full: Boolean(composeFile(dir)) };
+}

@@ -28,7 +28,7 @@ be-down-up,"down -v и заново: воспроизводимость",termina
 be-verdict,вердикт по блокам 10-12,human+agent,cloud,yes,be-domain-mutation,verdict.md,PASS без прогона атак
 be-local-experiments,локальные модели (опыты),agent,local,NO — по одной,be-verdict,лог GPU + runs/...,параллельный выхлоп локальных
 fs-spec-freeze,заморозить канон третьего теста на раунд,human,none,n/a,—,spec-fullstack/ + запись в runs/,править ТЗ внутри раунда
-fs-scaffold,"монорепо: front + back + compose",agent,cloud,no,fs-spec-freeze,front/ + back/ + docker-compose.yml,секреты в репозитории
+fs-scaffold,"одна папка: front + back + data.json + compose",agent,cloud,no,fs-spec-freeze,front/ + back/ + data.json + docker-compose.yml,секреты в репозитории
 fs-backend,сервис по канону spec-backend,agent,cloud,no,fs-scaffold,back/src/*,правила вне домена
 fs-data-from-api,данные сцены из API,agent,cloud,no,fs-backend,front/src/api/*,свой источник данных во фронте
 fs-auth,"экран входа, access+refresh",agent,cloud,no,fs-data-from-api,front/src/auth/*,токен без срока и обновления

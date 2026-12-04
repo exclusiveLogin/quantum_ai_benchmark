@@ -76,7 +76,7 @@ for (const [what, rx] of [
   ['метрики ресурсов', /heap/],
   ['работа без бека', /без сервера|офлайн/i],
   ['дашборд', /дашборд/i],
-  ['режимы запуска', /--mode static/i],
+  ['режимы запуска', /--mode lite/i],
 ]) {
   if (rx.test(fsText)) ok('PROMPT (третий тест): ' + what);
   else bad('PROMPT (третий тест): нет требования «' + what + '»');
@@ -92,8 +92,11 @@ if (exists('.github/workflows/pages.yml')) {
     else bad('pages.yml: нет шага «' + what + '»');
   }
 } else bad('.github/workflows/pages.yml отсутствует');
-if (read('spec/PROMPT.md').includes('с беком и без бека')) ok('spec/PROMPT.md: режимы «с беком и без бека»');
-else bad('spec/PROMPT.md: нет пункта про работу с беком и без бека');
+{
+  const sp = read('spec/PROMPT.md');
+  if (/`lite`/.test(sp) && /data\.json/.test(sp)) ok('spec/PROMPT.md: режим lite и данные из data.json');
+  else bad('spec/PROMPT.md: нет режима lite и требования data.json');
+}
 if (exists(path.join('doc', 'run-modes.md'))) ok('doc/run-modes.md: режимы запуска и паритет');
 else bad('doc/run-modes.md отсутствует');
 for (const cmd of ['reports', 'dash']) {
@@ -122,7 +125,7 @@ for (const [where, rel] of [['spec-backend/PROMPT.md', 'spec-backend/PROMPT.md']
   const fsPrompt = read('spec-fullstack/PROMPT.md');
   if (/Обязательный состав/.test(fsPrompt) && /и фронт, и бек/.test(fsPrompt)) ok('spec-fullstack/PROMPT.md: «собрать и фронт, и бек» сказано прямо');
   else bad('spec-fullstack/PROMPT.md: нет явного «собрать и фронт, и бек»');
-  for (const [what, rx] of [['static', /--mode static/], ['fullstack', /--mode fullstack|fullstack`/], ['docker', /--mode docker|docker`/]]) {
+  for (const [what, rx] of [['lite', /--mode lite|`lite`/], ['full', /--mode full|`full`/]]) {
     if (rx.test(fsPrompt)) ok('spec-fullstack/PROMPT.md: режим ' + what + ' в каноне');
     else bad('spec-fullstack/PROMPT.md: нет режима ' + what);
   }
@@ -223,7 +226,7 @@ console.log('7) отчёты и дашборд');
         try { site = JSON.parse(fs.readFileSync(siteFile, 'utf8')); } catch (e) { bad('site.json не читается: ' + e.message); }
         if (site) {
           const links = runs.filter((r) => r.build.link).map((r) => r.build.link).sort();
-          const pub = (site.publish || []).slice().sort();
+          const pub = (site.publish || []).map((e) => (typeof e === 'string' ? e : e.rel)).sort();
           const same = links.length === pub.length && links.every((l, i) => l === pub[i]);
           if (same) ok(`манифест публикации совпадает со ссылками отчёта (${pub.length})`);
           else bad('манифест публикации не совпадает со ссылками: ' + JSON.stringify(pub) + ' vs ' + JSON.stringify(links));
@@ -336,7 +339,7 @@ console.log('12) правило вложенного пути: битую сбо
     if (!fs.existsSync(idx) || !fs.existsSync(site)) bad('нет отчётов/манифеста — правило нечем проверить (запусти npm run reports)');
     else {
       const rep = JSON.parse(fs.readFileSync(idx, 'utf8'));
-      const pub = (JSON.parse(fs.readFileSync(site, 'utf8')).publish || []);
+      const pub = (JSON.parse(fs.readFileSync(site, 'utf8')).publish || []).map((e) => (typeof e === 'string' ? e : e.rel));
       const brokenNames = broken.map((f) => path.relative(path.join(ROOT, 'runs'), path.dirname(path.dirname(f))).replace(/\\/g, '/'));
       const withLink = rep.runs.filter((r) => brokenNames.includes(`${r.sandbox}/${r.model}/${r.name}`) && r.build.link);
       if (withLink.length) bad('битая сборка со ссылкой: ' + withLink.map((r) => r.name).join(', '));
@@ -377,6 +380,40 @@ console.log('13) метаинфа прогона и группировка по 
     if (lying.length) bad('автор показан без meta.json (выдумка): ' + lying.map((r) => r.name).join(', '));
     else ok('без meta.json автор помечен как незаполненный, а не выдуман');
   }
+  // Журнал прогона — источник правды для метрик, поэтому проверяем ЦЕЛОСТНОСТЬ цепочки: правка
+  // истории видна сразу. Ловит и случай, когда событие записано с хешем, который потом не сходится
+  // (например, в данных был undefined, а JSON его выбросил).
+  const journalRuns = [];
+  for (const sb of fs.readdirSync(path.join(ROOT, 'runs'), { withFileTypes: true })) {
+    if (!sb.isDirectory() || sb.name.startsWith('_')) continue;
+    for (const md of fs.readdirSync(path.join(ROOT, 'runs', sb.name), { withFileTypes: true })) {
+      if (!md.isDirectory()) continue;
+      for (const rn of fs.readdirSync(path.join(ROOT, 'runs', sb.name, md.name), { withFileTypes: true })) {
+        if (rn.isDirectory() && fs.existsSync(path.join(ROOT, 'runs', sb.name, md.name, rn.name, '.factory', 'journal.jsonl'))) {
+          journalRuns.push(sb.name + '/' + md.name + '/' + rn.name);
+        }
+      }
+    }
+  }
+  const jBad = [];
+  for (const rel of journalRuns) {
+    const res = spawnSync(process.execPath, [path.join('tools', 'factory-log.mjs'), 'check', '--dir', path.join('runs', rel)], { cwd: ROOT, encoding: 'utf8' });
+    if (res.status !== 0 || !/проблем 0/.test(res.stdout || '')) {
+      jBad.push(rel + ': ' + ((res.stdout || res.stderr || '').trim().split(String.fromCharCode(10)).slice(-2).join(' ')));
+    }
+  }
+  if (jBad.length) bad('журнал прогона не сходится: ' + jBad.join(' | '));
+  else ok(`журналы прогонов целы (${journalRuns.length})`);
+  // Шаблонный вердикт не должен читаться как вердикт: заглушка `<PASS|FAIL>` в шаблоне
+  // иначе превращает прогон без отчёта в «принятый» — проверка, которая врёт.
+  const asTemplate = ((JSON.parse(fs.readFileSync(path.join(ROOT, 'reports', 'index.json'), 'utf8')).runs) || []).filter((r) => {
+    const f = path.join(ROOT, 'runs', r.sandbox, r.model, r.name, 'verdict.md');
+    if (!fs.existsSync(f)) return false;
+    return /<PASS\|FAIL>/.test(fs.readFileSync(f, 'utf8'));
+  });
+  const lyingVerdicts = asTemplate.filter((r) => r.verdict);
+  if (lyingVerdicts.length) bad('шаблонный вердикт прочитан как настоящий: ' + lyingVerdicts.map((r) => r.name).join(', '));
+  else ok(`шаблонный вердикт не считается вердиктом (таких прогонов: ${asTemplate.length})`);
   const app = read(path.join('dashboard', 'app.js'));
   if (app.includes('renderGroup') && /groups\.set\(key/.test(app)) ok('дашборд группирует прогоны по моделям');
   else bad('дашборд не группирует прогоны по моделям (нет аккордеона)');
@@ -414,11 +451,70 @@ console.log('14) workflow публикации');
     ['права pages и id-token', /pages:\s*write/.test(wf) && /id-token:\s*write/.test(wf)],
     ['деплой в environment github-pages', /environment:\s*\n\s*name:\s*github-pages/.test(wf)],
     ['артефакт берётся из _site', /upload-pages-artifact[\s\S]{0,120}?path:\s*_site/.test(wf)],
+    ['PR проверяется до мержа (триггер pull_request)', /pull_request:/.test(wf)],
+    ['публикация только из main: deploy под условием', /if:\s*github\.event_name == 'push'/.test(wf)],
+    ['самопроверка стенда идёт в общем пути', /tools\/selftest\.mjs/.test(wf)],
   ];
   for (const [what, okk] of rules) {
     if (okk) ok('pages.yml: ' + what);
     else bad('pages.yml: ' + what);
   }
+}
+
+// 15. форма прогона, имена режимов и работа в ветках
+console.log('15) форма прогона, режимы lite/full и ветки');
+{
+  const rules = [];
+  const tgt = exists(path.join('doc', 'target-run.md')) ? read(path.join('doc', 'target-run.md')) : '';
+  rules.push(['есть документ целевой формы прогона (doc/target-run.md)', tgt.length > 200]);
+  rules.push(['в нём названы оба режима', /`lite`/.test(tgt) && /`full`/.test(tgt)]);
+  rules.push(['в нём названа форма частей (front/ и back/)', tgt.includes('front/') && tgt.includes('back/')]);
+  rules.push(['в нём записано правило веток', /ветк/i.test(tgt) && /main/.test(tgt)]);
+
+  const modeFiles = ['doc/run-modes.md', 'spec/PROMPT.md', 'spec-backend/PROMPT.md', 'spec-fullstack/PROMPT.md'];
+  const noLite = modeFiles.filter((f) => !/`lite`|lite/.test(read(path.join(f))));
+  rules.push(['режимы lite/full названы в каноне и в описании режимов', noLite.length === 0]);
+  // Прежние имена не должны остаться как имена режимов — сканируем ВЕСЬ канон, а не пять файлов:
+  // иначе хвост вроде `--mode static` в приёмке или RUN.md протухает молча.
+  const STALE = ['--mode static', '--mode docker', '--mode fullstack', 'static|fullstack|docker', 'три режима'];
+  // исключения: сам этот чек (в нём строки-образцы) и ADR-0008 (в нём цитата исходного требования)
+  const SKIP = new Set([path.join('audit', 'checks', 'spec-coherence.mjs'), path.join('doc', 'adr', '0008-paritet-statyki-i-rezhimy-zapuska.md')]);
+  const stale = [];
+  const scanFile = (rel) => {
+    if (SKIP.has(rel)) return;
+    let t = '';
+    try { t = read(rel); } catch { return; }
+    for (const bad of STALE) if (t.includes(bad)) stale.push(rel + ' → ' + bad);
+  };
+  const walkCanon = (rel) => {
+    const abs = path.join(ROOT, rel);
+    let entries = [];
+    try { entries = fs.readdirSync(abs, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      if (e.name.startsWith('_') || e.name === 'node_modules' || e.name === 'reports') continue;
+      const child = path.join(rel, e.name);
+      if (e.isDirectory()) walkCanon(child);
+      else if (/\.(md|mjs|json|csv|yml)$/.test(e.name)) scanFile(child);
+    }
+  };
+  for (const d of ['doc', 'spec', 'spec-backend', 'spec-fullstack', 'tools', 'dashboard', 'audit', 'orchestrators', 'sandboxes']) walkCanon(d);
+  for (const f of ['AGENTS.md', 'RUN.md', 'README.md', 'runs/README.md', 'package.json']) scanFile(f);
+  rules.push(['прежних имён режимов в каноне нет (поиск по всему канону)', stale.length === 0]);
+
+  const runTool = read(path.join('tools', 'run.mjs'));
+  rules.push(['инструмент знает lite и full', /lite/.test(runTool) && /full/.test(runTool)]);
+  rules.push(['инструмент объясняет переименование старых имён', /переименован/.test(runTool)]);
+
+  const branchDocs = ['AGENTS.md', 'RUN.md', 'runs/README.md', 'orchestrators/rules.md'];
+  const noBranch = branchDocs.filter((f) => {
+    const t = read(path.join(f));
+    return !(/ветк/i.test(t) && /main/.test(t));
+  });
+  rules.push(['правило «работать в отдельной ветке» записано в стенде', noBranch.length === 0]);
+
+  for (const [what, okk] of rules) { if (okk) ok(what); else bad(what); }
+  if (stale.length) for (const x of stale) bad('осталось прежнее имя режима: ' + x);
+  if (noBranch.length) bad('нет правила веток в: ' + noBranch.join(', '));
 }
 
 console.log();

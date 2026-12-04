@@ -1,45 +1,88 @@
 #!/usr/bin/env node
-// Запуск прогона в одном из режимов. Обязательное условие стенда: прогон должен запускаться
-// standalone — и локально, и как статика на Pages, одинаково.
+// Запуск прогона в одном из двух режимов. Форма прогона — doc/target-run.md.
 //
-// Режимы:
-//   static    — статика без сервера: отдаётся dist/ (то же, что публикуется на Pages)
-//   fullstack — фронт + бек локально, процессами (npm run dev)
-//   docker    — docker compose поднимает бек и фронт в контейнерах и связывает их
+//   lite — без сервера: отдаётся сборка фронта, данные из data.json (ровно то, что уходит на Pages)
+//   full — docker compose up -d --build: front + app + db + redis в контейнерах, связаны
 //
 // Запуск:
-//   node tools/run.mjs <папка прогона> --list                 # какие режимы доступны
-//   node tools/run.mjs <папка прогона> --mode static [--port]  # запустить
-//   node tools/run.mjs <папка прогона> --check                # проверить, что режимы рабочие
-//   node tools/run.mjs --list-all                             # по всем прогонам
+//   node tools/run.mjs <папка прогона> --list                  # какие режимы доступны
+//   node tools/run.mjs <папка прогона> --mode lite [--port 5178]
+//   node tools/run.mjs <папка прогона> --mode full
+//   node tools/run.mjs <папка прогона> --mode lite --check     # проверить, что режим рабочий
+//   node tools/run.mjs --list-all                              # по всем прогонам
+//
+// Режимы определяются ПО ФАКТУ: чего в папке нет, того и в списке нет, а недоступный режим
+// называется прямо. Отдельного «локального запуска процессами» режима нет: он ничего не доказывал
+// сверх full, а своим именем обещал связку, которой в папке могло не быть.
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { createHandler, listen, get, REPO } from './serve.mjs';
 
 const arg = (n, d = null) => { const i = process.argv.indexOf('--' + n); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
 const isFile = (p) => { try { return fs.statSync(p).isFile() } catch { return false } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory() } catch { return false } };
 
+/** Сборка фронта: front/dist (целевая форма) либо dist в корне (прежняя форма демо). */
+function frontBuild(runDir) {
+  for (const parts of [['front', 'dist', 'index.html'], ['dist', 'index.html']]) {
+    const p = path.join(runDir, ...parts);
+    if (isFile(p)) return { dir: path.dirname(p), rel: parts.join('/') };
+  }
+  return null;
+}
+
+/** Имена сервисов compose — по ключам верхнего уровня внутри `services:` (YAML-парсер не нужен). */
+function composeServices(file) {
+  const out = [];
+  try {
+    let inServices = false;
+    for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+      if (/^\S/.test(line)) { inServices = /^services:/.test(line); continue; }
+      if (!inServices) continue;
+      const m = line.match(/^ {2}([A-Za-z0-9_.-]+):\s*$/);
+      if (m) out.push(m[1]);
+    }
+  } catch { /* пусто — ниже скажем прямо */ }
+  return out;
+}
+
+const REQUIRED_SERVICES = ['app', 'db', 'redis'];
+const FRONT_SERVICE_HINTS = ['front', 'web', 'client', 'ui', 'app-front'];
+
 /** Какие режимы доступны у прогона. Определяем по факту, а не по обещанию. */
 export function detectModes(runDir) {
-  const hasDist = isFile(path.join(runDir, 'dist', 'index.html'));
+  const build = frontBuild(runDir);
+  const hasData = isFile(path.join(runDir, 'data.json'));
   const compose = ['docker-compose.yml', 'docker-compose.yaml'].map((f) => path.join(runDir, f)).find(isFile) || null;
-  const pkg = ['package.json'].map((f) => path.join(runDir, f)).find(isFile) || null;
-  let hasDev = false;
-  if (pkg) { try { hasDev = Boolean(JSON.parse(fs.readFileSync(pkg, 'utf8')).scripts?.dev) } catch { hasDev = false } }
-  const hasFrontBack = isDir(path.join(runDir, 'front')) && isDir(path.join(runDir, 'back'));
+  const services = compose ? composeServices(compose) : [];
+  const hasFrontDir = isDir(path.join(runDir, 'front'));
+  const missing = compose ? REQUIRED_SERVICES.filter((s) => !services.includes(s)) : [];
+  const noFrontService = Boolean(compose) && hasFrontDir && !services.some((s) => FRONT_SERVICE_HINTS.includes(s));
+
+  let fullNote;
+  if (!compose) fullNote = 'нет docker-compose.yml';
+  else if (missing.length) fullNote = `в compose нет обязательных сервисов: ${missing.join(', ')}`;
+  else if (noFrontService) fullNote = 'в compose нет сервиса фронта, хотя front/ есть';
+  else fullNote = `сервисы: ${services.join(', ')}`;
 
   return {
-    static: { supported: hasDist, entry: hasDist ? 'dist/index.html' : null, note: hasDist ? 'статика без сервера' : 'нет сборки dist/' },
-    fullstack: {
-      supported: Boolean(hasDev || hasFrontBack),
-      entry: hasDev ? 'npm run dev' : (hasFrontBack ? 'front/ + back/' : null),
-      note: hasDev || hasFrontBack ? 'фронт + бек процессами' : 'нет npm run dev и нет front/ + back/',
+    lite: {
+      supported: Boolean(build),
+      entry: build ? build.rel : null,
+      note: !build
+        ? 'нет сборки фронта (front/dist/index.html)'
+        : (hasData ? `сборка фронта + data.json` : 'нет data.json — данные сцены обязательны в корне прогона'),
+      hasData,
     },
-    docker: { supported: Boolean(compose), entry: compose ? path.basename(compose) : null, note: compose ? 'compose поднимает бек и фронт в контейнерах' : 'нет docker-compose.yml' },
+    full: {
+      supported: Boolean(compose),
+      entry: compose ? `${path.basename(compose)} — ${services.join(', ') || 'сервисы не прочитаны'}` : null,
+      note: fullNote,
+      services,
+      ok: Boolean(compose) && !missing.length && !noFrontService,
+    },
   };
 }
 
@@ -67,22 +110,30 @@ function allRuns() {
 function printModes(label, modes) {
   const list = Object.entries(modes).map(([k, v]) => `${v.supported ? '+' : '−'}${k}`).join(' ');
   console.log(`  ${label.padEnd(46)} ${list}`);
-  for (const [k, v] of Object.entries(modes)) if (v.supported) console.log(`      ${k.padEnd(10)} ${v.entry}`);
+  for (const [k, v] of Object.entries(modes)) if (v.supported) console.log(`      ${k.padEnd(6)} ${v.entry}`);
 }
 
-async function checkStatic(runDir, port) {
-  const dist = path.join(runDir, 'dist');
-  if (!isFile(path.join(dist, 'index.html'))) return { ok: false, why: 'нет dist/index.html' };
-  const s = await listen(createHandler(dist), port);
+/** lite: поднимаем раздачу сборки и проверяем, что страница отвечает; данные должны лежать рядом. */
+async function checkLite(runDir, modes, port) {
+  const build = frontBuild(runDir);
+  if (!build) return { ok: false, why: 'нет сборки фронта (front/dist/index.html)' };
+  const s = await listen(createHandler(build.dir), port);
   const r = await get(`http://127.0.0.1:${port}/`);
   s.close();
-  return { ok: r.code === 200 && /<html/i.test(r.body), why: `код ${r.code}, ${r.body.length} байт` };
+  const html = r.code === 200 && /<html/i.test(r.body);
+  if (!html) return { ok: false, why: `страница не открылась: код ${r.code}, ${r.body.length} байт` };
+  if (!modes.lite.hasData) return { ok: false, why: 'нет data.json — данные сцены обязательны в корне прогона' };
+  return { ok: true, why: `страница отвечает (${r.body.length} байт), data.json на месте` };
 }
 
-function checkDocker(runDir) {
+/** full: compose валиден и объявляет обязательные сервисы (и фронт, если front/ есть). */
+function checkFull(runDir, modes) {
+  if (!modes.full.supported) return { ok: false, why: modes.full.note };
   const probe = spawnSync('docker', ['compose', 'config', '-q'], { cwd: runDir, encoding: 'utf8' });
   if (probe.error) return { ok: false, why: 'docker недоступен в этой среде' };
-  return { ok: probe.status === 0, why: probe.status === 0 ? 'compose-файл валиден' : (probe.stderr || '').trim().split('\n')[0] };
+  if (probe.status !== 0) return { ok: false, why: (probe.stderr || '').trim().split('\n')[0] || 'compose невалиден' };
+  if (!modes.full.ok) return { ok: false, why: modes.full.note };
+  return { ok: true, why: `compose валиден — ${modes.full.note}` };
 }
 
 // --- команда ------------------------------------------------------------------
@@ -102,39 +153,39 @@ if (isMain) {
   if (process.argv.includes('--list') || !arg('mode')) {
     console.log(`прогон: ${path.basename(runDir)}`);
     printModes(path.basename(runDir), modes);
-    console.log('\nзапуск: --mode static|fullstack|docker; проверка: --check');
+    console.log('\nзапуск: --mode lite|full; проверка: --check');
     process.exit(0);
   }
 
   const mode = arg('mode');
-  if (!modes[mode]) { console.error(`неизвестный режим: ${mode} (есть static, fullstack, docker)`); process.exit(2); }
+  const RENAMED = { static: 'lite', docker: 'full', fullstack: null };
+  if (!modes[mode]) {
+    const hint = Object.prototype.hasOwnProperty.call(RENAMED, mode)
+      ? (RENAMED[mode] ? `режим ${mode} переименован в ${RENAMED[mode]}` : `режима ${mode} больше нет: локальный запуск процессами не проверяется`)
+      : 'есть lite, full';
+    console.error(`неизвестный режим: ${mode} (${hint})`);
+    process.exit(2);
+  }
   if (!modes[mode].supported) { console.error(`режим ${mode} недоступен: ${modes[mode].note}`); process.exit(2); }
 
   if (process.argv.includes('--check')) {
-    let res;
-    if (mode === 'static') res = await checkStatic(runDir, Number(arg('port', 5401)));
-    else if (mode === 'docker') res = checkDocker(runDir);
-    else res = { ok: true, why: 'локальный dev-режим: запускается командой ' + modes.fullstack.entry };
+    const res = mode === 'lite'
+      ? await checkLite(runDir, modes, Number(arg('port', 5401)))
+      : checkFull(runDir, modes);
     console.log(`${mode}: ${res.ok ? 'ok' : 'НЕТ'} — ${res.why}`);
     process.exit(res.ok ? 0 : 1);
   }
 
-  if (mode === 'static') {
+  if (mode === 'lite') {
     const port = Number(arg('port', 5178));
-    const dist = path.join(runDir, 'dist');
-    const s = await listen(createHandler(dist), port, arg('host', '127.0.0.1'));
-    console.log(`static: http://127.0.0.1:${port}/  (раздаётся ${dist})`);
+    const build = frontBuild(runDir);
+    const s = await listen(createHandler(build.dir), port, arg('host', '127.0.0.1'));
+    console.log(`lite: http://127.0.0.1:${port}/  (раздаётся ${build.rel}, данные из data.json)`);
     console.log('Ctrl+C — остановить');
-  } else if (mode === 'docker') {
-    const compose = modes.docker.entry;
-    console.log(`docker: docker compose -f ${compose} up -d --build (каталог ${runDir})`);
+  } else {
+    console.log(`full: docker compose up -d --build (каталог ${runDir}; ${modes.full.note})`);
     const up = spawnSync('docker', ['compose', 'up', '-d', '--build'], { cwd: runDir, stdio: 'inherit' });
     if (up.error) { console.error('docker недоступен: ' + up.error.message); process.exit(1); }
     process.exit(up.status ?? 1);
-  } else {
-    console.log(`fullstack: ${modes.fullstack.entry} (каталог ${runDir})`);
-    const dev = spawnSync('npm', ['run', 'dev'], { cwd: runDir, stdio: 'inherit', shell: process.platform === 'win32' });
-    if (dev.error) { console.error('npm недоступен: ' + dev.error.message); process.exit(1); }
-    process.exit(dev.status ?? 1);
   }
 }
