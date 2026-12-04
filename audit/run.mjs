@@ -38,6 +38,9 @@ const results = { run: runDir, generated: new Date().toISOString(), probes: {} }
 // 1) качество кода (статически, всегда)
 results.probes.quality = probe('quality.mjs', ['--dir', runDir], 'quality');
 
+// 1.5) подглядывание: следы чужих прогонов в своих артефактах (статика, всегда)
+results.probes.foreign = probe('foreign-runs.mjs', ['--dir', runDir], 'foreign-runs');
+
 // 2) поведение (нужна сборка; берём --app, иначе dist/, иначе папку прогона)
 const appDir = arg('app') || (fs.existsSync(path.join(runDir, 'dist')) ? path.join(runDir, 'dist') : null);
 if (appDir && fs.existsSync(path.join(appDir, 'index.html'))) {
