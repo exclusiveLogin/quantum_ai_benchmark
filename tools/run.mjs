@@ -9,12 +9,15 @@
 //   node tools/run.mjs <папка прогона> --mode lite [--port 5178]
 //   node tools/run.mjs <папка прогона> --mode full
 //   node tools/run.mjs <папка прогона> --mode lite --check     # проверить, что режим рабочий
+//   node tools/run.mjs <папка прогона> --preflight             # что нужно от машины для full
 //   node tools/run.mjs --list-all                              # по всем прогонам
 //
 // Режимы определяются ПО ФАКТУ: чего в папке нет, того и в списке нет, а недоступный режим
 // называется прямо. Отдельного «локального запуска процессами» режима нет: он ничего не доказывал
 // сверх full, а своим именем обещал связку, которой в папке могло не быть.
 import fs from 'node:fs';
+import os from 'node:os';
+import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
@@ -136,6 +139,55 @@ function checkFull(runDir, modes) {
   return { ok: true, why: `compose валиден — ${modes.full.note}` };
 }
 
+/**
+ * Предполётная проверка: тянет ли машина `full`, и что нужно от пользователя.
+ * Режим заказывает пользователь, поэтому требования говорим ДО работы, а не падаем на подъёме.
+ */
+async function preflight(runDir, modes) {
+  const portBusy = (port) => new Promise((res) => {
+    const srv = net.createServer();
+    srv.once('error', () => res(true));
+    srv.once('listening', () => srv.close(() => res(false)));
+    srv.listen(port, '127.0.0.1');
+  });
+
+  const dv = spawnSync('docker version --format "{{.Server.Version}}"', { encoding: 'utf8', shell: true });
+  const dockerOk = !dv.error && dv.status === 0 && /\d/.test(dv.stdout || '');
+  const dc = spawnSync('docker compose version', { encoding: 'utf8', shell: true });
+  const composeOk = !dc.error && dc.status === 0;
+  const freeGb = os.freemem() / 1024 ** 3;
+  const memOk = freeGb >= 2;
+
+  const composePath = ['docker-compose.yml', 'docker-compose.yaml'].map((f) => path.join(runDir, f)).find(isFile);
+  const ports = [];
+  if (composePath) {
+    const txt = fs.readFileSync(composePath, 'utf8');
+    for (const m of txt.matchAll(/["']?(?:[\d.]+:)?(\d{2,5}):(\d{2,5})["']?/g)) ports.push(Number(m[1]));
+  }
+  const busy = [];
+  for (const port of [...new Set(ports)]) if (await portBusy(port)) busy.push(port);
+
+  console.log(`предполётная проверка (${path.basename(runDir)}):`);
+  console.log(`  Docker:        ${dockerOk ? (dv.stdout || '').trim() + ' — ок' : 'НЕ найден — для full нужен Docker с compose v2'}`);
+  console.log(`  compose:       ${composeOk ? (dc.stdout || '').trim() + ' — ок' : 'НЕ найден — нужен Docker Compose v2'}`);
+  console.log(`  память:        свободно ${freeGb.toFixed(1)} ГБ (для full нужно ~2 ГБ + 1–2 ГБ под образы) — ${memOk ? 'ок' : 'мало'}`);
+  if (ports.length) console.log(`  порты compose: ${[...new Set(ports)].join(', ')} — ${busy.length ? 'заняты: ' + busy.join(', ') : 'свободны'}`);
+  else console.log('  порты compose: не объявлены наружу');
+
+  if (!modes.full.supported) {
+    console.log(`  режим full:    недоступен у этого прогона (${modes.full.note}) — проверять нечего`);
+    console.log('итог: для этого прогона full не требуется');
+    return 0;
+  }
+  if (!modes.full.ok) console.log(`  состав compose: ${modes.full.note}`);
+  const bad = [!dockerOk && 'Docker', !composeOk && 'compose v2', !memOk && 'память', busy.length && 'порты',
+    !modes.full.ok && 'состав compose'].filter(Boolean);
+  console.log(bad.length
+    ? `итог: full поднять НЕЛЬЗЯ — не хватает: ${bad.join(', ')}. Скажи пользователю до работы, а не падай на подъёме.`
+    : 'итог: full поднять можно');
+  return bad.length ? 1 : 0;
+}
+
 // --- команда ------------------------------------------------------------------
 const isMain = process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]));
 
@@ -148,6 +200,8 @@ if (isMain) {
 
   const runDir = path.resolve(process.argv[2] || '.');
   if (!isDir(runDir)) { console.error('нет папки прогона: ' + runDir); process.exit(2); }
+
+  if (process.argv.includes('--preflight')) process.exit(await preflight(runDir, detectModes(runDir)));
   const modes = detectModes(runDir);
 
   if (process.argv.includes('--list') || !arg('mode')) {
