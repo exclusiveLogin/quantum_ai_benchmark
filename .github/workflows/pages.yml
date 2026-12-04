@@ -20,7 +20,10 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  # Группа — НА ВЕТКУ, а не одна на все: иначе пуш в одну ветку отменяет проверки другой
+  # (живой пример: PR #8 получил «cancelled», потому что рядом шла проверка соседней ветки).
+  # Деплой остаётся сериализованным: он идёт только из main, то есть в одной группе pages-refs/heads/main.
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
