@@ -74,7 +74,10 @@ export function buildDir(dir) {
 /** Папка фронта: `front/` (частей две) либо корень прогона (часть одна). */
 export function frontPart(dir) {
   for (const base of [path.join(dir, 'front'), dir]) {
-    if (isFile(path.join(base, 'index.html')) || isFile(path.join(base, 'package.json'))) {
+    // Фронт — там, где есть index.html (вход страницы). Одного package.json мало: у серверного
+    // прогона он тоже есть, и подготовка принимала бек за фронт, пыталась его «собрать» и писала
+    // ложную ошибку «сборка прошла, но сборки фронта нет» (проверено на прогоне qwen).
+    if (isFile(path.join(base, 'index.html'))) {
       return { dir: base, rel: path.relative(dir, base).replace(/\\/g, '/') || '.' };
     }
   }
