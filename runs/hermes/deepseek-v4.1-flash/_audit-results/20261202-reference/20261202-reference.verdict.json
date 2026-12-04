@@ -1,6 +1,6 @@
 {
   "run": "20261202-reference",
-  "generated": "2026-12-03T18:18:25.028Z",
+  "generated": "2026-12-04T15:53:24.297Z",
   "layer": "machine",
   "verdict": "PASS",
   "checks": {
@@ -15,6 +15,22 @@
       "code": 0,
       "skipped": false,
       "reason": null
+    },
+    "modes": {
+      "verdict": "SKIP",
+      "code": null,
+      "skipped": true,
+      "reason": "нет docker-compose.yml — режим full недоступен у этого прогона"
+    }
+  },
+  "modes": {
+    "lite": {
+      "state": "ok",
+      "how": "сборка отдаётся как страница, данные читаются из data.json (пробы поведения)"
+    },
+    "full": {
+      "state": "not_checked",
+      "how": "нет docker-compose.yml — режим full недоступен у этого прогона"
     }
   },
   "note": "машинный слой: пол, а не приговор; вердикт судьи пишется отдельным файлом judge-verdict.json"

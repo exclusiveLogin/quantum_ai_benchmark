@@ -2,12 +2,12 @@
   "target": "C:\\Users\\Fox\\OneDrive\\Рабочий стол\\AI\\quantum_ai_benchmark\\runs\\hermes\\deepseek-v4.1-flash\\20261202-reference",
   "summary": {
     "files": 16,
-    "loc": 1609,
+    "loc": 1661,
     "loc_p50": 56,
-    "loc_p95": 343,
-    "loc_max": 343,
-    "funcs": 108,
-    "max_func": 158,
+    "loc_p95": 366,
+    "loc_max": 366,
+    "funcs": 110,
+    "max_func": 165,
     "max_depth": 7,
     "any": 0,
     "ts_ignore": 0,
@@ -16,7 +16,7 @@
     "dup_windows": 1,
     "barrels": 0,
     "passthrough": 0,
-    "one_impl_interfaces": 19,
+    "one_impl_interfaces": 20,
     "deep_imports": 0,
     "dead_files": 0
   },
@@ -24,17 +24,17 @@
     {
       "id": "file_too_long_p95",
       "severity": "warn",
-      "detail": "P95 файла 343 строк (порог 250)"
+      "detail": "P95 файла 366 строк (порог 250)"
     },
     {
       "id": "long_function",
       "severity": "warn",
-      "detail": "макс. функция 158 строк"
+      "detail": "макс. функция 165 строк"
     },
     {
       "id": "speculative_interfaces",
       "severity": "warn",
-      "detail": "интерфейсов без реализации: 19"
+      "detail": "интерфейсов без реализации: 20"
     },
     {
       "id": "god_module",
@@ -45,7 +45,7 @@
   "worst_files": [
     {
       "file": "src/domain/engine.ts",
-      "loc": 343,
+      "loc": 366,
       "max_func": 51,
       "max_depth": 5,
       "funcs": 21,
@@ -68,7 +68,7 @@
       "ts_ignore": 0,
       "todo": 0,
       "stubs": 0,
-      "magic": 2,
+      "magic": 1,
       "long_params": 1
     },
     {
@@ -87,8 +87,8 @@
     },
     {
       "file": "src/App.tsx",
-      "loc": 153,
-      "max_func": 158,
+      "loc": 159,
+      "max_func": 165,
       "max_depth": 5,
       "funcs": 3,
       "any_cast": 0,
@@ -96,7 +96,7 @@
       "ts_ignore": 0,
       "todo": 0,
       "stubs": 0,
-      "magic": 7,
+      "magic": 8,
       "long_params": 1
     },
     {

@@ -1,6 +1,6 @@
 {
   "target": "C:\\Users\\Fox\\OneDrive\\Рабочий стол\\AI\\quantum_ai_benchmark\\runs\\hermes\\deepseek-v4.1-flash\\20261202-reference\\dist",
-  "url": "http://127.0.0.1:59566/",
+  "url": "http://127.0.0.1:49951/",
   "checks": [
     {
       "id": "page_errors",
@@ -40,7 +40,7 @@
     {
       "id": "canvas_drawn",
       "ok": true,
-      "detail": "цветов=431 покрытие=0.6675 "
+      "detail": "цветов=458 покрытие=0.6802 "
     },
     {
       "id": "canvas_centered",
@@ -49,12 +49,12 @@
     },
     {
       "id": "data_reactive",
-      "ok": null,
-      "detail": "data.json нет — проба пропущена"
+      "ok": true,
+      "detail": "ждали 261 в тексте UI"
     }
   ],
-  "passed": 9,
+  "passed": 10,
   "failed": 0,
-  "skipped": 1,
+  "skipped": 0,
   "ok": true
 }
