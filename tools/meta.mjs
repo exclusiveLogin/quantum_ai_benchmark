@@ -4,6 +4,7 @@
 //   node tools/meta.mjs --list                          # у кого мета заполнена, а у кого нет
 //   node tools/meta.mjs <папка прогона> --show          # что уже записано
 //   node tools/meta.mjs <папка прогона> --author "…" --skill a --skill b --modes lite,full --setup "…" --note "…"
+//   node tools/meta.mjs <папка прогона> --note-file заметка.md    # свободная заметка из файла (многострочно)
 //   node tools/meta.mjs <папка прогона>                 # спросит по очереди (Enter — оставить как есть)
 //
 // Незаполненное остаётся placeholder в отчёте и в дашборде помечено «нет» — выдумывать не нужно.
@@ -62,14 +63,21 @@ if (flags.show) {
 const next = { ...current };
 const setIf = (k, v) => { if (v !== undefined && v !== true && v !== '') next[k] = v; };
 setIf('author', flags.author); setIf('driver', flags.driver); setIf('model', flags.model);
-setIf('startedAt', flags.startedAt); setIf('finishedAt', flags.finishedAt); setIf('note', flags.note);
+setIf('startedAt', flags.startedAt); setIf('finishedAt', flags.finishedAt);
+// Свободная заметка: строкой в --note либо из файла через --note-file (когда строк несколько).
+if (flags['note-file']) {
+  // Нормализуем переводы строк: файл на Windows приезжает с CRLF, а в дашборде это лишние символы.
+  try { setIf('note', fs.readFileSync(String(flags['note-file']), 'utf8').replace(/\r\n?/g, '\n').trim()); }
+  catch (e) { console.error('не читается файл заметки: ' + e.message); process.exit(2); }
+} else setIf('note', typeof flags.note === 'string' ? flags.note.replace(/\r\n?/g, '\n') : flags.note);
 setIf('provider', flags.provider);
 if (flags.skill) next.skills = [...new Set([...(current.skills || []), ...flags.skill])];
 if (flags.modes) next.modes = String(flags.modes).split(/[\s,;]+/).filter((x) => MODES.includes(x));
 if (flags.setup) next.setup = [...(current.setup || []), ...flags.setup];
 
 // если флагов не дали — спрашиваем (Enter = оставить)
-const asked = !flags.author && !flags.driver && !flags.model && !flags.skill && !flags.setup && !flags.note && !flags.startedAt && !flags.finishedAt && !flags.modes;
+const asked = !flags.author && !flags.driver && !flags.model && !flags.skill && !flags.setup && !flags.note
+  && !flags['note-file'] && !flags.startedAt && !flags.finishedAt && !flags.modes;
 if (asked) {
   if (!process.stdin.isTTY) { console.error('нет TTY для вопросов — задай значения флагами (--author, --skill, --modes, --setup, --note)'); process.exit(2); }
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -90,7 +98,22 @@ if (asked) {
   const a = (await rl.question(`профиль: какие режимы заказал пользователь (через ;), для теста «${test}» обязательны ${(MANDATORY[test] || []).join('+')}${cur}: `)).trim();
   if (a) next.modes = a.split(/[\s,;]+/).filter((x) => MODES.includes(x));
   await ask('setup', 'устройство: окружение, версии, параметры (через ;)');
-  await ask('note', 'примечание');
+  // Заметка — свободный текст: читаем построчно, пустая строка заканчивает ввод.
+  {
+    const first = current.note ? current.note.split('\n')[0] : '';
+    const cur = current.note ? ` [${first}${current.note.includes('\n') ? ' …' : ''}]` : '';
+    console.log(`заметка${cur} — свободный текст, можно несколько строк; пустая строка заканчивает:`);
+    const lines = [];
+    await new Promise((res) => {
+      const onLine = (l) => {
+        if (!l.trim()) { rl.removeListener('line', onLine); res(); return; }
+        lines.push(l);
+      };
+      rl.on('line', onLine);
+    });
+    const a = lines.join('\n').replace(/\r\n?/g, '\n').trim();
+    if (a) next.note = a;            // пусто — оставляем как есть
+  }
   rl.close();
 }
 
