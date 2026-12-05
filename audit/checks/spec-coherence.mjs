@@ -665,6 +665,25 @@ console.log('13) метаинфа прогона и группировка по 
     else ok('площадка: на Pages уезжают только прогоны из git этого чекаута (на CI — main), деплой только с main');
   }
 
+  // Оси не смешивать: тестов три (demo/backend/fullstack), режимов два (lite/full).
+  {
+    const gaps = [];
+    const m = read(path.join('doc', 'mission.md'));
+    if (!/Тестов три/.test(m) || !/demo.*backend.*fullstack/s.test(m)) gaps.push('в миссии не сказано, что тестов три (demo, backend, fullstack)');
+    if (!/Режимов доставки два/.test(m) || !/`lite` и `full`/.test(m)) gaps.push('в миссии не сказано, что режимов два (lite, full)');
+    // Действующие тексты не называют режимы тестами. История (runs/, CHANGELOG) — не в счёт.
+    const live = ['README.md', 'doc/target-run.md', 'doc/run-modes.md', 'doc/mission.md', 'AGENTS.md', 'RUN.md'];
+    const mixed = [];                       // не «bad»: это имя занято функцией вывода — затру её, и страж упадёт
+    for (const f of live) {
+      if (!exists(f)) continue;
+      if (/три режима|трёх режимах|3 режима/i.test(read(f).replace(/\s+/g, ' '))) mixed.push(f);
+    }
+    if (mixed.length) gaps.push('«три режима» в действующих текстах: ' + mixed.join(', '));
+    if (!/Тестов три|три теста/i.test(read(path.join('doc', 'target-run.md')) + read('README.md'))) gaps.push('канон формы и README не называют три теста');
+    if (gaps.length) bad('оси: ' + gaps.join('; '));
+    else ok('оси разведены: тестов три (demo/backend/fullstack), режимов два (lite/full), «трёх режимов» в действующих текстах нет');
+  }
+
   // Миссия проекта: зачем стенд, что собираем и что дальше — в README и в каноне миссии.
   {
     const gaps = [];
