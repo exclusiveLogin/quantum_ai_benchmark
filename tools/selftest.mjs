@@ -100,7 +100,12 @@ const opened = await page.locator('.group[open]').count();
 await page.locator('#collapse').click();
 await page.waitForTimeout(250);
 const closed = await page.locator('.group[open]').count();
-console.log(JSON.stringify({ groups, runsInGroups, fatal, visible, hidden, opened, closed, errors, bad }));
+const styled = await page.evaluate(() => {
+  const el = document.getElementById('expand');
+  const s = getComputedStyle(el);
+  return { bg: s.backgroundColor, radius: s.borderRadius };
+});
+console.log(JSON.stringify({ groups, runsInGroups, fatal, visible, hidden, opened, closed, styled, errors, bad }));
 await browser.close();
 `, 'utf8');
       const r = spawnSync(process.execPath, [probe], { cwd: ROOT, encoding: 'utf8', timeout: 180000 });
@@ -116,9 +121,15 @@ await browser.close();
         if (d.hidden !== 0) problems.push('фильтр по мусору не спрятал прогоны');
         if (d.opened !== d.groups) problems.push(`«развернуть все» раскрыло ${d.opened} из ${d.groups}`);
         if (d.closed !== 0) problems.push(`«свернуть все» оставило раскрытых ${d.closed}`);
+        // Кнопки панели управления — в теме прогона, а не браузерные по умолчанию.
+        if (!d.styled || ['rgb(239, 239, 239)', 'buttonface', 'rgba(0, 0, 0, 0)'].includes(d.styled.bg)) {
+          problems.push(`кнопки панели управления браузерные по умолчанию (фон ${d.styled && d.styled.bg})`);
+        } else if (d.styled.radius !== '999px') {
+          problems.push(`кнопки панели управления не в теме (радиус ${d.styled.radius})`);
+        }
         if (d.errors.length || d.bad.length) problems.push('консоль/ответы: ' + (d.bad[0] || d.errors[0]).slice(0, 120));
         step('дашборд в браузере', problems.length ? 'НЕТ' : 'ok',
-          problems.length ? problems.join('; ') : `групп ${d.groups}, прогонов ${d.runsInGroups}, фильтр ${d.visible}→${d.hidden}, разворот ${d.opened}/${d.groups}→${d.closed}, консоль чистая`);
+          problems.length ? problems.join('; ') : `групп ${d.groups}, прогонов ${d.runsInGroups}, фильтр ${d.visible}→${d.hidden}, разворот ${d.opened}/${d.groups}→${d.closed}, кнопки в теме, консоль чистая`);
       }
     } finally {
       try { fs.unlinkSync(probe) } catch { /* уже нет */ }

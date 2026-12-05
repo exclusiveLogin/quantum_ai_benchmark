@@ -616,6 +616,9 @@ console.log('13) метаинфа прогона и группировка по 
     if (!read('README.md').includes('«развернуть все»')) gaps.push('кнопки разворота/сворота не названы в каноне');
     if (!dash.includes('function noteText')) gaps.push('нет читаемого показа длинных текстов (noteText)');
     if (!dash.includes('function journalBlock')) gaps.push('нет грида журнала (journalBlock)');
+    if (!/id="expand" class="btn"/.test(dash)) gaps.push('кнопки панели управления без класса темы');
+    if (!/styles\.css|controls button/.test(read(path.join('dashboard', 'styles.css')))) gaps.push('нет стилей панели управления');
+    if (!read(path.join('audit', 'dod', '14-run-modes-and-parity.md')).includes('| 14.28 |')) gaps.push('DoD: нет 14.28');
     if (!/listTruncated/.test(read(path.join('tools', 'reports.mjs')))) gaps.push('отчёт не несёт события журнала');
     if (!read(path.join('doc', 'run-log.md')).includes('гридом строк')) gaps.push('показ журнала не описан в каноне');
     if (!read(path.join('audit', 'dod', '14-run-modes-and-parity.md')).includes('| 14.27 |')) gaps.push('DoD: нет 14.27');

@@ -317,8 +317,8 @@ function render(data) {
     </header>
     <div class="controls">
       <input id="q" type="search" placeholder="фильтр: модель, прогон, автор, вердикт…">
-      <button id="expand">развернуть все</button>
-      <button id="collapse">свернуть все</button>
+      <button id="expand" class="btn" type="button">развернуть все</button>
+      <button id="collapse" class="btn" type="button">свернуть все</button>
       <span class="dim" id="shown"></span>
     </div>
     ${renderRanking(data.runs)}
