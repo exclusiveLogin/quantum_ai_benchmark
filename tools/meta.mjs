@@ -4,6 +4,8 @@
 //   node tools/meta.mjs --list                          # у кого мета заполнена, а у кого нет
 //   node tools/meta.mjs <папка прогона> --show          # что уже записано
 //   node tools/meta.mjs <папка прогона> --author "…" --skill a --skill b --modes lite,full --setup "…" --note "…"
+//   node tools/meta.mjs <папка прогона> --revised true --revisions 3   # доработки после сдачи: флаг и число запросов человека
+//   node tools/meta.mjs <папка прогона> --revision "поправь заголовок" --revision "добавь экспорт"  # и сами просьбы (текстом)
 //   node tools/meta.mjs <папка прогона> --note-file заметка.md    # свободная заметка из файла (многострочно)
 //   node tools/meta.mjs <папка прогона>                 # спросит по очереди (Enter — оставить как есть)
 //
@@ -23,7 +25,7 @@ for (let i = 0; i < argv.length; i++) {
   if (!argv[i].startsWith('--')) continue;
   const k = argv[i].slice(2);
   const v = argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true;
-  if (k === 'skill' || k === 'setup') (flags[k] = flags[k] || []).push(v);
+  if (k === 'skill' || k === 'setup' || k === 'revision') (flags[k] = flags[k] || []).push(v);
   else flags[k] = v;
 }
 const runs = scanRuns(path.join(ROOT, 'runs'));
@@ -71,13 +73,39 @@ if (flags['note-file']) {
   catch (e) { console.error('не читается файл заметки: ' + e.message); process.exit(2); }
 } else setIf('note', typeof flags.note === 'string' ? flags.note.replace(/\r\n?/g, '\n') : flags.note);
 setIf('provider', flags.provider);
+// Доработки после сдачи: флаг + число ЗАПРОСОВ человека (не правок и не сообщений).
+if (flags.revisions !== undefined) {
+  const n = Number.parseInt(String(flags.revisions), 10);
+  if (Number.isNaN(n) || n < 0) { console.error('--revisions: нужно целое число ≥ 0'); process.exit(2); }
+  next.revisions = n;
+  next.revised = n > 0;
+}
+// Сами просьбы человека: пишем текст, а не только счётчик. Время — момент записи (другого у нас нет).
+if (flags.revision !== undefined) {
+  const texts = (Array.isArray(flags.revision) ? flags.revision : [flags.revision])
+    .filter((t) => typeof t === 'string' && t.trim());
+  if (texts.length) {
+    const log = Array.isArray(next.revisionLog) ? next.revisionLog.slice() : [];
+    for (const t of texts) log.push({ at: new Date().toISOString(), text: t.trim() });
+    next.revisionLog = log;
+    next.revisions = log.length;      // лог — источник: счётчик выводим из него
+    next.revised = true;
+  }
+}
+if (flags.revised !== undefined) {
+  const v = String(flags.revised).toLowerCase();
+  if (!['true', 'false', '1', '0', 'yes', 'no'].includes(v)) { console.error('--revised: true|false'); process.exit(2); }
+  next.revised = ['true', '1', 'yes'].includes(v);
+  if (!next.revised && next.revisions === undefined) next.revisions = 0;
+}
 if (flags.skill) next.skills = [...new Set([...(current.skills || []), ...flags.skill])];
 if (flags.modes) next.modes = String(flags.modes).split(/[\s,;]+/).filter((x) => MODES.includes(x));
 if (flags.setup) next.setup = [...(current.setup || []), ...flags.setup];
 
 // если флагов не дали — спрашиваем (Enter = оставить)
 const asked = !flags.author && !flags.driver && !flags.model && !flags.skill && !flags.setup && !flags.note
-  && !flags['note-file'] && !flags.startedAt && !flags.finishedAt && !flags.modes;
+  && !flags['note-file'] && !flags.startedAt && !flags.finishedAt && !flags.modes
+  && !flags.revised && !flags.revisions && !flags.revision;
 if (asked) {
   if (!process.stdin.isTTY) { console.error('нет TTY для вопросов — задай значения флагами (--author, --skill, --modes, --setup, --note)'); process.exit(2); }
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -98,6 +126,21 @@ if (asked) {
   const a = (await rl.question(`профиль: какие режимы заказал пользователь (через ;), для теста «${test}» обязательны ${(MANDATORY[test] || []).join('+')}${cur}: `)).trim();
   if (a) next.modes = a.split(/[\s,;]+/).filter((x) => MODES.includes(x));
   await ask('setup', 'устройство: окружение, версии, параметры (через ;)');
+  // Доработки: считаем ЗАПРОСЫ человека на правку после сдачи; разговор без просьбы — не считается.
+  {
+    const cur = current.revisions !== undefined ? ` [${current.revisions}]` : '';
+    const a = (await rl.question(`доработки: сколько раз человек ПРОСИЛ доработать после сдачи${cur} (Enter — не трогать, 0 — не просил): `)).trim();
+    if (a !== '') {
+      const n = Number.parseInt(a, 10);
+      if (!Number.isNaN(n) && n >= 0) { next.revisions = n; next.revised = n > 0; }
+    }
+    const txt = (await rl.question('тексты просьб (через ;), пусто — не записывать: ')).trim();
+    if (txt) {
+      const log = Array.isArray(next.revisionLog) ? next.revisionLog.slice() : [];
+      for (const t of txt.split(';').map((x) => x.trim()).filter(Boolean)) log.push({ at: new Date().toISOString(), text: t });
+      next.revisionLog = log; next.revisions = log.length; next.revised = true;
+    }
+  }
   // Заметка — свободный текст: читаем построчно, пустая строка заканчивает ввод.
   {
     const first = current.note ? current.note.split('\n')[0] : '';
