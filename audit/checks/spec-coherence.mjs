@@ -604,6 +604,25 @@ console.log('13) метаинфа прогона и группировка по 
     else bad('DoD не покрывает контракт дверей и гигиену git');
   }
 
+  // Доработки после сдачи: флаг и число запросов человека — в каноне меты, в инструменте, в схеме и в ТЗ.
+  {
+    const rm = read(path.join('doc', 'run-meta.md'));
+    const tool = read(path.join('tools', 'meta.mjs'));
+    const sch = read(path.join('schema', 'reports.mjs'));
+    const gaps = [];
+    if (!(rm.includes('revised') && rm.includes('revisions'))) gaps.push('канон меты: нет полей revised/revisions');
+    if (!/Просто разговор не считается/.test(rm)) gaps.push('канон меты: нет правила «разговор не считается»');
+    if (!/--revisions/.test(tool) || !/--revised/.test(tool)) gaps.push('tools/meta.mjs: нет флагов доработок');
+    if (!/revisions/.test(sch) || !/revised/.test(sch)) gaps.push('schema/reports.mjs: нет полей доработок');
+    for (const f of ['spec/PROMPT.md', 'spec-backend/PROMPT.md', 'spec-fullstack/PROMPT.md']) {
+      const t = read(path.join(f));
+      if (!(t.includes('revised') && t.includes('revisions'))) gaps.push(f + ': нет требования про доработки');
+    }
+    if (!/7\.28/.test(read(path.join('audit', 'dod', '07-process-and-log.md')))) gaps.push('DoD: нет 7.27');
+    if (gaps.length) bad('доработки в мете: ' + gaps.join('; '));
+    else ok('доработки после сдачи: флаг и счётчик запросов — канон, инструмент, схема, ТЗ, DoD');
+  }
+
   // Свободная заметка меты: описана в каноне, тул принимает многострочную, дашборд сворачивает длинную.
   const metaDocNote = read(path.join('doc', 'run-meta.md'));
   if (/Свободная заметка/.test(metaDocNote) && /развернуть заметку/.test(metaDocNote)) {
