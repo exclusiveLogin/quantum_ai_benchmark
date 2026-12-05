@@ -124,8 +124,23 @@ const layout = await page.evaluate(() => {
 await page.goto('http://127.0.0.1:${PORT}/dashboard/', { waitUntil: 'networkidle' });
 await page.waitForTimeout(250);
 const cards = await page.evaluate(() => {
-  const w = [...document.querySelectorAll('.runs > .run')].map((e) => Math.round(e.getBoundingClientRect().width));
-  return { max: w.length ? Math.max(...w) : 0, n: w.length };
+  const els = [...document.querySelectorAll('.runs > .run')];
+  const w = els.map((e) => Math.round(e.getBoundingClientRect().width));
+  // Ряды карточек: группируем по верхнему краю — высоты внутри ряда обязаны совпадать,
+  // иначе низ рваный, а свечение при ховере обводит излом.
+  const byTop = new Map();
+  for (const e of els) {
+    const r = e.getBoundingClientRect();
+    const k = Math.round(r.top / 10);
+    if (!byTop.has(k)) byTop.set(k, []);
+    byTop.get(k).push(Math.round(r.height));
+  }
+  const runsEl = document.querySelector('.runs');
+  return {
+    max: w.length ? Math.max(...w) : 0, n: w.length,
+    rows: [...byTop.values()].map((hs) => ({ heights: hs, ragged: Math.max(...hs) - Math.min(...hs) > 1 })),
+    align: runsEl ? getComputedStyle(runsEl).alignItems : null,
+  };
 });
 await page.goto('http://127.0.0.1:${PORT}/dashboard/#/run/' + encodeURIComponent(${JSON.stringify(rep.runs[0].id)}), { waitUntil: 'networkidle' });
 await page.waitForTimeout(200);
@@ -165,6 +180,9 @@ await browser.close();
           if (d.layout.blockMax > 1140) problems.push(`блок страницы прогона шириной ${d.layout.blockMax} — тянется резиной`);
         }
         if (d.cards && d.cards.n && d.cards.max > 420) problems.push(`карточка списка шириной ${d.cards.max} — тянется резиной`);
+        // Карточки в ряду одной высоты: рваные низы ломают сетку, а свечение при ховере обводит излом.
+        if (d.cards && d.cards.rows && d.cards.rows.some((r) => r.ragged)) problems.push(`карточки в ряду разной высоты: ${JSON.stringify(d.cards.rows.filter((r) => r.ragged))}`);
+        if (d.cards && d.cards.align && d.cards.align !== 'stretch') problems.push(`у списка карточек align-items: ${d.cards.align}, нужен stretch`);
         if (d.narrow && d.narrow.overflow) problems.push('на узком экране (380px) горизонтальная прокрутка');
         if (!d.vPage || !d.vPage.title) problems.push('страница проверок стенда не открылась по #/verify');
         else if (d.vPage.steps < 2) problems.push(`на странице проверок всего ${d.vPage.steps} строк — похоже, каскад не показан`);
