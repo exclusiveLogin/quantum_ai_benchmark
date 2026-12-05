@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1",
+  "run": "runs/opencode/qwen3.8-flash-next/20261204-0155-backend-first-pass",
+  "step": "modes",
+  "checkedAt": "2026-12-05T17:34:42.726Z",
+  "status": "skip",
+  "how": "tools/run.mjs --check",
+  "facts": [],
+  "problems": [],
+  "skip": "отключено флагом --fast"
+}

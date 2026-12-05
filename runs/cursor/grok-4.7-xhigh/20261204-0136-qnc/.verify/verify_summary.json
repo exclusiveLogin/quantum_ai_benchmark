@@ -1,0 +1,87 @@
+{
+  "schemaVersion": "1",
+  "run": "runs/cursor/grok-4.7-xhigh/20261204-0136-qnc",
+  "checkedAt": "2026-12-05T17:34:42.475Z",
+  "cascade": "1",
+  "status": "problem",
+  "steps": [
+    {
+      "id": "meta",
+      "title": "мета прогона",
+      "how": "meta.json + schema/reports.mjs",
+      "status": "ok",
+      "facts": [
+        "поля заполнены: provider, driver, model, startedAt, finishedAt, skills, modes, setup, note"
+      ],
+      "problems": [],
+      "skip": null
+    },
+    {
+      "id": "form",
+      "title": "форма прогона",
+      "how": "package.json, README, compose, структура, вердикт",
+      "status": "problem",
+      "facts": [
+        "структура: часть в корне прогона",
+        ".gitignore прогона нет (репозиторный закрывает node_modules и dist)",
+        "verdict.md заполнен"
+      ],
+      "problems": [
+        "нет дверей прогона: lite (нужны: build, lite)",
+        "README не называет команды запуска: build, lite"
+      ],
+      "skip": null
+    },
+    {
+      "id": "data",
+      "title": "данные сцены",
+      "how": "data.json",
+      "status": "ok",
+      "facts": [
+        "ключи: nodes, presets, accents, channels, logs, topologies, core"
+      ],
+      "problems": [],
+      "skip": null
+    },
+    {
+      "id": "journal",
+      "title": "журнал прогона",
+      "how": "factory-log check",
+      "status": "ok",
+      "facts": [
+        "событий: 27",
+        "типы: run.start, plan.cut, role.switch, task.status, verify.run, verdict, run.end, note",
+        "цепочка сходится"
+      ],
+      "problems": [],
+      "skip": null
+    },
+    {
+      "id": "modes",
+      "title": "режимы по факту",
+      "how": "tools/run.mjs --check",
+      "status": "skip",
+      "facts": [],
+      "problems": [],
+      "skip": "отключено флагом --fast"
+    },
+    {
+      "id": "probes",
+      "title": "скрытые пробы",
+      "how": "audit/probes/*",
+      "status": "skip",
+      "facts": [],
+      "problems": [],
+      "skip": "отключено флагом --no-probes"
+    }
+  ],
+  "counts": {
+    "ok": 3,
+    "problem": 1,
+    "skip": 2
+  },
+  "problems": [
+    "[form] нет дверей прогона: lite (нужны: build, lite)",
+    "[form] README не называет команды запуска: build, lite"
+  ]
+}

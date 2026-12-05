@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "1",
+  "run": "runs/opencode/qwen3.8-flash-next/20261204-0155-backend-first-pass",
+  "step": "data",
+  "checkedAt": "2026-12-05T17:34:42.726Z",
+  "status": "problem",
+  "how": "data.json",
+  "facts": [],
+  "problems": [
+    "нет data.json — данные сцены обязательны в корне прогона (офлайн-режим)"
+  ],
+  "skip": null
+}

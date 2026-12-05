@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1",
+  "run": "runs/cursor/grok-4.7-xhigh/20261204-0136-qnc",
+  "step": "modes",
+  "checkedAt": "2026-12-05T17:34:42.475Z",
+  "status": "skip",
+  "how": "tools/run.mjs --check",
+  "facts": [],
+  "problems": [],
+  "skip": "отключено флагом --fast"
+}

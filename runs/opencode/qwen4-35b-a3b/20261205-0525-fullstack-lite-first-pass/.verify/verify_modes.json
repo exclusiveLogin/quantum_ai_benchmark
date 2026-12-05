@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1",
+  "run": "runs/opencode/qwen4-35b-a3b/20261205-0525-fullstack-lite-first-pass",
+  "step": "modes",
+  "checkedAt": "2026-12-05T17:34:42.904Z",
+  "status": "skip",
+  "how": "tools/run.mjs --check",
+  "facts": [],
+  "problems": [],
+  "skip": "отключено флагом --fast"
+}

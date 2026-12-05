@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1",
+  "run": "runs/opencode/qwen4-35b-a3b/20261205-0525-fullstack-lite-first-pass",
+  "step": "journal",
+  "checkedAt": "2026-12-05T17:34:42.904Z",
+  "status": "ok",
+  "how": "factory-log check",
+  "facts": [
+    "событий: 29",
+    "типы: run.start, plan.cut, note, task.status, verify.run, verdict, error",
+    "цепочка сходится"
+  ],
+  "problems": [],
+  "skip": null
+}

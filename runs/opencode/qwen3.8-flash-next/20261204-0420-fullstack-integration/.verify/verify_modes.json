@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1",
+  "run": "runs/opencode/qwen3.8-flash-next/20261204-0420-fullstack-integration",
+  "step": "modes",
+  "checkedAt": "2026-12-05T17:34:42.816Z",
+  "status": "skip",
+  "how": "tools/run.mjs --check",
+  "facts": [],
+  "problems": [],
+  "skip": "отключено флагом --fast"
+}

@@ -21,3 +21,6 @@ reports/
 
 # сборка дашборда (npm run bundle) — артефакт, не исходник
 dashboard/app.bundle.js
+
+# Задания слоям ИИ генерируются инструментами заново — в git не нужны
+.verify/*_task.md
