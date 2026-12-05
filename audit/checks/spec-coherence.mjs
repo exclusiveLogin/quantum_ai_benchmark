@@ -576,6 +576,34 @@ console.log('13) метаинфа прогона и группировка по 
   if (/Заказ пользователя — это тест/.test(read(path.join('doc', 'target-run.md')))) ok('канон: заказ — это тест, режимы — следствие');
   else bad('канон не говорит, что заказ — это тест');
 
+  // Контракт команд: канон и каждое ТЗ называют двери одними именами и старт из корня прогона.
+  {
+    const doors = ['npm run build', 'npm run lite', 'npm run full', 'npm run verify'];
+    const trD = read(path.join('doc', 'target-run.md'));
+    const missCanon = doors.filter((d) => !trD.includes(d));
+    if (!missCanon.length && /из корня прогона/.test(trD)) ok('канон: контракт дверей и старт из корня прогона');
+    else bad('канон не описывает контракт дверей: нет ' + (missCanon.join(', ') || 'правила «из корня прогона»'));
+    if (/dist\/` и `node_modules\/` прогона в репозиторий не попадают/.test(trD)) ok('канон: сборку и зависимости в git не кладём');
+    else bad('канон не запрещает класть dist/ и node_modules/ в git');
+    const need = [['spec/PROMPT.md', ['npm run build', 'npm run lite']],
+      ['spec-backend/PROMPT.md', ['npm run build', 'npm run full']],
+      ['spec-fullstack/PROMPT.md', ['npm run build', 'npm run lite', 'npm run full']]];
+    const noDoors = [];
+    for (const [f, ds] of need) {
+      const t = read(path.join(f));
+      for (const d of ds) if (!t.includes(d)) noDoors.push(`${f}: ${d}`);
+      if (!/из корня прогона/.test(t)) noDoors.push(`${f}: нет правила «из корня прогона»`);
+    }
+    if (noDoors.length) bad('в ТЗ нет контракта дверей: ' + noDoors.join('; '));
+    else ok('ТЗ всех трёх тестов: двери и старт из корня прогона названы');
+    const runT = read(path.join('RUN.md'));
+    if (/двери\s+ровно под этими именами/.test(runT.replace(/\s+/g, ' '))) ok('RUN.md: двери прогона названы контрактно');
+    else bad('RUN.md не называет двери прогона контрактно');
+    const d12 = read(path.join('audit', 'dod', '12-runtime-and-ops.md'));
+    if (/12\.20/.test(d12) && /12\.27/.test(d12)) ok('DoD: двери (12.20) и «в git не сборка» (12.27)');
+    else bad('DoD не покрывает контракт дверей и гигиену git');
+  }
+
   // Свободная заметка меты: описана в каноне, тул принимает многострочную, дашборд сворачивает длинную.
   const metaDocNote = read(path.join('doc', 'run-meta.md'));
   if (/Свободная заметка/.test(metaDocNote) && /развернуть заметку/.test(metaDocNote)) {
