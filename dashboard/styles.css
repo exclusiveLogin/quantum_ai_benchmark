@@ -110,8 +110,14 @@ h1 span { color: var(--muted); letter-spacing: .05em; text-transform: none; font
      Иначе на широком экране карточки превращаются в резину и текст в них разъезжается. */
   display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 12px; padding: 12px 14px 16px; list-style: none; margin: 0;
+  /* Карточки в ряду ОДНОЙ высоты: иначе рваные низы, и свечение при ховере обводит неровный край. */
+  align-items: stretch;
 }
-.runs > .run { max-width: 420px; align-self: start }
+.runs > .run {
+  max-width: 420px;              /* ширина ограничена: иначе на широком экране карточка — резина */
+  height: 100%;                  /* высота — по ряду, не по контенту */
+  display: flex; flex-direction: column;
+}
 }
 
 /* ── карточка прогона ────────────────────────────────────────────────── */
@@ -129,7 +135,10 @@ h1 span { color: var(--muted); letter-spacing: .05em; text-transform: none; font
 .run .meta, .run .name { color: var(--muted); font-size: 12px; margin-top: 5px; word-break: break-all }
 .meta-line { color: var(--muted); font-size: 12px; margin-top: 5px; word-break: break-word; line-height: 1.7 }
 .meta-line b { color: var(--text); font-weight: 400; opacity: .62; margin-right: 2px }
-.run .foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: 12px }
+.run .foot {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin-top: auto; padding-top: 10px; font-size: 12px;   /* низ прижат к низу карточки — в ряду по одной линии */
+}
 
 /* незаполненное и источник значения — видно, что это не факт */
 .ph { color: var(--warn); border-bottom: 1px dotted var(--warn); cursor: help }
