@@ -40,7 +40,7 @@ const specText = fs.readdirSync(path.join(ROOT, 'spec')).map((f) => read(path.jo
 if (/ровно \*?\*?150|150 частиц|150 particles/.test(specText)) bad('в каноне осталась жёсткая константа «150»');
 else ok('в каноне нет жёсткой константы «150»');
 for (const [f, rx] of [['MATH.md', /число частиц \(60…400/], ['PROMPT.md', /Число частиц 150/],
-  ['CLICK-MAP.md', /Число частиц` — сколько частиц/], ['ACCEPTANCE.md', /18\) Слайдер «Число частиц»/]]) {
+  ['CLICK-MAP.md', /Число частиц` — сколько частиц/], ['ACCEPTANCE.md', /18\)\s*(?:\[(?:lite|full|оба)\]\s*)?Слайдер «Число частиц»/]]) {
   if (rx.test(read(path.join('spec', f)))) ok(f + ': знает про регулятор');
   else bad(f + ': нет упоминания регулятора числа частиц');
 }
@@ -361,7 +361,7 @@ console.log('12) правило вложенного пути: битую сбо
   }
   if (read(path.join('spec', 'PROMPT.md')).includes("base: './'")) ok('spec/PROMPT.md: требует относительные пути (base ./)');
   else bad('spec/PROMPT.md: не требует относительных путей — сборка сломается при публикации');
-  if (/19\) Сборка открывается ИЗ СВОЕЙ ПАПКИ/.test(read(path.join('spec', 'ACCEPTANCE.md')))) ok('spec/ACCEPTANCE.md: пункт про открытие из своей папки');
+  if (/19\)\s*(?:\[(?:lite|full|оба)\]\s*)?Сборка открывается ИЗ СВОЕЙ ПАПКИ/.test(read(path.join('spec', 'ACCEPTANCE.md')))) ok('spec/ACCEPTANCE.md: пункт про открытие из своей папки');
   else bad('spec/ACCEPTANCE.md: нет пункта про открытие сборки из вложенного пути');
 }
 
@@ -547,6 +547,23 @@ console.log('13) метаинфа прогона и группировка по 
   else bad(`лицо прогона названо в ${okFaces} из 3 ТЗ`);
   if (/14\.22/.test(read(path.join('audit', 'dod', '14-run-modes-and-parity.md')))) ok('DoD: одна папка и объявленное лицо — 14.22');
   else bad('DoD не требует объявленного лица прогона');
+
+  // Приёмка: у каждого пункта всех трёх канонов назван режим. Иначе «обязательны целиком» читается как
+  // «и серверное в lite тоже» — а в lite сервера нет и проверять нечего.
+  {
+    const accs = [path.join('spec', 'ACCEPTANCE.md'), path.join('spec-backend', 'ACCEPTANCE.md'),
+      path.join('spec-fullstack', 'ACCEPTANCE.md')];
+    const badAcc = [];
+    for (const f of accs) {
+      const acc = read(f);
+      const items = [...acc.matchAll(/^([A-Z]?\d+)\)/gm)].map((m) => m[1]);
+      const labeled = [...acc.matchAll(/^([A-Z]?\d+)\)\s*\[(lite|full|оба)\]/gm)].map((m) => m[1]);
+      const missing = items.filter((i) => !labeled.includes(i));
+      if (missing.length) badAcc.push(`${f}: без пометки ${missing.length} (${missing.slice(0, 6).join(', ')})`);
+    }
+    if (badAcc.length) bad('в приёмках не у всех пунктов назван режим: ' + badAcc.join('; '));
+    else ok('во всех трёх приёмках у каждого пункта назван режим (lite / full / оба)');
+  }
 
   // Свободная заметка меты: описана в каноне, тул принимает многострочную, дашборд сворачивает длинную.
   const metaDocNote = read(path.join('doc', 'run-meta.md'));

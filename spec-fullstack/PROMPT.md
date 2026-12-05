@@ -157,7 +157,7 @@
 3 вход:        экран входа, access+refresh, тихое обновление, выход, состояния ошибок
 4 метрики:     серверные метрики (heap/cpu/latency/eventLoopLag/sessions) + фронтовые (fps/heapClient/lastRequestMs)
 5 офлайн:      встроенный снимок данных, явное состояние «офлайн», деградация без падений
-6 приёмка:     все три прогона зелёные: ../spec/ACCEPTANCE.md (lite), ../spec-backend/ACCEPTANCE.md,
+6 приёмка:     пройдены все три канона приёмки, каждый в своём режиме: ../spec/ACCEPTANCE.md (оба режима),
                ACCEPTANCE.md этого каталога
 ```
 
