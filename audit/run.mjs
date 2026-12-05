@@ -40,6 +40,9 @@ results.probes.quality = probe('quality.mjs', ['--dir', runDir], 'quality');
 
 // 1.5) подглядывание: следы чужих прогонов в своих артефактах (статика, всегда)
 results.probes.foreign = probe('foreign-runs.mjs', ['--dir', runDir], 'foreign-runs');
+// 1.6) единый dev-доступ: имена и значения учётных данных — из стандарта, а не свои у каждого прогона
+results.probes.credentials = probe('credentials.mjs', ['--dir', runDir], 'credentials');
+
 // 1.7) уборка за собой: снос предусмотрен в скриптах прогона + что поднято на момент проверки.
 // Ставим ДО серверной пробы: та поднимает стек сама, и факт «поднято» был бы её заслугой, а не прогона.
 results.probes.cleanup = probe('cleanup.mjs', ['--dir', runDir], 'cleanup');
