@@ -55,7 +55,7 @@ function renderRun(r) {
   // подтверждено аудитом. «Папка с compose лежит» и «full проверен» — разные вещи.
   const modes = modesBlock(r);
   const link = r.build.link
-    ? `<a href="../${esc(r.build.link)}">открыть демо →</a>`
+    ? `<a class="btn btn--primary" href="../${esc(r.build.link)}" title="открыть сборку прогона">открыть демо</a>`
     : (r.build.hasDist
       ? '<span class="warn">сборка есть, но не открывается из своей папки</span>'
       : (r.test === 'demo' ? '<span class="dim">нет сборки</span>' : '<span class="dim">нужен сервер — из статики не запускается</span>'));
@@ -103,11 +103,11 @@ function renderRun(r) {
     : '<div class="meta-line"><b>скиллы:</b> <span class="chip off" title="мета не заполнена: чистый прогон или со скиллами — неизвестно">неизвестно</span></div>';
   const setup = m.setup.v.length ? `<div class="meta-line"><b>устройство:</b> ${esc(m.setup.v.join(' · '))}</div>` : '';
 
-  return `<article class="run" data-search="${esc([r.name, r.test, r.date, r.selfReport, r.audit.verdict, m.author.v, m.driver.v, m.model.v, m.skills.v.join(' '), m.revisions ? m.revisions.v : '', m.note.v].filter(Boolean).join(' ').toLowerCase())}">
+  return `<article class="run" data-run="${esc(r.id)}" tabindex="0" role="link" aria-label="открыть страницу прогона ${esc(r.name)}" data-search="${esc([r.name, r.test, r.date, r.selfReport, r.audit.verdict, m.author.v, m.driver.v, m.model.v, m.skills.v.join(' '), m.revisions ? m.revisions.v : '', m.note.v].filter(Boolean).join(' ').toLowerCase())}">
     <header class="run__head">
       <b class="run__name">${esc(r.name)}</b>
       <span class="badges">${self}${aud}</span>
-      <a class="run__more" href="#/run/${encodeURIComponent(r.id)}" title="вся детализация прогона на отдельной странице">подробнее →</a>
+      <span class="run__hint" aria-hidden="true">страница прогона →</span>
     </header>
     <div class="meta">${esc(r.test)} · ${esc(m.startedAt.v || r.date)}${m.finishedAt.v ? ' → ' + esc(m.finishedAt.v) : ''}</div>
     <div class="meta-line"><b>автор:</b> ${metaVal(m.author)} &nbsp; <b>вёл:</b> ${metaVal(m.driver)} &nbsp; <b>модель:</b> ${metaVal(m.model)}${m.provider.v ? ` &nbsp; <b>провайдер:</b> ${metaVal(m.provider)}` : ''}</div>
@@ -145,7 +145,7 @@ function renderRunPage(r) {
   const aud = badge(r.audit.source === 'judge' ? 'аудит' : (r.audit.source === 'machine' ? 'аудит · маш.' : 'аудит'),
     r.audit.verdict || 'не проводился', r.audit.verdict ? VC[r.audit.verdict] : 'dim');
   const link = r.build.link
-    ? `<a href="../${esc(r.build.link)}">открыть демо →</a>`
+    ? `<a class="btn btn--primary" href="../${esc(r.build.link)}" title="открыть сборку прогона">открыть демо</a>`
     : (r.build.hasDist ? '<span class="warn">сборка есть, но не открывается из своей папки</span>'
       : (r.test === 'demo' ? '<span class="dim">нет сборки</span>' : '<span class="dim">нужен сервер — из статики не запускается</span>'));
   const revItems = (m.revisionLog && m.revisionLog.src === 'meta') ? (m.revisionLog.v || []) : [];
@@ -179,7 +179,7 @@ function renderRunPage(r) {
     : '<p class="dim">проблем отчёт не нашёл</p>';
   const runPath = `runs/${r.sandbox}/${r.model}/${r.name}`;
   return `<article class="run run--page">
-    <a class="back" href="#/">← к списку прогонов</a>
+    <a class="btn back" href="#/">← к списку прогонов</a>
     <header class="run__head">
       <h2>${esc(r.model)} <span class="dim">/ ${esc(r.name)}</span></h2>
       <span class="badges">${self}${aud}</span>
@@ -309,20 +309,36 @@ function render(data) {
     shown.textContent = needle ? `показано: ${visibleRuns} в ${visibleGroups} группах` : '';
   };
   q.addEventListener('input', apply);
-  // Разворот заметки: делегируем клик, потому что фильтр перерисовывает карточки.
-  app.addEventListener('click', (e) => {
-    const btn = e.target.closest('button.more');
-    if (!btn) return;
-    const note = btn.previousElementSibling;
-    if (!note) return;
-    const open = note.classList.toggle('note--open');
-    btn.textContent = open ? 'свернуть заметку' : 'развернуть заметку';
-    btn.setAttribute('aria-expanded', String(open));
-  });
   document.getElementById('expand').addEventListener('click', () => document.querySelectorAll('details').forEach((d) => { d.open = true }));
   document.getElementById('collapse').addEventListener('click', () => document.querySelectorAll('details').forEach((d) => { d.open = false }));
   apply();
 }
+
+// Делегируем клики ОДИН раз: карточка целиком ведёт на страницу прогона, а кнопки и ссылки внутри
+// (демо, разворот заметки, details) работают как обычно. Раньше обработчик вешался при каждой
+// перерисовке списка — обработчики копились.
+app.addEventListener('click', (e) => {
+  const more = e.target.closest('button.more');
+  if (more) {
+    const note = more.previousElementSibling;
+    if (!note) return;
+    const open = note.classList.toggle('note--open');
+    more.textContent = open ? 'свернуть заметку' : 'развернуть заметку';
+    more.setAttribute('aria-expanded', String(open));
+    return;
+  }
+  if (e.target.closest('a, button, summary, input, label')) return;   // у элемента своя логика
+  const card = e.target.closest('[data-run]');
+  if (card) location.hash = '#/run/' + encodeURIComponent(card.dataset.run);
+});
+app.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  if (e.target.closest('a, button, summary, input')) return;
+  const card = e.target.closest('[data-run]');
+  if (!card) return;
+  e.preventDefault();
+  location.hash = '#/run/' + encodeURIComponent(card.dataset.run);
+});
 
 // ---- рантайм ----
 let raw;

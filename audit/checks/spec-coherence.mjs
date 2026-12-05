@@ -610,7 +610,8 @@ console.log('13) метаинфа прогона и группировка по 
     const gaps = [];
     if (!dash.includes('renderRunPage')) gaps.push('нет страницы прогона');
     if (!/#\/run\//.test(dash)) gaps.push('нет хеш-маршрута #/run/<id>');
-    if (!dash.includes('подробнее')) gaps.push('карточка не ведёт на страницу прогона');
+    if (!/data-run=/.test(dash) || !dash.includes("[data-run]") ) gaps.push('карточка не кликабельна (нет data-run)');
+    if (!dash.includes('btn btn--primary')) gaps.push('демо не кнопка');
     if (!/app\.innerHTML = renderRunPage\(/.test(dash)) gaps.push('страница прогона не подставляется в разметку');
     if (!read(path.join('audit', 'dod', '14-run-modes-and-parity.md')).includes('| 14.24 |')) gaps.push('DoD: нет 14.24');
     if (gaps.length) bad('дашборд: страница прогона — ' + gaps.join('; '));
