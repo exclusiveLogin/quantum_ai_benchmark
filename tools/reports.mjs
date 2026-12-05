@@ -14,6 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SCHEMA_VERSION, RunReport, ScoreCard, ProjectReport, JudgeVerdict, MetaFile, check } from '../schema/reports.mjs';
 import { scanRuns, detectTest, buildDir, composeFile, dataFile, isDir, isFile , trackedRuns, runKey } from './scan.mjs';
+import { buildRanking } from './judge-layer.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RUNS = path.join(ROOT, 'runs');
@@ -46,21 +47,20 @@ const readVerdictMd = (runDir) => {
   return null;
 };
 
-/** Результаты аудита: машина пишет <прогон>.verdict.json, судья — <прогон>.judge-verdict.json. */
+/** Результаты проверки в `.verify/`: машина пишет `audit_verdict.json`, судья — `judge_verdict.json`. */
 function readAudit(runDir, name, problems) {
-  const dir = path.join(path.dirname(runDir), '_audit-results', name);
+  const dir = path.join(runDir, '.verify');
   const out = { verdict: null, source: null, findings: 0, blocks: 0, judge: null, blocksList: [], findingsList: [], note: null,
     modes: { lite: { state: 'unknown', how: null }, full: { state: 'unknown', how: null } } };
   if (!isDir(dir)) return out;
-  const files = fs.readdirSync(dir);
 
-  const judgeFile = files.find((f) => f.includes('judge-verdict'));
-  if (judgeFile) {
+  const judgeFile = path.join(dir, 'judge_verdict.json');
+  if (isFile(judgeFile)) {
     let raw = null;
-    try { raw = JSON.parse(fs.readFileSync(path.join(dir, judgeFile), 'utf8')); }
-    catch (e) { problems.push(`вердикт судьи не читается как JSON: ${judgeFile} (${e.message})`); }
+    try { raw = JSON.parse(fs.readFileSync(judgeFile, 'utf8')); }
+    catch (e) { problems.push(`вердикт судьи не читается как JSON: judge_verdict.json (${e.message})`); }
     if (raw) {
-      const r = check(JudgeVerdict, raw, `вердикт судьи ${judgeFile}`);
+      const r = check(JudgeVerdict, raw, 'вердикт судьи judge_verdict.json');
       if (r.ok) {
         out.verdict = r.data.verdict; out.source = 'judge';
         out.findings = r.data.findings.length;
@@ -74,21 +74,21 @@ function readAudit(runDir, name, problems) {
     }
   }
 
-  const machineFile = files.find((f) => f.endsWith('.verdict.json') && !f.includes('judge'));
-  if (machineFile && !out.verdict) {
+  const machineFile = path.join(dir, 'audit_verdict.json');
+  if (isFile(machineFile) && !out.verdict) {
     try {
-      const v = JSON.parse(fs.readFileSync(path.join(dir, machineFile), 'utf8'));
+      const v = JSON.parse(fs.readFileSync(machineFile, 'utf8'));
       if (v.verdict) { out.verdict = v.verdict === 'PASS' || v.verdict === 'FAIL' ? v.verdict : 'UNVERIFIABLE'; out.source = 'machine'; }
       if (v.modes) out.modes = v.modes;             // машинный слой сказал, что прогнал
       const checks = v.checks || {};
       out.findings = Object.values(checks).filter((c) => c && c.verdict === 'FAIL').length;
-    } catch { problems.push(`вердикт машинного слоя не читается: ${machineFile}`); }
+    } catch { problems.push('вердикт машинного слоя аудита не читается: audit_verdict.json'); }
   }
 
-  const summary = files.find((f) => f.endsWith('.summary.json'));
-  if (summary && !out.findings) {
+  const summary = path.join(dir, 'audit_summary.json');
+  if (isFile(summary) && !out.findings) {
     try {
-      const s = JSON.parse(fs.readFileSync(path.join(dir, summary), 'utf8'));
+      const s = JSON.parse(fs.readFileSync(summary, 'utf8'));
       let n = 0;
       const walk = (v) => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') { if (Array.isArray(v.findings)) n += v.findings.length; if (Array.isArray(v.warnings)) n += v.warnings.length; Object.values(v).forEach(walk); } };
       walk(s); out.findings = n;
@@ -222,8 +222,7 @@ function buildMeta(runDir, sandbox, modelDir, journal, problems) {
 
 /** Зачётка прогона: балл по блокам и покрытие. Считает audit/score.mjs из уровней судьи. */
 function readScore(runDir, name, problems) {
-  const dir = path.join(path.dirname(runDir), '_audit-results', name);
-  const file = path.join(dir, `${name}.score.json`);
+  const file = path.join(runDir, '.verify', 'judge_score.json');
   if (!isFile(file)) return null;
   let raw = null;
   try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); }
@@ -342,6 +341,10 @@ try {
 const pv = check(ProjectReport, project, 'финальный отчёт');
 if (!pv.ok) schemaIssues.push(...pv.issues);
 fs.writeFileSync(path.join(outDir, 'index.json'), JSON.stringify(project, null, 2) + '\n', 'utf8');
+
+// Детерминированный мерж локальных карточек в reports/ranking.json (без участия ИИ).
+const rankCode = buildRanking({ silent: false });
+if (rankCode !== 0) schemaIssues.push('reports/ranking.json не прошёл сборку/схему');
 
 // ---------- сводка ----------
 console.log(`reports -> ${path.join(outDir, 'index.json')}`);

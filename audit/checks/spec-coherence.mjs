@@ -1133,6 +1133,49 @@ console.log('15) форма прогона, режимы lite/full и ветки
   if (noBranch.length) bad('нет правила веток в: ' + noBranch.join(', '));
 }
 
+// 16. роли, три скилла с паритетом, префиксный нейминг в .verify/, фильтр score и canary-ловушки
+console.log('16) роли, скиллы, слои проверок и canary-ловушки');
+{
+  const rules = [];
+  rules.push(['есть общий ролевой контракт (doc/roles.md)', exists(path.join('doc', 'roles.md'))]);
+  rules.push(['в orchestrators/rules.md указан порядок хостов HERDR > ORCA > Warp', /HERDR_ENV/.test(read(path.join('orchestrators', 'rules.md'))) && /ORCA_TERMINAL_HANDLE/.test(read(path.join('orchestrators', 'rules.md')))]);
+  rules.push(['в examples/orca.md разведены orca terminal и orca orchestration', /orca terminal/.test(read(path.join('orchestrators', 'examples', 'orca.md'))) && /orca orchestration/.test(read(path.join('orchestrators', 'examples', 'orca.md')))]);
+
+  const skillNames = ['bench-dev', 'bench-auditor', 'bench-judge'];
+  const skillDiffs = [];
+  for (const s of skillNames) {
+    const p1 = path.join('.agents', 'skills', s, 'SKILL.md');
+    const p2 = path.join('.cursor', 'skills', s, 'SKILL.md');
+    if (!exists(p1) || !exists(p2)) skillDiffs.push(s + ': отсутствует');
+    else if (read(p1) !== read(p2)) skillDiffs.push(s + ': рассинхрон .agents/skills и .cursor/skills');
+    else if (!/disable-model-invocation:\s*true/.test(read(p1))) skillDiffs.push(s + ': нет disable-model-invocation: true');
+  }
+  rules.push(['три скилла (bench-dev, bench-auditor, bench-judge) есть и совпадают в .agents/skills и .cursor/skills', skillDiffs.length === 0]);
+
+  const oldAuditDirToken = ['_audit', '-results'].join('');
+  const cleanFiles = ['tools/reports.mjs', 'tools/judge-layer.mjs', 'audit/score.mjs', 'audit/run.mjs'];
+  const stillLegacy = cleanFiles.filter((f) => read(path.join(...f.split('/'))).includes(oldAuditDirToken));
+  rules.push(['старый каталог результатов аудита полностью убран из инструментов и отчётов', stillLegacy.length === 0]);
+
+  rules.push(['reports.mjs детерминированно собирает ranking.json через buildRanking', /buildRanking/.test(read(path.join('tools', 'reports.mjs')))]);
+  rules.push(['audit/score.mjs фильтрует критерии по типу теста (blocksForTest)', /blocksForTest/.test(read(path.join('audit', 'score.mjs')))]);
+  rules.push(['JudgeVerdict требует непустой points[]', /points:\s*z\.array\(JudgePoint\)\.min\(1\)/.test(read(path.join('schema', 'reports.mjs')))]);
+
+  const dsDir = path.join(ROOT, 'audit', 'datasets');
+  const dsFiles = fs.existsSync(dsDir) ? fs.readdirSync(dsDir).filter((f) => f.endsWith('.json')) : [];
+  rules.push(['есть скрытые расширенные датасеты в audit/datasets/', dsFiles.length >= 2]);
+  rules.push(['foreign-runs.mjs проверяет canary-маркеры и закрытый контур', /canary-leak/.test(read(path.join('audit', 'probes', 'foreign-runs.mjs')))]);
+  rules.push(['DoD 08.19 описывает утечку canary-маркеров', /8\.19/.test(read(path.join('audit', 'dod', '08-anti-gaming.md')))]);
+  const criticBlocks = ['18-messaging-db-orm.md', '19-frontend-architecture-perf.md', '20-code-smells-and-patterns.md', '21-backend-craft-resilience.md'];
+  rules.push(['добавлены глубокие блоки критика DoD 18–21 (RMQ/ORM, Front/60fps/a11y, Smells/TS, API/Resilience/Docker)', criticBlocks.every((f) => exists(path.join('audit', 'dod', f)))]);
+  const scoreSrc = read(path.join('audit', 'score.mjs'));
+  rules.push(['blocksForTest учитывает блоки 18–21 по типам тестов', ['18', '19', '20', '21'].every((n) => scoreSrc.includes(`'${n}'`))]);
+
+  for (const [what, okk] of rules) { if (okk) ok(what); else bad(what); }
+  for (const d of skillDiffs) bad('скиллы: ' + d);
+  for (const f of stillLegacy) bad('остался устаревший путь в: ' + f);
+}
+
 console.log();
 if (problems.length) {
   console.log(`VERIFY:SPEC — FAIL, проблем ${problems.length}`);

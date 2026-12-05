@@ -1,0 +1,37 @@
+{
+  "dataset": "edge-scene",
+  "purpose": "Проверка устойчивости сцены, приборов и закона 6.9 (число полос от числа узлов) на расширенных параметрах сверх spec/settings.json",
+  "canaryMarker": "QNC_CANARY_9F4B2A7C_DATASET_EDGE",
+  "scene": {
+    "particleCount": {
+      "default": 210,
+      "edgeLow": 60,
+      "edgeHigh": 400
+    },
+    "morphMs": 1200,
+    "topologyDefault": "torus"
+  },
+  "nodes": [
+    { "id": "NX-01", "name": "Alpha Gate", "channel": "QCH-01", "voltage": 0.91 },
+    { "id": "NX-02", "name": "Beta Core", "channel": "QCH-02", "voltage": 0.77 },
+    { "id": "NX-03", "name": "Gamma Bus", "channel": "QCH-03", "voltage": 0.64 },
+    { "id": "NX-04", "name": "Delta Sync", "channel": "QCH-04", "voltage": 0.88 },
+    { "id": "NX-05", "name": "Epsilon Pulse", "channel": "QCH-05", "voltage": 0.53 },
+    { "id": "NX-06", "name": "Zeta Lattice", "channel": "QCH-06", "voltage": 0.95 },
+    { "id": "NX-07", "name": "Eta Drift", "channel": "QCH-07", "voltage": 0.42 },
+    { "id": "NX-08", "name": "Theta Coil", "channel": "QCH-08", "voltage": 0.81 },
+    { "id": "NX-09", "name": "Iota Bridge", "channel": "QCH-09", "voltage": 0.69 },
+    { "id": "NX-10", "name": "Kappa Flux", "channel": "QCH-10", "voltage": 0.74 },
+    { "id": "NX-11", "name": "Lambda Ring", "channel": "QCH-11", "voltage": 0.86 },
+    { "id": "NX-12", "name": "Mu Anchor", "channel": "QCH-12", "voltage": 0.59 }
+  ],
+  "accents": [
+    { "id": "ice", "label": "Glacier Ice", "hex": "#64e9ff" },
+    { "id": "crimson", "label": "Solar Flare", "hex": "#ff4d6d" }
+  ],
+  "expectations": [
+    "число групп/полос в приборах должно вырасти с 8 до 12 пропорционально nodes.length (критерий 6.9)",
+    "кластеры k = floor(i * 12 / 210) обязаны оставаться непрерывными (критерий 2.7, 2.34)",
+    "при particleCount=60 и particleCount=400 силуэт torus читается без вырождения (критерий 2.33)"
+  ]
+}

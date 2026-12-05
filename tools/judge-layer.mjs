@@ -106,10 +106,10 @@ function checkAnswer(runDir) {
   return 0;
 }
 
-/** Ранкинг: карточки бенчей из локальных проходов судей, каскада и аудиторов. */
-function buildRanking() {
+/** Ранкинг: карточки бенчей из локальных проходов судей, каскада и аудиторов (детерминированный мерж). */
+export function buildRanking({ silent = false } = {}) {
   const index = path.join(ROOT, 'reports', 'index.json');
-  if (!isFile(index)) { console.error('нет reports/index.json — сначала npm run reports'); return 1; }
+  if (!isFile(index)) { if (!silent) console.error('нет reports/index.json — сначала npm run reports'); return 1; }
   const rep = JSON.parse(read(index));
   const cards = [];
   for (const r of rep.runs || []) {
@@ -136,24 +136,27 @@ function buildRanking() {
       points,
       layers: {
         verify: layer(r.verify && r.verify.status),
-        auditor: has('auditor_verdict.json') ? 'ok' : 'not_run',
+        auditor: has('auditor_verdict.json') ? 'ok' : (has('audit_verdict.json') ? 'ok' : 'not_run'),
         judge: has('judge_verdict.json') ? 'ok' : 'not_run',
       },
     });
   }
   const ranking = { schemaVersion: '1', generated: new Date().toISOString(), cards };
   const v = checkVerify(Ranking, ranking, 'reports/ranking.json');
-  if (!v.ok) { console.error('ранкинг не прошёл схему:\n  ' + v.issues.join('\n  ')); return 1; }
+  if (!v.ok) { if (!silent) console.error('ранкинг не прошёл схему:\n  ' + v.issues.join('\n  ')); return 1; }
   fs.mkdirSync(path.join(ROOT, 'reports'), { recursive: true });
   fs.writeFileSync(path.join(ROOT, 'reports', 'ranking.json'), JSON.stringify(ranking, null, 2) + '\n', 'utf8');
   const withJudge = cards.filter((c) => c.layers.judge === 'ok').length;
-  console.log(`ранкинг: reports/ranking.json — карточек ${cards.length}, с вердиктом судьи ${withJudge}`);
+  if (!silent) console.log(`ранкинг: reports/ranking.json — карточек ${cards.length}, с вердиктом судьи ${withJudge}`);
   return 0;
 }
 
-if (flag('all')) process.exit(buildRanking());
-if (!target) { console.error('укажи папку прогона или --all'); process.exit(2); }
-const runDir = path.resolve(ROOT, target);
-if (!isDir(runDir)) { console.error('нет такой папки: ' + target); process.exit(2); }
-if (!flag('check')) buildTask(runDir);
-process.exit(flag('task') ? 0 : checkAnswer(runDir));
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  if (flag('all')) process.exit(buildRanking());
+  if (!target) { console.error('укажи папку прогона или --all'); process.exit(2); }
+  const runDir = path.resolve(ROOT, target);
+  if (!isDir(runDir)) { console.error('нет такой папки: ' + target); process.exit(2); }
+  if (!flag('check')) buildTask(runDir);
+  process.exit(flag('task') ? 0 : checkAnswer(runDir));
+}

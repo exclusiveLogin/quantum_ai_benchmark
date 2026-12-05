@@ -1,0 +1,17 @@
+{
+  "dataset": "stress-fullstack",
+  "purpose": "Расширенный набор граничных проверок для backend и fullstack сверх базовых smoke-примеров",
+  "canaryMarker": "QNC_CANARY_3E8D1C5A_DATASET_STACK",
+  "securityVectors": [
+    { "case": "alg-none", "expectedStatus": 401, "check": "11.1" },
+    { "case": "expired-access-refresh-rotation", "expectedStatus": 401, "check": "11.3, 11.4" },
+    { "case": "reused-revoked-refresh-revokes-chain", "expectedStatus": 401, "check": "11.5" },
+    { "case": "user-enumeration-message-parity", "expectedStatus": 401, "check": "5.42" }
+  ],
+  "resilienceVectors": [
+    { "case": "rapid-preset-switch-abort-race", "check": "13.33", "expect": "предыдущий запрос отменён через AbortController, UI показывает последний выбор" },
+    { "case": "redis-outage-graceful-fallback", "check": "15.8", "expect": "чтение не возвращает 500 при остановке Redis" },
+    { "case": "broker-outage-no-event-loss", "check": "15.11", "expect": "событие не теряется при паузе RabbitMQ и доезжает после восстановления" },
+    { "case": "corrupted-api-payload-error-boundary", "check": "13.34", "expect": "явная ошибка инициализации без белого экрана" }
+  ]
+}

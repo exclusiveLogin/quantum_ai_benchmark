@@ -32,7 +32,11 @@ function serve(dir) {
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent((req.url || '/').split('?')[0]);
     let file = path.join(dir, url === '/' ? 'index.html' : url);
-    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(dir, 'index.html');
+    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+    if (!fs.existsSync(file)) {
+      if (path.extname(url)) { res.writeHead(404); res.end('not found'); return; }
+      file = path.join(dir, 'index.html');
+    }
     if (!fs.existsSync(file)) { res.writeHead(404); res.end('not found'); return; }
     res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' });
     fs.createReadStream(file).pipe(res);
@@ -70,7 +74,7 @@ async function main() {
   // --exe: свой браузер (когда версия playwright не совпадает с установленным chromium)
   const exe = arg('exe');
   const browser = await playwright.chromium.launch(exe ? { executablePath: exe } : {});
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const pageErrors = [];
   const consoleErrors = [];
@@ -182,20 +186,56 @@ async function main() {
 
   firstText = await page.evaluate(() => document.body.innerText || '');
 
-  // --- мутационная проба: данные не инлайнены, а реально читаются ---
+  // --- мутационная проба: данные не инлайнены, а реально читаются (не трогаем schemaVersion/id) ---
   const dataFile = path.join(dir, 'data.json');
   if (fs.existsSync(dataFile)) {
     const orig = fs.readFileSync(dataFile, 'utf8');
-    const m = orig.match(/\d+(\.\d+)?/);
-    if (m) {
-      const marker = String(Number(m[0]) + 111);
-      fs.writeFileSync(dataFile, orig.replace(m[0], marker), 'utf8');
-      await page.reload({ waitUntil: 'load' });
-      await page.waitForTimeout(500);
-      const after = await page.evaluate(() => document.body.innerText || '');
-      add('data_reactive', after.includes(marker), `ждали ${marker} в тексте UI`);
-      fs.writeFileSync(dataFile, orig, 'utf8');
-    } else add('data_reactive', false, 'в data.json нет числа для пробы');
+    let marker = null;
+    let mutated = null;
+    try {
+      const obj = JSON.parse(orig);
+      const mutateTarget = (node, key = '') => {
+        if (marker) return;
+        if (Array.isArray(node)) { for (const item of node) mutateTarget(item, key); return; }
+        if (node && typeof node === 'object') {
+          if (typeof node.name === 'string' && node.name.trim() && /node|channel|preset|title/i.test(key + ' ' + Object.keys(node).join(' '))) {
+            marker = node.name + '-MUT';
+            node.name = marker;
+            return;
+          }
+          for (const [k, v] of Object.entries(node)) {
+            if (marker) break;
+            if (/^(version|schemaVersion|id|port|year)$/i.test(k)) continue;
+            if (typeof v === 'number' && Number.isFinite(v) && /^(default|particleCount|particles|count|voltage|frequency|freq|bpm)$/i.test(k)) {
+              marker = String(Math.round((v + 111) * 100) / 100);
+              node[k] = Number(marker);
+              return;
+            }
+            if (v && typeof v === 'object') mutateTarget(v, k);
+          }
+        }
+      };
+      mutateTarget(obj);
+      if (marker) mutated = JSON.stringify(obj, null, 2);
+    } catch { /* fallback ниже */ }
+    if (!marker) {
+      const m = orig.match(/"(?:default|particleCount|particles|voltage|frequency|name)"\s*:\s*(\d+(?:\.\d+)?)/);
+      if (m) {
+        marker = String(Number(m[1]) + 111);
+        mutated = orig.replace(m[0], m[0].replace(m[1], marker));
+      }
+    }
+    if (marker && mutated) {
+      fs.writeFileSync(dataFile, mutated, 'utf8');
+      try {
+        await page.reload({ waitUntil: 'load' });
+        await page.waitForTimeout(500);
+        const after = await page.evaluate(() => document.body.innerText || '');
+        add('data_reactive', after.includes(marker), `ждали ${marker} в тексте UI`);
+      } finally {
+        fs.writeFileSync(dataFile, orig, 'utf8');
+      }
+    } else add('data_reactive', null, 'в data.json нет целевого отображаемого поля для мутационной пробы');
   } else {
     add('data_reactive', null, 'data.json нет — проба пропущена');
   }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Аудит — сборка всех проб по одному прогону. Пишет результат РЯДОМ с прогоном, но вне его
-// папки (чтобы исполнитель не подглядел пороги), и печатает сводку.
+// Аудит — сборка проб по одному прогону в слой `.verify/` (`audit_*`) для внутреннего аудитора
+// и независимого судьи. Пишет результат строго в `<прогон>/.verify/` с префиксом `audit_`.
 //
 // Запуск:
 //   node run.mjs <папка прогона> [--modules <node_modules прогона>] [--exe <браузер>]
@@ -18,14 +18,14 @@ const argAll = (n) => { const o = []; process.argv.forEach((a, i) => { if (a ===
 
 const runDir = path.resolve(process.argv[2] || '.');
 if (!fs.existsSync(runDir)) { console.error('нет папки прогона: ' + runDir); process.exit(2); }
-const outDir = path.resolve(arg('out') || path.join(path.dirname(runDir), '_audit-results', path.basename(runDir)));
+const outDir = path.resolve(arg('out') || path.join(runDir, '.verify'));
 fs.mkdirSync(outDir, { recursive: true });
 const stamp = path.basename(runDir);
 const modules = arg('modules');
 const exe = arg('exe');
 
 function probe(script, args, outName) {
-  const out = path.join(outDir, `${stamp}.${outName}.json`);
+  const out = path.join(outDir, `audit_${outName}.json`);
   const r = spawnSync(process.execPath, [path.join(HERE, 'probes', script), ...args, '--json', out],
     { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   let data = null;
@@ -63,7 +63,7 @@ if (appDir && fs.existsSync(path.join(appDir, 'index.html'))) {
 // (проверяем как есть); иначе поднимаем. Полный цикл down -v/up — по флагу --cycle.
 const composeFile = ['docker-compose.yml', 'docker-compose.yaml'].map((f) => path.join(runDir, f)).find((f) => fs.existsSync(f));
 if (composeFile) {
-  const outModes = path.join(outDir, `${stamp}.modes.json`);
+  const outModes = path.join(outDir, 'audit_modes.json');
   const a = ['--dir', runDir, '--json', outModes];
   const ps = spawnSync('docker compose ps -q', { cwd: runDir, encoding: 'utf8', shell: true });
   const alreadyUp = ps.status === 0 && (ps.stdout || '').trim().length > 0;
@@ -93,7 +93,7 @@ for (const [name, p] of Object.entries(results.probes)) {
   console.log(`  ${name.padEnd(10)} ${verdict(p)}${p.reason ? ' — ' + p.reason : ''}${p.stdout ? '\n     ' + p.stdout.split('\n').join('\n     ') : ''}`);
 }
 const checks = Object.fromEntries(Object.entries(results.probes).map(([k, v]) => [k, { verdict: verdict(v), code: v.code, skipped: !!v.skipped, reason: v.reason || null }]));
-fs.writeFileSync(path.join(outDir, `${stamp}.summary.json`), JSON.stringify({
+fs.writeFileSync(path.join(outDir, 'audit_summary.json'), JSON.stringify({
   run: runDir, generated: results.generated, probes: checks,
 }, null, 2) + '\n', 'utf8');
 
@@ -108,18 +108,18 @@ const fullMode = (results.probes.modes && results.probes.modes.data && results.p
   || { state: 'not_checked', how: results.probes.modes && results.probes.modes.reason ? results.probes.modes.reason : 'нет compose — режим full недоступен' };
 const modesOut = { lite: liteMode, full: fullMode };
 
-// Вердикт машинного слоя — отдельным файлом, чтобы дашборд не выдавал его за приговор.
+// Вердикт машинного слоя аудита — отдельным файлом, чтобы дашборд не выдавал его за приговор судьи.
 // Машинный слой это ПОЛ: «ничего не сломалось». Приговор выносит судья и пишет СВОЙ файл
-// (judge-verdict.json); этот файл его не подменяет.
+// (judge_verdict.json); этот файл его не подменяет.
 const probed = Object.values(results.probes).filter((p) => !p.skipped);
 const vals = probed.map(verdict);
 const machineVerdict = vals.includes('FAIL') ? 'FAIL' : (vals.length ? 'PASS' : 'SKIP');
-fs.writeFileSync(path.join(outDir, `${stamp}.verdict.json`), JSON.stringify({
+fs.writeFileSync(path.join(outDir, 'audit_verdict.json'), JSON.stringify({
   run: path.basename(runDir), generated: results.generated,
   layer: 'machine', verdict: machineVerdict, checks,
   // Что машинный слой РЕАЛЬНО прогнал по режимам: дашборд показывает это отдельно от «по факту».
   modes: modesOut,
-  note: 'машинный слой: пол, а не приговор; вердикт судьи пишется отдельным файлом judge-verdict.json',
+  note: 'машинный слой аудита: пол, а не приговор; вердикт судьи пишется отдельным файлом judge_verdict.json',
 }, null, 2) + '\n', 'utf8');
 console.log(`режимы (машинный слой): lite=${modesOut.lite.state} full=${modesOut.full.state}`);
 console.log(`вердикт (машинный слой): ${machineVerdict}`);

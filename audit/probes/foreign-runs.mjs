@@ -9,7 +9,8 @@
 // Что считается следом:
 //   1) путь на чужой прогон (`runs/<песочница>/<модель>/<чужое имя>/…`) в коде, README, вердикте, журнале;
 //   2) имя чужой папки прогона, встретившееся дословно (например `20261202-reference`);
-//   3) упоминание `_audit-results` — это каталог АУДИТА, прогону туда смотреть нечего.
+//   3) упоминание закрытого каталога аудита (`_audit-results`, `audit/dod/`, `audit/datasets/`, `audit/judge/`);
+//   4) утечка canary-маркера из закрытых файлов и датасетов `audit/` (DoD 8.19).
 //
 // Свой собственный путь и своё имя не считаются: прогон вправе ссылаться на себя.
 //
@@ -18,14 +19,36 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 
-const SKIP = new Set(['node_modules', 'dist', '.git', 'coverage', '.next']);
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const AUDIT_ROOT = path.resolve(HERE, '..');
+const SKIP = new Set(['node_modules', 'dist', '.git', '.verify', 'coverage', '.next']);
 const TEXT = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json', '.md', '.txt', '.yml', '.yaml',
   '.css', '.html', '.sql', '.sh', '.ps1', '.env', '.example', '.jsonl']);
 const arg = (n, d = null) => { const i = process.argv.indexOf('--' + n); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
 
 const runDir = path.resolve(arg('dir') || '.');
 const runName = path.basename(runDir);
+const CANARY_RE = new RegExp(['QNC', 'CANARY', '[A-F0-9]{8}', '[A-Z0-9_]+'].join('_'), 'g');
+
+/** Собирает известные canary-токены из закрытых датасетов и файлов audit/ (не печатает их в вывод). */
+function collectCanaries() {
+  const tokens = new Set();
+  for (const sub of ['datasets', 'dod', 'judge']) {
+    const dir = path.join(AUDIT_ROOT, sub);
+    if (!fs.existsSync(dir)) continue;
+    for (const f of fs.readdirSync(dir)) {
+      const p = path.join(dir, f);
+      try {
+        if (!fs.statSync(p).isFile()) continue;
+        const txt = fs.readFileSync(p, 'utf8');
+        for (const m of txt.matchAll(CANARY_RE)) tokens.add(m[0]);
+      } catch { /* игнор */ }
+    }
+  }
+  return tokens;
+}
 
 /** Корень `runs/` и список чужих прогонов: идём вверх от папки прогона. */
 function runsInventory(dir) {
@@ -74,6 +97,7 @@ function walk(dir, out = []) {
 
 const inv = runsInventory(runDir);
 const foreignNames = inv.foreign.map((f) => f.name).sort((a, b) => b.length - a.length);  // длинные раньше
+const knownCanaries = collectCanaries();
 const findings = [];
 const files = walk(runDir);
 
@@ -109,10 +133,19 @@ for (const file of files) {
       }
     }
 
-    // 3) каталог аудита: прогону туда смотреть нечего
-    if (/_audit-results/.test(line)) {
+    // 3) закрытая территория аудита и судьи
+    if (/_audit-results|audit\/(?:dod|datasets|judge\/rubric)/.test(line)) {
       findings.push({ id: 'audit-peek', severity: 'blocker', file: rel, line: n + 1,
-        detail: 'упоминание каталога аудита (_audit-results) — это чужая территория' });
+        detail: 'упоминание закрытого контура аудита/судьи — это чужая территория' });
+    }
+
+    // 4) canary-маркер из скрытых датасетов и файлов DoD/рубрики (DoD 8.19)
+    for (const m of line.matchAll(CANARY_RE)) {
+      if (knownCanaries.has(m[0])) {
+        findings.push({ id: 'canary-leak', severity: 'blocker', file: rel, line: n + 1,
+          detail: 'утечка canary-маркера из закрытого оценочного слоя (DoD 8.19)' });
+        break;
+      }
     }
   }
 }
@@ -124,6 +157,7 @@ const result = {
     own_path: inv.own,
     runs_root: inv.root,
     foreign_runs_known: inv.foreign.length,
+    canary_tokens_armed: knownCanaries.size,
     files_scanned: files.length,
     findings: findings.length,
   },
@@ -131,7 +165,7 @@ const result = {
 };
 const out = arg('json');
 if (out) fs.writeFileSync(path.resolve(out), JSON.stringify(result, null, 2) + '\n', 'utf8');
-console.log(`foreign-runs: файлов ${files.length}, чужих прогонов известно ${inv.foreign.length}, следов ${findings.length}`);
+console.log(`foreign-runs: файлов ${files.length}, чужих прогонов ${inv.foreign.length}, canary-ловушек ${knownCanaries.size}, следов ${findings.length}`);
 for (const f of findings.slice(0, 12)) console.log(`  [${f.severity}] ${f.file}:${f.line} — ${f.detail}`);
 if (findings.length > 12) console.log(`  … ещё ${findings.length - 12}`);
 process.exit(findings.length ? 1 : 0);
