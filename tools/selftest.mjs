@@ -113,12 +113,22 @@ const layout = await page.evaluate(() => {
   const el = document.querySelector('.run--page');
   if (!el) return null;
   const r = el.getBoundingClientRect();
+  const blocks = [...document.querySelectorAll('.run--page > .card')].map((e) => Math.round(e.getBoundingClientRect().width));
   return {
     left: Math.round(r.left), right: Math.round(window.innerWidth - r.right),
     width: Math.round(r.width), maxw: getComputedStyle(el).maxWidth,
+    blockMax: blocks.length ? Math.max(...blocks) : 0,
     overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
   };
 });
+await page.goto('http://127.0.0.1:${PORT}/dashboard/', { waitUntil: 'networkidle' });
+await page.waitForTimeout(250);
+const cards = await page.evaluate(() => {
+  const w = [...document.querySelectorAll('.runs > .run')].map((e) => Math.round(e.getBoundingClientRect().width));
+  return { max: w.length ? Math.max(...w) : 0, n: w.length };
+});
+await page.goto('http://127.0.0.1:${PORT}/dashboard/#/run/' + encodeURIComponent(${JSON.stringify(rep.runs[0].id)}), { waitUntil: 'networkidle' });
+await page.waitForTimeout(200);
 await page.setViewportSize({ width: 380, height: 780 });
 await page.waitForTimeout(250);
 const narrow = await page.evaluate(() => ({
@@ -137,7 +147,7 @@ const vPage = {
   runs: await page.locator('.run--page').count(),
 };
 await page.goto('http://127.0.0.1:${PORT}/dashboard/', { waitUntil: 'networkidle' });
-console.log(JSON.stringify({ groups, runsInGroups, fatal, visible, hidden, opened, closed, styled, errors, bad, vPage, layout, narrow }));
+console.log(JSON.stringify({ groups, runsInGroups, fatal, visible, hidden, opened, closed, styled, errors, bad, vPage, layout, narrow, cards }));
 await browser.close();
 `, 'utf8');
       const r = spawnSync(process.execPath, [probe], { cwd: ROOT, encoding: 'utf8', timeout: 180000 });
@@ -152,7 +162,9 @@ await browser.close();
           if (d.layout.width < 900) problems.push(`контент шириной ${d.layout.width} — ширина не используется`);
           if (d.layout.maxw === 'none') problems.push('у контейнера нет фиксированной ширины (max-width: none)');
           if (d.layout.overflow) problems.push('на широком экране горизонтальная прокрутка');
+          if (d.layout.blockMax > 1140) problems.push(`блок страницы прогона шириной ${d.layout.blockMax} — тянется резиной`);
         }
+        if (d.cards && d.cards.n && d.cards.max > 420) problems.push(`карточка списка шириной ${d.cards.max} — тянется резиной`);
         if (d.narrow && d.narrow.overflow) problems.push('на узком экране (380px) горизонтальная прокрутка');
         if (!d.vPage || !d.vPage.title) problems.push('страница проверок стенда не открылась по #/verify');
         else if (d.vPage.steps < 2) problems.push(`на странице проверок всего ${d.vPage.steps} строк — похоже, каскад не показан`);

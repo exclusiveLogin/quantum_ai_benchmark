@@ -91,8 +91,9 @@ for (const f of ['README.md', 'index.html']) {
   else bad('dashboard/' + f + ' отсутствует');
 }
 if (exists('.github/workflows/pages.yml')) {
-  const wf = read('.github/workflows/pages.yml');
-  for (const [what, rx] of [['Pages', /deploy-pages/], ['дашборд в сборке', /cp -r dashboard/], ['подготовка в сборке', /npm run (prep|reports)/], ['проверка канона', /spec-coherence/]]) {
+  // Сборка площадки переехала в код (tools/site.mjs) — смотрим и workflow, и скрипт: правило одно.
+  const wf = read('.github/workflows/pages.yml') + read(path.join('tools', 'site.mjs'));
+  for (const [what, rx] of [['Pages', /deploy-pages/], ['дашборд в сборке площадки', /dashboard.*schema.*reports|'dashboard', 'schema', 'reports'/], ['подготовка в сборке', /npm run (prep|reports)/], ['проверка канона', /spec-coherence/]]) {
     if (rx.test(wf)) ok('pages.yml: ' + what);
     else bad('pages.yml: нет шага «' + what + '»');
   }
@@ -621,6 +622,25 @@ console.log('13) метаинфа прогона и группировка по 
     const d12 = read(path.join('audit', 'dod', '12-runtime-and-ops.md'));
     if (/12\.20/.test(d12) && /12\.27/.test(d12)) ok('DoD: двери (12.20) и «в git не сборка» (12.27)');
     else bad('DoD не покрывает контракт дверей и гигиену git');
+  }
+
+  // Публикация и ширина блоков: сборка площадки в коде, версия ассетов, у блоков верхняя граница.
+  {
+    const gaps = [];
+    const site = read(path.join('tools', 'site.mjs'));
+    if (!/styles\.css/.test(site) || !/\?v=/.test(site)) gaps.push('сборка площадки не версионирует ассеты — кеш покажет старое');
+    const wf = read(path.join('.github', 'workflows', 'pages.yml'));
+    if (!/node tools\/site\.mjs/.test(wf)) gaps.push('workflow собирает площадку не скриптом (правила публикации уехали в YAML)');
+    const css = read(path.join('dashboard', 'styles.css'));
+    if (!/\.runs > \.run \{ max-width/.test(css)) gaps.push('у карточки списка нет верхней границы ширины — тянется резиной');
+    if (!/minmax\(440px, 560px\)/.test(css)) gaps.push('у блоков страницы прогона нет верхней границы ширины');
+    const scripts = JSON.parse(read('package.json')).scripts || {};
+    if (!scripts.site) gaps.push('нет команды npm run site');
+    if (!/тянется резиной/.test(read(path.join('tools', 'selftest.mjs')))) gaps.push('самопроверка не ловит резиновую ширину блоков');
+    if (!/верхняя граница/i.test(read(path.join('audit', 'dod', '14-run-modes-and-parity.md')))) gaps.push('в DoD 14 не сказано про верхнюю границу ширины блоков');
+    if (!/\?v=<хеш>/.test(read(path.join('audit', 'dod', '13-fullstack-and-publishing.md')))) gaps.push('в DoD 13 нет требования версионировать ассеты публикации');
+    if (gaps.length) bad('публикация и ширина: ' + gaps.join('; '));
+    else ok('публикация и ширина: ассеты версионированы, сборка в коде, у блоков есть верхняя граница');
   }
 
   // На площадку уезжает только то, что в git этого чекаута (на CI чекаут — main).
