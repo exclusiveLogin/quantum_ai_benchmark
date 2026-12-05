@@ -634,7 +634,11 @@ console.log('13) метаинфа прогона и группировка по 
     const wf = read(path.join('.github', 'workflows', 'pages.yml'));
     if (!/node tools\/site\.mjs/.test(wf)) gaps.push('workflow собирает площадку не скриптом (правила публикации уехали в YAML)');
     const css = read(path.join('dashboard', 'styles.css'));
-    if (!/\.runs > \.run \{ max-width/.test(css)) gaps.push('у карточки списка нет верхней границы ширины — тянется резиной');
+    if (!/\.runs > \.run \{[^}]*max-width/.test(css)) gaps.push('у карточки списка нет верхней границы ширины — тянется резиной');   // [^}]*: правило может переноситься по строкам
+    // Карточки в ряду одной высоты: прижатая к контенту карточка даёт рваный низ, и свечение при ховере
+    // обводит излом — сетка должна растягивать карточку по ряду.
+    if (/\.runs > \.run \{[^}]*align-self:\s*start/.test(css)) gaps.push('карточка списка прижата к контенту (align-self: start) — низ рваный, свечение обводит излом');
+    if (!/\.runs \{[^}]*align-items:\s*stretch/.test(css)) gaps.push('у списка карточек нет align-items: stretch — высоты в ряду разойдутся');
     if (!/minmax\(440px, 560px\)/.test(css)) gaps.push('у блоков страницы прогона нет верхней границы ширины');
     const scripts = JSON.parse(read('package.json')).scripts || {};
     if (!scripts.site) gaps.push('нет команды npm run site');
