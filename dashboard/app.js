@@ -28,18 +28,14 @@ function metaVal(f, empty = 'нет') {
   return esc(text) + tag;
 }
 
-function renderRun(r) {
-  const m = r.meta;
-  const self = badge('прогон', r.selfReport || 'нет отчёта', r.selfReport ? VC[r.selfReport] : 'dim');
-  const aud = badge(r.audit.source === 'judge' ? 'аудит' : (r.audit.source === 'machine' ? 'аудит · маш.' : 'аудит'),
-    r.audit.verdict || 'не проводился', r.audit.verdict ? VC[r.audit.verdict] : 'dim');
-  // Режимы — тремя состояниями, а не одним: заказано пользователем · доставлено по факту ·
-  // подтверждено аудитом. «Папка с compose лежит» и «full проверен» — разные вещи.
-  const MODE_TXT = {
-    ok: ['clean', 'проверен аудитом'], fail: ['bad', 'провален аудитом'],
-    not_checked: ['off', 'аудитом не проверялся'], unknown: ['off', 'аудит не смотрел'],
-  };
-  const modes = ['lite', 'full'].map((k) => {
+const MODE_TXT = {
+  ok: ['clean', 'проверен аудитом'], fail: ['bad', 'провален аудитом'],
+  not_checked: ['off', 'аудитом не проверялся'], unknown: ['off', 'аудит не смотрел'],
+};
+
+/** Режимы тремя состояниями: заказано · доставлено · подтверждено аудитом (карточка и страница прогона). */
+function modesBlock(r) {
+  return ['lite', 'full'].map((k) => {
     const ord = r.ordered[k]
       ? '<span class="chip on" title="заказано пользователем">заказан</span>'
       : '<span class="chip off" title="не заказан пользователем">не заказан</span>';
@@ -48,8 +44,57 @@ function renderRun(r) {
     const [cls, txt] = MODE_TXT[st.state] || MODE_TXT.unknown;
     return `<div class="meta-line"><b>${k}:</b> ${ord}${fact}<span class="chip ${cls}" title="${esc(st.how || '')}">${txt}</span></div>`;
   }).join('');
+}
+
+/**
+ * Длинный текст (заметка автора, примечание аудита) показываем КАК ЕСТЬ, но читаемо: разбиваем по строкам,
+ * а сплошную длинную строку — по концам фраз. Слова не меняем, добавляем только переносы.
+ */
+function noteText(text, cls = 'note') {
+  const raw = String(text || '').replace(/\r\n?/g, '\n').trim();
+  if (!raw) return '';
+  const lines = [];
+  for (const line of raw.split('\n')) {
+    const t = line.trim();
+    if (!t) continue;
+    if (t.length <= 180) { lines.push(t); continue; }
+    for (const part of t.split(/(?<=[.!?…])\s+(?=[«"(А-ЯA-Z0-9])/)) if (part.trim()) lines.push(part.trim());
+  }
+  return `<div class="${cls}">${lines.map((l) => `<span class="note-line">${esc(l)}</span>`).join('')}</div>`;
+}
+
+/**
+ * Журнал прогона — гридом, а не простынёй: время · событие · роль · что. Первые 12 строк показываем сразу,
+ * остальные прячем под раскрытие (в прогонах бывают десятки событий). Текст — только из журнала.
+ */
+function journalBlock(r) {
+  const jl = Array.isArray(r.journal.list) ? r.journal.list : [];
+  const head = '<div class="jrow jrow--head"><span>время</span><span>событие</span><span>роль</span><span>что</span></div>';
+  const row = (e) => `<div class="jrow"><span class="jts">${e.ts ? esc(String(e.ts).slice(11, 16)) : ''}</span>`
+    + `<span class="jtype">${esc(e.type || '')}</span><span class="jrole">${esc(e.role || '')}</span>`
+    + `<span class="jwhat">${esc(e.what || '')}</span></div>`;
+  const summary = `<p class="dim">${r.journal.present
+    ? `событий: ${r.journal.events}${r.journal.chainOk === false ? ' · цепочка журнала порвана' : ''}${r.journal.listTruncated ? ` · в отчёте первые ${jl.length}` : ''}`
+    : 'журнала нет'}</p>`;
+  if (!jl.length) return summary;
+  const first = jl.slice(0, 12);
+  const rest = jl.slice(12);
+  return summary
+    + `<div class="grid grid--journal">${head}${first.map(row).join('')}</div>`
+    + (rest.length ? `<details><summary>показать остальные ${rest.length} событий</summary>`
+      + `<div class="grid grid--journal">${head}${rest.map(row).join('')}</div></details>` : '');
+}
+
+function renderRun(r) {
+  const m = r.meta;
+  const self = badge('прогон', r.selfReport || 'нет отчёта', r.selfReport ? VC[r.selfReport] : 'dim');
+  const aud = badge(r.audit.source === 'judge' ? 'аудит' : (r.audit.source === 'machine' ? 'аудит · маш.' : 'аудит'),
+    r.audit.verdict || 'не проводился', r.audit.verdict ? VC[r.audit.verdict] : 'dim');
+  // Режимы — тремя состояниями, а не одним: заказано пользователем · доставлено по факту ·
+  // подтверждено аудитом. «Папка с compose лежит» и «full проверен» — разные вещи.
+  const modes = modesBlock(r);
   const link = r.build.link
-    ? `<a href="../${esc(r.build.link)}">открыть демо →</a>`
+    ? `<a class="btn btn--primary" href="../${esc(r.build.link)}" title="открыть сборку прогона">открыть демо</a>`
     : (r.build.hasDist
       ? '<span class="warn">сборка есть, но не открывается из своей папки</span>'
       : (r.test === 'demo' ? '<span class="dim">нет сборки</span>' : '<span class="dim">нужен сервер — из статики не запускается</span>'));
@@ -97,10 +142,11 @@ function renderRun(r) {
     : '<div class="meta-line"><b>скиллы:</b> <span class="chip off" title="мета не заполнена: чистый прогон или со скиллами — неизвестно">неизвестно</span></div>';
   const setup = m.setup.v.length ? `<div class="meta-line"><b>устройство:</b> ${esc(m.setup.v.join(' · '))}</div>` : '';
 
-  return `<article class="run" data-search="${esc([r.name, r.test, r.date, r.selfReport, r.audit.verdict, m.author.v, m.driver.v, m.model.v, m.skills.v.join(' '), m.revisions ? m.revisions.v : '', m.note.v].filter(Boolean).join(' ').toLowerCase())}">
+  return `<article class="run" data-run="${esc(r.id)}" tabindex="0" role="link" aria-label="открыть страницу прогона ${esc(r.name)}" data-search="${esc([r.name, r.test, r.date, r.selfReport, r.audit.verdict, m.author.v, m.driver.v, m.model.v, m.skills.v.join(' '), m.revisions ? m.revisions.v : '', m.note.v].filter(Boolean).join(' ').toLowerCase())}">
     <header class="run__head">
       <b class="run__name">${esc(r.name)}</b>
       <span class="badges">${self}${aud}</span>
+      <span class="run__hint" aria-hidden="true">страница прогона →</span>
     </header>
     <div class="meta">${esc(r.test)} · ${esc(m.startedAt.v || r.date)}${m.finishedAt.v ? ' → ' + esc(m.finishedAt.v) : ''}</div>
     <div class="meta-line"><b>автор:</b> ${metaVal(m.author)} &nbsp; <b>вёл:</b> ${metaVal(m.driver)} &nbsp; <b>модель:</b> ${metaVal(m.model)}${m.provider.v ? ` &nbsp; <b>провайдер:</b> ${metaVal(m.provider)}` : ''}</div>
@@ -128,6 +174,82 @@ function noteBlock(text) {
 
 /** Группа = модель. Внутри — её прогоны, свежие выше. */
 /** Рейтинг: зачётки сравнимы ТОЛЬКО внутри одного теста — у тестов разные наборы критериев. */
+/**
+ * Страница прогона: вся детализация в одном месте, чтобы карточка в списке оставалась короткой.
+ * Открывается по адресу `#/run/<id>` — хеш, а не отдельный маршрут: та же страница и локально, и на Pages.
+ */
+function renderRunPage(r) {
+  const m = r.meta;
+  const self = badge('прогон', r.selfReport || 'нет отчёта', r.selfReport ? VC[r.selfReport] : 'dim');
+  const aud = badge(r.audit.source === 'judge' ? 'аудит' : (r.audit.source === 'machine' ? 'аудит · маш.' : 'аудит'),
+    r.audit.verdict || 'не проводился', r.audit.verdict ? VC[r.audit.verdict] : 'dim');
+  const link = r.build.link
+    ? `<a class="btn btn--primary" href="../${esc(r.build.link)}" title="открыть сборку прогона">открыть демо</a>`
+    : (r.build.hasDist ? '<span class="warn">сборка есть, но не открывается из своей папки</span>'
+      : (r.test === 'demo' ? '<span class="dim">нет сборки</span>' : '<span class="dim">нужен сервер — из статики не запускается</span>'));
+  const revItems = (m.revisionLog && m.revisionLog.src === 'meta') ? (m.revisionLog.v || []) : [];
+  const revs = `<section class="card"><h3>просьбы человека${revItems.length ? ` (${revItems.length})` : ''}</h3>${
+    revItems.length
+      ? `<ul class="revs">${revItems.map((x) => `<li>${x.at ? `<span class="when">${esc(String(x.at).slice(0, 16).replace('T', ' '))}</span> ` : ''}${esc(x.text || '')}</li>`).join('')}</ul>`
+      : ((m.revisions && m.revisions.src === 'meta')
+        ? `<p class="dim">${Number(m.revisions.v) > 0 ? `Счётчик говорит ${Number(m.revisions.v)}, но тексты просьб не записаны.` : 'Доработок не просили.'}</p>`
+        : '<p class="dim">В мете не отмечено: доработок не было или их не записали.</p>')
+  }<p class="dim">Считаем запросы человека на правку после сдачи: разговор без просьбы исправить сюда не попадает.</p></section>`;
+  const sc = r.score;
+  const scoreLine = sc
+    ? `<div class="meta-line"><b>зачётка:</b> <span class="score">${sc.total ?? '—'}</span>/100
+         &nbsp; <span class="dim">покрытие ${sc.coverage ?? '—'}%</span>
+         &nbsp; <span class="chip ${sc.accepted ? 'clean' : 'bad'}">${sc.accepted ? 'принят' : 'НЕ принят'}</span>
+         ${sc.gates.length ? `<span class="chip bad" title="ворота: BLOCKER уровня «нет»">ворота: ${esc(sc.gates.map((g) => g.id).join(', '))}</span>` : ''}</div>`
+    : '<div class="meta-line dim">зачётки нет: прогон не судили</div>';
+  const scoreBlocks = sc
+    ? `<ul class="blocks">${sc.blocks.map((b) => `<li><span class="bar"><i style="width:${b.score ?? 0}%"></i></span>
+        <b>${b.score ?? '—'}</b> <span class="dim">${esc(b.block)} · покрытие ${b.coverage ?? '—'}% · вес ${b.weight}</span></li>`).join('')}</ul>
+      <p class="dim">критериев проверено ${sc.criteria.checked} из ${sc.criteria.total}${sc.notJudged.count ? ` · судья не дошёл до ${sc.notJudged.count}` : ''}</p>`
+    : '';
+  const blocks = r.audit.blocksList.length
+    ? `<ul class="blocks">${r.audit.blocksList.map((b) => `<li><span class="v ${VC[b.verdict] || 'dim'}">${esc(b.verdict)}</span><b>${esc(b.id)}</b> ${esc(b.title)}${b.note ? `<div class="note">${esc(b.note)}</div>` : ''}</li>`).join('')}</ul>`
+    : '<p class="dim">блоков вердикта нет</p>';
+  const findings = r.audit.findingsList.length
+    ? `<ul class="findings">${r.audit.findingsList.map((f) => `<li><span class="sev ${esc(String(f.severity).toLowerCase())}">${esc(f.severity)}</span> ${esc(f.text)}</li>`).join('')}</ul>`
+    : '<p class="dim">замечаний нет</p>';
+  const problems = r.problems.length
+    ? `<ul class="problems">${r.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`
+    : '<p class="dim">проблем отчёт не нашёл</p>';
+  const runPath = `runs/${r.sandbox}/${r.model}/${r.name}`;
+  return `<article class="run run--page">
+    <a class="btn back" href="#/">← к списку прогонов</a>
+    <header class="run__head">
+      <h2>${esc(r.model)} <span class="dim">/ ${esc(r.name)}</span></h2>
+      <span class="badges">${self}${aud}</span>
+    </header>
+    <div class="meta">${esc(r.test)} · ${esc(r.date)} · песочница ${esc(r.sandbox)} · <code>${esc(runPath)}</code></div>
+
+    <section class="card"><h3>метаинфа</h3>
+      <div class="meta-line"><b>автор:</b> ${metaVal(m.author)} &nbsp; <b>вёл:</b> ${metaVal(m.driver)} &nbsp; <b>модель:</b> ${metaVal(m.model)} &nbsp; <b>провайдер:</b> ${metaVal(m.provider)}</div>
+      <div class="meta-line"><b>начал:</b> ${metaVal(m.startedAt)} &nbsp; <b>закончил:</b> ${metaVal(m.finishedAt)}</div>
+      <div class="meta-line"><b>скиллы:</b> ${m.skills.src === 'meta'
+        ? (m.skills.v.length ? m.skills.v.map((s) => `<span class="skill">${esc(s)}</span>`).join('') : '<span class="chip clean">чистый прогон — без скиллов окружения</span>')
+        : '<span class="chip off">мета не заполнена: чистый прогон или со скиллами — неизвестно</span>'}</div>
+      ${m.setup.v.length ? `<div class="meta-line"><b>устройство:</b> ${esc(m.setup.v.join(' · '))}</div>` : ''}
+    </section>
+
+    <section class="card"><h3>режимы и запуск</h3>
+      ${modesBlock(r)}
+      <div class="meta-line dim">команды прогона (из корня папки): <code>npm run build</code> · <code>npm run lite</code> · <code>npm run full</code>${r.test === 'fullstack' || r.test === 'backend' ? ' · снос: <code>docker compose down -v</code>' : ''}</div>
+      <div class="meta-line">${link}</div>
+    </section>
+
+    ${revs}
+
+    <section class="card"><h3>зачётка</h3>${scoreLine}${scoreBlocks}</section>
+    <section class="card"><h3>вердикт аудита${r.audit.judge ? ` · судья: ${esc(r.audit.judge)}` : ''}</h3>${blocks}${findings}${noteText(r.audit.note)}</section>
+    <section class="card"><h3>проблемы отчёта</h3>${problems}</section>
+    <section class="card"><h3>заметка автора прогона</h3>${noteText(m.note.v) || '<p class="dim">заметки нет</p>'}</section>
+    <section class="card"><h3>журнал</h3>${journalBlock(r)}</section>
+  </article>`;
+}
+
 function renderRanking(runs) {
   const withScore = runs.filter((r) => r.score && r.score.total !== null);
   if (!withScore.length) return '';
@@ -195,8 +317,8 @@ function render(data) {
     </header>
     <div class="controls">
       <input id="q" type="search" placeholder="фильтр: модель, прогон, автор, вердикт…">
-      <button id="expand">развернуть все</button>
-      <button id="collapse">свернуть все</button>
+      <button id="expand" class="btn" type="button">развернуть все</button>
+      <button id="collapse" class="btn" type="button">свернуть все</button>
       <span class="dim" id="shown"></span>
     </div>
     ${renderRanking(data.runs)}
@@ -225,20 +347,36 @@ function render(data) {
     shown.textContent = needle ? `показано: ${visibleRuns} в ${visibleGroups} группах` : '';
   };
   q.addEventListener('input', apply);
-  // Разворот заметки: делегируем клик, потому что фильтр перерисовывает карточки.
-  app.addEventListener('click', (e) => {
-    const btn = e.target.closest('button.more');
-    if (!btn) return;
-    const note = btn.previousElementSibling;
-    if (!note) return;
-    const open = note.classList.toggle('note--open');
-    btn.textContent = open ? 'свернуть заметку' : 'развернуть заметку';
-    btn.setAttribute('aria-expanded', String(open));
-  });
   document.getElementById('expand').addEventListener('click', () => document.querySelectorAll('details').forEach((d) => { d.open = true }));
   document.getElementById('collapse').addEventListener('click', () => document.querySelectorAll('details').forEach((d) => { d.open = false }));
   apply();
 }
+
+// Делегируем клики ОДИН раз: карточка целиком ведёт на страницу прогона, а кнопки и ссылки внутри
+// (демо, разворот заметки, details) работают как обычно. Раньше обработчик вешался при каждой
+// перерисовке списка — обработчики копились.
+app.addEventListener('click', (e) => {
+  const more = e.target.closest('button.more');
+  if (more) {
+    const note = more.previousElementSibling;
+    if (!note) return;
+    const open = note.classList.toggle('note--open');
+    more.textContent = open ? 'свернуть заметку' : 'развернуть заметку';
+    more.setAttribute('aria-expanded', String(open));
+    return;
+  }
+  if (e.target.closest('a, button, summary, input, label')) return;   // у элемента своя логика
+  const card = e.target.closest('[data-run]');
+  if (card) location.hash = '#/run/' + encodeURIComponent(card.dataset.run);
+});
+app.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  if (e.target.closest('a, button, summary, input')) return;
+  const card = e.target.closest('[data-run]');
+  if (!card) return;
+  e.preventDefault();
+  location.hash = '#/run/' + encodeURIComponent(card.dataset.run);
+});
 
 // ---- рантайм ----
 let raw;
@@ -253,4 +391,20 @@ try {
 
 const v = check(ProjectReport, raw, 'reports/index.json');
 if (!v.ok) renderFatal('Артефакт не проходит схему', v.issues.join('\n'));
-else render(v.data);
+else {
+  // Маршрут: список прогонов либо страница одного прогона (`#/run/<id>`). Хеш — чтобы и локально,
+  // и на Pages работала одна и та же страница, без серверных маршрутов.
+  const route = () => {
+    const hash = location.hash || '';
+    if (hash.startsWith('#/run/')) {
+      const id = decodeURIComponent(hash.slice('#/run/'.length));
+      const r = v.data.runs.find((x) => x.id === id);
+      if (r) { app.innerHTML = renderRunPage(r); window.scrollTo(0, 0); return; }
+      renderFatal('Прогон не найден', `в отчёте нет прогона с id «${id}»`);
+      return;
+    }
+    render(v.data);
+  };
+  window.addEventListener('hashchange', route);
+  route();
+}

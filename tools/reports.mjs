@@ -97,16 +97,49 @@ function readAudit(runDir, name, problems) {
   return out;
 }
 
+/**
+ * Подпись события журнала для дашборда: короткая строка «что произошло» — только из данных события,
+ * без домыслов. Длинный свободный текст (заметка, эскалация) обрезаем: полный текст живёт в журнале.
+ */
+function summarizeEvent(e) {
+  const d = e.data || {};
+  const type = String(e.type || '');
+  let what = type;
+  if (type === 'run.start') what = `прогон начат: ${d.agent || '—'} / ${d.model || '—'}${d.brief ? `, ТЗ ${d.brief}` : ''}`;
+  else if (type === 'note') what = String(d.text || '');
+  else if (type === 'plan.cut') what = `нарезка задач: ${Array.isArray(d.tasks) ? d.tasks.length : 0}`;
+  else if (type === 'task.status') what = `${d.id || '—'} → ${d.to || '—'}${d.why ? ` · ${d.why}` : ''}`;
+  else if (type === 'role.switch') what = `${d.from || '—'} → ${d.to || d.role || '—'}`;
+  else if (type === 'verify.run') what = `${d.cmd || 'проверка'} → код ${d.code ?? '—'}`;
+  else if (type === 'verdict') what = `${d.result || '—'}${Array.isArray(d.dod) ? `, пунктов: ${d.dod.length}` : ''}`;
+  else if (type === 'run.end') what = `прогон завершён${d.status ? `: ${d.status}` : ''}`;
+  else if (type === 'escalation') what = `${d.kind || 'эскалация'}: ${d.text || d.summary || ''}`;
+  return {
+    seq: Number.isInteger(e.seq) ? e.seq : null,
+    ts: typeof e.ts === 'string' ? e.ts : null,
+    type,
+    role: (e.actor && e.actor.role) || null,
+    what: String(what || '').replace(/\s+/g, ' ').trim().slice(0, 400),
+  };
+}
+
+const JOURNAL_CAP = 500;   // журнал бывает длинным: в отчёт кладём первые 500 событий, остальное — счётчиком
+
 function readJournal(runDir) {
   const j = path.join(runDir, '.factory', 'journal.jsonl');
-  if (!isFile(j)) return { present: false, events: 0, chainOk: null, first: null, last: null };
+  if (!isFile(j)) return { present: false, events: 0, chainOk: null, first: null, last: null, list: [], listTruncated: false };
   const lines = fs.readFileSync(j, 'utf8').split(/\r?\n/).filter(Boolean);
   const parse = (l) => { try { return JSON.parse(l) } catch { return null } };
-  const first = lines.length ? parse(lines[0]) : null;
-  const last = lines.length ? parse(lines[lines.length - 1]) : null;
+  const parsed = lines.map(parse).filter(Boolean);
+  const first = parsed.length ? parsed[0] : null;
+  const last = parsed.length ? parsed[parsed.length - 1] : null;
   const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'factory-log.mjs'), 'check', '--dir', runDir],
     { encoding: 'utf8', timeout: 60000 });
-  return { present: true, events: lines.length, chainOk: r.status === 0, first, last };
+  return {
+    present: true, events: lines.length, chainOk: r.status === 0, first, last,
+    list: parsed.slice(0, JOURNAL_CAP).map(summarizeEvent),
+    listTruncated: parsed.length > JOURNAL_CAP,
+  };
 }
 
 /** Метаинфа прогона: из meta.json, иначе из журнала, иначе из папки. Незаполненное — placeholder. */
