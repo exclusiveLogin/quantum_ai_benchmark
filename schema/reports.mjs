@@ -212,6 +212,15 @@ export const RunReport = z.object({
     present: z.boolean(),
     events: z.number().int().min(0),
     chainOk: z.boolean().nullable(),
+    // События журнала строками — чтобы дашборд показывал их гридом, а не счётчиком.
+    list: z.array(z.object({
+      seq: z.number().int().nullable(),
+      ts: z.string().nullable(),
+      type: z.string(),
+      role: z.string().nullable(),
+      what: z.string(),
+    })).default([]),
+    listTruncated: z.boolean().default(false),
   }),
   problems: z.array(z.string()),
 });

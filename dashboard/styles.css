@@ -194,3 +194,21 @@ code { color: var(--accent); background: #00f0ff12; padding: 1px 5px; border-rad
   .run--page { margin: 14px }
   .bar { flex-basis: 110px }
 }
+
+/* журнал прогона — грид строками: время · событие · роль · что (в прогонах десятки событий) */
+.grid--journal { display: grid; grid-template-columns: 52px 132px 92px 1fr; gap: 0 12px; margin-top: 8px; font-size: 12px }
+.jrow { display: contents }
+.jrow > span { padding: 5px 0; border-bottom: 1px solid #16202b; min-width: 0; overflow-wrap: anywhere }
+.jrow--head > span { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .1em; border-bottom-color: var(--line-2); padding-bottom: 3px }
+.jts { color: var(--muted); font-variant-numeric: tabular-nums }
+.jtype { color: var(--accent) }
+.jrole { color: var(--muted) }
+.jwhat { color: var(--text) }
+.grid--journal + details { margin-top: 8px }
+
+@media (max-width: 720px) {
+  .grid--journal { grid-template-columns: 1fr }
+  .jrow--head { display: none }
+  .jrow { display: block; padding: 7px 0; border-bottom: 1px solid #16202b }
+  .jrow > span { display: inline; border: 0; padding: 0; margin-right: 8px }
+}

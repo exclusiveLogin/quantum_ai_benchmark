@@ -63,6 +63,28 @@ function noteText(text, cls = 'note') {
   return `<div class="${cls}">${lines.map((l) => `<span class="note-line">${esc(l)}</span>`).join('')}</div>`;
 }
 
+/**
+ * Журнал прогона — гридом, а не простынёй: время · событие · роль · что. Первые 12 строк показываем сразу,
+ * остальные прячем под раскрытие (в прогонах бывают десятки событий). Текст — только из журнала.
+ */
+function journalBlock(r) {
+  const jl = Array.isArray(r.journal.list) ? r.journal.list : [];
+  const head = '<div class="jrow jrow--head"><span>время</span><span>событие</span><span>роль</span><span>что</span></div>';
+  const row = (e) => `<div class="jrow"><span class="jts">${e.ts ? esc(String(e.ts).slice(11, 16)) : ''}</span>`
+    + `<span class="jtype">${esc(e.type || '')}</span><span class="jrole">${esc(e.role || '')}</span>`
+    + `<span class="jwhat">${esc(e.what || '')}</span></div>`;
+  const summary = `<p class="dim">${r.journal.present
+    ? `событий: ${r.journal.events}${r.journal.chainOk === false ? ' · цепочка журнала порвана' : ''}${r.journal.listTruncated ? ` · в отчёте первые ${jl.length}` : ''}`
+    : 'журнала нет'}</p>`;
+  if (!jl.length) return summary;
+  const first = jl.slice(0, 12);
+  const rest = jl.slice(12);
+  return summary
+    + `<div class="grid grid--journal">${head}${first.map(row).join('')}</div>`
+    + (rest.length ? `<details><summary>показать остальные ${rest.length} событий</summary>`
+      + `<div class="grid grid--journal">${head}${rest.map(row).join('')}</div></details>` : '');
+}
+
 function renderRun(r) {
   const m = r.meta;
   const self = badge('прогон', r.selfReport || 'нет отчёта', r.selfReport ? VC[r.selfReport] : 'dim');
@@ -224,9 +246,7 @@ function renderRunPage(r) {
     <section class="card"><h3>вердикт аудита${r.audit.judge ? ` · судья: ${esc(r.audit.judge)}` : ''}</h3>${blocks}${findings}${noteText(r.audit.note)}</section>
     <section class="card"><h3>проблемы отчёта</h3>${problems}</section>
     <section class="card"><h3>заметка автора прогона</h3>${noteText(m.note.v) || '<p class="dim">заметки нет</p>'}</section>
-    <section class="card"><h3>журнал</h3><p class="dim">${r.journal.present
-      ? `событий: ${r.journal.events}${r.journal.chainOk === false ? ' · цепочка журнала порвана' : ''}`
-      : 'журнала нет'}</p></section>
+    <section class="card"><h3>журнал</h3>${journalBlock(r)}</section>
   </article>`;
 }
 
