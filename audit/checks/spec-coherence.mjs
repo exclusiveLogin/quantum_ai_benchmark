@@ -604,6 +604,24 @@ console.log('13) метаинфа прогона и группировка по 
     else bad('DoD не покрывает контракт дверей и гигиену git');
   }
 
+  // Канон и точка входа агента: приёмка зовётся новым именем, первая ссылка README — дашборд,
+  // версия в README совпадает с package.json.
+  {
+    const gaps = [];
+    for (const f of ['README.md', 'AGENTS.md', 'doc/metrics.md', 'RUN.md']) {
+      if (read(f).includes('npm run accept')) gaps.push(`${f}: старое имя приёмки (npm run accept)`);
+    }
+    const readme = read('README.md');
+    const hero = (readme.match(/<a href="([^"]+)">\s*<img src="doc\/img\/hero/) || [])[1] || '';
+    if (!hero || /\/runs\//.test(hero) || !/\/dashboard\/?$/.test(hero)) gaps.push('первая ссылка README ведёт не на дашборд');
+    const pkg = JSON.parse(read('package.json')).version;
+    if (!readme.includes(`версия-${pkg}-`)) gaps.push(`бейдж версии в README не совпадает с package.json (${pkg})`);
+    if (!readme.includes(`Текущая версия | \`${pkg}\``)) gaps.push('таблица версий в README отстала');
+    if (!read('AGENTS.md').includes('npm run lite')) gaps.push('двери прогона не названы в AGENTS.md');
+    if (gaps.length) bad('канон и точка входа: ' + gaps.join('; '));
+    else ok('канон и точка входа: приёмка названа новым именем, первая ссылка — дашборд, версия сходится');
+  }
+
   // Дашборд: карточка ведёт на страницу прогона со всей детализацией (и хеш-маршрут, не серверный).
   {
     const dash = read(path.join('dashboard', 'app.js'));

@@ -5,7 +5,7 @@
 **Одно ТЗ. Много моделей. Изолированные прогоны. Судья — внешний критик.**
 
 [![Pages](https://github.com/exclusiveLogin/quantum_ai_benchmark/actions/workflows/pages.yml/badge.svg)](https://github.com/exclusiveLogin/quantum_ai_benchmark/actions/workflows/pages.yml)
-[![версия](https://img.shields.io/badge/версия-0.1.0-2f81f7)](CHANGELOG.md)
+[![версия](https://img.shields.io/badge/версия-0.2.0-2f81f7)](CHANGELOG.md)
 [![тестов](https://img.shields.io/badge/тестов-3-8957e5)](doc/target-run.md)
 [![режимы](https://img.shields.io/badge/режимы-lite%20%7C%20full-3fb950)](doc/run-modes.md)
 
@@ -15,12 +15,13 @@
 [Форма прогона](doc/target-run.md) ·
 [Решения (ADR)](doc/adr/README.md)
 
-<a href="https://exclusivelogin.github.io/quantum_ai_benchmark/runs/hermes/deepseek-v4.1-flash/20261202-reference/">
+<a href="https://exclusivelogin.github.io/quantum_ai_benchmark/dashboard/">
   <img src="doc/img/hero.png" alt="Quantum Neural Core: инспектор узлов, сцена ядра, телеметрия и приборы" width="100%">
 </a>
 
-<sub>Живое демо эталона — режим <code>lite</code>, открывается без сервера:<br>
-<a href="https://exclusivelogin.github.io/quantum_ai_benchmark/runs/hermes/deepseek-v4.1-flash/20261202-reference/">exclusivelogin.github.io/quantum_ai_benchmark/runs/hermes/deepseek-v4.1-flash/20261202-reference/</a></sub>
+<sub><b>Панель прогонов</b> — точка входа: список моделей и прогонов, у каждого своя страница с детализацией<br>
+и кнопка на живое демо (режим <code>lite</code>, открывается без сервера):<br>
+<a href="https://exclusivelogin.github.io/quantum_ai_benchmark/dashboard/">exclusivelogin.github.io/quantum_ai_benchmark/runs/hermes/deepseek-v4.1-flash/20261202-reference/</a></sub>
 
 </div>
 
@@ -122,6 +123,20 @@ docker compose down -v                # убрать вместе с данны�
 Инструмент не угадывает режимы: `node tools/run.mjs --list-all` показывает, что реально доступно
 в каждой папке. Если в папке нет compose — `full` будет назван недоступным, а не «как бы пройденным».
 
+### 2б. Двери прогона — из его корня
+
+У прогона **один корневой `package.json`** и ровно эти двери (имена — часть ТЗ, не вкус):
+
+```bash
+npm run build     # собрать всё, что требует прогон: статику фронта и образ сервиса
+npm run lite      # статика + data.json, без сервера (это же уходит на Pages)
+npm run full      # весь стек одной командой
+npm run verify    # приёмка прогона для судьи (необязательна: нет — так и написать в README прогона)
+```
+
+В git лежат исходники, а не сборка: `dist/` и `node_modules/` прогона не коммитятся — статику для демо
+собирает CI.
+
 ### 3. Самопроверка стенда
 
 ```bash
@@ -138,7 +153,7 @@ node tools/selftest.mjs --live   # плюс проверка живой площ
 |---|---|---|
 | Что поднимается | ничего: статика | весь стек в контейнерах |
 | Состав | сборка фронта + `data.json` | `front` + `app` + `db` (Postgres 16) + `redis` (7) + `queue` (RabbitMQ) |
-| Команда | `npm run build` | `docker compose up -d --build` |
+| Команда | `npm run lite` (внутри — сборка фронта) | `npm run full` (внутри — `docker compose up -d --build --force-recreate`) |
 | Данные | `data.json` в корне прогона | с API; `data.json` остаётся офлайн-снимком |
 | База | её нет | настоящая, миграции и seed |
 | Проверка | `--mode lite --check` | `--mode full --check` |
@@ -182,12 +197,13 @@ Redis и очередь — не заглушки: проба стека про�
 spec/                 ТЗ первого теста: промпт, законы сцены, дизайн-канон, карта кликов, приёмка
 spec-backend/         ТЗ серверного теста: Nest, CQRS/DDD, вход, требования безопасности S1…S35
 spec-fullstack/       ТЗ связки: фронт + бек, метрики, офлайн
-runs/                 ПРОГОНЫ: здесь идёт работа (install/build/accept) и лежит результат
+runs/                 ПРОГОНЫ: здесь идёт работа (двери `build`/`lite`/`full`/`verify`) и лежит результат
   <песочница>/<модель>/<ГГГГММДД-ЧЧММ>-<тест>-<заметка>/
     front/ back/ data.json docker-compose.yml   части стека (одна часть — в корне папки)
     acceptance/ .factory/ verdict.md meta.json  кадры приёмки, журнал, самоотчёт, метаинфа
 audit/                ПРИЁМКА АУДИТОРА: машинные пробы, DoD, правила судейства (исполнителю читать нельзя)
-dashboard/            панель прогонов: аккордеон по моделям, фильтр, разворот и сворот всего, метаинфа
+dashboard/            панель прогонов: аккордеон по моделям, фильтр, разворот и сворот всего, метаинфа,
+                      страница прогона (`#/run/<id>`) со всей детализацией и гридом журнала
 tools/                служебные скрипты: отчёты, подготовка, раздача, режимы, журнал, самопроверка
 doc/                  как читать стенд: форма прогона, режимы, мета, решения (ADR), референс
 sandboxes/            песочницы прогонов: внутри только то, что ОТЛИЧАЕТСЯ от spec/
@@ -210,8 +226,9 @@ orchestrators/        правила оркестраторов и таблиц�
 
 | | |
 |---|---|
-| Текущая версия | `0.1.0` — в [`package.json`](package.json) |
-| Что в версии | три канона, форма прогона и два режима (`lite`/`full`), дашборд, приёмка аудитора |
+| Текущая версия | `0.2.0` — в [`package.json`](package.json) |
+| Что в версии | три канона, форма прогона и два режима (`lite`/`full`), контракт дверей прогона
+(`build`/`lite`/`full`/`verify`), мета с просьбами человека, дашборд со страницей прогона, приёмка аудитора |
 | История изменений | [`CHANGELOG.md`](CHANGELOG.md) — ведётся по канону: что менялось и почему |
 | Решения | [`doc/adr/`](doc/adr/README.md) — почему так, а не иначе |
 | Релиз | тег `vX.Y.Z` на `main`; после тега площадка на Pages пересобирается из `main` |
