@@ -204,10 +204,10 @@ function renderVerifyPage(data) {
       <span class="badges">${badge('стенд', stand.status === 'ok' ? 'ok' : stand.status === 'problem' ? 'ПРОБЛЕМЫ' : 'пропуск', stand.status === 'ok' ? 'ok' : 'bad')}${badge('прогонов', String(runs.length), 'dim')}</span>
     </header>
     <div class="meta">агрегат от ${esc(v.generated || '—')} · каскад v${esc(v.cascade || '—')} · команда <code>npm run verify</code></div>
-    <section class="card"><h3>уровень стенда</h3>
+    <section class="card"><h3>связность канона и стенда <span class="dim">(про стенд, не про прогоны)</span></h3>
       <div class="grid grid--journal"><div class="jrow jrow--head"><span>шаг</span><span>статус</span><span>чем</span><span>что нашли</span></div>
       ${stand.steps.map(stepRow).join('')}</div></section>
-    <section class="card"><h3>прогоны (${runs.length})</h3>
+    <section class="card"><h3>прогоны (${runs.length}) <span class="dim">· требованиям отвечают ${v.counts && v.counts.compliant !== undefined ? v.counts.compliant : runs.filter((r) => r.status === 'ok').length} из ${runs.length}</span></h3>
       <div class="grid grid--journal"><div class="jrow jrow--head"><span>прогон</span><span>статус</span><span>шаги</span><span>проблемы</span></div>
       ${runs.map((r) => `<div class="jrow"><span class="jts">${esc(String(r.run || '').split('/').pop())}</span>`
         + `<span class="jtype">${r.status === 'ok' ? 'ok' : r.status === 'problem' ? 'ПРОБЛЕМЫ' : 'пропуск'}</span>`
