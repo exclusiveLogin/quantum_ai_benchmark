@@ -663,6 +663,22 @@ console.log('13) метаинфа прогона и группировка по 
     else ok('площадка: на Pages уезжают только прогоны из git этого чекаута (на CI — main), деплой только с main');
   }
 
+  // Миссия проекта: зачем стенд, что собираем и что дальше — в README и в каноне миссии.
+  {
+    const gaps = [];
+    const m = read(path.join('doc', 'mission.md'));
+    for (const n of ['следование ТЗ', 'детерминистичность', 'эволюционно', 'Armory Specs', 'ранкинг']) {
+      if (!m.includes(n)) gaps.push('канон миссии не называет: ' + n);
+    }
+    const r = read('README.md');
+    if (!r.includes('doc/mission.md')) gaps.push('в README нет ссылки на канон миссии');
+    if (!/Armory Specs/.test(r)) gaps.push('в README не назван Armory Specs');
+    if (!/детерминистичн/i.test(r)) gaps.push('в README нет оси детерминистичности');
+    if (!read(path.join('doc', 'README.md')).includes('mission.md')) gaps.push('в индексе доков нет mission.md');
+    if (gaps.length) bad('миссия: ' + gaps.join('; '));
+    else ok('миссия: следование ТЗ и детерминистичность, эволюционная статистика, ранкинг и Armory Specs');
+  }
+
   // Связность ≠ соответствие: канон разводит вопросы, каскад показывает оба ответа.
   {
     const gaps = [];
