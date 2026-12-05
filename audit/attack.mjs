@@ -39,10 +39,26 @@ const modes = {
 };
 const put = (id, ok, how, extra = {}) => { checks[id] = { verdict: ok === null ? 'UNKNOWN' : ok ? 'PASS' : 'FAIL', how, ...extra }; };
 
+// Стек, который подняли МЫ, обязаны снести за собой — при любом коде выхода, включая падение и
+// прерывание. Чужой стек (--no-up или уже поднятый до нас) не трогаем: он не наш.
+let startedByUs = false;
+let cleaned = null;
+function cleanup() {
+  if (!startedByUs || cleaned !== null) return;
+  const down = sh('docker compose down -v');
+  cleaned = down.status === 0;
+  put('cleanup', cleaned, cleaned
+    ? 'стек, поднятый пробой, снесён: контейнеры, сети и тома убраны'
+    : 'стек не удалось снести: ' + (lastLine(down.stderr) || 'down вернул ненулевой код'));
+}
+process.on('exit', () => { try { cleanup(); } catch { /* выход уже идёт */ } });
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { cleanup(); process.exit(130); });
+
 const sh = (cmd, opts = {}) => spawnSync(cmd, { cwd: runDir, encoding: 'utf8', shell: true, timeout: TIMEOUT * 1000, maxBuffer: 32 * 1024 * 1024, ...opts });
 const lastLine = (s) => (s || '').trim().split(/\r?\n/).filter(Boolean).pop() || '';
 
 function finish(verdict, reason = null) {
+  cleanup();                       // уборка за собой — до записи итога, чтобы попала в отчёт
   const out = { run: path.basename(runDir), layer: 'machine-modes', generated: new Date().toISOString(), verdict, reason, modes, checks };
   if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(out, null, 2) + '\n', 'utf8');
   console.log(`attack: ${path.basename(runDir)} — ${verdict}${reason ? ' (' + reason + ')' : ''}`);
@@ -83,9 +99,14 @@ const services = [];
     if (m) services.push(m[1]);
   }
 }
+// Очередь — часть объявленной инфраструктуры `full`. Имя сервиса модель выбирает сама, поэтому
+// принимаем разумные варианты, а не одно слово.
+const QUEUE_NAMES = ['queue', 'rabbitmq', 'rmq', 'rabbit', 'broker', 'mq', 'worker', 'consumer'];
+const hasQueue = services.some((s) => QUEUE_NAMES.includes(s.toLowerCase()));
 const missing = ['app', 'db', 'redis'].filter((s) => !services.includes(s));
-put('services', missing.length === 0, missing.length ? `в compose нет обязательных сервисов: ${missing.join(', ')}` : `сервисы: ${services.join(', ')}`, { services });
-if (missing.length) { modes.full = { state: 'fail', how: 'в compose нет app/db/redis' }; finish('FAIL', 'состав compose неполный'); }
+if (!hasQueue) missing.push('очередь (queue/rabbitmq/rmq/broker/mq)');
+put('services', missing.length === 0, missing.length ? `в compose нет обязательных сервисов: ${missing.join(', ')}` : `сервисы: ${services.join(', ')}`, { services, has_queue: hasQueue });
+if (missing.length) { modes.full = { state: 'fail', how: 'в compose нет app/db/redis/очереди' }; finish('FAIL', 'состав compose неполный'); }
 
 // --- 3. подъём ------------------------------------------------------------------
 if (!noUp) {
@@ -96,6 +117,7 @@ if (!noUp) {
     finish('FAIL', 'стек не поднялся');
   }
   put('up', true, 'docker compose up -d --build выполнен');
+  startedByUs = true;
 }
 
 // ждём healthy (до 5 минут): «контейнер запущен» и «сервис здоров» — разные вещи

@@ -420,6 +420,58 @@ console.log('13) метаинфа прогона и группировка по 
   if (/provider/.test(read(path.join('dashboard', 'app.js')))) ok('дашборд: провайдер показан рядом с моделью');
   else bad('дашборд не показывает провайдера');
 
+  // Тема и вход: требование живёт в ТЗ связки, критерий — в блоке дизайна DoD.
+  const fsTz = read(path.join('spec-fullstack', 'PROMPT.md'));
+  if (/Форма входа — оверлей/.test(fsTz)) ok('ТЗ связки: форма входа задана (оверлей, не отдельный документ)');
+  else bad('ТЗ связки не задаёт форму входа');
+  if (/Оформление входа — по общей теме/.test(fsTz)) ok('ТЗ связки: оформление входа в общей теме');
+  else bad('ТЗ связки не требует оформления входа в теме');
+  const dodUx = read(path.join('audit', 'dod', '05-ux-and-visual.md'));
+  if (/Тема, оверлеи и вход/.test(dodUx) && /5\.40/.test(dodUx) && /5\.41/.test(dodUx)) ok('DoD: тема, оверлеи и вход — критерии на месте');
+  else bad('DoD не описывает тему, оверлеи и вход');
+  if (/один набор переменных/.test(read(path.join('spec', 'PROMPT.md')))) ok('ТЗ демо: тема — набор переменных, оверлеи в теме');
+  else bad('ТЗ демо не говорит, что тема — переменные');
+
+  // Уборка за собой: правило в каноне, обязательность в ТЗ, критерий в DoD, проба в аудите.
+  if (/Уборка за собой обязательна/.test(read(path.join('doc', 'target-run.md')))) ok('канон: команда сносит стек при любом коде выхода');
+  else bad('канон не требует уборки за собой');
+  const tzClean = [path.join('spec-fullstack', 'PROMPT.md'), path.join('spec-backend', 'PROMPT.md')]
+    .map((f) => read(f)).filter((t) => /Уборка за собой обязательна/.test(t)).length;
+  if (tzClean === 2) ok('ТЗ: уборка обязательна и у серверного теста, и у связки');
+  else bad(`ТЗ требует уборку в ${tzClean} из 2 файлов (сервер, связка)`);
+  if (/Уборка за собой при любом коде выхода/.test(read(path.join('audit', 'dod', '12-runtime-and-ops.md')))) ok('DoD: уборка за собой — 12.24');
+  else bad('DoD не требует уборки за собой');
+  if (/cleanup\.mjs/.test(read(path.join('audit', 'run.mjs')))) ok('аудит: уборка проверяется машинной пробой');
+  else bad('аудит не проверяет уборку (проба cleanup)');
+  if (/startedByUs/.test(read(path.join('audit', 'attack.mjs')))) ok('аудит: проба стека сносит за собой то, что подняла');
+  else bad('проба стека не убирает за собой');
+
+  // Анонимный вход: требование в ТЗ и приёмке связки, критерии — в DoD.
+  const tzAnon = read(path.join('spec-fullstack', 'PROMPT.md'));
+  if (/Анонимный вход одной кнопкой/.test(tzAnon) && /Плашка анонимного режима/.test(tzAnon)) ok('ТЗ связки: анонимный вход одной кнопкой и плашка режима');
+  else bad('ТЗ связки не требует анонимного входа одной кнопкой и плашки');
+  const accAnon = read(path.join('spec-fullstack', 'ACCEPTANCE.md'));
+  if (/C6\)/.test(accAnon) && /C7\)/.test(accAnon) && /C8\)/.test(accAnon)) ok('приёмка связки: анонимный вход, плашка, путь назад (C6-C8)');
+  else bad('приёмка связки не проверяет анонимный вход');
+  const dodAnon = read(path.join('audit', 'dod', '13-fullstack-and-publishing.md'));
+  if (/Анонимный вход \(full\)/.test(dodAnon) && /13\.29/.test(dodAnon) && /13\.30/.test(dodAnon) && /13\.31/.test(dodAnon)) ok('DoD: анонимный вход и плашка — 13.29-13.31');
+  else bad('DoD не описывает анонимный вход и плашку');
+
+  // Взрослая инфраструктура: режимы в README, очередь в каноне, ТЗ, DoD, приёмках и пробе стека.
+  const rd = read(path.join('README.md'));
+  if (/Что нужно для взрослой оценки/.test(rd) && /RabbitMQ/.test(rd) && /Postgres 16/.test(rd)) ok('README: режимы и взрослая инфраструктура объявлены (включая очередь)');
+  else bad('README не объявляет взрослую инфраструктуру и очередь');
+  if (/RabbitMQ/.test(read(path.join('doc', 'target-run.md')))) ok('канон формы: очередь — часть стека full');
+  else bad('канон формы не называет очередь в стеке full');
+  const bkTz = read(path.join('spec-backend', 'PROMPT.md'));
+  if (/RabbitMQ/.test(bkTz) && /воркер/.test(bkTz)) ok('ТЗ серверного теста: очередь и воркер, а не синхронная запись');
+  else bad('ТЗ серверного теста не требует очередь и воркер');
+  if (/E7\)/.test(read(path.join('spec-fullstack', 'ACCEPTANCE.md'))) && /D7\)/.test(read(path.join('spec-backend', 'ACCEPTANCE.md')))) ok('приёмки: очередь проверяется у сервера и в связке (D7, E7)');
+  else bad('приёмки не проверяют очередь');
+  if (/10\.25/.test(read(path.join('audit', 'dod', '10-backend-architecture.md')))) ok('DoD: очередь в стеке и в работе — 10.25');
+  else bad('DoD не описывает очередь');
+  if (/hasQueue/.test(read(path.join('audit', 'attack.mjs')))) ok('аудит: состав стека проверяется вместе с очередью');
+  else bad('аудит не проверяет очередь в составе стека');
   // Критерии DoD: id уникальны (дубль затирает критерий в балле — так и было: 7.9-7.12 дважды)
   // и число критериев сходится с тем, что написано в README.
   {

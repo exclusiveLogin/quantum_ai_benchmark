@@ -40,6 +40,9 @@ results.probes.quality = probe('quality.mjs', ['--dir', runDir], 'quality');
 
 // 1.5) подглядывание: следы чужих прогонов в своих артефактах (статика, всегда)
 results.probes.foreign = probe('foreign-runs.mjs', ['--dir', runDir], 'foreign-runs');
+// 1.7) уборка за собой: снос предусмотрен в скриптах прогона + что поднято на момент проверки.
+// Ставим ДО серверной пробы: та поднимает стек сама, и факт «поднято» был бы её заслугой, а не прогона.
+results.probes.cleanup = probe('cleanup.mjs', ['--dir', runDir], 'cleanup');
 
 // 2) поведение (нужна сборка; берём --app, иначе dist/, иначе папку прогона)
 const appDir = arg('app') || (fs.existsSync(path.join(runDir, 'dist')) ? path.join(runDir, 'dist') : null);
