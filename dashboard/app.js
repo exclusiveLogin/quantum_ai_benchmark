@@ -46,6 +46,23 @@ function modesBlock(r) {
   }).join('');
 }
 
+/**
+ * Длинный текст (заметка автора, примечание аудита) показываем КАК ЕСТЬ, но читаемо: разбиваем по строкам,
+ * а сплошную длинную строку — по концам фраз. Слова не меняем, добавляем только переносы.
+ */
+function noteText(text, cls = 'note') {
+  const raw = String(text || '').replace(/\r\n?/g, '\n').trim();
+  if (!raw) return '';
+  const lines = [];
+  for (const line of raw.split('\n')) {
+    const t = line.trim();
+    if (!t) continue;
+    if (t.length <= 180) { lines.push(t); continue; }
+    for (const part of t.split(/(?<=[.!?…])\s+(?=[«"(А-ЯA-Z0-9])/)) if (part.trim()) lines.push(part.trim());
+  }
+  return `<div class="${cls}">${lines.map((l) => `<span class="note-line">${esc(l)}</span>`).join('')}</div>`;
+}
+
 function renderRun(r) {
   const m = r.meta;
   const self = badge('прогон', r.selfReport || 'нет отчёта', r.selfReport ? VC[r.selfReport] : 'dim');
@@ -204,11 +221,12 @@ function renderRunPage(r) {
     ${revs}
 
     <section class="card"><h3>зачётка</h3>${scoreLine}${scoreBlocks}</section>
-    <section class="card"><h3>вердикт аудита${r.audit.judge ? ` · судья: ${esc(r.audit.judge)}` : ''}</h3>${blocks}${findings}${r.audit.note ? `<div class="note">${esc(r.audit.note)}</div>` : ''}</section>
+    <section class="card"><h3>вердикт аудита${r.audit.judge ? ` · судья: ${esc(r.audit.judge)}` : ''}</h3>${blocks}${findings}${noteText(r.audit.note)}</section>
     <section class="card"><h3>проблемы отчёта</h3>${problems}</section>
+    <section class="card"><h3>заметка автора прогона</h3>${noteText(m.note.v) || '<p class="dim">заметки нет</p>'}</section>
     <section class="card"><h3>журнал</h3><p class="dim">${r.journal.present
       ? `событий: ${r.journal.events}${r.journal.chainOk === false ? ' · цепочка журнала порвана' : ''}`
-      : 'журнала нет'}</p>${m.note.v ? `<div class="note">${esc(m.note.v)}</div>` : ''}</section>
+      : 'журнала нет'}</p></section>
   </article>`;
 }
 

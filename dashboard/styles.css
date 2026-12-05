@@ -155,6 +155,10 @@ ul.blocks, ul.findings, ul.problems { margin: 8px 0 0; padding-left: 16px; font-
 ul.blocks li, ul.findings li { margin-bottom: 5px }
 ul.problems li { color: var(--warn) }
 .note { white-space: pre-wrap; color: var(--muted); font-size: 11.5px; margin-top: 6px }
+/* длинный текст на странице прогона: читаемая ширина строки и разбивка по строкам/фразам */
+.run--page .note { max-width: 84ch; font-size: 12px; line-height: 1.7 }
+.note-line { display: block; margin-bottom: 7px }
+.note-line:last-child { margin-bottom: 0 }
 .note--long:not(.note--open) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
 button.more { background: none; border: 0; padding: 0; margin: 4px 0 0; color: var(--accent); font: inherit; font-size: 11px; cursor: pointer }
 button.more:hover { opacity: .85 }

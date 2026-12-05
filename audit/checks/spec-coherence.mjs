@@ -614,6 +614,9 @@ console.log('13) метаинфа прогона и группировка по 
     if (!dash.includes('btn btn--primary')) gaps.push('демо не кнопка');
     if (!/id="expand"/.test(dash) || !/id="collapse"/.test(dash)) gaps.push('нет кнопок разворота/сворота списка');
     if (!read('README.md').includes('«развернуть все»')) gaps.push('кнопки разворота/сворота не названы в каноне');
+    if (!dash.includes('function noteText')) gaps.push('нет читаемого показа длинных текстов (noteText)');
+    if (!read(path.join('doc', 'run-meta.md')).includes('разбивает по концам фраз')) gaps.push('правило показа заметки не в каноне');
+    if (!read(path.join('audit', 'dod', '14-run-modes-and-parity.md')).includes('| 14.26 |')) gaps.push('DoD: нет 14.26');
     if (!/app\.innerHTML = renderRunPage\(/.test(dash)) gaps.push('страница прогона не подставляется в разметку');
     if (!read(path.join('audit', 'dod', '14-run-modes-and-parity.md')).includes('| 14.24 |')) gaps.push('DoD: нет 14.24');
     if (gaps.length) bad('дашборд: страница прогона — ' + gaps.join('; '));
