@@ -629,6 +629,8 @@ console.log('13) метаинфа прогона и группировка по 
     const gaps = [];
     const site = read(path.join('tools', 'site.mjs'));
     if (!/styles\.css/.test(site) || !/\?v=/.test(site)) gaps.push('сборка площадки не версионирует ассеты — кеш покажет старое');
+    // Абсолютный --out раньше склеивался с корнем (path.join) и сборка молча не собиралась: путь разрешаем.
+    if (!/path\.resolve\(ROOT, args\[outArg/.test(site)) gaps.push('--out не разрешается относительно корня — абсолютный путь сломает сборку площадки');
     const wf = read(path.join('.github', 'workflows', 'pages.yml'));
     if (!/node tools\/site\.mjs/.test(wf)) gaps.push('workflow собирает площадку не скриптом (правила публикации уехали в YAML)');
     const css = read(path.join('dashboard', 'styles.css'));
