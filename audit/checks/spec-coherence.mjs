@@ -695,8 +695,28 @@ console.log('15) форма прогона, режимы lite/full и ветки
   // Прежние имена не должны остаться как имена режимов — сканируем ВЕСЬ канон, а не пять файлов:
   // иначе хвост вроде `--mode static` в приёмке или RUN.md протухает молча.
   const STALE = ['--mode static', '--mode docker', '--mode fullstack', 'static|fullstack|docker', 'три режима'];
-  // исключения: сам этот чек (в нём строки-образцы) и ADR-0008 (в нём цитата исходного требования)
+  // исключения: сам этот чек (в нём строки-образцы) и ADR-0008 (в нём ЦИТАТА исходного требования).
+  // Но исключение файла целиком — ловушка: пока 0008 был исключён, его ЗАГОЛОВОК молча остался с
+  // «три режима». Поэтому действующие тексты ADR проверяются отдельно и не прощаются.
   const SKIP = new Set([path.join('audit', 'checks', 'spec-coherence.mjs'), path.join('doc', 'adr', '0008-paritet-statyki-i-rezhimy-zapuska.md')]);
+  // Действующие тексты ADR (заголовок и таблица в README) — не история: старых имён режимов там быть
+  // не должно. Тела ADR могут хранить цитаты и историю решения, заголовки — нет.
+  const adrStale = [];
+  const adrDir = path.join(ROOT, 'doc', 'adr');
+  if (fs.existsSync(adrDir)) {
+    for (const f of fs.readdirSync(adrDir).filter((x) => /^\d\d\d\d-.*\.md$/.test(x))) {
+      const title = (read(path.join('doc', 'adr', f)).split(/\r?\n/)[0] || '');
+      for (const bad of STALE) if (title.includes(bad)) adrStale.push(`doc/adr/${f} → ${bad}`);
+    }
+    const adrReadme = path.join('doc', 'adr', 'README.md');
+    if (exists(path.join(ROOT, adrReadme))) {
+      for (const line of read(adrReadme).split(/\r?\n/).filter((l) => l.startsWith('|'))) {
+        for (const bad of STALE) if (line.includes(bad)) adrStale.push(`doc/adr/README.md → ${bad}`);
+      }
+    }
+  }
+  rules.push(['в заголовках ADR и их таблице нет устаревших имён режимов', adrStale.length === 0]);
+
   const stale = [];
   const scanFile = (rel) => {
     if (SKIP.has(rel)) return;
