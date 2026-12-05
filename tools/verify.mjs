@@ -174,6 +174,10 @@ function checkForm(runDir) {
     if (declared.includes('lite') && !hasDist) problems.push('lite заказан, но сборки фронта нет — заявленный режим не доставлен');
     if (info.test === 'backend' && !declared.includes('full')) problems.push(`тест «${info.test}» заказан без full — по канону он обязателен`);
     if (info.test === 'fullstack' && !declared.includes('lite')) problems.push('связка заказана без lite — по канону обязательны оба режима');
+    if (info.test === 'fullstack' && !declared.includes('full')) problems.push('связка заказана без full — по канону обязательны оба режима');
+  }
+  if (isDir(path.join(runDir, 'lite')) || isDir(path.join(runDir, 'full'))) {
+    problems.push('внутри прогона есть отдельная папка режима (lite/ или full/) — прогон обязан быть одной папкой');
   }
   // Вердикт-самоотчёт: шаблон не считается вердиктом.
   const vd = path.join(runDir, 'verdict.md');
