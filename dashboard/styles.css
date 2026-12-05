@@ -101,3 +101,15 @@ code { color: var(--accent); background: #00f0ff10; padding: 0 3px; border-radiu
 .fatal pre { white-space: pre-wrap; color: var(--warn); background: #ff5d7a10; border: 1px solid #ff5d7a55;
   border-radius: 6px; padding: 12px; font-size: 12px }
 .hint { color: var(--muted); font-size: 12px }
+
+/* страница прогона: вся детализация в одном месте, карточка в списке остаётся короткой */
+.run--page { max-width: 1040px; margin: 18px 22px; background: var(--panel) }
+.run--page h2 { margin: 0; font-size: 14px; letter-spacing: .04em }
+.run--page h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted) }
+.run--page .card { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel2) }
+.back { display: inline-block; margin-bottom: 10px; font-size: 12px }
+.run__more { white-space: nowrap; font-size: 12px }
+.revs { margin: 0; padding-left: 18px }
+.revs li { margin: 3px 0 }
+.revs .when { color: var(--muted); font-variant-numeric: tabular-nums }
+
