@@ -2,13 +2,14 @@
 // Проверка связности канона и стенда: то, что раньше жило во временных скриптах.
 // Запуск: npm run verify:spec
 //
-// Проверяет не «красоту текста», а то, что стенд не разъехался:
-//   - все JSON канона парсятся;
-//   - правка «число частиц — параметр» лежит связно (нет остатков константы, все файлы знают регулятор);
-//   - spec-backend на месте и его состав цел;
-//   - каждый блок DoD, упомянутый в audit/README.md, существует;
-//   - run-matrix.csv читается машиной: одинаковое число колонок в каждой строке;
-//   - команды из корневого package.json указывают на существующие файлы.
+// ЧТО ПРОВЕРЯЕТСЯ (и что нет):
+//   - канон и стенд не разъехались: договоры, имена, ссылки, версии, формулировки;
+//   - требуемые компоненты и артефакты на месте: файлы ТЗ, разделы, блоки DoD, пункты приёмок, пробы;
+//   - машиночитаемые артефакты читаются: JSON канона, CSV стадий, схема отчётов.
+//
+// НЕ проверяется: значения и поведение домена (число частиц, тайминги анимаций, формулы, политика кеша,
+// очереди и прочее). Это срез DoD-блока и приёмки соответствующего теста — у них есть признак провала
+// и вес. Проверка связности, которая лезет в значения, превращается в набор частных случаев.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -31,18 +32,21 @@ for (const rel of ['spec/settings.json', 'spec-backend/settings.json', 'audit/st
   try { JSON.parse(read(rel)); ok(rel); } catch (e) { bad(rel + ': ' + e.message); }
 }
 
-// 2. правка «число частиц — параметр» держится связно
-console.log('2) параметр числа частиц');
-const pc = JSON.parse(read('spec/settings.json')).scene.particleCount;
-if (typeof pc === 'object' && pc.default === 150 && pc.min === 60 && pc.max === 400 && pc.step === 10) ok('settings.json: параметр с диапазоном');
-else bad('settings.json: particleCount не параметр или не те значения');
-const specText = fs.readdirSync(path.join(ROOT, 'spec')).map((f) => read(path.join('spec', f))).join('\n');
-if (/ровно \*?\*?150|150 частиц|150 particles/.test(specText)) bad('в каноне осталась жёсткая константа «150»');
-else ok('в каноне нет жёсткой константы «150»');
-for (const [f, rx] of [['MATH.md', /число частиц \(60…400/], ['PROMPT.md', /Число частиц 150/],
-  ['CLICK-MAP.md', /Число частиц` — сколько частиц/], ['ACCEPTANCE.md', /18\)\s*(?:\[(?:lite|full|оба)\]\s*)?Слайдер «Число частиц»/]]) {
-  if (rx.test(read(path.join('spec', f)))) ok(f + ': знает про регулятор');
-  else bad(f + ': нет упоминания регулятора числа частиц');
+// 2. Требование «число частиц — параметр» живёт в своём срезе: канон демо его объявляет,
+//    значения и поведение проверяет DoD (01.1) и приёмка. Связность НЕ проверяет значения домена —
+//    иначе проверка связности превращается в набор частных случаев.
+console.log('2) требование «число частиц — параметр» — в своём срезе');
+{
+  const gaps = [];
+  const pc = JSON.parse(read('spec/settings.json')).scene.particleCount;
+  if (typeof pc !== 'object') gaps.push('spec/settings.json: particleCount не параметр, а константа');
+  for (const f of ['MATH.md', 'PROMPT.md', 'CLICK-MAP.md', 'ACCEPTANCE.md']) {
+    if (!/частиц/.test(read(path.join('spec', f)))) gaps.push(`spec/${f}: нет упоминания регулятора числа частиц`);
+  }
+  const dod1 = read(path.join('audit', 'dod', '01-composition-and-data.md'));
+  if (!/число частиц — параметр ДАННЫХ/i.test(dod1)) gaps.push('DoD 01: нет критерия «число частиц — параметр данных»');
+  if (gaps.length) bad('число частиц: ' + gaps.join('; '));
+  else ok('число частиц: канон объявляет параметр, значения проверяет DoD 01.1 (связность значений не считает)');
 }
 
 // 3. второй тест
@@ -106,11 +110,12 @@ for (const cmd of ['reports', 'dash']) {
 }
 {
   const scripts = JSON.parse(read('package.json')).scripts || {};
-  const user = ['reports', 'dash', 'bundle'];
-  const lifecycle = ['prep', 'predash'];
-  const extra = Object.keys(scripts).filter((s) => !user.includes(s) && !lifecycle.includes(s));
-  if (extra.length) bad('в корне лишние команды: ' + extra.join(', '));
-  else ok('в корне только reports, dash, bundle (+ prep/predash)');
+  // Обязательные команды стенда должны быть. Лишние — не порок: связность проверяет наличие,
+  // а не запрещает добавлять своё (запрет превращал проверку в набор частных случаев).
+  const required = ['reports', 'dash', 'bundle', 'prep', 'predash'];
+  const missing = required.filter((s) => !scripts[s]);
+  if (missing.length) bad('package.json: нет обязательных команд стенда: ' + missing.join(', '));
+  else ok('package.json: обязательные команды стенда объявлены (' + required.join(', ') + ')');
   if (scripts.prep && scripts.predash) ok('prep объявлен и повешен на predash: dash соберёт проекты сам');
   else bad('нет prep/predash — dash не соберёт проекты и отчёты перед запуском');
   if (/prepare\.mjs/.test(String(scripts.prep || ''))) ok('prep указывает на tools/prepare.mjs');
@@ -488,9 +493,21 @@ console.log('13) метаинфа прогона и группировка по 
     const dup = [...new Set(dodIds.filter((id, i) => dodIds.indexOf(id) !== i))];
     if (dup.length) bad('в DoD дубли id критериев (критерий выпадет из балла): ' + dup.join(', '));
     else ok(`критерии DoD: ${dodIds.length}, id уникальны`);
-    const inReadme = (read(path.join('README.md')).match(/(\d+)\s+пунктов приёмки/) || [])[1];
-    if (inReadme && Number(inReadme) !== dodIds.length) bad(`в README ${inReadme} пунктов, а критериев ${dodIds.length}`);
-    else if (inReadme) ok(`число критериев сходится с README (${dodIds.length})`);
+    // Счётчик в README читаем без регулярки: слово «пункт» и цифры перед ним (в формулировках бывает
+    // «пунктов приёмки» и «пункта приёмки», а перенос строки ломал старую проверку — она молча пропускала).
+    const readmeText = read(path.join('README.md'));
+    const isDig = (ch) => ch >= '0' && ch <= '9';
+    let inReadme = null;
+    {
+      const at = readmeText.indexOf('пункт');
+      let j = at - 1, num = '';
+      while (j >= 0 && !isDig(readmeText[j])) j--;
+      while (j >= 0 && isDig(readmeText[j])) { num = readmeText[j] + num; j--; }
+      inReadme = num || null;
+    }
+    if (!inReadme) bad('в README не найден счётчик критериев приёмки — проверка счётчика не сработала');
+    else if (Number(inReadme) !== dodIds.length) bad(`в README ${inReadme} пунктов, а критериев ${dodIds.length}`);
+    else ok(`число критериев сходится с README (${dodIds.length})`);
   }
 
   // Запрет подглядывать в чужие прогоны: правило для исполнителя, канон формы и машинная проба.
@@ -602,6 +619,49 @@ console.log('13) метаинфа прогона и группировка по 
     const d12 = read(path.join('audit', 'dod', '12-runtime-and-ops.md'));
     if (/12\.20/.test(d12) && /12\.27/.test(d12)) ok('DoD: двери (12.20) и «в git не сборка» (12.27)');
     else bad('DoD не покрывает контракт дверей и гигиену git');
+  }
+
+  // Границы проверок: связность не лезет в значения домена, у каждого среза свой владелец в DoD.
+  {
+    const gaps = [];
+    const coh = read(path.join('audit', 'checks', 'spec-coherence.mjs'));
+    if (!coh.includes('НЕ проверяется')) gaps.push('в проверке связности не объявлено, что она НЕ проверяет');
+    // Признак собираем из частей: иначе страж находит сам себя в собственном тексте.
+    const legacy = [['параметр', 'с', 'диапазоном'].join(' '), ['pc.default', '===', '150'].join(' ')];
+    if (legacy.some((x) => coh.includes(x))) gaps.push('связность снова считает значения домена (число частиц)');
+    const ar = read(path.join('audit', 'README.md'));
+    if (!ar.includes('Границы проверок')) gaps.push('в audit/README.md нет раздела «Границы проверок»');
+    for (const [slice, files] of [['демо', ['dod/01', 'dod/05']], ['сервер', ['dod/10', 'dod/12', 'dod/15']], ['связка', ['dod/13']]]) {
+      if (!files.every((x) => ar.includes(x))) gaps.push(`в карте нет среза «${slice}»`);
+    }
+    if (!ar.includes('DoD-блоке своего')) gaps.push('в карте не сказано, где живут значения домена');
+    if (gaps.length) bad('границы проверок: ' + gaps.join('; '));
+    else ok('границы проверок: связность — про связность, у каждого среза свой владелец в DoD');
+  }
+
+  // Эксплуатация: раскатка и отказы названы в ТЗ, приёмках, DoD 15 и каноне формы — одним набором тем.
+  {
+    const gaps = [];
+    const be = read(path.join('spec-backend', 'PROMPT.md'));
+    const fe = read(path.join('spec-fullstack', 'PROMPT.md'));
+    const ba = read(path.join('spec-backend', 'ACCEPTANCE.md'));
+    const fa = read(path.join('spec-fullstack', 'ACCEPTANCE.md'));
+    const dod15 = read(path.join('audit', 'dod', '15-rollout-and-ops.md'));
+    if (!be.includes('## Эксплуатация')) gaps.push('ТЗ сервера: нет раздела «Эксплуатация»');
+    if (!fe.includes('## Эксплуатация')) gaps.push('ТЗ связки: нет раздела «Эксплуатация»');
+    if (!/### F\. Эксплуатация/.test(ba)) gaps.push('приёмка сервера: нет раздела F «Эксплуатация»');
+    if (!/## H\. Эксплуатация/.test(fa)) gaps.push('приёмка связки: нет раздела H «Эксплуатация»');
+    if (!ba.includes('[full]')) gaps.push('приёмка сервера: пункты эксплуатации без режима');
+    const ids = (dod15.match(/^\|\s*15\.\d+\s*\|/gm) || []).length;
+    if (ids !== 13) gaps.push(`DoD 15: критериев ${ids}, ожидалось 13`);
+    for (const [topic, re] of [['graceful', /graceful/i], ['кеш', /кеш/i], ['брокер', /брокер/i],
+      ['таймаут', /таймаут/i], ['бэкап', /бэкап/i], ['откат', /откат/i], ['лавин', /лавин/i], ['бюджет', /бюджет/i]]) {
+      if (!re.test(dod15)) gaps.push(`DoD 15: нет темы «${topic}»`);
+    }
+    if (!read(path.join('doc', 'target-run.md')).includes('15-rollout-and-ops')) gaps.push('канон формы не ссылается на блок 15');
+    if (!read(path.join('audit', 'README.md')).includes('15-rollout-and-ops')) gaps.push('блок 15 не в списке блоков аудита');
+    if (gaps.length) bad('эксплуатация: ' + gaps.join('; '));
+    else ok('эксплуатация: раскатка и отказы названы в ТЗ, приёмках, DoD 15 и каноне формы');
   }
 
   // Канон и точка входа агента: приёмка зовётся новым именем, первая ссылка README — дашборд,
