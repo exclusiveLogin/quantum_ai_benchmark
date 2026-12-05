@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1",
+  "run": "runs/hermes/deepseek-v4.1-flash/20261202-reference",
+  "step": "form",
+  "checkedAt": "2026-12-05T17:37:33.390Z",
+  "status": "problem",
+  "how": "package.json, README, compose, структура, вердикт",
+  "facts": [
+    "структура: часть в корне прогона",
+    ".gitignore прогона нет (репозиторный закрывает node_modules и dist)",
+    "verdict.md заполнен"
+  ],
+  "problems": [
+    "нет дверей прогона: lite (нужны: build, lite)",
+    "README не называет команды запуска: lite"
+  ],
+  "skip": null
+}

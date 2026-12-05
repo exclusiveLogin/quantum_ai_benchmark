@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1",
+  "run": "runs/opencode/qwen3.8-flash-next/20261204-0155-backend-first-pass",
+  "step": "form",
+  "checkedAt": "2026-12-05T17:37:33.553Z",
+  "status": "problem",
+  "how": "package.json, README, compose, структура, вердикт",
+  "facts": [
+    "двери verify нет — приёмка прогона не объявлена (необязательно)",
+    "compose есть",
+    "Dockerfile есть",
+    ".gitignore прогона есть",
+    "verdict.md заполнен"
+  ],
+  "problems": [
+    "нет дверей прогона: full (нужны: build, full)",
+    "README не называет команды запуска: full"
+  ],
+  "skip": null
+}

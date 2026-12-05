@@ -105,7 +105,16 @@ const styled = await page.evaluate(() => {
   const s = getComputedStyle(el);
   return { bg: s.backgroundColor, radius: s.borderRadius };
 });
-console.log(JSON.stringify({ groups, runsInGroups, fatal, visible, hidden, opened, closed, styled, errors, bad }));
+// Страница проверок стенда (#/verify): каскад, его шаги и прогоны — по артефакту, без отдельного файла.
+await page.goto('http://127.0.0.1:${PORT}/dashboard/#/verify', { waitUntil: 'networkidle' });
+await page.waitForTimeout(350);
+const vPage = {
+  title: (await page.locator('h2').first().innerText()).includes('проверки стенда'),
+  steps: await page.locator('.grid--journal .jrow').count(),
+  runs: await page.locator('.run--page').count(),
+};
+await page.goto('http://127.0.0.1:${PORT}/dashboard/', { waitUntil: 'networkidle' });
+console.log(JSON.stringify({ groups, runsInGroups, fatal, visible, hidden, opened, closed, styled, errors, bad, vPage }));
 await browser.close();
 `, 'utf8');
       const r = spawnSync(process.execPath, [probe], { cwd: ROOT, encoding: 'utf8', timeout: 180000 });
@@ -114,6 +123,8 @@ await browser.close();
       else {
         const d = JSON.parse(line);
         const problems = [];
+        if (!d.vPage || !d.vPage.title) problems.push('страница проверок стенда не открылась по #/verify');
+        else if (d.vPage.steps < 2) problems.push(`на странице проверок всего ${d.vPage.steps} строк — похоже, каскад не показан`);
         if (d.groups !== models.length) problems.push(`групп ${d.groups} != моделей ${models.length}`);
         if (d.runsInGroups !== rep.runs.length) problems.push(`прогонов в группах ${d.runsInGroups} != ${rep.runs.length}`);
         if (d.fatal) problems.push('аварийный экран');

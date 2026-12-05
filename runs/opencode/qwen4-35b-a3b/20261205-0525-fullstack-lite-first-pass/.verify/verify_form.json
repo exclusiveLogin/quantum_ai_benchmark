@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1",
+  "run": "runs/opencode/qwen4-35b-a3b/20261205-0525-fullstack-lite-first-pass",
+  "step": "form",
+  "checkedAt": "2026-12-05T17:37:33.737Z",
+  "status": "problem",
+  "how": "package.json, README, compose, структура, вердикт",
+  "facts": [
+    ".gitignore прогона есть",
+    "verdict.md заполнен"
+  ],
+  "problems": [
+    "нет корневого package.json — двери прогона негде объявить",
+    "README не называет команды запуска: lite, full",
+    "тест требует full, а docker-compose.yml в папке нет",
+    "связка обязана держать обе части: front/ и back/ (одна часть — только у демо и сервера)",
+    "для full нет Dockerfile — образ сервиса не из чего собрать",
+    "full заказан, но compose в папке нет — заявленный режим не доставлен",
+    "lite заказан, но сборки фронта нет — заявленный режим не доставлен"
+  ],
+  "skip": null
+}

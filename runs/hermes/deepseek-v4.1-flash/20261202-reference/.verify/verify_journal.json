@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1",
+  "run": "runs/hermes/deepseek-v4.1-flash/20261202-reference",
+  "step": "journal",
+  "checkedAt": "2026-12-05T17:37:33.390Z",
+  "status": "ok",
+  "how": "factory-log check",
+  "facts": [
+    "событий: 34",
+    "типы: run.start, note, plan.cut, task.status, verify.run, verdict, run.end",
+    "цепочка сходится"
+  ],
+  "problems": [],
+  "skip": null
+}

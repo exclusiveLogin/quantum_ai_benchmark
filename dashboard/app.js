@@ -178,6 +178,45 @@ function noteBlock(text) {
  * Страница прогона: вся детализация в одном месте, чтобы карточка в списке оставалась короткой.
  * Открывается по адресу `#/run/<id>` — хеш, а не отдельный маршрут: та же страница и локально, и на Pages.
  */
+/**
+ * Страница проверок стенда: что проверено, где промахнулись. Открывается по `#/verify`.
+ * Данные — агрегат каскада из финального артефакта (`verify`); отдельного файла дашборд не читает.
+ */
+function renderVerifyPage(data) {
+  const v = data.verify;
+  if (!v) {
+    app.innerHTML = `<article class="run--page"><a class="btn back" href="#/">← к списку прогонов</a>
+      <h2>проверки стенда</h2>
+      <p class="dim">Агрегата каскада нет: прогони <code>npm run verify</code>, затем <code>npm run reports</code>.</p></article>`;
+    return;
+  }
+  const stand = v.stand || { steps: [], problems: [], status: 'skip' };
+  const runs = v.runs || [];
+  const stepRow = (s) => `<div class="jrow"><span class="jts">${esc(s.id)}</span>`
+    + `<span class="jtype">${s.status === 'ok' ? 'ok' : s.status === 'problem' ? 'НЕТ' : 'пропуск'}</span>`
+    + `<span class="jrole">${esc(s.how || '')}</span><span class="jwhat">${esc(s.title)}${s.skip ? ' — ' + esc(s.skip) : ''}`
+    + s.problems.map((p) => `<div class="note">! ${esc(p)}</div>`).join('')
+    + s.facts.map((f) => `<div class="dim">· ${esc(f)}</div>`).join('') + '</span></div>';
+  app.innerHTML = `<article class="run--page">
+    <a class="btn back" href="#/">← к списку прогонов</a>
+    <header class="run__head">
+      <h2>проверки стенда <span class="dim">· машинный каскад</span></h2>
+      <span class="badges">${badge('стенд', stand.status === 'ok' ? 'ok' : stand.status === 'problem' ? 'ПРОБЛЕМЫ' : 'пропуск', stand.status === 'ok' ? 'ok' : 'bad')}${badge('прогонов', String(runs.length), 'dim')}</span>
+    </header>
+    <div class="meta">агрегат от ${esc(v.generated || '—')} · каскад v${esc(v.cascade || '—')} · команда <code>npm run verify</code></div>
+    <section class="card"><h3>уровень стенда</h3>
+      <div class="grid grid--journal"><div class="jrow jrow--head"><span>шаг</span><span>статус</span><span>чем</span><span>что нашли</span></div>
+      ${stand.steps.map(stepRow).join('')}</div></section>
+    <section class="card"><h3>прогоны (${runs.length})</h3>
+      <div class="grid grid--journal"><div class="jrow jrow--head"><span>прогон</span><span>статус</span><span>шаги</span><span>проблемы</span></div>
+      ${runs.map((r) => `<div class="jrow"><span class="jts">${esc(String(r.run || '').split('/').pop())}</span>`
+        + `<span class="jtype">${r.status === 'ok' ? 'ok' : r.status === 'problem' ? 'ПРОБЛЕМЫ' : 'пропуск'}</span>`
+        + `<span class="jrole">ok ${r.counts.ok} · НЕТ ${r.counts.problem} · пропуск ${r.counts.skip}</span>`
+        + `<span class="jwhat">${(r.problems || []).length ? r.problems.map((p) => `<div class="note">! ${esc(p)}</div>`).join('') : '<span class="dim">чисто</span>'}`
+        + `<div class="dim">артефактов: ${(r.artifacts || []).length}</div></span></div>`).join('')}</div></section>
+  </article>`;
+}
+
 function renderRunPage(r) {
   const m = r.meta;
   const self = badge('прогон', r.selfReport || 'нет отчёта', r.selfReport ? VC[r.selfReport] : 'dim');
@@ -313,7 +352,7 @@ function render(data) {
     <header class="top">
       <h1>Quantum AI Benchmark <span>· отчёты прогонов</span></h1>
       <div class="stats">${c.runs} прогонов &nbsp;|&nbsp; ${byTest} &nbsp;|&nbsp; со сборкой: ${c.withBuild} &nbsp;|&nbsp; проверено аудитом: ${c.audited} &nbsp;|&nbsp; принято судьёй: ${c.passed}</div>
-      <div class="stats">${stand} &nbsp;|&nbsp; артефакт от ${esc(data.generated)} &nbsp;|&nbsp; схема v${data.schemaVersion} — проверена zod</div>
+      <div class="stats">${stand} &nbsp;|&nbsp; <a href="#/verify">проверки стенда →</a> &nbsp;|&nbsp; артефакт от ${esc(data.generated)} &nbsp;|&nbsp; схема v${data.schemaVersion} — проверена zod</div>
     </header>
     <div class="controls">
       <input id="q" type="search" placeholder="фильтр: модель, прогон, автор, вердикт…">
@@ -396,6 +435,7 @@ else {
   // и на Pages работала одна и та же страница, без серверных маршрутов.
   const route = () => {
     const hash = location.hash || '';
+    if (hash === '#/verify') { renderVerifyPage(v.data); window.scrollTo(0, 0); return; }
     if (hash.startsWith('#/run/')) {
       const id = decodeURIComponent(hash.slice('#/run/'.length));
       const r = v.data.runs.find((x) => x.id === id);

@@ -401,11 +401,12 @@ console.log('13) метаинфа прогона и группировка по 
   } else bad('канон не описывает заказ (тест) и самодостаточность прогона');
   if (/"modes"/.test(read(path.join('doc', 'run-meta.md')))) ok('канон: заказ профиля записывается в мете (modes)');
   else bad('канон не требует записывать заказ профиля в мете');
-  const repSrc = read(path.join('tools', 'reports.mjs'));
-  if (/ordered/.test(repSrc) && /заказан без full/.test(repSrc)) ok('отчёт: заказ профиля и обязательные режимы по тесту');
-  else bad('отчёт не сверяет заказ профиля с обязательными режимами теста');
-  if (/заявленный режим не доставлен/.test(repSrc)) ok('отчёт: заказанный режим обязан быть доставлен');
-  else bad('отчёт не проверяет, доставлен ли заказанный режим');
+  // Проверки формы живут в машинном каскаде (tools/verify.mjs), отчёт их ЧИТАЕТ — страж смотрит на каскад.
+  const verifySrc = read(path.join('tools', 'verify.mjs'));
+  if (/ordered/.test(read(path.join('tools', 'reports.mjs'))) && /заказан без full/.test(verifySrc)) ok('каскад: заказ профиля и обязательные режимы по тесту');
+  else bad('каскад не сверяет заказ профиля с обязательными режимами теста');
+  if (/заявленный режим не доставлен/.test(verifySrc)) ok('каскад: заказанный режим обязан быть доставлен');
+  else bad('каскад не проверяет, доставлен ли заказанный режим');
   if (/attack\.mjs/.test(read(path.join('audit', 'run.mjs')))) ok('аудит: серверный стек проверяется машинной пробой');
   else bad('аудит не проверяет серверный стек машинно (attack.mjs)');
   if (/preflight/.test(read(path.join('tools', 'run.mjs')))) ok('инструмент: предполётная проверка full (--preflight)');
@@ -622,6 +623,42 @@ console.log('13) метаинфа прогона и группировка по 
     else bad('DoD не покрывает контракт дверей и гигиену git');
   }
 
+  // Каскад проверок: одна команда, две области, артефакты по схеме, три слоя с границей видимости.
+  {
+    const gaps = [];
+    const vdoc = read(path.join('doc', 'verify.md'));
+    for (const n of ['verify_meta', 'verify_form', 'verify_summary', 'auditor_verdict', 'judge_verdict', 'ranking.json']) {
+      if (!vdoc.includes(n)) gaps.push('канон проверок не называет ' + n);
+    }
+    const vtool = read(path.join('tools', 'verify.mjs'));
+    if (!vtool.includes('.verify')) gaps.push('каскад не пишет артефакты в папку .verify прогона');
+    if (!vtool.includes("'reports'") || !vtool.includes('verify.json')) gaps.push('каскад не собирает корневой агрегат reports/verify.json');
+    if (!/runs/.test(vtool)) gaps.push('каскад не обходит прогоны в корне');
+    const scripts = JSON.parse(read('package.json')).scripts || {};
+    for (const c of ['verify', 'audit', 'judge']) if (!scripts[c]) gaps.push('нет команды npm run ' + c);
+    const vschema = read(path.join('schema', 'verify.mjs'));
+    for (const n of ['VerifySummary', 'VerifyStand', 'AuditorVerdict', 'Ranking']) {
+      if (!vschema.includes('export const ' + n)) gaps.push('нет схемы ' + n);
+    }
+    const d16 = read(path.join('audit', 'dod', '16-run-form-and-artifacts.md'));
+    if (!/двери прогона/i.test(d16)) gaps.push('DoD 16 не про двери прогона');
+    if (!/data\.json/.test(d16)) gaps.push('DoD 16 не про данные сцены');
+    const d17 = read(path.join('audit', 'dod', '17-check-layers.md'));
+    if (!/глобальный DoD/i.test(d17)) gaps.push('DoD 17 не про скрытый глобальный DoD');
+    if (!/ранкинг/i.test(d17)) gaps.push('DoD 17 не про ранкинг');
+    for (const f of ['spec/PROMPT.md', 'spec-backend/PROMPT.md', 'spec-fullstack/PROMPT.md']) {
+      if (!read(path.join(...f.split('/'))).includes('npm run verify')) gaps.push('ТЗ ' + f + ' не требует каскад verify');
+    }
+    const app = read(path.join('dashboard', 'app.js'));
+    if (!app.includes('#/verify')) gaps.push('в дашборде нет страницы проверок стенда');
+    const auditLayer = read(path.join('tools', 'audit-layer.mjs'));
+    if (!/findings/.test(auditLayer) || !/DoD/.test(auditLayer)) gaps.push('аудитор не следит за правилом видимости DoD');
+    const tr = read(path.join('doc', 'target-run.md'));
+    if (!tr.includes('verify_')) gaps.push('канон формы прогона не требует артефактов каскада');
+    if (gaps.length) bad('каскад проверок: ' + gaps.join('; '));
+    else ok('каскад проверок: одна команда, две области, артефакты по схеме, три слоя');
+  }
+
   // Границы проверок: связность не лезет в значения домена, у каждого среза свой владелец в DoD.
   {
     const gaps = [];
@@ -801,8 +838,8 @@ console.log('13) метаинфа прогона и группировка по 
   const metaDoc = read(path.join('doc', 'run-meta.md'));
   if (/скилл/i.test(metaDoc) && /чист/i.test(metaDoc)) ok('канон: скиллы окружения обязательны в мете, чистый прогон отличим');
   else bad('канон не требует называть скиллы окружения в мете');
-  if (/мета без списка скиллов/.test(read(path.join('tools', 'reports.mjs')))) ok('отчёт помечает мету без списка скиллов');
-  else bad('отчёт молчит, когда мета не называет скиллы');
+  if (/мета без списка скиллов/.test(read(path.join('tools', 'verify.mjs')))) ok('каскад помечает мету без списка скиллов');
+  else bad('каскад молчит, когда мета не называет скиллы');
   const appJs = read(path.join('dashboard', 'app.js'));
   if (/чистый прогон/.test(appJs) && /неизвестно/.test(appJs)) ok('дашборд различает: чистый / со скиллами / неизвестно');
   else bad('дашборд не различает чистый прогон и прогон со скиллами');

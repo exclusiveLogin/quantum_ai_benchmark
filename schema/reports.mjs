@@ -4,6 +4,7 @@
 // Контракт жёсткий: если артефакт не проходит схему, он не «частично валиден» — он недействителен.
 // Это же и есть формат, в котором аудитор обязан оставить вердикт.
 import { z } from 'zod';
+import { VerifyStand } from './verify.mjs';
 
 export const SCHEMA_VERSION = 1;
 
@@ -208,6 +209,24 @@ export const RunReport = z.object({
     })).default([]),
     note: z.string().nullable().default(null),
   }),
+  // Слой аудитора: критик со стороны исполнителя (tools/audit-layer.mjs).
+  auditor: z.object({
+    present: z.boolean(),
+    verdict: z.enum(['PASS', 'FAIL', 'WARN']).nullable().default(null),
+    role: z.string().nullable().default(null),
+    findings: z.number().int().min(0).default(0),
+  }).optional(),
+  // Машинный каскад (tools/verify.mjs) читается отчётом, а не перепроверяется им: одно место проверок.
+  verify: z.object({
+    status: z.enum(['ok', 'problem', 'skip', 'not_run']),
+    counts: z.object({
+      ok: z.number().int().min(0),
+      problem: z.number().int().min(0),
+      skip: z.number().int().min(0),
+    }).nullable().default(null),
+    problems: z.array(z.string()).default([]),
+    artifacts: z.array(z.string()).default([]),
+  }).optional(),
   journal: z.object({
     present: z.boolean(),
     events: z.number().int().min(0),
@@ -242,6 +261,8 @@ export const ProjectReport = z.object({
     byTest: z.record(z.string(), z.number().int().min(0)),
   }),
   runs: z.array(RunReport),
+  // Агрегат машинного каскада (reports/verify.json): из него дашборд рисует страницу проверок стенда.
+  verify: VerifyStand.optional(),
 });
 
 /** Разбор без исключений: возвращает либо данные, либо читаемые проблемы. */

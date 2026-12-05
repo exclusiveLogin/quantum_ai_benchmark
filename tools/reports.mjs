@@ -125,6 +125,41 @@ function summarizeEvent(e) {
 
 const JOURNAL_CAP = 500;   // журнал бывает длинным: в отчёт кладём первые 500 событий, остальное — счётчиком
 
+/**
+ * Артефакты машинного каскада. Проверки живут в `tools/verify.mjs` (одно место), а отчёт их ЧИТАЕТ:
+ * статус слоя, счётчики, проблемы и список файлов. Нет артефактов — честно «не гоняли».
+ */
+function readVerify(runDir) {
+  const f = path.join(runDir, '.verify', 'verify_summary.json');
+  if (!isFile(f)) return { status: 'not_run', counts: null, problems: [], artifacts: [] };
+  try {
+    const v = JSON.parse(fs.readFileSync(f, 'utf8'));
+    const dir = path.join(runDir, '.verify');
+    let artifacts = [];
+    try { artifacts = fs.readdirSync(dir).filter((x) => x.startsWith('verify_')).sort(); } catch { /* нет папки */ }
+    return {
+      status: v.status || 'skip',
+      counts: v.counts || null,
+      problems: Array.isArray(v.problems) ? v.problems : [],
+      artifacts,
+    };
+  } catch { return { status: 'not_run', counts: null, problems: ['verify_summary.json не читается как JSON'], artifacts: [] }; }
+}
+
+/** Слой аудитора: критик со стороны исполнителя. Читаем артефакт, не перепроверяем его. */
+function readAuditor(runDir) {
+  const f = path.join(runDir, '.verify', 'auditor_verdict.json');
+  if (!isFile(f)) return { present: false, verdict: null, role: null, findings: 0, problems: [] };
+  try {
+    const a = JSON.parse(fs.readFileSync(f, 'utf8'));
+    const findings = Array.isArray(a.findings) ? a.findings : [];
+    const problems = [];
+    if (!findings.length) problems.push('аудит без находок: аудитор не сказал ничего');
+    if (findings.some((x) => !x.evidence)) problems.push('в аудите есть находка без доказательства');
+    return { present: true, verdict: a.verdict || null, role: a.role || null, findings: findings.length, problems };
+  } catch { return { present: true, verdict: null, role: null, findings: 0, problems: ['auditor_verdict.json не читается как JSON'] }; }
+}
+
 function readJournal(runDir) {
   const j = path.join(runDir, '.factory', 'journal.jsonl');
   if (!isFile(j)) return { present: false, events: 0, chainOk: null, first: null, last: null, list: [], listTruncated: false };
@@ -166,21 +201,7 @@ function buildMeta(runDir, sandbox, modelDir, journal, problems) {
   // Скиллы окружения — обязательная часть меты: по ним отличают ЧИСТЫЙ прогон (шёл от ТЗ и ничего
   // больше) от прогона, которому подсказывали скиллами. Пустой список — это «шёл без скиллов»,
   // а отсутствие поля — молчание, из-за которого чистое от подсказанного не отличить.
-  if (m && !Array.isArray(m.skills)) {
-    problems.push('мета без списка скиллов: непонятно, шёл прогон со скиллами окружения или без');
-  }
-  // Доработки после сдачи: флаг и счётчик запросов человека обязаны сходиться, иначе мета врёт.
-  if (m) {
-    const hasFlag = m.revised !== undefined, hasCount = m.revisions !== undefined;
-    if (hasFlag !== hasCount) {
-      problems.push(`доработки в мете заполнены наполовину: ${hasFlag ? 'есть revised, нет revisions' : 'есть revisions, нет revised'}`);
-    } else if (hasFlag && m.revised !== (Number(m.revisions) > 0)) {
-      problems.push(`флаг доработок не сходится со счётчиком: revised=${m.revised}, revisions=${m.revisions}`);
-    }
-    if (Array.isArray(m.revisionLog) && hasCount && Number(m.revisions) !== m.revisionLog.length) {
-      problems.push(`счётчик доработок не сходится с записями просьб: revisions=${m.revisions}, в логе ${m.revisionLog.length}`);
-    }
-  }
+  // Формат меты (скиллы, доработки) проверяет машинный каскад — здесь только сборка полей отчёта.
   const setupFromJournal = j.brief ? [{ v: [`ТЗ: ${j.brief}`], src: 'journal' }] : [];
   const setup = (m && Array.isArray(m.setup) && m.setup.length) ? { v: m.setup, src: 'meta' } : (setupFromJournal[0] || { v: [], src: 'placeholder' });
   return {
@@ -224,39 +245,18 @@ function collectRuns() {
     // сборка обязана открываться из вложенного пути: ссылки на ресурсы от корня дают 404
     const nestedOk = hasDist ? !/(?:src|href)="\//.test(fs.readFileSync(path.join(build.dir, 'index.html'), 'utf8')) : false;
     const selfReport = readVerdictMd(runDir);
-    if (verdictIsTemplate(runDir)) problems.push('вердикт-самоотчёт не заполнен: verdict.md — шаблон с заглушками');
+    const verify = readVerify(runDir);
+    const auditor = readAuditor(runDir);
     const audit = readAudit(runDir, name, problems);
     const score = readScore(runDir, name, problems);
     const journal = readJournal(runDir);
     if (hasDist && !nestedOk) problems.push('сборка ссылается на ресурсы от корня — из вложенного пути 404 (base: "./" в сборке)');
-    // данные сцены обязательны там, где есть фронт: их читает режим lite и офлайн-снимок
-    if (hasDist && !dataFile(runDir)) problems.push('нет data.json — данные сцены обязательны в корне прогона');
-    // compose обещает пример окружения — значит файл обязан быть. Если его съел .gitignore
-    // прогона (типовой шаблон `.env*` ест и `.env.example`), из чистого клона стенд не поднять.
-    const composePath = ['docker-compose.yml', 'docker-compose.yaml'].map((f) => path.join(runDir, f)).find((f) => isFile(f));
-    if (composePath) {
-      const ctext = fs.readFileSync(composePath, 'utf8');
-      if (/\.env\.example/.test(ctext) && !isFile(path.join(runDir, '.env.example'))) {
-        problems.push('compose ссылается на .env.example, а файла нет (проверь .gitignore прогона: шаблон «.env*» съедает и пример)');
-      }
-    }
+    // Форму прогона (двери, README, .env.example, структура, данные, журнал, доставка режимов) проверяет
+    // каскад: здесь только факты для отчёта плюс его проблемы.
     // Заказ профиля: какие режимы ждёт ПОЛЬЗОВАТЕЛЬ (объявлено в мете до работы). Без заказа
     // «выберу lite, чтобы не делать базу» не отличить от честного упрощения.
     const metaRaw = (() => { try { return JSON.parse(fs.readFileSync(path.join(runDir, 'meta.json'), 'utf8')); } catch { return null; } })();
     const declared = Array.isArray(metaRaw && metaRaw.modes) ? metaRaw.modes : null;
-    if (metaRaw && !declared) problems.push('профиль не заказан: в мете нет modes — не сказано, какие режимы ждал пользователь');
-    // Обязательные режимы задаёт ТЗ, а не модель.
-    if (declared && (test === 'backend' || test === 'fullstack') && !declared.includes('full')) {
-      problems.push(`тест «${test}» заказан без full — по канону у него full обязателен (doc/target-run.md)`);
-    }
-    if (declared && test === 'fullstack' && !declared.includes('lite')) {
-      problems.push('связка заказана без lite — по канону у неё обязательны оба режима');
-    }
-    // Заявленное обязано быть доставлено: иначе режим существует только на словах.
-    if (declared && declared.includes('full') && !compose) problems.push('full заказан, но docker-compose.yml в папке нет — заявленный режим не доставлен');
-    if (declared && declared.includes('lite') && !hasDist) problems.push('lite заказан, но сборки фронта нет — заявленный режим не доставлен');
-    if (!journal.present) problems.push('нет журнала .factory/journal.jsonl');
-    else if (journal.chainOk === false) problems.push('хеш-цепочка журнала не сходится');
 
     runs.push({
       schemaVersion: SCHEMA_VERSION,
@@ -274,7 +274,10 @@ function collectRuns() {
       // в проблемах (требование канона), но не запрет: сборка из старого канона живёт со вшитыми
       // данными и открывается нормально, а прятать живое демо незачем.
       build: { hasDist, nestedOk, link: hasDist && nestedOk ? `runs/${sandbox}/${model}/${name}/` : null },
-      selfReport, audit, score, journal, problems,
+      verify, auditor,
+      selfReport, audit, score, journal,
+      // Проблемы прогона = свои (ссылки, судья, балл) + из каскада, без повторов.
+      problems: [...new Set(problems.concat(verify.problems, auditor.problems))],
     });
   }
   return runs;
@@ -320,6 +323,11 @@ const project = {
   },
   runs,
 };
+// Агрегат каскада (reports/verify.json) кладём в финальный артефакт: дашборд читает только его.
+try {
+  const vf = path.join(ROOT, 'reports', 'verify.json');
+  if (isFile(vf)) project.verify = JSON.parse(fs.readFileSync(vf, 'utf8'));
+} catch { /* агрегат вспомогательный: без него страница проверок честно пуста */ }
 const pv = check(ProjectReport, project, 'финальный отчёт');
 if (!pv.ok) schemaIssues.push(...pv.issues);
 fs.writeFileSync(path.join(outDir, 'index.json'), JSON.stringify(project, null, 2) + '\n', 'utf8');

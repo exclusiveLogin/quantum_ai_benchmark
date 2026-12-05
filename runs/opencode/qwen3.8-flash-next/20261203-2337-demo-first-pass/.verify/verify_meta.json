@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "1",
+  "run": "runs/opencode/qwen3.8-flash-next/20261203-2337-demo-first-pass",
+  "step": "meta",
+  "checkedAt": "2026-12-05T17:37:33.474Z",
+  "status": "ok",
+  "how": "meta.json + schema/reports.mjs",
+  "facts": [
+    "поля заполнены: author, provider, driver, model, startedAt, finishedAt, skills, modes, setup, note"
+  ],
+  "problems": [],
+  "skip": null
+}

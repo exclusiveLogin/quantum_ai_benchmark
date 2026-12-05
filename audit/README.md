@@ -43,6 +43,8 @@
 | стык фронта и сервиса, дашборд, публикация | `dod/13-fullstack-and-publishing.md` | `rules/visual.md`, `rules/organization.md` |
 | режимы запуска и паритет статики | `dod/14-run-modes-and-parity.md` | `rules/organization.md` |
 | раскатка и эксплуатация: изменение и отказ | `dod/15-rollout-and-ops.md` | `rules/organization.md` |
+| форма прогона и артефакты проверок | `dod/16-run-form-and-artifacts.md` | `rules/organization.md` |
+| слои проверок: каскад, аудитор, судья, ранкинг | `dod/17-check-layers.md` | `rules/organization.md` |
 
 Вес требований: `BLOCKER` (прогон не принят) / `MAJOR` (FAIL блока) / `MINOR` (в отчёт).
 Правила взвешивания — в `dod/README.md`.
