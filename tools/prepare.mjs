@@ -20,7 +20,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { scanRuns, detectTest, frontPart, buildDir, dataFile, isFile, newestMtime } from './scan.mjs';
+import { scanRuns, detectTest, frontPart, buildDir, dataFile, isFile, newestMtime, trackedRuns, runKey } from './scan.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (n, d = null) => { const i = process.argv.indexOf('--' + n); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
@@ -38,8 +38,26 @@ const run = (cmd, args, cwd) => spawnSync(cmd, args, { cwd, encoding: 'utf8', sh
   if (d.status !== 0) console.log('  ! дашборд не собрался — площадка будет без страницы');
 }
 
-const runs = scanRuns(path.join(ROOT, 'runs')).filter((r) => !ONLY || r.rel.includes(ONLY));
 const results = [];
+
+/**
+ * На стенд попадают только прогоны, которые лежат в git ЭТОГО чекаута: прогон из ветки, рабочей копии
+ * или чужого дерева на площадку не уезжает. На CI чекаут — это main, поэтому на Pages уезжает main.
+ * git недоступен — сборку не блокируем, но говорим об этом прямо (и в манифест такой прогон не попадёт).
+ */
+const tracked = trackedRuns(ROOT);
+if (!tracked) console.log('  ! git недоступен — фильтр «только прогоны из этого чекаута» не применён');
+
+const allRuns = scanRuns(path.join(ROOT, 'runs')).filter((r) => !ONLY || r.rel.includes(ONLY));
+const runs = [];
+for (const r of allRuns) {
+  const rel = runKey(r.rel);
+  if (tracked && !tracked.has(rel)) {
+    results.push({ r, state: 'пропуск', why: 'прогона нет в git этого чекаута (ветка или рабочая копия) — на стенд не уезжает' });
+    continue;
+  }
+  runs.push(r);
+}
 
 for (const r of runs) {
   // Фронт: front/ (частей две) либо корень прогона (часть одна — демо). Серверный прогон без фронта

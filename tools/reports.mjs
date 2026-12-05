@@ -13,7 +13,7 @@ import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SCHEMA_VERSION, RunReport, ScoreCard, ProjectReport, JudgeVerdict, MetaFile, check } from '../schema/reports.mjs';
-import { scanRuns, detectTest, buildDir, composeFile, dataFile, isDir, isFile } from './scan.mjs';
+import { scanRuns, detectTest, buildDir, composeFile, dataFile, isDir, isFile , trackedRuns, runKey } from './scan.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RUNS = path.join(ROOT, 'runs');
@@ -235,7 +235,18 @@ function readScore(runDir, name, problems) {
 
 function collectRuns() {
   const runs = [];
-  for (const { sandbox, model, name, dir: runDir } of scanRuns(RUNS)) {
+  // На стенд (и значит в публикацию на Pages) попадают только прогоны из git этого чекаута: на CI чекаут —
+// main, поэтому Pages получает main. Прогон из ветки или рабочей копии в отчёт не попадает вовсе —
+// правило одно с подготовкой площадки (tools/scan.mjs).
+const tracked = trackedRuns(ROOT);
+if (!tracked) console.log('  ! git недоступен — фильтр «только прогоны из этого чекаута» не применён');
+const allRuns = scanRuns(RUNS).filter((r) => {
+  if (!tracked) return true;
+  if (tracked.has(runKey(`runs/${r.sandbox}/${r.model}/${r.name}`))) return true;
+  console.log(`  пропуск (нет в git этого чекаута, на стенд не уезжает): runs/${r.sandbox}/${r.model}/${r.name}`);
+  return false;
+});
+for (const { sandbox, model, name, dir: runDir } of allRuns) {
     const problems = [];
     const test = detectTest(runDir, name);
     // Сборка фронта: front/dist (частей две) либо dist в корне (часть одна). Форма — doc/target-run.md.

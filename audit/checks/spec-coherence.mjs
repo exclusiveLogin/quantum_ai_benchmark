@@ -623,6 +623,26 @@ console.log('13) метаинфа прогона и группировка по 
     else bad('DoD не покрывает контракт дверей и гигиену git');
   }
 
+  // На площадку уезжает только то, что в git этого чекаута (на CI чекаут — main).
+  {
+    const gaps = [];
+    const scan = read(path.join('tools', 'scan.mjs'));
+    if (!/export function trackedRuns/.test(scan)) gaps.push('нет общего правила trackedRuns — что уезжает на площадку');
+    if (!/export function runKey/.test(scan)) gaps.push('нет приведения пути прогона к git-форме');
+    const prep = read(path.join('tools', 'prepare.mjs'));
+    if (!/trackedRuns\(ROOT\)/.test(prep)) gaps.push('подготовка площадки не фильтрует прогоны по git');
+    const rep = read(path.join('tools', 'reports.mjs'));
+    if (!/trackedRuns\(ROOT\)/.test(rep)) gaps.push('отчёт не фильтрует прогоны по git — карточка из ветки уехала бы на Pages');
+    const wf = read(path.join('.github', 'workflows', 'pages.yml'));
+    if (!/refs\/heads\/main/.test(wf)) gaps.push('деплой не ограничен push в main');
+    const tr = read(path.join('doc', 'target-run.md'));
+    if (!/только прогоны, которые лежат в git/.test(tr)) gaps.push('канон не говорит, что на площадку уезжает только git-содержимое');
+    const d13 = read(path.join('audit', 'dod', '13-fullstack-and-publishing.md'));
+    if (!/из git этого чекаута/.test(d13)) gaps.push('в DoD 13 нет требования публиковать только прогоны из git');
+    if (gaps.length) bad('площадка: ' + gaps.join('; '));
+    else ok('площадка: на Pages уезжают только прогоны из git этого чекаута (на CI — main), деплой только с main');
+  }
+
   // Связность ≠ соответствие: канон разводит вопросы, каскад показывает оба ответа.
   {
     const gaps = [];

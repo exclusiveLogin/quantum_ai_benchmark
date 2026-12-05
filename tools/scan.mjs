@@ -2,11 +2,34 @@
 // Держим в одном месте, чтобы «какие папки считаются прогонами» не разъезжалось.
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 export const isDir = (p) => { try { return fs.statSync(p).isDirectory() } catch { return false } };
 export const isFile = (p) => { try { return fs.statSync(p).isFile() } catch { return false } };
 
 /** Прогоны: runs/<песочница>/<модель>/<прогон>. Папки и файлы на `_` — служебные, не прогоны. */
+/**
+ * Прогоны, которые лежат в git ЭТОГО чекаута: ключ — `runs/<песочница>/<модель>/<прогон>`.
+ * Правило стенда: на площадку уезжает только то, что в git, а на CI чекаут — это main, то есть Pages
+ * получает прогоны из main. Прогон из ветки, рабочей копии или чужого дерева не публикуется.
+ * git недоступен — возвращаем null: вызывающий решает, что делать, но обязан сказать об этом.
+ */
+export function trackedRuns(root) {
+  const g = spawnSync('git', ['ls-files', 'runs'], { cwd: root, encoding: 'utf8', timeout: 120000 });
+  if (g.status !== 0) return null;
+  const set = new Set();
+  for (const line of (g.stdout || '').split('\n')) {
+    const parts = line.trim().split('/');
+    if (parts.length >= 4 && parts[0] === 'runs') set.add(parts.slice(0, 4).join('/'));
+  }
+  return set;
+}
+
+/** Относительный путь прогона в git-форме: `runs/<песочница>/<модель>/<прогон>`. */
+export function runKey(rel) {
+  return String(rel).split(path.sep).join('/').replace(/^\.\//, '');
+}
+
 export function scanRuns(runsDir) {
   const out = [];
   if (!isDir(runsDir)) return out;
