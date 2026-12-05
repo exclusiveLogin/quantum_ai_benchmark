@@ -23,7 +23,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const outArg = args.indexOf('--out');
-const OUT = path.join(ROOT, outArg >= 0 ? args[outArg + 1] : '_site');
+// --out принимает и относительный путь (от корня), и абсолютный: иначе площадка уезжает в мусор.
+const OUT = outArg >= 0 ? path.resolve(ROOT, args[outArg + 1]) : path.join(ROOT, '_site');
 const log = (s) => console.log('  ' + s);
 
 /** Рекурсивная копия без fs.cpSync: на OneDrive он валит процесс молча. */
