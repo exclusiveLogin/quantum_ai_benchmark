@@ -521,6 +521,18 @@ console.log('13) метаинфа прогона и группировка по 
   if (/credentials\.mjs/.test(read(path.join('audit', 'run.mjs')))) ok('аудит: единый dev-доступ проверяется машинной пробой');
   else bad('аудит не проверяет единый dev-доступ');
 
+  // Сборка и пересоздание: правило во флагах (канон, ТЗ), критерий в DoD, проверка в приёмках.
+  if (/--force-recreate/.test(read(path.join('doc', 'target-run.md'))) && /pull_policy: build/.test(read(path.join('doc', 'target-run.md')))) ok('канон: подъём собирает и пересоздаёт (флаги и pull_policy)');
+  else bad('канон не требует --build/--force-recreate и pull_policy: build');
+  const specsRe = [path.join('spec-backend', 'PROMPT.md'), path.join('spec-fullstack', 'PROMPT.md')]
+    .filter((f) => /--force-recreate/.test(read(f))).length;
+  if (specsRe === 2) ok('ТЗ сервера и связки: команда подъёма собирает и пересоздаёт');
+  else bad(`флаги подъёма указаны в ${specsRe} из 2 ТЗ`);
+  if (/12\.26/.test(read(path.join('audit', 'dod', '12-runtime-and-ops.md')))) ok('DoD: сборка и пересоздание — 12.26');
+  else bad('DoD не описывает сборку и пересоздание');
+  if (/E7\)/.test(read(path.join('spec-backend', 'ACCEPTANCE.md'))) && /E9\)/.test(read(path.join('spec-fullstack', 'ACCEPTANCE.md')))) ok('приёмки: правка кода доезжает (E7, E9)');
+  else bad('приёмки не проверяют, что правка кода доезжает');
+
   // Свободная заметка меты: описана в каноне, тул принимает многострочную, дашборд сворачивает длинную.
   const metaDocNote = read(path.join('doc', 'run-meta.md'));
   if (/Свободная заметка/.test(metaDocNote) && /развернуть заметку/.test(metaDocNote)) {
