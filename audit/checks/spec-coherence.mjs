@@ -631,6 +631,7 @@ console.log('13) метаинфа прогона и группировка по 
     if (!/styles\.css/.test(site) || !/\?v=/.test(site)) gaps.push('сборка площадки не версионирует ассеты — кеш покажет старое');
     // Абсолютный --out раньше склеивался с корнем (path.join) и сборка молча не собиралась: путь разрешаем.
     if (!/path\.resolve\(ROOT, args\[outArg/.test(site)) gaps.push('--out не разрешается относительно корня — абсолютный путь сломает сборку площадки');
+    if (/fs\.rmSync\(/.test(site)) gaps.push('уборка площадки через fs.rmSync — на OneDrive он молча не удаляет, в сборку поедет старое');
     const wf = read(path.join('.github', 'workflows', 'pages.yml'));
     if (!/node tools\/site\.mjs/.test(wf)) gaps.push('workflow собирает площадку не скриптом (правила публикации уехали в YAML)');
     const css = read(path.join('dashboard', 'styles.css'));
@@ -663,6 +664,26 @@ console.log('13) метаинфа прогона и группировка по 
     if (!/из git этого чекаута/.test(d13)) gaps.push('в DoD 13 нет требования публиковать только прогоны из git');
     if (gaps.length) bad('площадка: ' + gaps.join('; '));
     else ok('площадка: на Pages уезжают только прогоны из git этого чекаута (на CI — main), деплой только с main');
+  }
+
+  // Автор и заказ: из git или вопрос, догадок нет.
+  {
+    const gaps = [];
+    const meta = read(path.join('tools', 'meta.mjs'));
+    if (!/function gitIdentity/.test(meta)) gaps.push('утилита меты не берёт личность из git');
+    if (!/'config', k/.test(meta)) gaps.push('нет чтения git-личности (user.name / user.email)');
+    if (!/Enter — из git/.test(meta)) gaps.push('вопрос об авторе не предлагает git-личность');
+    if (!/автор не указан/.test(meta)) gaps.push('без автора утилита молчит вместо прямого предупреждения');
+    // Документы переносят строки по вёрстке — сверяем по нормализованному тексту, а не по сырому.
+    const doc = read(path.join('doc', 'run-meta.md')).replace(/\s+/g, ' ');
+    if (!/из git или спрашивается у пользователя/.test(doc)) gaps.push('канон меты не говорит, откуда берётся автор');
+    if (!/Спросить, а не догадаться/.test(doc)) gaps.push('в каноне меты нет правила «спросить, а не догадаться»');
+    for (const f of ['spec/PROMPT.md', 'spec-backend/PROMPT.md', 'spec-fullstack/PROMPT.md']) {
+      if (!read(path.join(...f.split('/'))).includes('ЧЕГО НЕ ЗНАЕШЬ — СПРОСИ')) gaps.push('ТЗ ' + f + ' не требует спрашивать вместо догадок');
+    }
+    if (!/вопросов, а не догадок/.test(read(path.join('audit', 'dod', '07-process-and-log.md')))) gaps.push('в DoD 7 нет требования спрашивать вместо догадок');
+    if (gaps.length) bad('автор и заказ: ' + gaps.join('; '));
+    else ok('автор и заказ: автор из git или вопрос, режимы спрашивают, догадок нет');
   }
 
   // Миссия проекта: зачем стенд, что собираем и что дальше — в README и в каноне миссии.
