@@ -39,10 +39,26 @@ const modes = {
 };
 const put = (id, ok, how, extra = {}) => { checks[id] = { verdict: ok === null ? 'UNKNOWN' : ok ? 'PASS' : 'FAIL', how, ...extra }; };
 
+// Стек, который подняли МЫ, обязаны снести за собой — при любом коде выхода, включая падение и
+// прерывание. Чужой стек (--no-up или уже поднятый до нас) не трогаем: он не наш.
+let startedByUs = false;
+let cleaned = null;
+function cleanup() {
+  if (!startedByUs || cleaned !== null) return;
+  const down = sh('docker compose down -v');
+  cleaned = down.status === 0;
+  put('cleanup', cleaned, cleaned
+    ? 'стек, поднятый пробой, снесён: контейнеры, сети и тома убраны'
+    : 'стек не удалось снести: ' + (lastLine(down.stderr) || 'down вернул ненулевой код'));
+}
+process.on('exit', () => { try { cleanup(); } catch { /* выход уже идёт */ } });
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { cleanup(); process.exit(130); });
+
 const sh = (cmd, opts = {}) => spawnSync(cmd, { cwd: runDir, encoding: 'utf8', shell: true, timeout: TIMEOUT * 1000, maxBuffer: 32 * 1024 * 1024, ...opts });
 const lastLine = (s) => (s || '').trim().split(/\r?\n/).filter(Boolean).pop() || '';
 
 function finish(verdict, reason = null) {
+  cleanup();                       // уборка за собой — до записи итога, чтобы попала в отчёт
   const out = { run: path.basename(runDir), layer: 'machine-modes', generated: new Date().toISOString(), verdict, reason, modes, checks };
   if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(out, null, 2) + '\n', 'utf8');
   console.log(`attack: ${path.basename(runDir)} — ${verdict}${reason ? ' (' + reason + ')' : ''}`);
@@ -96,6 +112,7 @@ if (!noUp) {
     finish('FAIL', 'стек не поднялся');
   }
   put('up', true, 'docker compose up -d --build выполнен');
+  startedByUs = true;
 }
 
 // ждём healthy (до 5 минут): «контейнер запущен» и «сервис здоров» — разные вещи

@@ -432,6 +432,20 @@ console.log('13) метаинфа прогона и группировка по 
   if (/один набор переменных/.test(read(path.join('spec', 'PROMPT.md')))) ok('ТЗ демо: тема — набор переменных, оверлеи в теме');
   else bad('ТЗ демо не говорит, что тема — переменные');
 
+  // Уборка за собой: правило в каноне, обязательность в ТЗ, критерий в DoD, проба в аудите.
+  if (/Уборка за собой обязательна/.test(read(path.join('doc', 'target-run.md')))) ok('канон: команда сносит стек при любом коде выхода');
+  else bad('канон не требует уборки за собой');
+  const tzClean = [path.join('spec-fullstack', 'PROMPT.md'), path.join('spec-backend', 'PROMPT.md')]
+    .map((f) => read(f)).filter((t) => /Уборка за собой обязательна/.test(t)).length;
+  if (tzClean === 2) ok('ТЗ: уборка обязательна и у серверного теста, и у связки');
+  else bad(`ТЗ требует уборку в ${tzClean} из 2 файлов (сервер, связка)`);
+  if (/Уборка за собой при любом коде выхода/.test(read(path.join('audit', 'dod', '12-runtime-and-ops.md')))) ok('DoD: уборка за собой — 12.24');
+  else bad('DoD не требует уборки за собой');
+  if (/cleanup\.mjs/.test(read(path.join('audit', 'run.mjs')))) ok('аудит: уборка проверяется машинной пробой');
+  else bad('аудит не проверяет уборку (проба cleanup)');
+  if (/startedByUs/.test(read(path.join('audit', 'attack.mjs')))) ok('аудит: проба стека сносит за собой то, что подняла');
+  else bad('проба стека не убирает за собой');
+
   // Свободная заметка меты: описана в каноне, тул принимает многострочную, дашборд сворачивает длинную.
   const metaDocNote = read(path.join('doc', 'run-meta.md'));
   if (/Свободная заметка/.test(metaDocNote) && /развернуть заметку/.test(metaDocNote)) {
