@@ -618,7 +618,8 @@ console.log('13) метаинфа прогона и группировка по 
       const t = read(path.join(f));
       if (!(t.includes('revised') && t.includes('revisions'))) gaps.push(f + ': нет требования про доработки');
     }
-    if (!/7\.28/.test(read(path.join('audit', 'dod', '07-process-and-log.md')))) gaps.push('DoD: нет 7.27');
+    if (!read(path.join('audit', 'dod', '07-process-and-log.md')).includes('| 7.28 |')) gaps.push('DoD: нет 7.28');
+    if (!read(path.join('dashboard', 'app.js')).includes('доработки:')) gaps.push('дашборд: нет метки доработок');
     if (gaps.length) bad('доработки в мете: ' + gaps.join('; '));
     else ok('доработки после сдачи: флаг и счётчик запросов — канон, инструмент, схема, ТЗ, DoD');
   }

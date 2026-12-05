@@ -81,6 +81,10 @@ function renderRun(r) {
   const problems = r.problems.length
     ? `<ul class="problems">${r.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '';
   // Скиллы окружения: три состояния, чтобы чистый прогон было видно сразу.
+  // Доработки после сдачи: показываем только когда в мете есть счётчик (0 — метки нет, поля нет — не выдумываем).
+  const revs = (m.revisions && m.revisions.src === 'meta' && Number(m.revisions.v) > 0)
+    ? `<div class="meta-line"><b>доработки:</b> ${Number(m.revisions.v)} <span class="chip on" title="человек просил доработать после сдачи (число запросов)">просил человек</span></div>`
+    : '';
   const skills = m.skills.src === 'meta'
     ? (m.skills.v.length
       ? `<div class="meta-line"><b>скиллы:</b> ${m.skills.v.map((s) => `<span class="skill">${esc(s)}</span>`).join('')}</div>`
@@ -88,14 +92,14 @@ function renderRun(r) {
     : '<div class="meta-line"><b>скиллы:</b> <span class="chip off" title="мета не заполнена: чистый прогон или со скиллами — неизвестно">неизвестно</span></div>';
   const setup = m.setup.v.length ? `<div class="meta-line"><b>устройство:</b> ${esc(m.setup.v.join(' · '))}</div>` : '';
 
-  return `<article class="run" data-search="${esc([r.name, r.test, r.date, r.selfReport, r.audit.verdict, m.author.v, m.driver.v, m.model.v, m.skills.v.join(' '), m.note.v].filter(Boolean).join(' ').toLowerCase())}">
+  return `<article class="run" data-search="${esc([r.name, r.test, r.date, r.selfReport, r.audit.verdict, m.author.v, m.driver.v, m.model.v, m.skills.v.join(' '), m.revisions ? m.revisions.v : '', m.note.v].filter(Boolean).join(' ').toLowerCase())}">
     <header class="run__head">
       <b class="run__name">${esc(r.name)}</b>
       <span class="badges">${self}${aud}</span>
     </header>
     <div class="meta">${esc(r.test)} · ${esc(m.startedAt.v || r.date)}${m.finishedAt.v ? ' → ' + esc(m.finishedAt.v) : ''}</div>
     <div class="meta-line"><b>автор:</b> ${metaVal(m.author)} &nbsp; <b>вёл:</b> ${metaVal(m.driver)} &nbsp; <b>модель:</b> ${metaVal(m.model)}${m.provider.v ? ` &nbsp; <b>провайдер:</b> ${metaVal(m.provider)}` : ''}</div>
-    ${skills}${setup}
+    ${skills}${revs}${setup}
     ${noteBlock(m.note.v)}
     <div class="modes">${modes}</div>
     <div class="foot">${link}<span class="dim">${esc(r.journal.present ? `журнал: ${r.journal.events} событий${r.journal.chainOk === false ? ' · цепочка бита' : ''}` : 'журнал: нет')}</span></div>
