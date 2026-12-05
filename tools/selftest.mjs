@@ -92,7 +92,15 @@ const visible = await page.locator('.group:visible').count();
 await page.locator('#q').fill('нет-такого-xyz');
 await page.waitForTimeout(250);
 const hidden = await page.locator('.group:visible').count();
-console.log(JSON.stringify({ groups, runsInGroups, fatal, visible, hidden, errors, bad }));
+await page.locator('#q').fill('');
+await page.waitForTimeout(200);
+await page.locator('#expand').click();
+await page.waitForTimeout(250);
+const opened = await page.locator('.group[open]').count();
+await page.locator('#collapse').click();
+await page.waitForTimeout(250);
+const closed = await page.locator('.group[open]').count();
+console.log(JSON.stringify({ groups, runsInGroups, fatal, visible, hidden, opened, closed, errors, bad }));
 await browser.close();
 `, 'utf8');
       const r = spawnSync(process.execPath, [probe], { cwd: ROOT, encoding: 'utf8', timeout: 180000 });
@@ -106,9 +114,11 @@ await browser.close();
         if (d.fatal) problems.push('аварийный экран');
         if (models.length > 1 && d.visible >= d.groups) problems.push('фильтр не сузил список');
         if (d.hidden !== 0) problems.push('фильтр по мусору не спрятал прогоны');
+        if (d.opened !== d.groups) problems.push(`«развернуть все» раскрыло ${d.opened} из ${d.groups}`);
+        if (d.closed !== 0) problems.push(`«свернуть все» оставило раскрытых ${d.closed}`);
         if (d.errors.length || d.bad.length) problems.push('консоль/ответы: ' + (d.bad[0] || d.errors[0]).slice(0, 120));
         step('дашборд в браузере', problems.length ? 'НЕТ' : 'ok',
-          problems.length ? problems.join('; ') : `групп ${d.groups}, прогонов ${d.runsInGroups}, фильтр ${d.visible}→${d.hidden}, консоль чистая`);
+          problems.length ? problems.join('; ') : `групп ${d.groups}, прогонов ${d.runsInGroups}, фильтр ${d.visible}→${d.hidden}, разворот ${d.opened}/${d.groups}→${d.closed}, консоль чистая`);
       }
     } finally {
       try { fs.unlinkSync(probe) } catch { /* уже нет */ }
