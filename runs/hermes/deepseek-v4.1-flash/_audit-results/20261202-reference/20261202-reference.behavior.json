@@ -1,6 +1,6 @@
 {
   "target": "C:\\Users\\Fox\\OneDrive\\Рабочий стол\\AI\\quantum_ai_benchmark\\runs\\hermes\\deepseek-v4.1-flash\\20261202-reference\\dist",
-  "url": "http://127.0.0.1:49951/",
+  "url": "http://127.0.0.1:56219/",
   "checks": [
     {
       "id": "page_errors",
@@ -40,7 +40,7 @@
     {
       "id": "canvas_drawn",
       "ok": true,
-      "detail": "цветов=458 покрытие=0.6802 "
+      "detail": "цветов=463 покрытие=0.6802 "
     },
     {
       "id": "canvas_centered",

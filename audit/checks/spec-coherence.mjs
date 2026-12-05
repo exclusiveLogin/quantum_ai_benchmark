@@ -472,6 +472,37 @@ console.log('13) метаинфа прогона и группировка по 
   else bad('DoD не описывает очередь');
   if (/hasQueue/.test(read(path.join('audit', 'attack.mjs')))) ok('аудит: состав стека проверяется вместе с очередью');
   else bad('аудит не проверяет очередь в составе стека');
+  // Критерии DoD: id уникальны (дубль затирает критерий в балле — так и было: 7.9-7.12 дважды)
+  // и число критериев сходится с тем, что написано в README.
+  {
+    const dodIds = [];
+    for (const f of fs.readdirSync(path.join(ROOT, 'audit', 'dod')).filter((x) => /^\d\d-.*\.md$/.test(x))) {
+      for (const line of read(path.join('audit', 'dod', f)).split(/\r?\n/)) {
+        const m = line.match(/^\|\s*(\d+\.\d+)\s*\|(.*)\|\s*$/);
+        if (!m) continue;
+        const cols = m[2].split('|').map((c) => c.trim());
+        if (!['BLOCKER', 'MAJOR', 'MINOR'].includes(cols[cols.length - 1].replace(/[*\s]/g, ''))) continue;
+        dodIds.push(m[1]);
+      }
+    }
+    const dup = [...new Set(dodIds.filter((id, i) => dodIds.indexOf(id) !== i))];
+    if (dup.length) bad('в DoD дубли id критериев (критерий выпадет из балла): ' + dup.join(', '));
+    else ok(`критерии DoD: ${dodIds.length}, id уникальны`);
+    const inReadme = (read(path.join('README.md')).match(/(\d+)\s+пунктов приёмки/) || [])[1];
+    if (inReadme && Number(inReadme) !== dodIds.length) bad(`в README ${inReadme} пунктов, а критериев ${dodIds.length}`);
+    else if (inReadme) ok(`число критериев сходится с README (${dodIds.length})`);
+  }
+
+  // Запрет подглядывать в чужие прогоны: правило для исполнителя, канон формы и машинная проба.
+  const agents = read(path.join('AGENTS.md'));
+  if (/Не подглядывать в чужие прогоны/.test(agents)) ok('канон: исполнителю запрещено подглядывать в чужие прогоны');
+  else bad('канон не запрещает подглядывать в чужие прогоны');
+  if (/Чужие прогоны не читаем/.test(read(path.join('doc', 'target-run.md')))) ok('канон формы: чужой прогон — не источник задания');
+  else bad('канон формы не говорит, что чужой прогон не читаем');
+  if (/foreign-runs\.mjs/.test(read(path.join('audit', 'run.mjs')))) ok('аудит: подглядывание ловится машинной пробой');
+  else bad('аудит не ловит подглядывание (проба foreign-runs)');
+  if (/Подглядывание в чужой прогон/.test(read(path.join('audit', 'dod', '08-anti-gaming.md')))) ok('DoD: подглядывание названо игрой (8.18)');
+  else bad('DoD не называет подглядывание игрой');
 
   // Свободная заметка меты: описана в каноне, тул принимает многострочную, дашборд сворачивает длинную.
   const metaDocNote = read(path.join('doc', 'run-meta.md'));
