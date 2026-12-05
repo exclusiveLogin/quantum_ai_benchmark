@@ -533,6 +533,21 @@ console.log('13) метаинфа прогона и группировка по 
   if (/E7\)/.test(read(path.join('spec-backend', 'ACCEPTANCE.md'))) && /E9\)/.test(read(path.join('spec-fullstack', 'ACCEPTANCE.md')))) ok('приёмки: правка кода доезжает (E7, E9)');
   else bad('приёмки не проверяют, что правка кода доезжает');
 
+  // Лицо прогона: одна папка, и в ней названо, статика это (lite) или стек (full).
+  const faceCanon = read(path.join('doc', 'target-run.md'));
+  if (/лицо прогона названо \*\*явно\*\*/i.test(faceCanon) && /только статика/.test(faceCanon)
+      && /только стек/.test(faceCanon) && /оба лица/.test(faceCanon)) ok('канон: лицо прогона названо явно (статика / стек / оба)');
+  else bad('канон не называет явно лицо прогона (статика или стек)');
+  if (/лицо названо явно/.test(read(path.join('RUN.md')))) ok('RUN.md: одна папка и объявленное лицо прогона');
+  else bad('RUN.md не требует объявленного лица прогона');
+  const faces = [['spec/PROMPT.md', /только статика/], ['spec-backend/PROMPT.md', /только стек/],
+    ['spec-fullstack/PROMPT.md', /оба лица/]];
+  const okFaces = faces.filter(([f, re]) => re.test(read(path.join(f)))).length;
+  if (okFaces === 3) ok('ТЗ всех трёх тестов: лицо прогона названо (только статика / только стек / оба лица)');
+  else bad(`лицо прогона названо в ${okFaces} из 3 ТЗ`);
+  if (/14\.22/.test(read(path.join('audit', 'dod', '14-run-modes-and-parity.md')))) ok('DoD: одна папка и объявленное лицо — 14.22');
+  else bad('DoD не требует объявленного лица прогона');
+
   // Свободная заметка меты: описана в каноне, тул принимает многострочную, дашборд сворачивает длинную.
   const metaDocNote = read(path.join('doc', 'run-meta.md'));
   if (/Свободная заметка/.test(metaDocNote) && /развернуть заметку/.test(metaDocNote)) {
