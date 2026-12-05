@@ -2,7 +2,7 @@
   "schemaVersion": "1",
   "run": "runs/opencode/qwen4-35b-a3b/20261205-0525-fullstack-lite-first-pass",
   "step": "meta",
-  "checkedAt": "2026-12-05T17:34:42.904Z",
+  "checkedAt": "2026-12-05T17:37:33.737Z",
   "status": "ok",
   "how": "meta.json + schema/reports.mjs",
   "facts": [

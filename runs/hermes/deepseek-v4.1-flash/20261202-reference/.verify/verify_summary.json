@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1",
   "run": "runs/hermes/deepseek-v4.1-flash/20261202-reference",
-  "checkedAt": "2026-12-05T17:34:44.597Z",
+  "checkedAt": "2026-12-05T17:37:33.390Z",
   "cascade": "1",
   "status": "problem",
   "steps": [
@@ -60,13 +60,10 @@
       "id": "modes",
       "title": "режимы по факту",
       "how": "tools/run.mjs --check",
-      "status": "ok",
-      "facts": [
-        "lite: lite: ok — страница отвечает (458 байт), data.json на месте",
-        "full: compose нет — проверять нечего"
-      ],
+      "status": "skip",
+      "facts": [],
       "problems": [],
-      "skip": null
+      "skip": "отключено флагом --fast"
     },
     {
       "id": "probes",
@@ -79,9 +76,9 @@
     }
   ],
   "counts": {
-    "ok": 4,
+    "ok": 3,
     "problem": 1,
-    "skip": 1
+    "skip": 2
   },
   "problems": [
     "[form] нет дверей прогона: lite (нужны: build, lite)",

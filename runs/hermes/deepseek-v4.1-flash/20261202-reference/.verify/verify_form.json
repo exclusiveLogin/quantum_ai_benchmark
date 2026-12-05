@@ -2,7 +2,7 @@
   "schemaVersion": "1",
   "run": "runs/hermes/deepseek-v4.1-flash/20261202-reference",
   "step": "form",
-  "checkedAt": "2026-12-05T17:34:44.597Z",
+  "checkedAt": "2026-12-05T17:37:33.390Z",
   "status": "problem",
   "how": "package.json, README, compose, структура, вердикт",
   "facts": [

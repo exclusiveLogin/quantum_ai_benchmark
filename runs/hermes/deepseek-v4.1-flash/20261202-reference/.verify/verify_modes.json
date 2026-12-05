@@ -2,13 +2,10 @@
   "schemaVersion": "1",
   "run": "runs/hermes/deepseek-v4.1-flash/20261202-reference",
   "step": "modes",
-  "checkedAt": "2026-12-05T17:34:44.597Z",
-  "status": "ok",
+  "checkedAt": "2026-12-05T17:37:33.390Z",
+  "status": "skip",
   "how": "tools/run.mjs --check",
-  "facts": [
-    "lite: lite: ok — страница отвечает (458 байт), data.json на месте",
-    "full: compose нет — проверять нечего"
-  ],
+  "facts": [],
   "problems": [],
-  "skip": null
+  "skip": "отключено флагом --fast"
 }

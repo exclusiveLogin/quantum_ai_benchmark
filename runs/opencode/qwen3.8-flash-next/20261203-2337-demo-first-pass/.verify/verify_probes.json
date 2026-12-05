@@ -2,7 +2,7 @@
   "schemaVersion": "1",
   "run": "runs/opencode/qwen3.8-flash-next/20261203-2337-demo-first-pass",
   "step": "probes",
-  "checkedAt": "2026-12-05T17:34:42.642Z",
+  "checkedAt": "2026-12-05T17:37:33.474Z",
   "status": "skip",
   "how": "audit/probes/*",
   "facts": [],

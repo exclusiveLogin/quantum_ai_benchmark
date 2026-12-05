@@ -2,7 +2,7 @@
   "schemaVersion": "1",
   "run": "runs/cursor/grok-4.7-xhigh/20261204-0136-qnc",
   "step": "form",
-  "checkedAt": "2026-12-05T17:34:42.475Z",
+  "checkedAt": "2026-12-05T17:37:33.315Z",
   "status": "problem",
   "how": "package.json, README, compose, структура, вердикт",
   "facts": [

@@ -2,7 +2,7 @@
   "schemaVersion": "1",
   "run": "runs/opencode/qwen3.8-flash-next/20261204-0420-fullstack-integration",
   "step": "data",
-  "checkedAt": "2026-12-05T17:34:42.816Z",
+  "checkedAt": "2026-12-05T17:37:33.636Z",
   "status": "ok",
   "how": "data.json",
   "facts": [
