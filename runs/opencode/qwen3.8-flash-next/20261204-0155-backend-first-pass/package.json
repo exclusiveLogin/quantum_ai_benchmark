@@ -10,6 +10,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
     "dev": "npm run build && node dist/main.js",
+    "db:init": "node scripts/db-init.mjs",
     "accept": "node acceptance/run.mjs"
   },
   "dependencies": {

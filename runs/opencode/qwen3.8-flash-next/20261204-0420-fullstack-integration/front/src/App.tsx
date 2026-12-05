@@ -22,7 +22,7 @@ import { ResourcePanel, type ResourcesState } from './presentation/ResourcePanel
 import { Login } from './presentation/Login';
 import { Dock } from './presentation/Dock';
 
-const THEME_KEY = 'qnc-theme';
+export const THEME_KEY = 'qnc-theme';
 
 export interface QncHook {
   getStats(): EngineStats & { logLines: number; audioOn: boolean };
