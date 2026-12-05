@@ -504,6 +504,23 @@ console.log('13) метаинфа прогона и группировка по 
   if (/Подглядывание в чужой прогон/.test(read(path.join('audit', 'dod', '08-anti-gaming.md')))) ok('DoD: подглядывание названо игрой (8.18)');
   else bad('DoD не называет подглядывание игрой');
 
+  // Единый dev-доступ: стандарт есть, на него ссылаются канон и ТЗ, критерии и приёмки его несут.
+  const std = fs.existsSync(path.join(ROOT, 'doc', 'dev-credentials.md')) ? read(path.join('doc', 'dev-credentials.md')) : '';
+  if (/observer@qnc\.local/.test(std) && /POSTGRES_PASSWORD/.test(std) && /RABBITMQ_DEFAULT_PASS/.test(std)) ok('стандарт dev-доступа: инфраструктура и демо-аккаунт объявлены');
+  else bad('нет стандарта dev-доступа (doc/dev-credentials.md) с инфраструктурой и демо-аккаунтом');
+  if (/dev-credentials\.md/.test(read(path.join('doc', 'target-run.md')))) ok('канон формы ссылается на единый dev-доступ');
+  else bad('канон формы не ссылается на dev-credentials');
+  const specsCred = [path.join('spec-backend', 'PROMPT.md'), path.join('spec-fullstack', 'PROMPT.md')]
+    .filter((f) => /dev-credentials\.md/.test(read(f))).length;
+  if (specsCred === 2) ok('ТЗ сервера и связки ссылаются на единый dev-доступ');
+  else bad(`на dev-credentials ссылаются ${specsCred} из 2 ТЗ`);
+  if (/12\.25/.test(read(path.join('audit', 'dod', '12-runtime-and-ops.md'))) && /Единое правило пароля/.test(read(path.join('audit', 'dod', '11-security.md'))) && /5\.43/.test(read(path.join('audit', 'dod', '05-ux-and-visual.md')))) ok('DoD: единый доступ — 12.25, правило пароля — 11.11, поля входа — 5.43');
+  else bad('DoD не описывает единый dev-доступ, правило пароля и поля входа');
+  if (/E6\)/.test(read(path.join('spec-backend', 'ACCEPTANCE.md'))) && /E8\)/.test(read(path.join('spec-fullstack', 'ACCEPTANCE.md')))) ok('приёмки: единый доступ проверяется у сервера и в связке (E6, E8)');
+  else bad('приёмки не проверяют единый dev-доступ');
+  if (/credentials\.mjs/.test(read(path.join('audit', 'run.mjs')))) ok('аудит: единый dev-доступ проверяется машинной пробой');
+  else bad('аудит не проверяет единый dev-доступ');
+
   // Свободная заметка меты: описана в каноне, тул принимает многострочную, дашборд сворачивает длинную.
   const metaDocNote = read(path.join('doc', 'run-meta.md'));
   if (/Свободная заметка/.test(metaDocNote) && /развернуть заметку/.test(metaDocNote)) {
