@@ -351,7 +351,7 @@ function verifyStand() {
     try { JSON.parse(read(index)); facts.push('reports/index.json читается'); }
     catch (e) { problems.push('reports/index.json не читается: ' + e.message); }
   }
-  return step('stand', 'уровень стенда', 'spec-coherence + reports/index.json', facts, problems);
+  return step('stand', 'связность канона и стенда', 'spec-coherence + reports/index.json', facts, problems);
 }
 
 /** Обход прогонов: папки вида runs/<песочница>/<модель>/<прогон> с содержимым. */
@@ -401,6 +401,7 @@ for (const rd of runs) {
   });
 }
 const runProblems = perRun.flatMap((r) => r.problems);
+const compliant = perRun.filter((r) => r.status === 'ok').length;   // соответствие требованиям — про прогоны, не про стенд
 const strict = flag('strict');                       // --strict: проблемы прогонов тоже валят каскад
 const fatal = standStep.problems.length ? standStep.problems : (strict ? runProblems : []);
 const aggregate = {
@@ -414,6 +415,7 @@ const aggregate = {
     ok: perRun.filter((r) => r.status === 'ok').length,
     problem: perRun.filter((r) => r.status === 'problem').length,
     skip: perRun.filter((r) => r.status === 'skip').length,
+    compliant,   // прогонов без единой проблемы: отвечают требованиям
   },
 };
 const av = checkVerify(VerifyStand, aggregate, 'reports/verify.json');
@@ -421,5 +423,6 @@ if (!av.ok) { console.error('агрегат не прошёл схему:\n  ' +
 fs.mkdirSync(path.join(ROOT, 'reports'), { recursive: true });
 fs.writeFileSync(path.join(ROOT, 'reports', 'verify.json'), JSON.stringify(aggregate, null, 2) + '\n', 'utf8');
 console.log(`\nагрегат: reports/verify.json — прогонов ${aggregate.counts.runs}, ok ${aggregate.counts.ok}, с проблемами ${aggregate.counts.problem}, пропусков ${aggregate.counts.skip}`);
-console.log(`verify: уровень стенда — ${standStep.status === 'ok' ? 'ok' : 'ПРОБЛЕМЫ'}; в прогонах проблем ${runProblems.length}${strict ? ' (--strict: валят каскад)' : ' (не валят: это дело прогона)'}`);
+console.log(`verify: связность канона и стенда — ${standStep.status === 'ok' ? 'ok' : 'ПРОБЛЕМЫ'} (это про стенд, не про прогоны)`);
+console.log(`verify: требованиям отвечают ${compliant} из ${perRun.length} прогонов; проблем в прогонах ${runProblems.length}${strict ? ' (--strict: валят каскад)' : ' (уровень стенда из-за них не краснеет)'}`);
 process.exit(fatal.length ? 1 : 0);

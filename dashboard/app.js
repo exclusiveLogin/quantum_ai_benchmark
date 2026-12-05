@@ -204,10 +204,10 @@ function renderVerifyPage(data) {
       <span class="badges">${badge('стенд', stand.status === 'ok' ? 'ok' : stand.status === 'problem' ? 'ПРОБЛЕМЫ' : 'пропуск', stand.status === 'ok' ? 'ok' : 'bad')}${badge('прогонов', String(runs.length), 'dim')}</span>
     </header>
     <div class="meta">агрегат от ${esc(v.generated || '—')} · каскад v${esc(v.cascade || '—')} · команда <code>npm run verify</code></div>
-    <section class="card"><h3>уровень стенда</h3>
+    <section class="card"><h3>связность канона и стенда <span class="dim">(про стенд, не про прогоны)</span></h3>
       <div class="grid grid--journal"><div class="jrow jrow--head"><span>шаг</span><span>статус</span><span>чем</span><span>что нашли</span></div>
       ${stand.steps.map(stepRow).join('')}</div></section>
-    <section class="card"><h3>прогоны (${runs.length})</h3>
+    <section class="card"><h3>прогоны (${runs.length}) <span class="dim">· требованиям отвечают ${v.counts && v.counts.compliant !== undefined ? v.counts.compliant : runs.filter((r) => r.status === 'ok').length} из ${runs.length}</span></h3>
       <div class="grid grid--journal"><div class="jrow jrow--head"><span>прогон</span><span>статус</span><span>шаги</span><span>проблемы</span></div>
       ${runs.map((r) => `<div class="jrow"><span class="jts">${esc(String(r.run || '').split('/').pop())}</span>`
         + `<span class="jtype">${r.status === 'ok' ? 'ok' : r.status === 'problem' ? 'ПРОБЛЕМЫ' : 'пропуск'}</span>`
@@ -264,7 +264,7 @@ function renderRunPage(r) {
     </header>
     <div class="meta">${esc(r.test)} · ${esc(r.date)} · песочница ${esc(r.sandbox)} · <code>${esc(runPath)}</code></div>
 
-    <section class="card"><h3>метаинфа</h3>
+    <section class="card card--wide"><h3>метаинфа</h3>
       <div class="meta-line"><b>автор:</b> ${metaVal(m.author)} &nbsp; <b>вёл:</b> ${metaVal(m.driver)} &nbsp; <b>модель:</b> ${metaVal(m.model)} &nbsp; <b>провайдер:</b> ${metaVal(m.provider)}</div>
       <div class="meta-line"><b>начал:</b> ${metaVal(m.startedAt)} &nbsp; <b>закончил:</b> ${metaVal(m.finishedAt)}</div>
       <div class="meta-line"><b>скиллы:</b> ${m.skills.src === 'meta'
@@ -284,8 +284,8 @@ function renderRunPage(r) {
     <section class="card"><h3>зачётка</h3>${scoreLine}${scoreBlocks}</section>
     <section class="card"><h3>вердикт аудита${r.audit.judge ? ` · судья: ${esc(r.audit.judge)}` : ''}</h3>${blocks}${findings}${noteText(r.audit.note)}</section>
     <section class="card"><h3>проблемы отчёта</h3>${problems}</section>
-    <section class="card"><h3>заметка автора прогона</h3>${noteText(m.note.v) || '<p class="dim">заметки нет</p>'}</section>
-    <section class="card"><h3>журнал</h3>${journalBlock(r)}</section>
+    <section class="card card--wide"><h3>заметка автора прогона</h3>${noteText(m.note.v) || '<p class="dim">заметки нет</p>'}</section>
+    <section class="card card--wide"><h3>журнал</h3>${journalBlock(r)}</section>
   </article>`;
 }
 

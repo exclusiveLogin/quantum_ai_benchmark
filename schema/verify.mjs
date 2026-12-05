@@ -83,6 +83,7 @@ export const VerifyStand = z.object({
     ok: z.number().int().min(0),
     problem: z.number().int().min(0),
     skip: z.number().int().min(0),
+    compliant: z.number().int().min(0).default(0),   // прогонов без проблем: отвечают требованиям
   }),
 });
 

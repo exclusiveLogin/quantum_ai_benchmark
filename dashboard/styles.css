@@ -19,6 +19,10 @@
   --r: 12px;
   --r-sm: 7px;
   --shadow: 0 8px 24px -14px #000000cc;
+  /* Фиксированная ширина контента: страницы центрируются, а не липнут влево.
+     На узких экранах поле сжимается до 16px — раскладка «под сетки устройств». */
+  --maxw: 1240px;
+  --pad: 24px;
 }
 
 * { box-sizing: border-box }
@@ -36,8 +40,12 @@ a:hover { text-decoration: none; opacity: .88 }
 .loading { padding: 28px 24px; color: var(--muted) }
 
 /* ── шапка ───────────────────────────────────────────────────────────── */
+.top, .controls, .groups, footer.dim, .ranking {
+  padding-left: max(var(--pad), calc((100% - var(--maxw)) / 2));
+  padding-right: max(var(--pad), calc((100% - var(--maxw)) / 2));
+}
 .top {
-  position: sticky; top: 0; z-index: 5; padding: 16px 24px 14px;
+  position: sticky; top: 0; z-index: 5; padding-top: 16px; padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
   background: linear-gradient(180deg, #0a0f16f2, #0a0f16cc);
   backdrop-filter: blur(8px);
@@ -51,7 +59,7 @@ h1 span { color: var(--muted); letter-spacing: .05em; text-transform: none; font
 .pill b { color: var(--text) }
 
 /* ── фильтр ──────────────────────────────────────────────────────────── */
-.controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 24px; border-bottom: 1px solid var(--line) }
+.controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-top: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line) }
 .controls input {
   flex: 1 1 300px; min-width: 200px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
   color: var(--text); font: inherit; font-size: 13px; padding: 8px 14px;
@@ -81,7 +89,7 @@ h1 span { color: var(--muted); letter-spacing: .05em; text-transform: none; font
 .controls button:hover { border-color: #00f0ff66; color: var(--accent) }
 
 /* ── группы моделей ──────────────────────────────────────────────────── */
-.groups { padding: 16px 24px 26px; display: flex; flex-direction: column; gap: 12px }
+.groups { padding-top: 16px; padding-bottom: 26px; display: flex; flex-direction: column; gap: 12px }
 .group {
   background: linear-gradient(180deg, var(--panel), #0b1016); border: 1px solid var(--line);
   border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden;
@@ -97,7 +105,10 @@ h1 span { color: var(--muted); letter-spacing: .05em; text-transform: none; font
 .group > summary:hover { background: linear-gradient(180deg, #131c26, #0f1720) }
 .group__name { font-size: 13px; letter-spacing: .04em }
 .group__stats { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap }
-.runs { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; list-style: none; margin: 0 }
+.runs {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 10px; padding: 12px 14px 14px; list-style: none; margin: 0;
+}
 
 /* ── карточка прогона ────────────────────────────────────────────────── */
 .run {
@@ -141,7 +152,7 @@ h1 span { color: var(--muted); letter-spacing: .05em; text-transform: none; font
 .score { font-size: 16px; font-weight: 700; color: var(--accent) }
 
 /* ── рейтинг ─────────────────────────────────────────────────────────── */
-.ranking { margin: 18px 24px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); background: linear-gradient(180deg, var(--panel), #0b1016) }
+.ranking { margin-top: 18px; padding-top: 14px; padding-bottom: 14px; border: 1px solid var(--line); border-radius: var(--r); background: linear-gradient(180deg, var(--panel), #0b1016) }
 .ranking h3 { margin: 0 0 10px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted) }
 .rank-test h4 { margin: 12px 0 6px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em }
 .rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px }
@@ -173,7 +184,7 @@ button.more:hover { opacity: .85 }
 .sev.major { color: var(--warn); border-color: #ffc65c55 }
 .sev.minor { color: var(--muted) }
 
-footer.dim { padding: 16px 24px 26px; border-top: 1px solid var(--line); font-size: 12px }
+footer.dim { padding-top: 16px; padding-bottom: 26px; border-top: 1px solid var(--line); font-size: 12px }
 code { color: var(--accent); background: #00f0ff12; padding: 1px 5px; border-radius: 5px }
 
 .fatal { padding: 28px 24px; max-width: 900px }
@@ -182,7 +193,11 @@ code { color: var(--accent); background: #00f0ff12; padding: 1px 5px; border-rad
 .hint { color: var(--muted); font-size: 12px }
 
 /* ── страница прогона ────────────────────────────────────────────────── */
-.run--page { max-width: 1060px; margin: 20px 24px 40px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 18px 20px; box-shadow: var(--shadow) }
+.run--page {
+  max-width: var(--maxw); margin: 20px auto 40px; width: calc(100% - 2 * var(--pad));
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 18px 20px;
+  box-shadow: var(--shadow);
+}
 .run--page h2 { margin: 0; font-size: 15px; letter-spacing: .03em }
 .run--page h3 { margin: 0 0 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted) }
 .run--page .card { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel-2) }
@@ -192,11 +207,29 @@ code { color: var(--accent); background: #00f0ff12; padding: 1px 5px; border-rad
 .revs .when { color: var(--muted); font-variant-numeric: tabular-nums }
 .run--page .meta { color: var(--muted); font-size: 12px; margin-top: 6px; word-break: break-all }
 
+/* широкий экран: страница прогона — сетка, короткие блоки в две колонки (ширина не гуляет) */
+@media (min-width: 1000px) {
+  .run--page {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 12px; align-content: start;
+  }
+  .run--page > .back, .run--page > .run__head, .run--page > .meta, .run--page > .card--wide { grid-column: 1 / -1 }
+  .run--page .card { margin-top: 0 }
+}
+
+/* планшет: журнал уже, поля меньше */
+@media (max-width: 1100px) {
+  .grid--journal { grid-template-columns: 46px 118px 84px 1fr }
+  .run--page .note { max-width: 100% }
+}
+
+/* телефон: одна колонка, поля 16px, страница прогона во всю ширину */
 @media (max-width: 720px) {
-  .groups, .controls, .top, footer.dim { padding-left: 14px; padding-right: 14px }
-  .ranking { margin-left: 14px; margin-right: 14px }
-  .run--page { margin: 14px }
+  :root { --pad: 16px }
+  .runs { grid-template-columns: 1fr; padding: 10px 12px 12px }
+  .run--page { margin: 12px auto 28px; padding: 14px 14px }
   .bar { flex-basis: 110px }
+  .controls input { flex: 1 1 100% }
 }
 
 /* журнал прогона — грид строками: время · событие · роль · что (в прогонах десятки событий) */

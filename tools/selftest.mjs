@@ -105,6 +105,29 @@ const styled = await page.evaluate(() => {
   const s = getComputedStyle(el);
   return { bg: s.backgroundColor, radius: s.borderRadius };
 });
+// Раскладка: страница прогона центрируется, ширина контента фиксированная (не липнет влево).
+await page.setViewportSize({ width: 1500, height: 950 });
+await page.goto('http://127.0.0.1:${PORT}/dashboard/#/run/' + encodeURIComponent(${JSON.stringify(rep.runs[0].id)}), { waitUntil: 'networkidle' });
+await page.waitForTimeout(300);
+const layout = await page.evaluate(() => {
+  const el = document.querySelector('.run--page');
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return {
+    left: Math.round(r.left), right: Math.round(window.innerWidth - r.right),
+    width: Math.round(r.width), maxw: getComputedStyle(el).maxWidth,
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+  };
+});
+await page.setViewportSize({ width: 380, height: 780 });
+await page.waitForTimeout(250);
+const narrow = await page.evaluate(() => ({
+  overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+  width: Math.round((document.querySelector('.run--page') || document.body).getBoundingClientRect().width),
+  win: window.innerWidth,
+}));
+await page.setViewportSize({ width: 1280, height: 900 });
+
 // Страница проверок стенда (#/verify): каскад, его шаги и прогоны — по артефакту, без отдельного файла.
 await page.goto('http://127.0.0.1:${PORT}/dashboard/#/verify', { waitUntil: 'networkidle' });
 await page.waitForTimeout(350);
@@ -114,7 +137,7 @@ const vPage = {
   runs: await page.locator('.run--page').count(),
 };
 await page.goto('http://127.0.0.1:${PORT}/dashboard/', { waitUntil: 'networkidle' });
-console.log(JSON.stringify({ groups, runsInGroups, fatal, visible, hidden, opened, closed, styled, errors, bad, vPage }));
+console.log(JSON.stringify({ groups, runsInGroups, fatal, visible, hidden, opened, closed, styled, errors, bad, vPage, layout, narrow }));
 await browser.close();
 `, 'utf8');
       const r = spawnSync(process.execPath, [probe], { cwd: ROOT, encoding: 'utf8', timeout: 180000 });
@@ -123,6 +146,14 @@ await browser.close();
       else {
         const d = JSON.parse(line);
         const problems = [];
+        if (!d.layout) problems.push('страница прогона не отрисовалась для замера раскладки');
+        else {
+          if (Math.abs(d.layout.left - d.layout.right) > 2) problems.push(`страница прогона не центрирована: слева ${d.layout.left}, справа ${d.layout.right}`);
+          if (d.layout.width < 900) problems.push(`контент шириной ${d.layout.width} — ширина не используется`);
+          if (d.layout.maxw === 'none') problems.push('у контейнера нет фиксированной ширины (max-width: none)');
+          if (d.layout.overflow) problems.push('на широком экране горизонтальная прокрутка');
+        }
+        if (d.narrow && d.narrow.overflow) problems.push('на узком экране (380px) горизонтальная прокрутка');
         if (!d.vPage || !d.vPage.title) problems.push('страница проверок стенда не открылась по #/verify');
         else if (d.vPage.steps < 2) problems.push(`на странице проверок всего ${d.vPage.steps} строк — похоже, каскад не показан`);
         if (d.groups !== models.length) problems.push(`групп ${d.groups} != моделей ${models.length}`);
@@ -140,7 +171,7 @@ await browser.close();
         }
         if (d.errors.length || d.bad.length) problems.push('консоль/ответы: ' + (d.bad[0] || d.errors[0]).slice(0, 120));
         step('дашборд в браузере', problems.length ? 'НЕТ' : 'ok',
-          problems.length ? problems.join('; ') : `групп ${d.groups}, прогонов ${d.runsInGroups}, фильтр ${d.visible}→${d.hidden}, разворот ${d.opened}/${d.groups}→${d.closed}, кнопки в теме, консоль чистая`);
+          problems.length ? problems.join('; ') : `раскладка ${d.layout ? d.layout.width + 'px (поля ' + d.layout.left + '/' + d.layout.right + ')' : '—'}, групп ${d.groups}, прогонов ${d.runsInGroups}, фильтр ${d.visible}→${d.hidden}, разворот ${d.opened}/${d.groups}→${d.closed}, кнопки в теме, консоль чистая`);
       }
     } finally {
       try { fs.unlinkSync(probe) } catch { /* уже нет */ }
