@@ -27,6 +27,15 @@ const outArg = args.indexOf('--out');
 const OUT = outArg >= 0 ? path.resolve(ROOT, args[outArg + 1]) : path.join(ROOT, '_site');
 const log = (s) => console.log('  ' + s);
 
+/** Рекурсивная уборка без fs.rmSync: на OneDrive он молча ничего не удаляет, и в сборку едет старое. */
+function removeTree(dir) {
+  let st;
+  try { st = fs.statSync(dir) } catch { return }
+  if (!st.isDirectory()) { try { fs.unlinkSync(dir) } catch { /* уже нет */ } return; }
+  for (const name of fs.readdirSync(dir)) removeTree(path.join(dir, name));
+  try { fs.rmdirSync(dir) } catch { /* занято — оставим как есть */ }
+}
+
 /** Рекурсивная копия без fs.cpSync: на OneDrive он валит процесс молча. */
 function copyTree(from, to) {
   const st = fs.statSync(from);
@@ -42,7 +51,7 @@ function copyTree(from, to) {
 const hash = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex').slice(0, 12);
 
 // 1) чистая площадка
-fs.rmSync(OUT, { recursive: true, force: true });
+removeTree(OUT);
 fs.mkdirSync(OUT, { recursive: true });
 
 // 2) что дашборд читает в рантайме: страница (собранная), схема и отчёты. node_modules не едет —

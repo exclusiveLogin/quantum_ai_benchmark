@@ -17,6 +17,7 @@ import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { MetaFile, check } from '../schema/reports.mjs';
 import { scanRuns, detectTest } from './scan.mjs';
+import { spawnSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -30,6 +31,20 @@ for (let i = 0; i < argv.length; i++) {
 }
 const runs = scanRuns(path.join(ROOT, 'runs'));
 const readMeta = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')) } catch { return {} } };
+/**
+ * Личность из git — законный источник автора: это тот, кто сидит за этой машиной.
+ * Догадкой считается другое: «автор — тот, чей последний коммит» — коммит и прогон делают разные люди.
+ */
+function gitIdentity() {
+  const g = (k) => {
+    const r = spawnSync('git', ['config', k], { cwd: ROOT, encoding: 'utf8', timeout: 30000 });
+    return r.status === 0 ? String(r.stdout || '').trim() : '';
+  };
+  const name = g('user.name'), mail = g('user.email');
+  if (!name && !mail) return null;
+  return mail ? `${name} <${mail}>` : name;
+}
+
 const filled = (m) => ['author', 'driver', 'model', 'startedAt', 'finishedAt'].filter((k) => m[k]).length + (m.skills || []).length + (m.setup || []).length + (m.modes || []).length;
 // Профиль, который ЗАКАЗАЛ пользователь: обязательные режимы задаёт ТЗ, а не модель.
 const MODES = ['lite', 'full'];
@@ -103,18 +118,29 @@ if (flags.modes) next.modes = String(flags.modes).split(/[\s,;]+/).filter((x) =>
 if (flags.setup) next.setup = [...(current.setup || []), ...flags.setup];
 
 // если флагов не дали — спрашиваем (Enter = оставить)
+// Автор — из git или из вопроса. Если ни того, ни другого, честно говорим: догадок в мету не пишем.
+if (!next.author && !current.author) {
+  const id = gitIdentity();
+  console.log(id
+    ? `  ! автор не указан — возьми из git (${id}) или спроси у пользователя: --author "…"`
+    : '  ! автор не указан, а git-личность не настроена — спроси у пользователя: --author "…"');
+}
+
 const asked = !flags.author && !flags.driver && !flags.model && !flags.skill && !flags.setup && !flags.note
   && !flags['note-file'] && !flags.startedAt && !flags.finishedAt && !flags.modes
   && !flags.revised && !flags.revisions && !flags.revision;
 if (asked) {
   if (!process.stdin.isTTY) { console.error('нет TTY для вопросов — задай значения флагами (--author, --skill, --modes, --setup, --note)'); process.exit(2); }
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  const ask = async (k, hint) => {
-    const cur = current[k] ? ` [${Array.isArray(current[k]) ? current[k].join(', ') : current[k]}]` : '';
+  const ask = async (k, hint, fallback = null) => {
+    const cur = current[k]
+      ? ` [${Array.isArray(current[k]) ? current[k].join(', ') : current[k]}]`
+      : (fallback ? ` [${fallback}]` : '');
     const a = (await rl.question(`${hint}${cur}: `)).trim();
     if (a) next[k] = k === 'skills' || k === 'setup' ? a.split(/\s*;\s*/).filter(Boolean) : a;
+    else if (!current[k] && fallback) next[k] = fallback;   // Enter — взять предложенное (для автора это git)
   };
-  await ask('author', 'кто вёл прогон (автор)');
+  await ask('author', 'кто вёл прогон (автор; Enter — из git)', gitIdentity());
   await ask('driver', 'чем вели (hermes/opencode/cursor/человек)');
   await ask('model', 'какая модель исполняла');
   await ask('provider', 'через какого провайдера шла модель (openrouter / cursor-acp / локально)');
