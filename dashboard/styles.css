@@ -106,8 +106,12 @@ h1 span { color: var(--muted); letter-spacing: .05em; text-transform: none; font
 .group__name { font-size: 13px; letter-spacing: .04em }
 .group__stats { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap }
 .runs {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-  gap: 10px; padding: 12px 14px 14px; list-style: none; margin: 0;
+  /* Карточка не тянется: треки резиновые (заполняют ряд), а сама карточка ограничена по ширине.
+     Иначе на широком экране карточки превращаются в резину и текст в них разъезжается. */
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 12px; padding: 12px 14px 16px; list-style: none; margin: 0;
+}
+.runs > .run { max-width: 420px; align-self: start }
 }
 
 /* ── карточка прогона ────────────────────────────────────────────────── */
@@ -206,12 +210,15 @@ code { color: var(--accent); background: #00f0ff12; padding: 1px 5px; border-rad
 .revs li { margin: 5px 0 }
 .revs .when { color: var(--muted); font-variant-numeric: tabular-nums }
 .run--page .meta { color: var(--muted); font-size: 12px; margin-top: 6px; word-break: break-all }
+/* Длинные тексты внутри блоков читаются строкой ограниченной длины, а не «на всю ширину». */
+.run--page .note, .run--page .jwhat { max-width: 92ch }
+.run--page .card > *:last-child { margin-bottom: 0 }
 
 /* широкий экран: страница прогона — сетка, короткие блоки в две колонки (ширина не гуляет) */
 @media (min-width: 1000px) {
   .run--page {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
-    gap: 12px; align-content: start;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 560px));
+    justify-content: center; gap: 12px; align-content: start;
   }
   .run--page > .back, .run--page > .run__head, .run--page > .meta, .run--page > .card--wide { grid-column: 1 / -1 }
   .run--page .card { margin-top: 0 }

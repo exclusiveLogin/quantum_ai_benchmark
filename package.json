@@ -13,7 +13,8 @@
     "verify:strict": "node tools/verify.mjs --strict",
     "audit": "node tools/audit-layer.mjs",
     "judge": "node tools/judge-layer.mjs",
-    "verify:fast": "node tools/verify.mjs --fast"
+    "verify:fast": "node tools/verify.mjs --fast",
+    "site": "node tools/site.mjs"
   },
   "dependencies": {
     "zod": "^4.6.7"

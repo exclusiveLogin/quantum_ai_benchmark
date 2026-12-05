@@ -60,31 +60,9 @@ jobs:
         run: node tools/selftest.mjs
 
       - name: "Собрать площадку"
-        run: |
-          set -e
-          mkdir -p _site
-          # то, что дашборд читает в рантайме: страница, схемы, отчёты (включая site.json) и zod
-          # то, что дашборд читает в рантайме: страница (собранная, самодостаточная), схема и отчёты.
-          # node_modules на площадку не едет: zod вшит в dashboard/app.bundle.js сборкой (npm run prep).
-          cp -r dashboard schema reports _site/
-          # демо-прогоны — ровно те, что перечислены в манифесте подготовки
-          node -e '
-            const fs = require("fs"), path = require("path");
-            const { publish } = JSON.parse(fs.readFileSync("reports/site.json", "utf8"));
-            // запись манифеста: { rel, build } — папка прогона и папка сборки фронта внутри неё
-            for (const e of publish) {
-              const rel = typeof e === "string" ? e : e.rel;
-              const build = typeof e === "string" ? "dist" : e.build;
-              fs.mkdirSync(path.join("_site", rel), { recursive: true });
-              fs.cpSync(path.join(rel, build), path.join("_site", rel), { recursive: true });
-              console.log("опубликовано: " + rel + " (из " + build + ")");
-            }
-            if (!publish.length) console.log("демо для публикации нет");
-          '
-          # корень ведёт на дашборд — так же, как локально
-          printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./dashboard/"><title>Quantum AI Benchmark</title>' > _site/index.html
-          # .nojekyll: страховка от Jekyll (он выкидывает node_modules и папки с подчёркиванием)
-          touch _site/.nojekyll
+        # Правила публикации и анти-кеш живут в коде (tools/site.mjs), а не в YAML: workflow только зовёт.
+        # Ссылки на страницу и бандл получают ?v=<хеш>: после деплоя браузер не показывает старое.
+        run: node tools/site.mjs
 
       - uses: actions/upload-pages-artifact@v3
         with:
