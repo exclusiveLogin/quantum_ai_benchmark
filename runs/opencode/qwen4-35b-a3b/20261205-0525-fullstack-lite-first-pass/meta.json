@@ -1,0 +1,12 @@
+{
+  "author": "Fox (человек) + opencode-агент",
+  "driver": "opencode",
+  "model": "qwen4-35b-a3b",
+  "provider": "lmstudio",
+  "test": "fullstack",
+  "modes": ["lite", "full"],
+  "startedAt": "2026-12-05T05:25:00+03:00",
+  "skills": [],
+  "setup": ["node 22, Windows 11", "vite + react 18 + typescript strict", "модель локально (LM Studio), temp по умолчанию"],
+  "note": "Заказ человека — тест fullstack, из него следуют оба режима (lite + full). Порядок работы по указанию человека: сначала lite-часть (front + data.json), затем full (back + compose). На данный момент доставлен lite; full — в работе, до сдачи будет проверен --mode full --check. Если full не будет доставлен, вердикт назовёт это прямо."
+}

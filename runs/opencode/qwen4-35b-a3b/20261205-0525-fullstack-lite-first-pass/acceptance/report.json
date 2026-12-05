@@ -1,0 +1,132 @@
+{
+  "at": "2026-12-05T15:39:20.793Z",
+  "total": 25,
+  "failed": 0,
+  "results": [
+    {
+      "id": "01-start",
+      "ok": true,
+      "detail": "зоны 5/5=true, uptime UPTIME 00:02→UPTIME 00:04, лог 9→12 строк"
+    },
+    {
+      "id": "preset-neuronal-calm",
+      "ok": true,
+      "detail": "док 1.00x/55%/1.2 Hz (ожид 1.00x/55%/1.2 Hz), активен=true"
+    },
+    {
+      "id": "preset-synaptic-storm",
+      "ok": true,
+      "detail": "док 2.40x/85%/3.2 Hz (ожид 2.40x/85%/3.2 Hz), активен=true"
+    },
+    {
+      "id": "preset-quantum-drift",
+      "ok": true,
+      "detail": "док 1.80x/70%/2.2 Hz (ожид 1.80x/70%/2.2 Hz), активен=true"
+    },
+    {
+      "id": "preset-core-overclock",
+      "ok": true,
+      "detail": "док 3.00x/100%/4.5 Hz (ожид 3.00x/100%/4.5 Hz), активен=true"
+    },
+    {
+      "id": "storm-warn",
+      "ok": true,
+      "detail": "WARN-строк в логе: 12"
+    },
+    {
+      "id": "topology-fractal-tree",
+      "ok": true,
+      "detail": "карточка активна=true"
+    },
+    {
+      "id": "topology-bundle-broken",
+      "ok": true,
+      "detail": "карточка активна=true"
+    },
+    {
+      "id": "topology-vortex",
+      "ok": true,
+      "detail": "карточка активна=true"
+    },
+    {
+      "id": "topology-lattice-cube",
+      "ok": true,
+      "detail": "карточка активна=true"
+    },
+    {
+      "id": "07-node-toggle",
+      "ok": true,
+      "detail": "клик→true, повторный→false; сцена изменилась от выбора (true); отметка фокуса в логе: true; хеш после снятия вернулся к иному (вращение)"
+    },
+    {
+      "id": "multi-select",
+      "ok": true,
+      "detail": "выбрано 2, после снятия 0"
+    },
+    {
+      "id": "08-density",
+      "ok": true,
+      "detail": "подпись 100%"
+    },
+    {
+      "id": "09-speed",
+      "ok": true,
+      "detail": "подпись 3.00x"
+    },
+    {
+      "id": "10-pulse",
+      "ok": true,
+      "detail": "подпись 6.0 Hz"
+    },
+    {
+      "id": "11-cursor",
+      "ok": true,
+      "detail": "кольцо-подсказка и расхождение частиц — см. скриншот"
+    },
+    {
+      "id": "12-shockwave",
+      "ok": true,
+      "detail": "кольцо волны — см. скриншот"
+    },
+    {
+      "id": "13-theme-contrast",
+      "ok": true,
+      "detail": "|ink-bg| light=0.525 (порог 0.25), dark=0.547 (0.7×=0.383)"
+    },
+    {
+      "id": "14-sound",
+      "ok": true,
+      "detail": "вкл→true, выкл→false"
+    },
+    {
+      "id": "15-widgets-alive",
+      "ok": true,
+      "detail": "eq меняются от вращения (true) и пресета (true), локус true"
+    },
+    {
+      "id": "15-pulse-not-eq",
+      "ok": true,
+      "detail": "сумма бинов эквалайзера: pulse 0.5Hz=150, 6.0Hz=150 (должны совпадать — приборы от геометрии)"
+    },
+    {
+      "id": "18-particles",
+      "ok": true,
+      "detail": "60→60, 400→400, выбор не сбился (0)"
+    },
+    {
+      "id": "log-stick-bottom",
+      "ok": true,
+      "detail": "отставание от низа 23 px (<2 строк)"
+    },
+    {
+      "id": "17-console",
+      "ok": true,
+      "detail": "ноль ошибок консоли"
+    },
+    {
+      "id": "19-nested-no-404",
+      "ok": true,
+      "detail": "все ресурсы по относительным путям (открыто из /runs/opencode/qwen4-35b-a3b/20261205-0525-fullstack-lite-first-pass/front/dist)"
+    }
+  ]
+}
