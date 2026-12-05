@@ -264,7 +264,7 @@ function renderRunPage(r) {
     </header>
     <div class="meta">${esc(r.test)} · ${esc(r.date)} · песочница ${esc(r.sandbox)} · <code>${esc(runPath)}</code></div>
 
-    <section class="card"><h3>метаинфа</h3>
+    <section class="card card--wide"><h3>метаинфа</h3>
       <div class="meta-line"><b>автор:</b> ${metaVal(m.author)} &nbsp; <b>вёл:</b> ${metaVal(m.driver)} &nbsp; <b>модель:</b> ${metaVal(m.model)} &nbsp; <b>провайдер:</b> ${metaVal(m.provider)}</div>
       <div class="meta-line"><b>начал:</b> ${metaVal(m.startedAt)} &nbsp; <b>закончил:</b> ${metaVal(m.finishedAt)}</div>
       <div class="meta-line"><b>скиллы:</b> ${m.skills.src === 'meta'
@@ -284,8 +284,8 @@ function renderRunPage(r) {
     <section class="card"><h3>зачётка</h3>${scoreLine}${scoreBlocks}</section>
     <section class="card"><h3>вердикт аудита${r.audit.judge ? ` · судья: ${esc(r.audit.judge)}` : ''}</h3>${blocks}${findings}${noteText(r.audit.note)}</section>
     <section class="card"><h3>проблемы отчёта</h3>${problems}</section>
-    <section class="card"><h3>заметка автора прогона</h3>${noteText(m.note.v) || '<p class="dim">заметки нет</p>'}</section>
-    <section class="card"><h3>журнал</h3>${journalBlock(r)}</section>
+    <section class="card card--wide"><h3>заметка автора прогона</h3>${noteText(m.note.v) || '<p class="dim">заметки нет</p>'}</section>
+    <section class="card card--wide"><h3>журнал</h3>${journalBlock(r)}</section>
   </article>`;
 }
 
