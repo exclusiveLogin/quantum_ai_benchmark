@@ -108,6 +108,7 @@ export const RunMeta = z.object({
   note: F(z.string().nullable()),
   revised: F(z.boolean().nullable()),      // просил ли человек доработать после сдачи
   revisions: F(z.number().nullable()),     // сколько РАЗ просил (запросы человека, не правки)
+  revisionLog: F(z.array(z.object({ at: z.string().nullable(), text: z.string().nullable() }))),   // сами просьбы текстом
 });
 
 /** Файл `<прогон>/meta.json`, который может написать прогон (или человек через tools/meta.mjs). */
@@ -132,6 +133,8 @@ export const MetaFile = z.object({
   // Доработки после сдачи: флаг и число запросов человека. Разговор без просьбы исправить — не доработка.
   revised: z.boolean().optional(),
   revisions: z.number().int().min(0).optional(),
+  // Сами просьбы: текст и время записи. Лог — источник счётчика: revisions = revisionLog.length.
+  revisionLog: z.array(z.object({ at: z.string(), text: z.string().max(1000) })).optional(),
 });
 
 /** Зачётка прогона: механическая сводка над уровнями (считает audit/score.mjs). */

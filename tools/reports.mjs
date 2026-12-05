@@ -144,6 +144,9 @@ function buildMeta(runDir, sandbox, modelDir, journal, problems) {
     } else if (hasFlag && m.revised !== (Number(m.revisions) > 0)) {
       problems.push(`флаг доработок не сходится со счётчиком: revised=${m.revised}, revisions=${m.revisions}`);
     }
+    if (Array.isArray(m.revisionLog) && hasCount && Number(m.revisions) !== m.revisionLog.length) {
+      problems.push(`счётчик доработок не сходится с записями просьб: revisions=${m.revisions}, в логе ${m.revisionLog.length}`);
+    }
   }
   const setupFromJournal = j.brief ? [{ v: [`ТЗ: ${j.brief}`], src: 'journal' }] : [];
   const setup = (m && Array.isArray(m.setup) && m.setup.length) ? { v: m.setup, src: 'meta' } : (setupFromJournal[0] || { v: [], src: 'placeholder' });
@@ -159,6 +162,7 @@ function buildMeta(runDir, sandbox, modelDir, journal, problems) {
     note: one(m && m.note, null, null),
     revised: one(m && m.revised, null, null),      // только из меты: доработки — факт от человека
     revisions: one(m && m.revisions, null, null),
+    revisionLog: (m && Array.isArray(m.revisionLog)) ? { v: m.revisionLog, src: 'meta' } : { v: [], src: 'placeholder' },
   };
 }
 

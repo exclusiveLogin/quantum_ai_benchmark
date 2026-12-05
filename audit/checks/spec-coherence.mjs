@@ -620,6 +620,13 @@ console.log('13) метаинфа прогона и группировка по 
     }
     if (!read(path.join('audit', 'dod', '07-process-and-log.md')).includes('| 7.28 |')) gaps.push('DoD: нет 7.28');
     if (!read(path.join('dashboard', 'app.js')).includes('доработки:')) gaps.push('дашборд: нет метки доработок');
+    if (!rm.includes('revisionLog')) gaps.push('канон меты: нет лога просьб (revisionLog)');
+    if (!tool.includes('--revision')) gaps.push('tools/meta.mjs: нет флага --revision');
+    if (!sch.includes('revisionLog')) gaps.push('schema/reports.mjs: нет revisionLog');
+    if (!read(path.join('dashboard', 'app.js')).includes('просьбы человека')) gaps.push('дашборд: нет блока просьб');
+    for (const f of ['spec/PROMPT.md', 'spec-backend/PROMPT.md', 'spec-fullstack/PROMPT.md']) {
+      if (!read(path.join(f)).includes('revisionLog')) gaps.push(f + ': нет лога просьб');
+    }
     if (gaps.length) bad('доработки в мете: ' + gaps.join('; '));
     else ok('доработки после сдачи: флаг и счётчик запросов — канон, инструмент, схема, ТЗ, DoD');
   }
