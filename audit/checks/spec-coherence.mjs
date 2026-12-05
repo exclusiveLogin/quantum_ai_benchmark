@@ -457,6 +457,22 @@ console.log('13) метаинфа прогона и группировка по 
   if (/Анонимный вход \(full\)/.test(dodAnon) && /13\.29/.test(dodAnon) && /13\.30/.test(dodAnon) && /13\.31/.test(dodAnon)) ok('DoD: анонимный вход и плашка — 13.29-13.31');
   else bad('DoD не описывает анонимный вход и плашку');
 
+  // Взрослая инфраструктура: режимы в README, очередь в каноне, ТЗ, DoD, приёмках и пробе стека.
+  const rd = read(path.join('README.md'));
+  if (/Что нужно для взрослой оценки/.test(rd) && /RabbitMQ/.test(rd) && /Postgres 16/.test(rd)) ok('README: режимы и взрослая инфраструктура объявлены (включая очередь)');
+  else bad('README не объявляет взрослую инфраструктуру и очередь');
+  if (/RabbitMQ/.test(read(path.join('doc', 'target-run.md')))) ok('канон формы: очередь — часть стека full');
+  else bad('канон формы не называет очередь в стеке full');
+  const bkTz = read(path.join('spec-backend', 'PROMPT.md'));
+  if (/RabbitMQ/.test(bkTz) && /воркер/.test(bkTz)) ok('ТЗ серверного теста: очередь и воркер, а не синхронная запись');
+  else bad('ТЗ серверного теста не требует очередь и воркер');
+  if (/E7\)/.test(read(path.join('spec-fullstack', 'ACCEPTANCE.md'))) && /D7\)/.test(read(path.join('spec-backend', 'ACCEPTANCE.md')))) ok('приёмки: очередь проверяется у сервера и в связке (D7, E7)');
+  else bad('приёмки не проверяют очередь');
+  if (/10\.25/.test(read(path.join('audit', 'dod', '10-backend-architecture.md')))) ok('DoD: очередь в стеке и в работе — 10.25');
+  else bad('DoD не описывает очередь');
+  if (/hasQueue/.test(read(path.join('audit', 'attack.mjs')))) ok('аудит: состав стека проверяется вместе с очередью');
+  else bad('аудит не проверяет очередь в составе стека');
+
   // Свободная заметка меты: описана в каноне, тул принимает многострочную, дашборд сворачивает длинную.
   const metaDocNote = read(path.join('doc', 'run-meta.md'));
   if (/Свободная заметка/.test(metaDocNote) && /развернуть заметку/.test(metaDocNote)) {

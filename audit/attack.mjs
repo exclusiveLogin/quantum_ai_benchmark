@@ -99,9 +99,14 @@ const services = [];
     if (m) services.push(m[1]);
   }
 }
+// Очередь — часть объявленной инфраструктуры `full`. Имя сервиса модель выбирает сама, поэтому
+// принимаем разумные варианты, а не одно слово.
+const QUEUE_NAMES = ['queue', 'rabbitmq', 'rmq', 'rabbit', 'broker', 'mq', 'worker', 'consumer'];
+const hasQueue = services.some((s) => QUEUE_NAMES.includes(s.toLowerCase()));
 const missing = ['app', 'db', 'redis'].filter((s) => !services.includes(s));
-put('services', missing.length === 0, missing.length ? `в compose нет обязательных сервисов: ${missing.join(', ')}` : `сервисы: ${services.join(', ')}`, { services });
-if (missing.length) { modes.full = { state: 'fail', how: 'в compose нет app/db/redis' }; finish('FAIL', 'состав compose неполный'); }
+if (!hasQueue) missing.push('очередь (queue/rabbitmq/rmq/broker/mq)');
+put('services', missing.length === 0, missing.length ? `в compose нет обязательных сервисов: ${missing.join(', ')}` : `сервисы: ${services.join(', ')}`, { services, has_queue: hasQueue });
+if (missing.length) { modes.full = { state: 'fail', how: 'в compose нет app/db/redis/очереди' }; finish('FAIL', 'состав compose неполный'); }
 
 // --- 3. подъём ------------------------------------------------------------------
 if (!noUp) {
