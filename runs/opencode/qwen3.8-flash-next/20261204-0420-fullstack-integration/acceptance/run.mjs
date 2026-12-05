@@ -25,6 +25,18 @@ fs.mkdirSync(SHOTS, { recursive: true });
 
 const results = [];
 let failures = 0;
+
+// Уборка за собой при любом коде выхода (правило канона): нормальный итог, CRASH, Ctrl-C —
+// контейнеры/сети/тома прогона не должны переживать команду. Синхронно, один раз.
+let tornDown = false;
+function teardown() {
+  if (tornDown) return;
+  tornDown = true;
+  try { execFileSync('docker', ['compose', 'down', '-v'], { cwd: RUN, stdio: 'ignore', timeout: 180_000 }); } catch { /* docker уже недоступен — нечего и сносить */ }
+}
+process.on('exit', teardown);
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { teardown(); process.exit(130); });
+
 function check(id, name, cond, detail = '') {
   const ok = Boolean(cond);
   if (!ok) failures += 1;

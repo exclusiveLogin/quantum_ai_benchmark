@@ -21,21 +21,41 @@ const DEV_ENV = {
   CORS_ORIGINS: 'http://localhost:5173',
 };
 
-const children = [];
-function shutdown() {
-  for (const c of children) { try { c.kill('SIGTERM'); } catch { /* уже мёртв */ } }
-  process.exit(0);
-}
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
-
 // Windows: npm живёт в npm.cmd; Node требует shell:true для .cmd (иначе EINVAL)
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const NPM_SHELL = process.platform === 'win32';
 
+const COMPOSE_FILES = ['-f', 'docker-compose.yml', '-f', 'docker-compose.dev.yml'];
+const compose = (args) => spawnSync('docker', ['compose', ...COMPOSE_FILES, ...args], { cwd: ROOT, stdio: 'inherit' });
+
+// Что подняли сами — то и гасим на выходе. Если db/redis шли ДО нас (например, полный стенд),
+// их не трогаем: чужое состояние dev-режиму портить нельзя.
+const weStartedInfra = (() => {
+  const r = spawnSync('docker', ['compose', ...COMPOSE_FILES, 'ps', '--status', 'running', '--services', 'db', 'redis'],
+    { cwd: ROOT, encoding: 'utf8' });
+  return r.status === 0 && r.stdout.trim() === '';
+})();
+
+const children = [];
+let closing = false;
+function shutdown(code = 0) {
+  if (closing) return; // сигнал + exit-колбэк детей могут вызвать это дважды
+  closing = true;
+  for (const c of children) {
+    try {
+      // Windows: .kill() снимает только обёртку cmd.exe, за ней живёт vite/node сиротой — бьём дерево
+      if (process.platform === 'win32' && c.pid) spawnSync('taskkill', ['/T', '/F', '/PID', String(c.pid)], { stdio: 'ignore' });
+      else c.kill('SIGTERM');
+    } catch { /* уже мёртв */ }
+  }
+  if (weStartedInfra) { console.log('[dev] гасим db/redis — поднимали мы'); compose(['stop', 'db', 'redis']); }
+  process.exit(code);
+}
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => shutdown()); // SIGBREAK = Ctrl+Break на Windows
+
 // 1. БД и Redis — в docker (если ещё не подняты); override публикует порты на localhost для процесса бека
 console.log('[dev] docker compose up -d db redis');
-const up = spawnSync('docker', ['compose', '-f', 'docker-compose.yml', '-f', 'docker-compose.dev.yml', 'up', '-d', 'db', 'redis'], { cwd: ROOT, stdio: 'inherit' });
+const up = compose(['up', '-d', 'db', 'redis']);
 if (up.status !== 0) { console.error('[dev] docker недоступен — поднимите Postgres/Redis сами и задайте DATABASE_URL/REDIS_URL'); process.exit(up.status ?? 1); }
 
 // 2. Сборка бека
