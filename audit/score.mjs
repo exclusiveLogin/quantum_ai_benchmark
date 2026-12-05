@@ -5,12 +5,13 @@
 //   судья    — проставляет УРОВЕНЬ по каждому критерию (нет / частично / сделано / не проверено)
 //              с доказательством. Числа он не считает и не назначает.
 //   этот скрипт — берёт ВЕСА И СОСТАВ критериев из audit/dod/*.md (канон оценочного слоя),
-//              считает балл по блокам, покрытие, ворота и пишет ЗАЧЁТКУ <прогон>.score.json.
+//              фильтрует блоки по типу теста (demo/backend/fullstack),
+//              считает балл по блокам, покрытие, ворота и пишет ЗАЧЁТКУ .verify/judge_score.json.
 //
 // Так балл нельзя «нарисовать»: судья влияет только на уровни, а вес и состав приходят из DoD.
 //
 // Запуск:
-//   node audit/score.mjs <папка прогона> [--points <файл с вердиктом>] [--json <куда>] [--quiet]
+//   node audit/score.mjs <папка прогона> [--test demo|backend|fullstack] [--points <файл с вердиктом>] [--json <куда>] [--quiet]
 //
 // Уровни и что они дают (level → доля выполнения):
 //   сделано      1.0
@@ -31,11 +32,22 @@ const quiet = process.argv.includes('--quiet');
 const SEV_WEIGHT = { BLOCKER: 3, MAJOR: 2, MINOR: 1 };
 const LEVEL = { 'сделано': 1, 'частично': 0.5, 'нет': 0, 'не проверено': null };
 
-/** Критерии из DoD: id → { block, weight, title }. Веса берём из канона, не из вердикта. */
-export function readCriteria() {
+/** Применимость блоков DoD к типу теста: demo не несёт серверные блоки, backend — сценовые. */
+export function blocksForTest(test) {
+  if (test === 'demo') return new Set(['01', '02', '03', '04', '05', '06', '07', '08', '09', '14', '16', '17', '19', '20']);
+  if (test === 'backend') return new Set(['06', '07', '08', '09', '10', '11', '12', '14', '15', '16', '17', '18', '20', '21']);
+  if (test === 'fullstack') return null; // все блоки 01..21
+  return null;
+}
+
+/** Критерии из DoD: id → { block, weight, title }. Если передан test — берём только его блоки. */
+export function readCriteria(test = null) {
   const dir = path.join(ROOT, 'audit', 'dod');
+  const allowed = blocksForTest(test);
   const out = new Map();
   for (const file of fs.readdirSync(dir).filter((f) => /^\d\d-.*\.md$/.test(f)).sort()) {
+    const num = file.slice(0, 2);
+    if (allowed && !allowed.has(num)) continue;
     const block = file.replace(/\.md$/, '');
     for (const line of fs.readFileSync(path.join(dir, file), 'utf8').split(/\r?\n/)) {
       const m = line.match(/^\|\s*(\d+\.\d+)\s*\|(.*)\|\s*$/);
@@ -114,16 +126,16 @@ export function buildCard(points, criteria, meta = {}) {
 }
 
 // --- запуск как команды ---------------------------------------------------------
-const isMain = process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]));
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const runDir = path.resolve(arg('dir') || process.argv.find((a) => !a.startsWith('--') && a !== process.argv[0] && a !== process.argv[1]) || '.');
   if (!fs.existsSync(runDir)) { console.error('нет папки прогона: ' + runDir); process.exit(2); }
   const name = path.basename(runDir);
-  const auditDir = path.join(path.dirname(runDir), '_audit-results', name);
-  const verdictFile = arg('points') || (fs.existsSync(auditDir) ? fs.readdirSync(auditDir).filter((f) => f.includes('judge-verdict')).map((f) => path.join(auditDir, f))[0] : null);
+  const verifyDir = path.join(runDir, '.verify');
+  const verdictFile = arg('points') || path.join(verifyDir, 'judge_verdict.json');
   if (!verdictFile || !fs.existsSync(verdictFile)) {
     console.error('нет вердикта судьи: сначала судья должен проставить уровни по критериям');
-    console.error(`ожидался файл: ${path.join(auditDir, name + '.judge-verdict.json')}`);
+    console.error(`ожидался файл: ${path.join(verifyDir, 'judge_verdict.json')}`);
     process.exit(2);
   }
   const verdict = JSON.parse(fs.readFileSync(verdictFile, 'utf8'));
@@ -132,8 +144,9 @@ if (isMain) {
     console.error('в вердикте судьи нет поля points — уровней по критериям нет, считать нечего');
     process.exit(2);
   }
-  const card = buildCard(points, readCriteria(), { run: name, test: verdict.test || null, judge: verdict.judge || null, verdict: verdict.verdict || null });
-  const outFile = arg('json') || path.join(auditDir, `${name}.score.json`);
+  const testType = arg('test') || verdict.test || (name.includes('fullstack') ? 'fullstack' : name.includes('backend') ? 'backend' : 'demo');
+  const card = buildCard(points, readCriteria(testType), { run: name, test: testType, judge: verdict.judge || null, verdict: verdict.verdict || null });
+  const outFile = arg('json') || path.join(verifyDir, 'judge_score.json');
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, JSON.stringify(card, null, 2) + '\n', 'utf8');
   if (!quiet) {

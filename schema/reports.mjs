@@ -53,8 +53,8 @@ export const Finding = z.object({
 });
 
 /**
- * ВЕРДИКТ АУДИТОРА — формат, который обязана оставить модель-судья
- * (файл `<прогон>.judge-verdict.json` в результатах аудита).
+ * ВЕРДИКТ СУДЬИ — формат, который обязана оставить модель-судья
+ * (файл `.verify/judge_verdict.json` в папке прогона).
  */
 export const JudgeVerdict = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
@@ -66,8 +66,8 @@ export const JudgeVerdict = z.object({
     method: z.string().optional(),   // чем смотрел
   }),
   verdict: z.enum(['PASS', 'FAIL', 'UNVERIFIABLE']),
-  // Уровень по КАЖДОМУ критерию DoD — из этого audit/score.mjs считает зачётку.
-  points: z.array(JudgePoint).default([]),
+  // Уровень по КАЖДОМУ критерию DoD — из этого audit/score.mjs считает зачётку. Пустым быть не может.
+  points: z.array(JudgePoint).min(1),
   // Какие режимы судья реально проверил (или почему не проверил) — отдельно от машинного слоя.
   modes: z.object({
     lite: z.object({ state: z.enum(['ok', 'fail', 'not_checked', 'unknown']), how: z.string().nullable().default(null) }),

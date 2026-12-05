@@ -159,6 +159,12 @@ function checkForm(runDir) {
   if (!isFile(path.join(runDir, '.gitignore'))) facts.push('.gitignore прогона нет (репозиторный закрывает node_modules и dist)');
   else facts.push('.gitignore прогона есть');
   if (!isFile(path.join(runDir, '.env.example')) && compose) problems.push('нет .env.example — DEV-стандарт негде взять');
+  // Сборка фронта обязана открываться из вложенного пути (base: "./"): ссылки от корня дают 404 на Pages.
+  const distHtml = [path.join(runDir, 'dist', 'index.html'), path.join(runDir, 'front', 'dist', 'index.html')].find(isFile);
+  if (distHtml) {
+    if (/(?:src|href)="\//.test(read(distHtml))) problems.push('сборка ссылается на ресурсы от корня (нужен base: "./")');
+    else facts.push('пути сборки относительные (base: "./")');
+  }
   // Заявленное обязано быть доставлено: иначе режим существует только на словах (перенесено из генератора отчётов).
   let declared = null;
   try { declared = JSON.parse(read(path.join(runDir, 'meta.json'))).modes || null; } catch { /* мету проверит шаг meta */ }
@@ -180,10 +186,10 @@ function checkForm(runDir) {
   return step('form', 'форма прогона', 'package.json, README, compose, структура, вердикт', facts, problems);
 }
 
-/** 3. Данные: data.json в корне там, где есть фронт. */
+/** 3. Данные: data.json в корне там, где есть фронт (front/ или index.html; бекендный dist/ без index.html — не фронт). */
 function checkData(runDir) {
   const facts = [], problems = [];
-  const hasFront = isDir(path.join(runDir, 'front')) || isFile(path.join(runDir, 'index.html')) || isDir(path.join(runDir, 'dist'));
+  const hasFront = isDir(path.join(runDir, 'front')) || isFile(path.join(runDir, 'index.html')) || isFile(path.join(runDir, 'dist', 'index.html'));
   const file = path.join(runDir, 'data.json');
   if (!isFile(file)) {
     if (hasFront) problems.push('нет data.json — данные сцены обязательны в корне прогона (офлайн-режим)');
@@ -221,6 +227,7 @@ function checkModes(runDir, skipAll) {
   const hasDist = isDir(path.join(runDir, 'dist')) || (isDir(path.join(runDir, 'front')) && isDir(path.join(runDir, 'front', 'dist')));
   const compose = isFile(path.join(runDir, 'docker-compose.yml')) || isFile(path.join(runDir, 'compose.yaml'));
   const docker = hasDocker();
+  let skipReason = null;
   if (hasDist) {
     const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'run.mjs'), runDir, '--mode', 'lite', '--check'], { encoding: 'utf8', timeout: 120000 });
     const tail = ((r.stdout || '') + (r.stderr || '')).split('\n').filter(Boolean).pop() || '';
@@ -228,45 +235,49 @@ function checkModes(runDir, skipAll) {
     if (r.status !== 0) problems.push('lite не работает: ' + tail.slice(0, 160));
   } else facts.push('lite: сборки нет — проверять нечего');
   if (compose) {
-    if (!docker) facts.push('full: docker недоступен — проверка пропущена');
-    else {
+    if (!docker) {
+      facts.push('full: docker недоступен — проверка пропущена');
+      skipReason = 'docker недоступен — проверка full пропущена';
+    } else {
       const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'run.mjs'), runDir, '--mode', 'full', '--check'], { encoding: 'utf8', timeout: 300000 });
       const tail = ((r.stdout || '') + (r.stderr || '')).split('\n').filter(Boolean).pop() || '';
       facts.push('full: ' + tail.slice(0, 160));
       if (r.status !== 0) problems.push('full не работает: ' + tail.slice(0, 160));
     }
   } else facts.push('full: compose нет — проверять нечего');
-  return step('modes', 'режимы по факту', 'tools/run.mjs --check', facts, problems);
+  return step('modes', 'режимы по факту', 'tools/run.mjs --check', facts, problems, skipReason);
 }
 
-/** 6. Пробы: скрытая приёмка. Браузер/docker нужны — иначе пропуск с причиной. */
+/** 6. Детерминированные пробы: факты без субъективных оценок (оценки — для аудитора и судьи). */
 function checkProbes(runDir, skipAll) {
   const facts = [], problems = [];
-  if (skipAll) return step('probes', 'скрытые пробы', 'audit/probes/*', facts, problems, 'отключено флагом --no-probes');
+  if (skipAll) return step('probes', 'детерминированные пробы', 'audit/probes/*', facts, problems, 'отключено флагом --no-probes');
   const browser = hasBrowser();
   const docker = hasDocker();
   const hasDist = isDir(path.join(runDir, 'dist')) || (isDir(path.join(runDir, 'front')) && isDir(path.join(runDir, 'front', 'dist')));
   const dir = isDir(path.join(runDir, 'dist')) ? path.join(runDir, 'dist') : (isDir(path.join(runDir, 'front', 'dist')) ? path.join(runDir, 'front', 'dist') : runDir);
+  const info = runInfo(runDir);
   const plan = [
-    ['foreign-runs', 'подглядывание в чужие прогоны', ['--dir', runDir], true],
-    ['behavior', 'поведение сцены', ['--dir', dir], browser && hasDist],
-    ['visual', 'визуал и темы', ['--dir', dir], browser && hasDist],
-    ['quality', 'качество кода', ['--dir', runDir], true],
-    ['extension', 'задел под расширение', ['--dir', runDir], true],
-    ['cleanup', 'уборка за собой', ['--dir', runDir], docker],
-    ['credentials', 'единый dev-доступ', ['--dir', runDir], true],
+    ['foreign-runs', 'подглядывание и canary-маркеры', ['--dir', runDir], true, ''],
+    ['behavior', 'базовая живость сцены', ['--dir', dir], browser && hasDist, `нет ${browser ? 'сборки' : 'браузера'}`],
+    ['cleanup', 'уборка за собой', ['--dir', runDir], docker && info.test !== 'demo', info.test === 'demo' ? 'не требуется для demo' : 'нет docker'],
+    ['credentials', 'единый dev-доступ', ['--dir', runDir], info.test !== 'demo', 'не требуется для demo'],
   ];
-  for (const [id, title, argv, runnable] of plan) {
+  let skippedEnv = 0;
+  for (const [id, title, argv, runnable, skipWhy] of plan) {
     const file = path.join(ROOT, 'audit', 'probes', id + '.mjs');
     if (!isFile(file)) { facts.push(`${id}: пробы нет`); continue; }
-    if (!runnable) { facts.push(`${id}: пропуск (нет ${browser ? 'сборки' : 'браузера'}${docker ? '' : '/docker'})`); continue; }
+    if (!runnable) {
+      facts.push(`${id}: пропуск (${skipWhy})`);
+      if (skipWhy !== 'не требуется для demo') skippedEnv++;
+      continue;
+    }
     const r = spawnSync(process.execPath, [file, ...argv], { encoding: 'utf8', timeout: 300000 });
     const tail = ((r.stdout || '') + (r.stderr || '')).split('\n').filter(Boolean).pop() || '';
     facts.push(`${id}: ${tail.slice(0, 140)}`);
     if (r.status !== 0) problems.push(`${title} (${id}): ${tail.slice(0, 140)}`);
   }
-  const skipped = facts.filter((f) => f.includes('пропуск')).length;
-  return step('probes', 'скрытые пробы', 'audit/probes/*', facts, problems, skipped ? `${skipped} проб(ы) пропущено: нет среды` : null);
+  return step('probes', 'детерминированные пробы', 'audit/probes/*', facts, problems, skippedEnv ? `${skippedEnv} проб(ы) пропущено: нет среды` : null);
 }
 
 /** 7. Собственная приёмка прогона (только --deep): его дверь verify. */

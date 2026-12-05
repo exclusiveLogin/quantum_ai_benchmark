@@ -41,7 +41,11 @@ function serve(dir) {
   const s = http.createServer((req, res) => {
     const u = decodeURIComponent((req.url || '/').split('?')[0]);
     let f = path.join(dir, u === '/' ? 'index.html' : u);
-    if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(dir, 'index.html');
+    if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
+    if (!fs.existsSync(f)) {
+      if (path.extname(u)) { res.writeHead(404); res.end(); return; }
+      f = path.join(dir, 'index.html');
+    }
     if (!fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' });
     fs.createReadStream(f).pipe(res);

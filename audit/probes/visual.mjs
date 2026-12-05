@@ -35,7 +35,11 @@ function serve(dir) {
   const s = http.createServer((req, res) => {
     const u = decodeURIComponent((req.url || '/').split('?')[0]);
     let f = path.join(dir, u === '/' ? 'index.html' : u);
-    if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(dir, 'index.html');
+    if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
+    if (!fs.existsSync(f)) {
+      if (path.extname(u)) { res.writeHead(404); res.end(); return; }
+      f = path.join(dir, 'index.html');
+    }
     if (!fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' });
     fs.createReadStream(f).pipe(res);
@@ -44,8 +48,11 @@ function serve(dir) {
 }
 
 function loadPlaywright(modulesDir) {
-  if (modulesDir) return createRequire(path.join(path.resolve(modulesDir), 'package.json'))('playwright');
-  return createRequire(import.meta.url)('playwright');
+  const tryReq = (req) => {
+    try { return req('playwright'); } catch { return req('playwright-core'); }
+  };
+  if (modulesDir) return tryReq(createRequire(path.join(path.resolve(modulesDir), 'package.json')));
+  return tryReq(createRequire(import.meta.url));
 }
 
 async function capture() {
@@ -56,7 +63,7 @@ async function capture() {
   const exe = arg('exe');
   const { server, port } = await serve(dir);
   const browser = await playwright.chromium.launch(exe ? { executablePath: exe } : {});
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1,
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1,
     reducedMotion: 'reduce', colorScheme: 'dark' });
   const page = await ctx.newPage();
   await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'load', timeout: 20000 });
