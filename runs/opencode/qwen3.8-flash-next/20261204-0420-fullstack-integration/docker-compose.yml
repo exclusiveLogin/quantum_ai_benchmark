@@ -47,6 +47,7 @@ services:
 
   app:
     build: ./back
+    pull_policy: build   # PROMPT §2: образ всегда из локальной сборки, не из registry
     environment:
       NODE_ENV: production
       PORT: 8080

@@ -35,7 +35,10 @@ verdict.md            итог: PASS, финальная приёмка 51/51; �
 
 ```bash
 npm run lite                   # lite-режим: tools/run.mjs --mode lite (раздача front/dist + data.json)
-npm run full                   # full-режим: docker compose up -d --build (:3021 фронт, :3020 бек)
+npm run full                   # full-режим: docker compose up -d --build --force-recreate (:3021 фронт, :3020 бек)
+npm run down                   # ПАРА к full: docker compose down -v — гасит контейнеры и сносит тома прогона.
+                               # full поднят через -d (отсоединённо, по ТЗ), поэтому закрытие консоли его НЕ
+                               # убивает — для остановки есть эта команда; после неё `docker compose ps` пуст.
 npm run verify                 # сборка back+front и приёмка acceptance/run.mjs одной командой
 docker compose up -d --build   # то же, что npm run full
 npm run db:init                # схема и дамп одной командой с нуля: down -v + up -d --build,
