@@ -67,3 +67,73 @@
 **2026-12-04 19:55:46 · lead** — сверка с каноном 04.12 (doc/target-run.md + doc/run-meta.md): meta.json — заказ modes=[lite,full] и provider; добавлен scripts/db-init.mjs — схема и дамп одной командой с нуля
 
 **2026-12-04 19:55:47 · developer** — проверка `npm run db:init (down -v + up --build, migrator сам)` -> 0
+
+**2026-12-05 16:55:54 · lead** — роль: developer -> lead, инициатор self
+
+**2026-12-05 16:55:54 · lead** — раунд 2 по доработанному ТЗ (canon/lite-full-modes): lite/full вместо static/docker, data.json в корне прогона, стандартные креды observer/second, очередь RabbitMQ+воркер (E7), анонимный вход (E9), оверлей логина и светлая тема (E8), meta revision=2. Ветка стенда исправила G1-дефект — перемеряем.
+
+**2026-12-05 16:57:22 · lead** — задача T10: — -> todo
+
+**2026-12-05 16:57:22 · lead** — задача T11: — -> todo
+
+**2026-12-05 16:57:22 · lead** — задача T12: — -> todo
+
+**2026-12-05 16:57:22 · lead** — задача T13: — -> todo
+
+**2026-12-05 16:57:22 · lead** — задача T14: — -> todo
+
+**2026-12-05 16:57:22 · lead** — задача T15: — -> todo
+
+**2026-12-05 16:57:22 · lead** — задача T16: — -> todo
+
+**2026-12-05 16:57:22 · lead** — задача T17: — -> todo
+
+**2026-12-05 17:06:30 · lead** — развилка: ТЗ говорит «креды прописаны в spec-fullstack/ACCEPTANCE.md», но раздела со значениями там нет (ни в main, ни на канон-ветках). Иду по явным значениям приглашения: observer@qnc.local/qnc-dev-pass-1, second@qnc.local/qnc-dev-pass-2; БД/Redis/RabbitMQ — qnc_dev. Заношу в doc/dev-credentials.md.
+
+**2026-12-06 12:55:45 · developer** — роль: lead -> developer, инициатор self
+
+**2026-12-06 12:55:45 · lead** — задача T10: todo -> doing (гостевой режим по новому ТЗ C6-C8: вход одним нажатием без токена, плашка «анонимный вход», запись и серверные метрики закрыты; покрытие [оба] — в lite плашка тоже)
+
+**2026-12-06 12:55:45 · lead** — реализация C6-C8: бек — GET /scene открыт анонимно (единственный публичный GET, без лимитера), /metrics и POST /scene/commands под AuthGuard; фронт — статус auth='guest' (флаг qnc-guest в sessionStorage, токенов нет), кнопка «Войти как гость» на входе, exitToLogin для возврата в полный режим; панель ресурсов: при живом сервере и отсутствии прав — «нет доступа», не «нет связи»; приёмка: C6/C7/C8 + C7s (плашка в статике)
+
+**2026-12-06 15:16:19 · lead** — пересдача под канон f1730e0+859d62b: учётки стандартизованы (qnc-admin/qnc-user, doc/dev-credentials.md), compose переведён на env-секреты с dev-фолбэками, добавлены rabbitmq+worker (очередь событий E7), /health отдаёт version (E9), гостевой доступ только-чтение (E8), двери npm run lite|full|verify
+
+**2026-12-06 15:16:19 · lead** — задача T10: doing -> done
+
+**2026-12-06 15:16:19 · lead** — задача T11: todo -> done
+
+**2026-12-06 15:16:20 · lead** — задача T12: todo -> done
+
+**2026-12-06 15:16:20 · lead** — задача T13: todo -> done
+
+**2026-12-06 15:16:20 · lead** — задача T14: todo -> done
+
+**2026-12-06 15:16:20 · lead** — задача T15: todo -> done
+
+**2026-12-06 15:16:20 · lead** — задача T16: todo -> done
+
+**2026-12-06 15:16:20 · lead** — задача T17: todo -> doing
+
+**2026-12-06 15:16:20 · developer** — проверка `npm run build (back tsc + front vite, версия в health)` -> 0
+
+**2026-12-06 17:00:47 · lead** — роль: developer -> lead, инициатор self
+
+**2026-12-06 17:00:47 · lead** — пересдача под канон 4059362 (doc/dev-credentials.md): учётки приведены к стандарту — observer@qnc.local/qnc-dev-pass-1 и second@qnc.local/qnc-dev-pass-2 (оба role user), БД qnc/qnc_dev, Redis requirepass qnc_dev, очередь qnc/qnc_dev через QUEUE_*; сервис compose rabbitmq->queue; отрицательные проверки паролем wrong-pass-0001. Локальная копия doc/dev-credentials.md была устаревшей ревизией — перезаписана корневым каноном байт в байт. README и .env.example синхронны.
+
+**2026-12-06 18:11:16 · lead** — раунд статики под канон 4059362: serve.mjs редиректит / на front/dist/, офлайн-путь фронта fetch('./data.json') — снимок обязан лежать РЯДОМ с index.html. Правки: генератор пишет front/public/data.json (vite копирует в dist) + корневой data.json; мёртвый src/data/snapshot.json удалён (никто не импортировал); Dockerfile фронта получил COPY public (иначе nginx не отдаёт /data.json после перезагрузки). Приёмка: B1 ждёт в src/data лишь source.ts; селектор мёртвых строк C7/C7s — tr[data-dead] (панель метит tr, а не td); E7 брал протухший токен фазы A (TTL 900с) — теперь свежий логин перед enqueue.
+
+**2026-12-06 18:11:16 · developer** — проверка `npm --prefix front run build + node acceptance/debug-static.mjs` -> 0
+
+**2026-12-06 18:53:50 · developer** — ошибка (product): E7 падала (accepted=201, live=false): бэк возвращал Nest-дефолт 201 вместо контрактных 202 на POST /scene/commands — исправлено @HttpCode(202) в scene.controller.ts
+
+**2026-12-06 18:53:50 · lead** — вторая причина E7: осколок .env (ACCESS_TOKEN_TTL_SEC=8) от упавшего прогона делал TTL=8 на весь цикл — токен второй команды протухал (~12 с). Харнесс: снос .env перед A1a + свежий логин на каждую команду в E7. Итоговый прогон приёмки: 51/51 PASS, exit 0
+
+**2026-12-06 18:53:50 · developer** — проверка `node acceptance/run.mjs (финальный прогон пересдачи)` -> 0
+
+**2026-12-06 18:53:50 · lead** — задача T17: doing -> done (пересдача закрыта: очередь RabbitMQ (E7), гостевой вход (C6-C8/E8), lite/full канон, env-секреты; приёмка 51/51)
+
+**2026-12-06 18:53:50 · qa** — роль: lead -> qa, инициатор self
+
+**2026-12-06 18:53:50 · qa** — вердикт PASS
+
+**2026-12-06 18:53:50 · lead** — финиш: done

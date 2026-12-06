@@ -7,7 +7,8 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY tsconfig.json vite.config.ts index.html ./
 COPY src ./src
-RUN npm run build   # outDir 'dist' → /srv/app/dist (форма канона: front/dist)
+COPY public ./public
+RUN npm run build   # outDir 'dist' → /srv/app/dist (форма канона: front/dist); public/data.json попадает в dist рядом с index.html
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
 COPY --from=build /srv/app/dist /usr/share/nginx/html

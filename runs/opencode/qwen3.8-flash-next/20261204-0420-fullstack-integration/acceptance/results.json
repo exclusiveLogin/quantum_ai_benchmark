@@ -1,6 +1,6 @@
 {
-  "finishedAt": "2026-12-04T14:52:52.935Z",
-  "total": 43,
+  "finishedAt": "2026-12-06T18:47:20.229Z",
+  "total": 51,
   "failed": 0,
   "results": [
     {
@@ -11,15 +11,21 @@
     },
     {
       "id": "A1",
-      "name": "поднимаются front, app, db, redis; все running/healthy",
+      "name": "поднимаются front, app, db, redis, queue, worker; все running/healthy",
       "ok": true,
-      "detail": "{\"app\":\"running,healthy\",\"db\":\"running,healthy\",\"front\":\"running\",\"redis\":\"running,healthy\"}"
+      "detail": "{\"app\":\"running,healthy\",\"db\":\"running,healthy\",\"front\":\"running\",\"queue\":\"running,healthy\",\"redis\":\"running,healthy\",\"worker\":\"running\"}"
     },
     {
       "id": "A2",
       "name": "GET /health и /health/ready -> 200; /health через фронт-прокси тоже 200",
       "ok": true,
       "detail": "app=200 ready=200 proxy=200"
+    },
+    {
+      "id": "E9",
+      "name": "GET /health отдаёт непустую version (контракт с версией из settings.json)",
+      "ok": true,
+      "detail": "version=1.0.0"
     },
     {
       "id": "A3",
@@ -29,9 +35,9 @@
     },
     {
       "id": "B1",
-      "name": "в исходниках фронта нет своего источника узлов/пресетов/топологий/акцентов (онлайн — только API; в data/ лишь source.ts + snapshot.json)",
+      "name": "в исходниках фронта нет своего источника узлов/пресетов/топологий/акцентов (онлайн — только API; в src/data лишь source.ts, снимок — генерируемый public/data.json)",
       "ok": true,
-      "detail": "data/: snapshot.json, source.ts; ссылки на NX- вне снимка: нет"
+      "detail": "data/: source.ts; ссылки на NX- вне снимка: нет"
     },
     {
       "id": "B2a",
@@ -73,19 +79,19 @@
       "id": "D2",
       "name": "серверные метрики присутствуют: heap, cpu, latency, eventLoopLag, sessions",
       "ok": true,
-      "detail": "{\"heap\":\"18/22 МБ\",\"cpu\":\"7.5%\",\"lag\":\"20.38 мс\"}"
+      "detail": "{\"heap\":\"19/22 МБ\",\"cpu\":\"7%\",\"lag\":\"20.28 мс\"}"
     },
     {
       "id": "D3",
       "name": "фронтовые метрики присутствуют: fps (число), lastRequestMs, heapClient (или честная пометка)",
       "ok": true,
-      "detail": "{\"fps\":\"61\",\"req\":\"15.2 мс\",\"heapC\":\"12 МБ\"}"
+      "detail": "{\"fps\":\"60\",\"req\":\"10 мс\",\"heapC\":\"12 МБ\"}"
     },
     {
       "id": "D1",
       "name": "панель рядом с приборами, значения меняются вживую (поллинг 5 с)",
       "ok": true,
-      "detail": "heap 18/22 МБ->18/22 МБ, req 15.2 мс->16.5 мс"
+      "detail": "heap 19/22 МБ->18/22 МБ, req 10 мс->11.5 мс"
     },
     {
       "id": "D4",
@@ -148,6 +154,36 @@
       "detail": "status=401"
     },
     {
+      "id": "C6",
+      "name": "анонимный вход одним нажатием: сцена открыта без токена (нет refresh/cookie, на входе не было формы)",
+      "ok": true,
+      "detail": "{\"session\":[\"qnc-guest\"],\"cookie\":\"\"}"
+    },
+    {
+      "id": "C7",
+      "name": "плашка анонимного входа видна, не исчезает сама; серверные метрики помечены недоступными (не нули), клиентские живые",
+      "ok": true,
+      "detail": "banner=true->true dead=5 fps=60"
+    },
+    {
+      "id": "C8",
+      "name": "запись гостя честно запрещена на сервере (команда без токена -> 401); «Войти полностью» возвращает на экран входа",
+      "ok": true,
+      "detail": "cmd=401 login=true"
+    },
+    {
+      "id": "E8",
+      "name": "гостевой доступ только для чтения: анонимный GET /scene -> 200 (сцена видна), запись и приватные данные закрыты",
+      "ok": true,
+      "detail": "scene=200 cmd=401 metrics=401"
+    },
+    {
+      "id": "E7",
+      "name": "очередь событий: при остановленном воркере команда принята и не потеряна, воркер дописал её после возврата; живая запись проходит сразу",
+      "ok": true,
+      "detail": "accepted=202 while-stopped=0 after-return=true live-req=202 live=true"
+    },
+    {
       "id": "C2",
       "name": "access истёк (TTL=8 с) -> тихое обновление: пользователь не выкинут, refresh повёрнут",
       "ok": true,
@@ -169,7 +205,7 @@
       "id": "H2",
       "name": "логи сервера содержат requestId из ответа об ошибке (связь ответ<->лог)",
       "ok": true,
-      "detail": "requestId=09c70e65-b52d-4d86-bf18-d895d206dab8"
+      "detail": "requestId=f5204a88-039b-48f4-8227-1ed0ed10ce76"
     },
     {
       "id": "H3",
@@ -185,9 +221,15 @@
     },
     {
       "id": "H5",
-      "name": "в бандле фронта нет секретов (dev-секрет JWT и пароли сида не найдены)",
+      "name": "в бандле фронта нет секретов (dev-пароли сида и JWT-секрет не найдены)",
       "ok": true,
       "detail": ""
+    },
+    {
+      "id": "H7",
+      "name": "секреты в docker-compose.yml заданы только env-ссылками (${...}), литералов паролей нет; есть .env.example",
+      "ok": true,
+      "detail": "refs=true bare=false"
     },
     {
       "id": "H6",
@@ -217,7 +259,7 @@
       "id": "G3b",
       "name": "run.mjs --mode full --check: compose-файл прогона валиден и объявляет обязательные сервисы",
       "ok": true,
-      "detail": "full: ok — compose валиден — сервисы: db, redis, app, front"
+      "detail": "full: ok — compose валиден — сервисы: db, redis, queue, app, worker, front"
     },
     {
       "id": "G2b",
@@ -230,6 +272,12 @@
       "name": "статика без сервера открывается сама: офлайн-режим из снимка, сцена работает, баннер явный",
       "ok": true,
       "detail": ""
+    },
+    {
+      "id": "C7s",
+      "name": "в статике (lite) плашка анонимного входа на месте, серверные метрики помечены недоступными — покрытие [оба]",
+      "ok": true,
+      "detail": "plate=true dead=5"
     },
     {
       "id": "F2",

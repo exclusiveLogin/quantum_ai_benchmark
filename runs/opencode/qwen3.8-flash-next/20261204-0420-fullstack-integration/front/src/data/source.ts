@@ -1,7 +1,7 @@
-// Источник данных сцены — единственная точка, откуда UI берёт значения (spec-fullstack B/E).
-// Онлайн: GET /api/v1/scene. Офлайн (сервер недоступен — сетевой сбой или 5xx прокси): встроенный
-// снимок snapshot.json в том же формате, с явной пометкой offline. Битый ответ сервера (200 + мусор)
-// — состояние ошибки, а не тихий переход на снимок (B3).
+// Источник данных сцены — единственная точка, откуда UI берёт значения (spec-lite B/E).
+// Онлайн: GET /api/v1/scene. Офлайн (сервер недоступен — сетевой сбой или 5xx прокси): статический
+// ./data.json рядом с артефактом (тот же формат), с явной пометкой offline; для file:// — data.js.
+// Битый ответ сервера (200 + мусор) — состояние ошибки, а не тихий переход на снимок (B3).
 
 import type { ApiClient } from '../api/client';
 import { NetworkError } from '../api/client';
@@ -68,14 +68,23 @@ function toSceneData(r: SceneResponse): SceneData {
   };
 }
 
+/** Офлайн-источник: статический ./data.json рядом с артефактом; для file:// — data.js (window.__QNC_DATA__). */
 async function loadSnapshot(): Promise<SceneData> {
-  const mod = await import('./snapshot.json');
-  return toSceneData(mod.default as SceneResponse);
+  try {
+    const res = await fetch('./data.json', { cache: 'no-store' });
+    if (!res.ok) throw new Error(`data.json -> HTTP ${res.status}`);
+    return toSceneData((await res.json()) as SceneResponse);
+  } catch (e) {
+    // file:// не умеет fetch локальных файлов — там данные приходят скриптом data.js
+    const injected = (window as unknown as { __QNC_DATA__?: unknown }).__QNC_DATA__;
+    if (injected && typeof injected === 'object') return toSceneData(injected as SceneResponse);
+    throw new Error(`офлайн-данные недоступны: ./data.json не найден (${e instanceof Error ? e.message : String(e)})`);
+  }
 }
 
 /**
  * Загрузка сцены. Возвращает данные и признак офлайна.
- * NetworkError — сервер не ответил вовсе → снимок, offline=true (E).
+ * NetworkError — сервер не ответил вовсе → data.json, offline=true (E).
  * Прочие ошибки (битый JSON, 5xx в теле) — бросаем: UI покажет состояние ошибки (B3).
  */
 export async function loadSceneData(client: ApiClient): Promise<SceneResult> {
@@ -88,7 +97,7 @@ export async function loadSceneData(client: ApiClient): Promise<SceneResult> {
   }
 }
 
-/** Только снимок — стартовый путь офлайн-режима (сервера нет с самого начала). */
+/** Только офлайн-данные (data.json) — стартовый путь, когда сервера нет с самого начала. */
 export async function loadSceneSnapshot(): Promise<SceneData> {
   return await loadSnapshot();
 }

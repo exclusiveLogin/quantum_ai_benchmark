@@ -5,6 +5,8 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException } from '@nestjs/co
 import { Response } from 'express';
 import { AppError } from '../application/errors';
 import { DomainError } from '../domain/shared';
+import { CommandValidationError } from '../domain/command';
+import { QueueUnavailableError } from '../infra/queue/amqp';
 import { currentRequestId, log } from '../observability';
 
 export function errorBody(code: string, message: string, requestId?: string, details?: ReadonlyArray<{ field: string; rule: string }>): object {
@@ -30,6 +32,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
       code = 'VALIDATION_FAILED';
       message = exc.message;
       details = [{ field: exc.rule, rule: 'доменное правило' }];
+    } else if (exc instanceof CommandValidationError) {
+      // команда сцены не прошла контракт — 400 со списком полей (spec-lite)
+      status = 400;
+      code = 'VALIDATION_FAILED';
+      message = exc.message;
+      details = exc.fields.map((f) => ({ field: f.field, rule: f.message }));
+    } else if (exc instanceof QueueUnavailableError) {
+      // брокер недоступен/выключен — честная 503, не тихая потеря команды (spec-lite)
+      status = 503;
+      code = 'QUEUE_UNAVAILABLE';
+      message = 'очередь команд недоступна, повторите позже';
     } else if (exc instanceof AppError) {
       status = exc.status;
       code = exc.code;

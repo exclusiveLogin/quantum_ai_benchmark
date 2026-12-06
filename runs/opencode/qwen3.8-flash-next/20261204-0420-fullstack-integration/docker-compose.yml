@@ -1,20 +1,20 @@
-# Стенд Quantum Neural Core — fullstack (фронт + сервис). Подъём одной командой:
-#   docker compose up -d --build
-# Фронт раздаёт статику и проксирует /api и /health на сервис — связка внутри контейнеров (G4).
-# Пароли по умолчанию — DEV-заглушки (внутренняя сеть, наружу не публикуются).
-# Боевые значения — только через .env (см. .env.example); секреты в репозитории отсутствуют.
+# Стенд Quantum Neural Core — fullstack (фронт + сервис + очередь). Подъём одной командой:
+#   docker compose up -d --build   (парная сноска: docker compose down -v)
+# Фронт раздаёт статику и проксирует /api и /health на сервис — связка внутри контейнеров.
+# Стандартные креды стенда — из doc/dev-credentials.md (это dev-значения, не секреты);
+# переопределение — через .env (см. .env.example).
 
 services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: qnc
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-qnc-dev-db-pass}
+      POSTGRES_USER: ${DB_USER:-qnc}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-qnc_dev}
       POSTGRES_DB: qnc
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U qnc -d qnc"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-qnc} -d qnc"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -22,13 +22,27 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--requirepass", "${REDIS_PASSWORD:-qnc_dev}"]
     volumes:
       - redisdata:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a '${REDIS_PASSWORD:-qnc_dev}' ping | grep PONG"]
       interval: 3s
       timeout: 3s
+      retries: 20
+
+  # брокер сцен-команд; имя сервиса — канон doc/dev-credentials.md (amqp://qnc:qnc_dev@queue:5672)
+  queue:
+    image: rabbitmq:4-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${QUEUE_USER:-qnc}
+      RABBITMQ_DEFAULT_PASS: ${QUEUE_PASSWORD:-qnc_dev}
+    volumes:
+      - queuedata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
       retries: 20
 
   app:
@@ -36,12 +50,16 @@ services:
     environment:
       NODE_ENV: production
       PORT: 8080
-      DATABASE_URL: postgres://qnc:${DB_PASSWORD:-qnc-dev-db-pass}@db:5432/qnc
-      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgres://${DB_USER:-qnc}:${DB_PASSWORD:-qnc_dev}@db:5432/qnc
+      REDIS_URL: redis://:${REDIS_PASSWORD:-qnc_dev}@redis:6379/0
+      QUEUE_HOST: queue
+      QUEUE_PORT: "5672"
+      QUEUE_USER: ${QUEUE_USER:-qnc}
+      QUEUE_PASSWORD: ${QUEUE_PASSWORD:-qnc_dev}
       JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me-0123456789abcdef}
       ACCESS_TOKEN_TTL_SEC: ${ACCESS_TOKEN_TTL_SEC:-900}
-      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Dev-Admin-Pass-2026!}
-      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-Dev-User-Pass-2026!!}
+      SEED_OBSERVER_PASSWORD: ${SEED_OBSERVER_PASSWORD:-qnc-dev-pass-1}
+      SEED_SECOND_PASSWORD: ${SEED_SECOND_PASSWORD:-qnc-dev-pass-2}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3021}
     ports:
       - "127.0.0.1:3020:8080"   # прямой доступ для приёмочного цикла; фронт ходит во внутреннюю сеть
@@ -49,12 +67,31 @@ services:
       db:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
+      queue:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 4s
       timeout: 3s
       retries: 30
+
+  # воркер очереди событий (E7): читает qnc.scene.events и пишет в scene_events.
+  # Останавливается отдельно (`docker compose stop worker`) — app продолжает принимать события в очередь.
+  worker:
+    build: ./back
+    command: ["node", "dist/worker.js"]
+    environment:
+      DATABASE_URL: postgres://${DB_USER:-qnc}:${DB_PASSWORD:-qnc_dev}@db:5432/qnc
+      QUEUE_HOST: queue
+      QUEUE_PORT: "5672"
+      QUEUE_USER: ${QUEUE_USER:-qnc}
+      QUEUE_PASSWORD: ${QUEUE_PASSWORD:-qnc_dev}
+    depends_on:
+      db:
+        condition: service_healthy
+      queue:
+        condition: service_healthy
 
   front:
     build: ./front
@@ -66,12 +103,8 @@ services:
     depends_on:
       app:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
-      interval: 4s
-      timeout: 3s
-      retries: 15
 
 volumes:
   pgdata:
   redisdata:
+  queuedata:

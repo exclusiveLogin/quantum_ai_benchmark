@@ -429,6 +429,10 @@ body {
 
 /* ---- стык: баннер офлайна, сессия, вход, ошибка загрузки, панель ресурсов ---- */
 .offline-banner{position:fixed;top:0;left:0;right:0;z-index:50;text-align:center;padding:.45rem 1rem;background:#7a2d12;color:#ffd9c2;font-size:.8rem;letter-spacing:.08em;pointer-events:none}
+/* стек верхних плашек: офлайн + анонимный вход (C7) — не наезжают друг на друга */
+.banner-stack{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;flex-direction:column;pointer-events:none}
+.banner-stack .offline-banner,.banner-stack .anon-banner{position:static}
+.anon-banner{text-align:center;padding:.45rem 1rem;background:#5a4310;color:#ffe6ad;font-size:.8rem;letter-spacing:.08em}
 .session-bar{position:fixed;top:1.6rem;right:.6rem;z-index:40;display:flex;gap:.5rem;align-items:center;font-size:.72rem;color:var(--accent);opacity:.85}
 .session-bar .btn{padding:.15rem .55rem;font-size:.68rem}
 
@@ -441,6 +445,7 @@ body {
 .login__error{margin:0;color:#ff2d7a;font-size:.74rem}
 .login__submit{width:100%}
 .login__switch{font-size:.7rem;opacity:.8}
+.login__guest{margin-top:.35rem;border-style:dashed;font-size:.75rem}
 
 .load-error{display:grid;place-items:center;min-height:100vh}
 .load-error__card{text-align:center;border:1px solid #ff2d7a55;padding:1.6rem 2rem;display:flex;flex-direction:column;gap:.7rem}
