@@ -110,8 +110,35 @@ function attachConsole(page, bag) {
   page.on('pageerror', (e) => bag.push(`pageerror: ${String(e).slice(0, 160)}`));
 }
 
-async function uiLogin(page, creds) {
-  await page.fill('[data-field="email"]', creds.email);
+/** Геометрия «плашка не перекрывает UI» (spec-fullstack ACCEPTANCE C7/E2): площадь пересечения
+ * прямоугольника баннера с шапкой/сценой/панелью ресурсов/доком/session-bar должна быть 0,
+ * а кнопки в session-bar — кликабельны (верхний элемент в их центре — они сами). */
+async function bannerOverlap(page, bannerSel) {
+  return page.evaluate(([sel]) => {
+    const b = document.querySelector(sel);
+    if (!b) return 'баннер не найден';
+    const br = b.getBoundingClientRect();
+    const hits = [];
+    for (const p of ['.hdr', '[data-scene-canvas]', '[data-zone="resources"]', '.dock', '[data-testid="session-bar"]']) {
+      const el = document.querySelector(p);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      const ix = Math.max(0, Math.min(br.right, r.right) - Math.max(br.left, r.left));
+      const iy = Math.max(0, Math.min(br.bottom, r.bottom) - Math.max(br.top, r.top));
+      if (ix * iy > 1) hits.push(`${p}+${Math.round(ix * iy)}px²`);
+    }
+    for (const p of ['[data-testid="to-login"]', '[data-logout]']) {
+      const el = document.querySelector(p);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (top && !el.contains(top)) hits.push(`${p} перекрыта`);
+    }
+    return hits.length ? hits.join(' ') : 'ok';
+  }, [bannerSel]);
+}
+
+async function uiLogin(page, creds) {  await page.fill('[data-field="email"]', creds.email);
   await page.fill('[data-field="password"]', creds.password);
   await page.click('[data-testid="submit-login"]');
   await page.waitForSelector('[data-scene-canvas]', { timeout: 20_000 });
@@ -308,6 +335,12 @@ try {
   check('E2', 'офлайн: сцена продолжает работать на снимке, управление живо (пресет меняет темп)',
     canvasAlive === 1 && /1[.,]?0/.test(speedTxt ?? ''), `canvas=${canvasAlive} speed="${speedTxt}"`);
 
+  // E2ov: плашка офлайна в потоке — не перекрывает UI (канон non-overlapping-banners-ui, ACCEPTANCE E2)
+  const e2ov = await bannerOverlap(page, '[data-offline]');
+  const e2ov2 = await bannerOverlap(page2, '[data-offline]');
+  check('E2ov', 'офлайн-плашка в потоке: не пересекает шапку/сцену/панель ресурсов/док/session-bar на обеих страницах',
+    e2ov === 'ok' && e2ov2 === 'ok', `page="${e2ov}" page2="${e2ov2}"`);
+
   const heapOff = await readRow('heap');
   check('E4', 'офлайн: панель ресурсов показывает «нет связи», а не нули', /нет связи/.test(heapOff ?? ''), `"${heapOff}"`);
   await page.screenshot({ path: path.join(SHOTS, 'offline.png'), fullPage: true });
@@ -365,6 +398,11 @@ try {
   const fpsVal = (await page2.locator('[data-zone="resources"] tr[data-metric="fps"] .resources__value').innerText()).trim();
   check('C7', 'плашка анонимного входа видна, не исчезает сама; серверные метрики помечены недоступными (не нули), клиентские живые',
     bannerNow && bannerLater && deadRows >= 5 && Number(fpsVal) > 0, `banner=${bannerNow}->${bannerLater} dead=${deadRows} fps=${fpsVal}`);
+
+  // C7ov: плашка в потоке — не перекрывает UI и оставляет кнопки кликабельными (канон non-overlapping-banners-ui)
+  const c7ov = await bannerOverlap(page2, '[data-testid="guest-banner"]');
+  check('C7ov', 'плашка анонимного входа в потоке: не пересекает шапку/сцену/панель ресурсов/док/session-bar, кнопки кликабельны',
+    c7ov === 'ok', `"${c7ov}"`);
 
   // C8: запись для гостя закрыта и на сервере (не только в UI); вход в полный режим доступен кнопкой
   const cmdGuest = await httpReq(APP, 'POST', '/api/v1/scene/commands', { body: { type: 'noop' } });
@@ -524,6 +562,11 @@ try {
   const staticDead = await pageS.locator('[data-zone="resources"] tr[data-metric][data-dead="true"]').count();
   check('C7s', 'в статике (lite) плашка анонимного входа на месте, серверные метрики помечены недоступными — покрытие [оба]',
     anonPlate && staticDead >= 5, `plate=${anonPlate} dead=${staticDead}`);
+
+  // C7sov: в статике обе плашки (офлайн + аноним) тоже в потоке — стек над session-bar, UI цел
+  const c7sov = await bannerOverlap(pageS, '[data-testid="guest-banner"]');
+  check('C7sov', 'статика (lite): плашки в потоке, не пересекают шапку/сцену/панель ресурсов/док/session-bar — покрытие [оба]',
+    c7sov === 'ok', `"${c7sov}"`);
 
   const stateStatic = await runScenario(pageS);
   await pageS.screenshot({ path: path.join(SHOTS, 'static-scene.png'), fullPage: true });

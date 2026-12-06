@@ -157,25 +157,24 @@ function SceneApp({ initialOffline = false, guest = false }: { initialOffline?: 
 
   return (
     <>
-      {(!resources.online || !user) && (
-        <div className="banner-stack">
-          {!resources.online && (
-            <div className="offline-banner" data-offline="true" role="status">
-              ОФЛАЙН — сервер недоступен; сцена работает на встроенном снимке данных
-            </div>
-          )}
-          {/* плашка анонимного входа (C7): не исчезает сама, честно перечисляет недоступное */}
-          {!user && (
-            <div className="anon-banner" data-testid="guest-banner" role="status">
-              Вход анонимный — запись и серверные метрики недоступны
-            </div>
-          )}
+      {/* верхняя плашка в потоке: вытесняет страницу вниз, не перекрывает шапку/сцену/панели (C7/E2) */}
+      <div className="top-strip" data-testid="top-strip">
+        {!resources.online && (
+          <div className="offline-banner" data-offline="true" role="status">
+            ОФЛАЙН — сервер недоступен; сцена работает на встроенном снимке данных
+          </div>
+        )}
+        {/* плашка анонимного входа (C7): не исчезает сама, честно перечисляет недоступное */}
+        {!user && (
+          <div className="anon-banner" data-testid="guest-banner" role="status">
+            Вход анонимный — запись и серверные метрики недоступны
+          </div>
+        )}
+        <div className="session-bar" data-testid="session-bar">
+          <span data-testid="session-email">{user?.email ?? 'анонимный вход'}</span>
+          {!user && <button className="btn btn--ghost" data-testid="to-login" onClick={exitToLogin}>Войти полностью</button>}
+          {user && <button className="btn btn--ghost" data-logout="true" onClick={() => void logout()}>Выйти</button>}
         </div>
-      )}
-      <div className="session-bar" data-testid="session-bar">
-        <span data-testid="session-email">{user?.email ?? 'анонимный вход'}</span>
-        {!user && <button className="btn btn--ghost" data-testid="to-login" onClick={exitToLogin}>Войти полностью</button>}
-        {user && <button className="btn btn--ghost" data-logout="true" onClick={() => void logout()}>Выйти</button>}
       </div>
       <Core data={scene} resources={resources} />
     </>
