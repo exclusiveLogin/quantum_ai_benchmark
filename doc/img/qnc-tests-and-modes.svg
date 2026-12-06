@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 300" width="1040" height="300">
+  <defs>
+    <linearGradient id="qncBg3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#07090e"/>
+      <stop offset="100%" stop-color="#0c1018"/>
+    </linearGradient>
+    <pattern id="hudGrid3" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#00f0ff" stroke-opacity="0.05" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1040" height="300" rx="14" fill="url(#qncBg3)" stroke="#1e2a3b" stroke-width="1.5"/>
+  <rect width="1040" height="300" rx="14" fill="url(#hudGrid3)"/>
+
+  <circle cx="28" cy="28" r="5" fill="#00f0ff"/>
+  <text x="44" y="32" fill="#e6edf3" font-family="ui-monospace, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="2">
+    МАТРИЦА СТЕНДА • 3 TESTS × 2 DELIVERY MODES
+  </text>
+  <text x="1012" y="32" text-anchor="end" fill="#8b949e" font-family="ui-monospace, Consolas, monospace" font-size="11">
+    Один прогон = одна папка (1 root package.json)
+  </text>
+  <line x1="20" y1="48" x2="1020" y2="48" stroke="#1e2a3b" stroke-width="1"/>
+
+  <!-- Left column: 3 Tests -->
+  <text x="28" y="76" fill="#00f0ff" font-family="ui-monospace, Consolas, monospace" font-size="11" font-weight="700" letter-spacing="1.4">
+    ТРИ ТЕСТА (ЧТО СТРОИМ)
+  </text>
+
+  <rect x="28" y="90" width="474" height="58" rx="8" fill="#0d131f" stroke="#00f0ff" stroke-opacity="0.45"/>
+  <text x="44" y="113" fill="#00f0ff" font-family="ui-monospace, Consolas, monospace" font-size="12" font-weight="700">DEMO · spec/</text>
+  <text x="44" y="133" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Canvas 2D сцена, инспектор, приборы, 14 топологий, без сервера</text>
+  <rect x="394" y="103" width="94" height="24" rx="5" fill="#0c2329" stroke="#00f0ff" stroke-opacity="0.5"/>
+  <text x="441" y="119" text-anchor="middle" fill="#67e8f9" font-family="ui-monospace, Consolas, monospace" font-size="10.5" font-weight="700">lite · 382 DoD</text>
+
+  <rect x="28" y="158" width="474" height="58" rx="8" fill="#0d131f" stroke="#7a5cff" stroke-opacity="0.55"/>
+  <text x="44" y="181" fill="#a78bfa" font-family="ui-monospace, Consolas, monospace" font-size="12" font-weight="700">BACKEND · spec-backend/</text>
+  <text x="44" y="201" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">NestJS, Postgres 16, Redis 7, RabbitMQ, CQRS/DDD, атаки S1…S35</text>
+  <rect x="394" y="171" width="94" height="24" rx="5" fill="#17122b" stroke="#7a5cff" stroke-opacity="0.6"/>
+  <text x="441" y="187" text-anchor="middle" fill="#c4b5fd" font-family="ui-monospace, Consolas, monospace" font-size="10.5" font-weight="700">full · 388 DoD</text>
+
+  <rect x="28" y="226" width="474" height="58" rx="8" fill="#0d131f" stroke="#3ddc84" stroke-opacity="0.5"/>
+  <text x="44" y="249" fill="#3ddc84" font-family="ui-monospace, Consolas, monospace" font-size="12" font-weight="700">FULLSTACK · spec-fullstack/</text>
+  <text x="44" y="269" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">front/ + back/, вход, метрики, офлайн</text>
+  <rect x="372" y="239" width="116" height="24" rx="5" fill="#0c1c16" stroke="#3ddc84" stroke-opacity="0.55"/>
+  <text x="430" y="255" text-anchor="middle" fill="#6ee7b7" font-family="ui-monospace, Consolas, monospace" font-size="10" font-weight="700">lite+full · 623 DoD</text>
+
+  <!-- Right column: 2 Modes -->
+  <text x="538" y="76" fill="#ff8a00" font-family="ui-monospace, Consolas, monospace" font-size="11" font-weight="700" letter-spacing="1.4">
+    ДВА РЕЖИМА ДОСТАВКИ (КАК ЗАПУСКАЕМ)
+  </text>
+
+  <rect x="538" y="90" width="474" height="92" rx="10" fill="#0d131f" stroke="#00f0ff" stroke-opacity="0.5"/>
+  <text x="556" y="116" fill="#00f0ff" font-family="ui-monospace, Consolas, monospace" font-size="12.5" font-weight="700">MODE: LITE  ·  npm run lite</text>
+  <text x="556" y="138" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">Чистая статика фронтенда (dist/) + снимок data.json без сервера.</text>
+  <text x="556" y="158" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Публикуется прямо в дашборде и на GitHub Pages; база не имитируется.</text>
+
+  <rect x="538" y="192" width="474" height="92" rx="10" fill="#0d131f" stroke="#ff8a00" stroke-opacity="0.55"/>
+  <text x="556" y="218" fill="#ff8a00" font-family="ui-monospace, Consolas, monospace" font-size="12.5" font-weight="700">MODE: FULL  ·  npm run full</text>
+  <text x="556" y="240" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">Весь стек в Docker Compose: front + app + Postgres + Redis + RabbitMQ.</text>
+  <text x="556" y="260" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">На Pages не едет («нужен сервер»); после прогона обязателен снос контейнеров.</text>
+</svg>
