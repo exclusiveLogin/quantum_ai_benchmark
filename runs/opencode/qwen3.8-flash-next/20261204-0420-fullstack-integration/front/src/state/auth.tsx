@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ApiClient } from '../api/client';
 import type { UserDto } from '../api/types';
 
-export type SessionStatus = 'boot' | 'anon' | 'authed' | 'offline';
+export type SessionStatus = 'boot' | 'anon' | 'authed' | 'offline' | 'guest';
 
 interface AuthContextValue {
   status: SessionStatus;
@@ -14,9 +14,12 @@ interface AuthContextValue {
   login(email: string, password: string): Promise<void>;
   register(email: string, password: string): Promise<void>;
   logout(): Promise<void>;
+  enterGuest(): void;
+  exitToLogin(): void;
 }
 
 const REFRESH_KEY = 'qnc-refresh';
+const GUEST_KEY = 'qnc-guest'; // отметка гостевого входа на время вкладки (C6/C8)
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -59,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
     setStatus('anon');
   }), [store]);
 
-  // старт: есть refresh — пробуем тихо обновиться; нет — проверяем жив ли сервер (C1 vs офлайн)
+  // старт: есть refresh — пробуем тихо обновиться; нет — гость (отметка вкладки) или проверка сервера (C1 vs офлайн)
   useEffect(() => {
     let alive = true;
     void (async () => {
@@ -69,6 +72,8 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
           if (!alive) return;
           if (ok) { setUser(await client.me()); setStatus('authed'); }
           else { setStatus((await probeServer()) ? 'anon' : 'offline'); }
+        } else if (sessionStorage.getItem(GUEST_KEY)) {
+          setStatus('guest'); // гость не стучится в auth; живость сервера покажет поллер сцены
         } else {
           setStatus((await probeServer()) ? 'anon' : 'offline');
         }
@@ -93,14 +98,33 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
 
   const logout = useCallback(async (): Promise<void> => {
     // локальная очистка — сразу (выход не может ждать сервер); отзыв на сервере — в фоне (C5)
+    sessionStorage.removeItem(GUEST_KEY);
     const accessToken = memory.current.accessToken;
     const refreshToken = sessionStorage.getItem(REFRESH_KEY);
     memory.current.accessToken = null;
     sessionStorage.removeItem(REFRESH_KEY);
     setUser(null);
     setStatus('anon');
-    if (accessToken && refreshToken) await client.revokeSession(accessToken, refreshToken);
+    if (accessToken && refreshToken) {
+      try { await client.revokeSession(accessToken, refreshToken); } catch { /* сервер мог отвалиться — локально всё уже чисто */ }
+    }
   }, [client]);
 
-  return <AuthContext.Provider value={{ status, user, client, login, register, logout }}>{children}</AuthContext.Provider>;
+  /** Гостевой вход (C6): без токенов и запросов к auth; сцена читается на общих правах. */
+  const enterGuest = useCallback((): void => {
+    sessionStorage.setItem(GUEST_KEY, '1');
+    memory.current.accessToken = null;
+    setUser(null);
+    setStatus('guest');
+  }, []);
+
+  /** Выход гостя / переход на полный вход (C8): снимает отметку и возвращает на экран входа. */
+  const exitToLogin = useCallback((): void => {
+    sessionStorage.removeItem(GUEST_KEY);
+    memory.current.accessToken = null;
+    setUser(null);
+    setStatus('anon');
+  }, []);
+
+  return <AuthContext.Provider value={{ status, user, client, login, register, logout, enterGuest, exitToLogin }}>{children}</AuthContext.Provider>;
 }

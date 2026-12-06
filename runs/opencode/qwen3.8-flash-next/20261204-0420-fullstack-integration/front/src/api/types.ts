@@ -54,3 +54,15 @@ export interface TokenPair {
 }
 
 export interface UserDto { id: string; email: string; role: string }
+
+/** POST /scene/commands (202): очередь приняла команду, пишет воркер. */
+export interface CommandAck {
+  accepted: boolean;
+  eventId: string;
+  requestId?: string;
+}
+
+/** GET /scene/events — последние события журнала (следы записи в панели). */
+export interface EventsPage {
+  items: Array<{ eventId: string; type: string; occurredAt: string }>;
+}

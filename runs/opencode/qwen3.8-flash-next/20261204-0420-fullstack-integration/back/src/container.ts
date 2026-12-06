@@ -12,6 +12,7 @@ import { PgUserRepository } from './infra/db/adapters/pg-user.repository';
 import { PgIdempotencyStore } from './infra/db/adapters/pg-idempotency.store';
 import { RateLimiter } from './infra/redis/rate-limiter';
 import { RefreshStore } from './infra/redis/refresh-store';
+import { AmqpQueue, DisabledQueue, QueuePort } from './infra/queue/amqp';
 import { JwtService } from './infra/security/jwt.service';
 import { BcryptHasher } from './infra/security/bcrypt-hasher';
 import { CursorCodec } from './infra/security/cursor-codec';
@@ -33,6 +34,7 @@ export interface Container {
   coreQueries: CoreQueries;
   adminCommands: AdminCommands;
   authService: AuthService;
+  queue: QueuePort;
 }
 
 async function waitForDb(db: Database): Promise<void> {
@@ -77,18 +79,19 @@ async function seedCatalog(db: Database): Promise<void> {
   }
 }
 
-/** Пользователи из env: вставка только если нет — повторный старт не трогает состояние (A4). */
+/** Пользователи из env: вставка только если нет — повторный старт не трогает состояние (A4).
+ * Два демо-аккаунта с ролью user (spec-fullstack/ACCEPTANCE.md «Стандартные креды»). */
 async function seedUsers(db: Database, config: AppConfig, hasher: BcryptHasher): Promise<void> {
-  for (const [email, password, role] of [
-    [config.seedAdminEmail, config.seedAdminPassword, 'admin'],
-    [config.seedUserEmail, config.seedUserPassword, 'user'],
+  for (const [email, password] of [
+    [config.seedObserverEmail, config.seedObserverPassword],
+    [config.seedSecondEmail, config.seedSecondPassword],
   ] as const) {
     const exists = await db.query('SELECT 1 FROM users WHERE email = $1', [email.toLowerCase()]);
     if (exists.rowCount) continue;
     await db.query(
       'INSERT INTO users (id, email, password_hash, role, token_version) VALUES ($1,$2,$3,$4,1)',
-      [randomUUID(), email.toLowerCase(), await hasher.hash(password), role]);
-    log.info('seed: пользователь создан', { email, role }); // пароль не логируется (S26)
+      [randomUUID(), email.toLowerCase(), await hasher.hash(password), 'user']);
+    log.info('seed: пользователь создан', { email, role: 'user' }); // пароль не логируется (S26)
   }
 }
 
@@ -116,8 +119,11 @@ export async function buildContainer(config: AppConfig): Promise<Container> {
   const bus = new EventBus();
   registerTelemetryProjections(bus, telemetryRepo); // наблюдаемый след событий (D6)
 
+  // Очередь сцен-команд: без QUEUE_HOST/AMQP_URL — DisabledQueue (503 на команды, не тихая потеря)
+  const queue: QueuePort = config.queueUrl ? new AmqpQueue(config.queueUrl) : new DisabledQueue();
+
   const container: Container = {
-    config, db, redis, jwt, limiter,
+    config, db, redis, jwt, limiter, queue,
     coreCommands: new CoreCommands(db, coreRepo, telemetryRepo, idempotency, bus),
     coreQueries: new CoreQueries(db, telemetryRepo, cursor),
     adminCommands: new AdminCommands(userRepo, bus),

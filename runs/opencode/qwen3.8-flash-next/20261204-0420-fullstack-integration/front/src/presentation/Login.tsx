@@ -6,7 +6,7 @@ import { ApiError, NetworkError } from '../api/client';
 import { useAuth } from '../state/auth';
 
 export function Login(): JSX.Element {
-  const { login, register } = useAuth();
+  const { login, register, enterGuest } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -59,6 +59,11 @@ export function Login(): JSX.Element {
         <button className="btn btn--ghost login__switch" type="button" data-testid="toggle-mode"
           onClick={() => { setMode((m) => (m === 'login' ? 'register' : 'login')); setError(null); }}>
           {mode === 'login' ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти'}
+        </button>
+
+        {/* анонимный вход одним нажатием (C6): без формы, без токенов — сцена на публичном чтении */}
+        <button className="btn login__guest" type="button" data-testid="guest-entry" onClick={enterGuest}>
+          Войти как гость — без регистрации
         </button>
       </form>
     </div>

@@ -9,6 +9,7 @@ export interface ResourcesState {
   online: boolean;
   snapshot: MetricsSnapshot | null;
   lastRequestMs: number | null; // длительность последнего запроса метрик, мс
+  guest?: boolean; // гость при живом сервере: метрики закрыты — честное «нет доступа», а не «нет связи» (C7/C8)
 }
 
 const UNAVAILABLE = 'нет связи';
@@ -52,8 +53,10 @@ export function ResourcePanel({ state }: { state: ResourcesState }): JSX.Element
 
   const live = state.online && state.snapshot !== null;
   const snap = state.snapshot;
+  // сервер жив, но гость без прав — «нет доступа»; сервер лёг — «нет связи» (D4: недоступно видно, это не ноль)
+  const deadLabel = state.guest ? 'нет доступа' : UNAVAILABLE;
   const val = (server: string): [string, boolean] =>
-    live ? [server, false] : [UNAVAILABLE, true];
+    live ? [server, false] : [deadLabel, true];
 
   const rows: Array<[string, string, boolean]> = [
     ['heap', ...val(snap ? `${Math.round((snap.heapUsed / (1024 * 1024)))}/${Math.round(snap.heapTotal / (1024 * 1024))} МБ` : '')],
@@ -77,7 +80,7 @@ export function ResourcePanel({ state }: { state: ResourcesState }): JSX.Element
           <tr data-metric="fps"><td className="resources__label">FPS (клиент)</td><td className="resources__value">{fps || '—'}</td></tr>
           <tr data-metric="lastRequest"><td className="resources__label">Запрос метрик</td>
             <td className="resources__value" data-dead={state.lastRequestMs === null ? 'true' : 'false'}>
-              {live && state.lastRequestMs !== null ? `${state.lastRequestMs} мс` : UNAVAILABLE}
+              {live && state.lastRequestMs !== null ? `${state.lastRequestMs} мс` : deadLabel}
             </td></tr>
           <tr data-metric="heapClient"><td className="resources__label">Heap (клиент)</td>
             <td className="resources__value">{heapClientRef.current !== null ? `${heapClientRef.current} МБ` : 'недоступно'}</td></tr>

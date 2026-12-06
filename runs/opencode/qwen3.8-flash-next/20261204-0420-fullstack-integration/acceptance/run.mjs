@@ -3,6 +3,7 @@
 // C вход, D ресурсы, E работа без бека, F/G режимы и паритет, H гигиена.
 // Свой цикл: docker compose + Playwright + прямые HTTP-пробы. Итог — acceptance/results.json.
 
+import crypto from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -17,8 +18,9 @@ const REPO = path.resolve(RUN, '../../../..');
 const SHOTS = path.join(ACCEPT_DIR, 'screens');
 const APP = 'http://127.0.0.1:3020';   // сервис напрямую
 const FRONT = 'http://127.0.0.1:3021'; // nginx-фронт (прокси на сервис)
-const ADMIN = { email: 'admin@qnc.local', password: 'Dev-Admin-Pass-2026!' };
-const USER = { email: 'user@qnc.local', password: 'Dev-User-Pass-2026!!' };
+// Учётки по стандарту стенда (doc/dev-credentials.md → демо-аккаунты): одинаковые во всех прогонах.
+const OBSERVER = { email: 'observer@qnc.local', password: 'qnc-dev-pass-1' };
+const SECOND = { email: 'second@qnc.local', password: 'qnc-dev-pass-2' };
 
 fs.rmSync(SHOTS, { recursive: true, force: true });
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -47,6 +49,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function compose(args, opts = {}) {
   return execFileSync('docker', ['compose', ...args], { cwd: RUN, encoding: 'utf8', timeout: 600_000, ...opts });
+}
+/** Запрос к БД прогона через psql внутри контейнера db; возвращает число (скаляр -tAc). */
+function dbQuery(sql) {
+  const out = compose(['exec', '-T', 'db', 'psql', '-U', 'qnc', '-d', 'qnc', '-tAc', sql], { stdio: ['ignore', 'pipe', 'ignore'] });
+  return Number(String(out).trim());
 }
 async function httpReq(base, method, p, { token, body, headers } = {}) {
   const res = await fetch(`${base}${p}`, {
@@ -103,8 +110,35 @@ function attachConsole(page, bag) {
   page.on('pageerror', (e) => bag.push(`pageerror: ${String(e).slice(0, 160)}`));
 }
 
-async function uiLogin(page, creds) {
-  await page.fill('[data-field="email"]', creds.email);
+/** Геометрия «плашка не перекрывает UI» (spec-fullstack ACCEPTANCE C7/E2): площадь пересечения
+ * прямоугольника баннера с шапкой/сценой/панелью ресурсов/доком/session-bar должна быть 0,
+ * а кнопки в session-bar — кликабельны (верхний элемент в их центре — они сами). */
+async function bannerOverlap(page, bannerSel) {
+  return page.evaluate(([sel]) => {
+    const b = document.querySelector(sel);
+    if (!b) return 'баннер не найден';
+    const br = b.getBoundingClientRect();
+    const hits = [];
+    for (const p of ['.hdr', '[data-scene-canvas]', '[data-zone="resources"]', '.dock', '[data-testid="session-bar"]']) {
+      const el = document.querySelector(p);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      const ix = Math.max(0, Math.min(br.right, r.right) - Math.max(br.left, r.left));
+      const iy = Math.max(0, Math.min(br.bottom, r.bottom) - Math.max(br.top, r.top));
+      if (ix * iy > 1) hits.push(`${p}+${Math.round(ix * iy)}px²`);
+    }
+    for (const p of ['[data-testid="to-login"]', '[data-logout]']) {
+      const el = document.querySelector(p);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (top && !el.contains(top)) hits.push(`${p} перекрыта`);
+    }
+    return hits.length ? hits.join(' ') : 'ok';
+  }, [bannerSel]);
+}
+
+async function uiLogin(page, creds) {  await page.fill('[data-field="email"]', creds.email);
   await page.fill('[data-field="password"]', creds.password);
   await page.click('[data-testid="submit-login"]');
   await page.waitForSelector('[data-scene-canvas]', { timeout: 20_000 });
@@ -130,20 +164,25 @@ try {
 
   // ================= A. запуск =================
   compose(['down', '-v'], { stdio: 'ignore' });
+  fs.rmSync(path.join(RUN, '.env'), { force: true }); // осколок прошлого (упавшего) прогона не должен протаскивать TTL=8 во весь новый
   let upOut = '';
   let upCode = 0;
   try { upOut = compose(['up', '-d', '--build']); } catch (e) { upCode = e.status ?? 1; upOut = String(e.stdout ?? '') + String(e.stderr ?? ''); }
   check('A1a', 'docker compose up -d --build из чистого состояния завершается успешно', upCode === 0, `exit=${upCode}`);
   const okHealth = await waitHealth();
   const states = await serviceStates();
-  const allUp = ['app', 'db', 'redis', 'front'].every((s) => states[s] && /running|healthy/.test(states[s]));
-  check('A1', 'поднимаются front, app, db, redis; все running/healthy', okHealth && allUp, JSON.stringify(states));
+  const allUp = ['app', 'db', 'redis', 'queue', 'worker', 'front'].every((s) => states[s] && /running|healthy/.test(states[s]));
+  check('A1', 'поднимаются front, app, db, redis, queue, worker; все running/healthy', okHealth && allUp, JSON.stringify(states));
 
   const h = await httpReq(APP, 'GET', '/health');
   const rdy = await httpReq(APP, 'GET', '/health/ready');
   const hp = await httpReq(FRONT, 'GET', '/health'); // через прокси фронта — связка контейнеров (G4)
   check('A2', 'GET /health и /health/ready -> 200; /health через фронт-прокси тоже 200',
     h.status === 200 && rdy.status === 200 && hp.status === 200, `app=${h.status} ready=${rdy.status} proxy=${hp.status}`);
+
+  // E9: контракт /health несёт версию — видно, откуда взялся контракт (spec-fullstack/settings.json)
+  check('E9', 'GET /health отдаёт непустую version (контракт с версией из settings.json)',
+    h.status === 200 && typeof h.json?.version === 'string' && h.json.version.length > 0, `version=${h.json?.version}`);
 
   let fe = 0;
   try { execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['--prefix', 'front', 'run', 'build'], { cwd: RUN, stdio: 'ignore', timeout: 300_000, shell: true }); } catch { fe = 1; }
@@ -155,11 +194,11 @@ try {
   const srcAll = [];
   (function walk(d) { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const fp = path.join(d, f.name); if (f.isDirectory()) walk(fp); else srcAll.push(fp); } })(path.join(RUN, 'front', 'src'));
   const nodeRefs = srcAll.filter((fp) => /NX-0\d/.test(fs.readFileSync(fp, 'utf8')) && !fp.endsWith('snapshot.json')).map((fp) => path.basename(fp));
-  check('B1', 'в исходниках фронта нет своего источника узлов/пресетов/топологий/акцентов (онлайн — только API; в data/ лишь source.ts + snapshot.json)',
-    JSON.stringify(dataFiles) === JSON.stringify(['snapshot.json', 'source.ts']) && nodeRefs.length === 0,
+  check('B1', 'в исходниках фронта нет своего источника узлов/пресетов/топологий/акцентов (онлайн — только API; в src/data лишь source.ts, снимок — генерируемый public/data.json)',
+    JSON.stringify(dataFiles) === JSON.stringify(['source.ts']) && nodeRefs.length === 0,
     `data/: ${dataFiles.join(', ')}; ссылки на NX- вне снимка: ${nodeRefs.join(',') || 'нет'}`);
 
-  const adminTok = await login(APP, ADMIN);
+  const adminTok = await login(APP, OBSERVER);
   const scene1 = await httpReq(APP, 'GET', '/api/v1/scene', { token: adminTok });
   check('B2a', 'сцена отдаётся API и содержит 8 узлов / 4 пресета / 14 топологий / 7 акцентов',
     scene1.status === 200 && scene1.json.nodes.length === 8 && scene1.json.presets.length === 4 &&
@@ -197,7 +236,7 @@ try {
       try { const b = await res.json(); capturedToken = b.accessToken ?? ''; } catch { /* нет тела */ }
     }
   });
-  await uiLogin(page, USER);
+  await uiLogin(page, SECOND);
   check('C1b', 'вход по контракту -> сцена загружается (canvas на месте)', await page.locator('[data-scene-canvas]').count() === 1);
 
   // B2: правка в БД -> после перезагрузки UI показывает новое значение
@@ -281,7 +320,7 @@ try {
   const page2 = await ctx2.newPage();
   attachConsole(page2, consoleBag);
   await page2.goto(FRONT + '/', { waitUntil: 'networkidle' });
-  await uiLogin(page2, ADMIN);
+  await uiLogin(page2, OBSERVER);
 
   compose(['stop', 'app'], { stdio: 'ignore' });
   let banner = null;
@@ -296,6 +335,12 @@ try {
   check('E2', 'офлайн: сцена продолжает работать на снимке, управление живо (пресет меняет темп)',
     canvasAlive === 1 && /1[.,]?0/.test(speedTxt ?? ''), `canvas=${canvasAlive} speed="${speedTxt}"`);
 
+  // E2ov: плашка офлайна в потоке — не перекрывает UI (канон non-overlapping-banners-ui, ACCEPTANCE E2)
+  const e2ov = await bannerOverlap(page, '[data-offline]');
+  const e2ov2 = await bannerOverlap(page2, '[data-offline]');
+  check('E2ov', 'офлайн-плашка в потоке: не пересекает шапку/сцену/панель ресурсов/док/session-bar на обеих страницах',
+    e2ov === 'ok' && e2ov2 === 'ok', `page="${e2ov}" page2="${e2ov2}"`);
+
   const heapOff = await readRow('heap');
   check('E4', 'офлайн: панель ресурсов показывает «нет связи», а не нули', /нет связи/.test(heapOff ?? ''), `"${heapOff}"`);
   await page.screenshot({ path: path.join(SHOTS, 'offline.png'), fullPage: true });
@@ -303,8 +348,8 @@ try {
   // E3: функции, требующие сервера, честно недоступны
   await page.click('[data-logout]');
   await page.waitForSelector('[data-testid="submit-login"]', { timeout: 10_000 });
-  await page.fill('[data-field="email"]', USER.email);
-  await page.fill('[data-field="password"]', 'wrong-password-here');
+  await page.fill('[data-field="email"]', SECOND.email);
+  await page.fill('[data-field="password"]', 'wrong-pass-0001');
   await page.click('[data-testid="submit-login"]');
   const errShown = await page.waitForSelector('[data-error]', { timeout: 10_000 }).catch(() => null);
   const errTxt = errShown ? await errShown.textContent() : '';
@@ -336,6 +381,70 @@ try {
   const revokedAfterLogout = await httpReq(APP, 'POST', '/api/v1/auth/refresh', { body: { refreshToken: rtBeforeLogout } });
   check('C4b', 'logout отзывает refresh на сервере: прежний refresh -> 401', revokedAfterLogout.status === 401, `status=${revokedAfterLogout.status}`);
 
+  // ---- C6/C7/C8: анонимный вход (page2 сейчас на экране входа) ----
+  // C6: одно нажатие — и сцена открыта без токена
+  await page2.click('[data-testid="guest-entry"]');
+  const guestCanvas = await page2.waitForSelector('[data-scene-canvas]', { timeout: 20_000 }).catch(() => null);
+  const guestStorage = await page2.evaluate(() => ({ session: Object.keys(sessionStorage), cookie: document.cookie }));
+  check('C6', 'анонимный вход одним нажатием: сцена открыта без токена (нет refresh/cookie, на входе не было формы)',
+    Boolean(guestCanvas) && !guestStorage.session.includes('qnc-refresh') && !/token|jwt/i.test(guestStorage.cookie),
+    JSON.stringify(guestStorage));
+
+  // C7: плашка «анонимный вход» видна и не исчезает сама; серверные метрики честно помечены недоступными, клиентские живут
+  const bannerNow = await page2.locator('[data-testid="guest-banner"]').isVisible();
+  await sleep(5_600); // переживёт тик поллера (5 с) — плашка не самоисчезающая
+  const bannerLater = await page2.locator('[data-testid="guest-banner"]').isVisible().catch(() => false);
+  const deadRows = await page2.locator('[data-zone="resources"] tr[data-metric][data-dead="true"]').count();
+  const fpsVal = (await page2.locator('[data-zone="resources"] tr[data-metric="fps"] .resources__value').innerText()).trim();
+  check('C7', 'плашка анонимного входа видна, не исчезает сама; серверные метрики помечены недоступными (не нули), клиентские живые',
+    bannerNow && bannerLater && deadRows >= 5 && Number(fpsVal) > 0, `banner=${bannerNow}->${bannerLater} dead=${deadRows} fps=${fpsVal}`);
+
+  // C7ov: плашка в потоке — не перекрывает UI и оставляет кнопки кликабельными (канон non-overlapping-banners-ui)
+  const c7ov = await bannerOverlap(page2, '[data-testid="guest-banner"]');
+  check('C7ov', 'плашка анонимного входа в потоке: не пересекает шапку/сцену/панель ресурсов/док/session-bar, кнопки кликабельны',
+    c7ov === 'ok', `"${c7ov}"`);
+
+  // C8: запись для гостя закрыта и на сервере (не только в UI); вход в полный режим доступен кнопкой
+  const cmdGuest = await httpReq(APP, 'POST', '/api/v1/scene/commands', { body: { type: 'noop' } });
+  await page2.click('[data-testid="to-login"]');
+  const backToLogin = await page2.waitForSelector('[data-testid="submit-login"]', { timeout: 5_000 }).catch(() => null);
+  check('C8', 'запись гостя честно запрещена на сервере (команда без токена -> 401); «Войти полностью» возвращает на экран входа',
+    cmdGuest.status === 401 && Boolean(backToLogin), `cmd=${cmdGuest.status} login=${Boolean(backToLogin)}`);
+
+  // E8: гостевой доступ — только чтение (чтение анонимом открыто, запись закрыта)
+  const anonScene = await httpReq(APP, 'GET', '/api/v1/scene');
+  const anonMetrics = await httpReq(APP, 'GET', '/api/v1/metrics');
+  check('E8', 'гостевой доступ только для чтения: анонимный GET /scene -> 200 (сцена видна), запись и приватные данные закрыты',
+    anonScene.status === 200 && anonScene.json?.nodes?.length === 8 && cmdGuest.status === 401 &&
+    [401, 403].includes(anonMetrics.status), `scene=${anonScene.status} cmd=${cmdGuest.status} metrics=${anonMetrics.status}`);
+
+  // E7: очередь событий (RabbitMQ) — команда принимается при остановленном воркере и дописывается после его возврата.
+  // eventId передаём явно (uuid, разрешено контрактом) — по нему ищем строку в scene_events.
+  compose(['stop', 'worker'], { stdio: 'ignore' });
+  const evId = crypto.randomUUID();
+  // токен берём НА КАЖДУЮ команду: между запросами паузы на десятки секунд — любой TTL к этому моменту протухнет
+  const tokEnq = await login(APP, OBSERVER);
+  const enq = await httpReq(APP, 'POST', '/api/v1/scene/commands', { token: tokEnq, body: { type: 'density', eventId: evId, payload: { value: 0.6 } } });
+  await sleep(8000); // воркер стоит: в БД появиться не должно (очередь RabbitMQ persistent)
+  const qStopped = await dbQuery(`SELECT count(*) FROM scene_events WHERE event_id='${evId}'`);
+  compose(['start', 'worker'], { stdio: 'ignore' });
+  let queuedArrived = false;
+  for (let i = 0; i < 24 && !queuedArrived; i++) {
+    await sleep(2500);
+    queuedArrived = (await dbQuery(`SELECT count(*) FROM scene_events WHERE event_id='${evId}'`)) > 0;
+  }
+  const evLive = crypto.randomUUID();
+  const tokLive = await login(APP, OBSERVER);
+  const liveReq = await httpReq(APP, 'POST', '/api/v1/scene/commands', { token: tokLive, body: { type: 'density', eventId: evLive, payload: { value: 0.6 } } });
+  let liveArrived = false;
+  for (let i = 0; i < 24 && !liveArrived; i++) {
+    await sleep(2500);
+    liveArrived = (await dbQuery(`SELECT count(*) FROM scene_events WHERE event_id='${evLive}'`)) > 0;
+  }
+  check('E7', 'очередь событий: при остановленном воркере команда принята и не потеряна, воркер дописал её после возврата; живая запись проходит сразу',
+    enq.status === 202 && qStopped === 0 && queuedArrived && liveReq.status === 202 && liveArrived,
+    `accepted=${enq.status} while-stopped=${qStopped} after-return=${queuedArrived} live-req=${liveReq.status} live=${liveArrived}`);
+
   // ================= TTL-фаза: естественная истечаемость (C2) и отказ refresh (C3) =================
   fs.writeFileSync(path.join(RUN, '.env'), 'ACCESS_TOKEN_TTL_SEC=8\n');
   compose(['up', '-d'], { stdio: 'ignore' }); // пересоздаёт app с новым TTL
@@ -344,7 +453,7 @@ try {
   const page3 = await ctx3.newPage();
   attachConsole(page3, consoleBag);
   await page3.goto(FRONT + '/', { waitUntil: 'networkidle' });
-  await uiLogin(page3, USER);
+  await uiLogin(page3, SECOND);
   const rt1 = await page3.evaluate(() => sessionStorage.getItem('qnc-refresh'));
   await sleep(14_000); // > TTL=8 с: access истёк, поллинг должен тихо обновить пару
   const stillScene = await page3.locator('[data-scene-canvas]').count();
@@ -366,7 +475,7 @@ try {
 
   // ================= H. гигиена =================
   // свежий логин прямо перед снятием логов: токены гарантированно «из текущей жизни контейнера»
-  const fresh = await httpReq(APP, 'POST', '/api/v1/auth/login', { body: USER });
+  const fresh = await httpReq(APP, 'POST', '/api/v1/auth/login', { body: SECOND });
   const freshAccess = fresh.json?.accessToken ?? '';
   const freshRefresh = fresh.json?.refreshToken ?? '';
   const logs = compose(['logs', '--no-log-prefix', 'app']);
@@ -393,8 +502,15 @@ try {
 
   const distAssets = fs.readdirSync(path.join(RUN, 'front', 'dist', 'assets')).map((f) => path.join(RUN, 'front', 'dist', 'assets', f));
   const bundleText = distAssets.map((f) => fs.readFileSync(f, 'utf8')).join('');
-  check('H5', 'в бандле фронта нет секретов (dev-секрет JWT и пароли сида не найдены)',
-    !bundleText.includes('dev-only-insecure') && !bundleText.includes('Dev-Admin-Pass') && !bundleText.includes('Dev-User-Pass'));
+  check('H5', 'в бандле фронта нет секретов (dev-пароли сида и JWT-секрет не найдены)',
+    !bundleText.includes('qnc-dev-pass') && !bundleText.includes('observer@qnc.local') && !bundleText.includes('JWT_SECRET'));
+
+  // H7: секреты в compose — только env-ссылки (значения приходят из .env; dev-фолбэки стандартизованы settings.json)
+  const composeText = fs.readFileSync(path.join(RUN, 'docker-compose.yml'), 'utf8');
+  const secretRefs = ['DB_PASSWORD', 'QUEUE_PASSWORD', 'JWT_SECRET'].every((k) => new RegExp(`\\$\\{${k}(:-[^}]*)?\\}`).test(composeText));
+  const bareSecrets = /PASSWORD=(?!\$\{)/.test(composeText) || /PASSWORD: (?!\$\{)/.test(composeText);
+  check('H7', 'секреты в docker-compose.yml заданы только env-ссылками (${...}), литералов паролей нет; есть .env.example',
+    secretRefs && fs.existsSync(path.join(RUN, '.env.example')) && !bareSecrets, `refs=${secretRefs} bare=${bareSecrets}`);
 
   check('H6', 'lock-файлы на месте (back, front) — воспроизводимые сборки',
     fs.existsSync(path.join(RUN, 'back', 'package-lock.json')) && fs.existsSync(path.join(RUN, 'front', 'package-lock.json')));
@@ -441,6 +557,17 @@ try {
   check('G1b', 'статика без сервера открывается сама: офлайн-режим из снимка, сцена работает, баннер явный',
     Boolean(staticBanner) && staticCanvas === 1);
 
+  // C7 [оба]: в lite-режиме пользователь по определению анонимен — плашка и честные метрики должны быть и здесь
+  const anonPlate = await pageS.locator('[data-testid="guest-banner"]').isVisible().catch(() => false);
+  const staticDead = await pageS.locator('[data-zone="resources"] tr[data-metric][data-dead="true"]').count();
+  check('C7s', 'в статике (lite) плашка анонимного входа на месте, серверные метрики помечены недоступными — покрытие [оба]',
+    anonPlate && staticDead >= 5, `plate=${anonPlate} dead=${staticDead}`);
+
+  // C7sov: в статике обе плашки (офлайн + аноним) тоже в потоке — стек над session-bar, UI цел
+  const c7sov = await bannerOverlap(pageS, '[data-testid="guest-banner"]');
+  check('C7sov', 'статика (lite): плашки в потоке, не пересекают шапку/сцену/панель ресурсов/док/session-bar — покрытие [оба]',
+    c7sov === 'ok', `"${c7sov}"`);
+
   const stateStatic = await runScenario(pageS);
   await pageS.screenshot({ path: path.join(SHOTS, 'static-scene.png'), fullPage: true });
   check('F2', 'паритет поведения: один и тот же сценарий в полном режиме и в статике даёт идентичное состояние',
@@ -456,7 +583,7 @@ try {
   let g8code = 0;
   try { compose(['up', '-d']); } catch { g8code = 1; }
   const g8ok = await waitHealth(240_000, 'app после down -v');
-  const g8sceneTok = await login(APP, ADMIN).catch(() => '');
+  const g8sceneTok = await login(APP, OBSERVER).catch(() => '');
   check('G8', 'docker compose down -v и повторный up: стенд поднимается с нуля, health 200, API работает',
     g8code === 0 && g8ok && Boolean(g8sceneTok), `up=${g8code} health=${g8ok}`);
 

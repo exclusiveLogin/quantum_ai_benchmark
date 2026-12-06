@@ -1,7 +1,7 @@
 // HTTP-клиент фронта к /api/v1: единая обработка ошибок, тихое обновление access-токена при 401,
 // различение «сервер недоступен» (NetworkError → офлайн) и «сервер ответил ошибкой» (ApiError).
 
-import type { MetricsSnapshot, SceneResponse, TokenPair, UserDto } from './types';
+import type { CommandAck, EventsPage, MetricsSnapshot, SceneResponse, TokenPair, UserDto } from './types';
 
 export class NetworkError extends Error {
   constructor() { super('сервер недоступен'); this.name = 'NetworkError'; }
@@ -95,9 +95,17 @@ export class ApiClient {
     return await this.refreshInFlight;
   }
 
-  scene(): Promise<SceneResponse> { return this.request('GET', '/scene'); }
+  scene(): Promise<SceneResponse> { return this.request('GET', '/scene'); } // открыт и гостю (C6)
   metrics(): Promise<MetricsSnapshot> { return this.request('GET', '/metrics'); }
   me(): Promise<UserDto> { return this.request('GET', '/auth/me'); }
+
+  /** Команда сцены (E7): контракт проверяет бэкенд, пишет воркер. Только для авторизованных. */
+  command(type: string, payload: Record<string, unknown>): Promise<CommandAck> {
+    return this.request('POST', '/scene/commands', { type, payload });
+  }
+
+  /** Последние события журнала — для панели (E7 «следы видны в БД/панели»). */
+  events(limit = 5): Promise<EventsPage> { return this.request('GET', `/scene/events?limit=${limit}`); }
 
   async login(email: string, password: string): Promise<void> {
     const pair = await this.request<TokenPair>('POST', '/auth/login', { email, password }, { authRetry: false });

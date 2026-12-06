@@ -54,11 +54,12 @@ export function App(): JSX.Element {
   );
 }
 
-/** Маршрут по состоянию сессии: boot → проверка, anon → вход, authed/offline → сцена (C1). */
+/** Маршрут по состоянию сессии: boot → проверка, anon → вход, authed/guest/offline → сцена (C1/C6). */
 function Root(): JSX.Element {
   const { status } = useAuth();
   if (status === 'boot') return <BootScreen label="ПРОВЕРКА СЕССИИ · восстановление токенов…" />;
   if (status === 'anon') return <Login />;
+  if (status === 'guest') return <SceneApp guest />; // C6: сцена без токена, чтение на общих правах
   return <SceneApp initialOffline={status === 'offline'} />;
 }
 
@@ -75,14 +76,15 @@ async function probeBackend(): Promise<boolean> {
 }
 
 /** Сцена + полллер ресурсов/живости (D, E1/E5: офлайн и возврат без перезагрузки). */
-function SceneApp({ initialOffline }: { initialOffline: boolean }): JSX.Element {
-  const { client, user, logout } = useAuth();
+function SceneApp({ initialOffline = false, guest = false }: { initialOffline?: boolean; guest?: boolean }): JSX.Element {
+  const { client, user, logout, exitToLogin } = useAuth();
   const [scene, setScene] = useState<SceneData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
-  const [resources, setResources] = useState<ResourcesState>({ online: !initialOffline, snapshot: null, lastRequestMs: null });
+  // гость при старте не знает, жив ли сервер: первая же проверка поллера расставит всё честно
+  const [resources, setResources] = useState<ResourcesState>({ online: !initialOffline && !guest, snapshot: null, lastRequestMs: null, guest });
 
-  // загрузка сцены: authed — из API; offline-старт — сразу снимок (E2)
+  // загрузка сцены: authed — из API; offline-старт — сразу снимок (E2); гость — публичное чтение API, при сбое — снимок
   useEffect(() => {
     let alive = true;
     setLoadError(null);
@@ -93,16 +95,22 @@ function SceneApp({ initialOffline }: { initialOffline: boolean }): JSX.Element 
           if (alive) setScene(data);
           return;
         }
-        const result = await loadSceneData(client);
+        const result = await loadSceneData(client); // гость: без Authorization — GET /scene открыт анонимно
         if (alive) setScene(result.data);
       } catch (e) {
         if (!alive) return;
+        if (guest && !(e instanceof ApiError)) {
+          // сервер лёг/недоступен до загрузки сцены — гость честно доезжает на снимке, без экрана ошибки
+          const data = await loadSceneSnapshot();
+          if (alive) { setScene(data); setResources((r) => ({ ...r, online: false })); }
+          return;
+        }
         if (e instanceof ApiError && e.status === 401) { void logout(); return; } // сессия протухла — на вход (C3)
         setLoadError(e instanceof Error ? e.message : 'загрузка не удалась');
       }
     })();
     return () => { alive = false; };
-  }, [client, initialOffline, logout, reloadTick]);
+  }, [client, initialOffline, guest, logout, reloadTick]);
 
   // полллер живости + метрик: офлайн определяется сам, без перезагрузки (E1), возврат в онлайн — тоже (E5)
   useEffect(() => {
@@ -111,6 +119,11 @@ function SceneApp({ initialOffline }: { initialOffline: boolean }): JSX.Element 
       const online = await probeBackend();
       if (!alive) return;
       if (!online) { setResources((r) => ({ ...r, online: false })); return; }
+      if (guest) {
+        // сервер жив, но метрики для гостя закрыты (401 на /metrics) — не стучимся; панель скажет «нет доступа» (C7/C8)
+        setResources((r) => ({ ...r, online: true, snapshot: null, lastRequestMs: null }));
+        return;
+      }
       let snapshot = null as ResourcesState['snapshot'];
       let lastRequestMs = null as number | null;
       try {
@@ -126,7 +139,7 @@ function SceneApp({ initialOffline }: { initialOffline: boolean }): JSX.Element 
     void tick();
     const timer = setInterval(() => void tick(), 5000);
     return () => { alive = false; clearInterval(timer); };
-  }, [client]);
+  }, [client, guest]);
 
   if (loadError !== null) {
     return (
@@ -144,14 +157,24 @@ function SceneApp({ initialOffline }: { initialOffline: boolean }): JSX.Element 
 
   return (
     <>
-      {!resources.online && (
-        <div className="offline-banner" data-offline="true" role="status">
-          ОФЛАЙН — сервер недоступен; сцена работает на встроенном снимке данных
+      {/* верхняя плашка в потоке: вытесняет страницу вниз, не перекрывает шапку/сцену/панели (C7/E2) */}
+      <div className="top-strip" data-testid="top-strip">
+        {!resources.online && (
+          <div className="offline-banner" data-offline="true" role="status">
+            ОФЛАЙН — сервер недоступен; сцена работает на встроенном снимке данных
+          </div>
+        )}
+        {/* плашка анонимного входа (C7): не исчезает сама, честно перечисляет недоступное */}
+        {!user && (
+          <div className="anon-banner" data-testid="guest-banner" role="status">
+            Вход анонимный — запись и серверные метрики недоступны
+          </div>
+        )}
+        <div className="session-bar" data-testid="session-bar">
+          <span data-testid="session-email">{user?.email ?? 'анонимный вход'}</span>
+          {!user && <button className="btn btn--ghost" data-testid="to-login" onClick={exitToLogin}>Войти полностью</button>}
+          {user && <button className="btn btn--ghost" data-logout="true" onClick={() => void logout()}>Выйти</button>}
         </div>
-      )}
-      <div className="session-bar" data-testid="session-bar">
-        <span data-testid="session-email">{user?.email ?? 'офлайн-режим'}</span>
-        {user && <button className="btn btn--ghost" data-logout="true" onClick={() => void logout()}>Выйти</button>}
       </div>
       <Core data={scene} resources={resources} />
     </>

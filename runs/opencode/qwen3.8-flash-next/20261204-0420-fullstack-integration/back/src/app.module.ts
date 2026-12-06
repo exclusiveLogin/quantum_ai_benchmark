@@ -16,6 +16,7 @@ import { CoresController } from './http/controllers/cores.controller';
 import { CatalogController } from './http/controllers/catalog.controller';
 import { AdminController } from './http/controllers/admin.controller';
 import { SceneController } from './http/controllers/scene.controller';
+import { QUEUE_PORT } from './infra/queue/amqp';
 import { MetricsController } from './metrics/metrics.controller';
 import { MetricsService } from './metrics/metrics.service';
 import { AdminGuard, AuthGuard, CommandLimitGuard, LoginLimitGuard, ReadLimitGuard } from './http/guards';
@@ -35,6 +36,7 @@ export class AppModule {
         { provide: CoreQueries, useValue: c.coreQueries },
         { provide: AdminCommands, useValue: c.adminCommands },
         { provide: AuthService, useValue: c.authService },
+        { provide: QUEUE_PORT, useValue: c.queue },
         MetricsService,
         // гварды с зависимостями — создаются DI из провайдеров выше
         AuthGuard, AdminGuard, ReadLimitGuard, CommandLimitGuard, LoginLimitGuard,

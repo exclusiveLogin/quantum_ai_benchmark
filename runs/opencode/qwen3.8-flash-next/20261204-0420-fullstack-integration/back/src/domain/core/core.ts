@@ -6,6 +6,10 @@ import { NODES, PRESETS, ACCENTS, NodeDatum } from '../catalog';
 import { events } from '../events';
 import { ParticleCount, Speed, LinkDensity, PulseHz, AccentId, TopologyId, Selection } from './value-objects';
 
+/** Границы напряжения узла (инвариант сущности; переиспользуется контрактом команды). */
+export const MIN_VOLTAGE = 0;
+export const MAX_VOLTAGE = 1.5;
+
 /** Сущность внутри ядра: напряжение 0..1.5 В, нагрузка 0..1, оттенок — идентичность. */
 export class NodeEntity {
   private constructor(
@@ -23,7 +27,7 @@ export class NodeEntity {
 
   /** Проверка инвариантов сущности (вызывается при любой правке состояния узла). */
   setVoltage(v: number): void {
-    assert(Number.isFinite(v) && v >= 0 && v <= 1.5, 'voltage', 'напряжение вне диапазона 0..1.5 В');
+    assert(Number.isFinite(v) && v >= MIN_VOLTAGE && v <= MAX_VOLTAGE, 'voltage', `напряжение вне диапазона ${MIN_VOLTAGE}..${MAX_VOLTAGE} В`);
     this.voltage = v;
   }
 

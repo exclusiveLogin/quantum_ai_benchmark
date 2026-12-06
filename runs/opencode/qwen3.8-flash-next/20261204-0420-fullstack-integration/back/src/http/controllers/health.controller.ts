@@ -6,6 +6,7 @@ import { Redis } from 'ioredis';
 import { Database } from '../../infra/db/database';
 import { errorBody } from '../filters';
 import { currentRequestId } from '../../observability';
+import { APP_VERSION } from '../../version';
 
 @Controller()
 export class HealthController {
@@ -17,12 +18,13 @@ export class HealthController {
   }
 
   @Get('health')
-  health(): { status: string } {
-    return { status: 'ok' }; // процесс жив — зависимостей не касаемся
+  health(): { status: string; version: string } {
+    // процесс жив — зависимостей не касаемся; версия — для E9 (откуда взялся контракт)
+    return { status: 'ok', version: APP_VERSION };
   }
 
   @Get('api/v1/health')
-  healthAliased(): { status: string } {
+  healthAliased(): { status: string; version: string } {
     return this.health();
   }
 

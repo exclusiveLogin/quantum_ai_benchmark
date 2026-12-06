@@ -85,7 +85,7 @@ async function bootstrap(): Promise<void> {
 
   const shutdown = (signal: string): void => {
     log.info('остановка по сигналу', { signal });
-    void Promise.allSettled([app.close(), container.db.close(), container.redis.quit().catch(() => undefined)])
+    void Promise.allSettled([app.close(), container.queue.close(), container.db.close(), container.redis.quit().catch(() => undefined)])
       .finally(() => process.exit(0));
   };
   process.on('SIGTERM', () => shutdown('SIGTERM'));

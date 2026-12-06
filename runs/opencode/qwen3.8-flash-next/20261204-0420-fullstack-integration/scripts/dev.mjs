@@ -10,14 +10,19 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const back = path.join(ROOT, 'back');
 const front = path.join(ROOT, 'front');
 
-// dev-значения (только для локального запуска процессами; в контейнерах секреты из env)
+// dev-значения (только для локального запуска процессами; совпадают со стендом compose,
+// см. doc/dev-credentials.md — это не секреты)
 const DEV_ENV = {
   PORT: '3020',
-  DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://qnc:qnc-dev-db-pass@localhost:5432/qnc',
-  REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379/0',
+  DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://qnc:qnc_dev@localhost:5432/qnc',
+  REDIS_URL: process.env.REDIS_URL ?? 'redis://:qnc_dev@localhost:6379/0',
+  QUEUE_HOST: process.env.QUEUE_HOST ?? 'localhost',
+  QUEUE_PORT: process.env.QUEUE_PORT ?? '5672',
+  QUEUE_USER: process.env.QUEUE_USER ?? 'qnc',
+  QUEUE_PASSWORD: process.env.QUEUE_PASSWORD ?? 'qnc_dev',
   JWT_SECRET: process.env.JWT_SECRET ?? 'dev-only-insecure-secret-change-me-0123456789abcdef',
-  SEED_ADMIN_PASSWORD: process.env.SEED_ADMIN_PASSWORD ?? 'Dev-Admin-Pass-2026!',
-  SEED_USER_PASSWORD: process.env.SEED_USER_PASSWORD ?? 'Dev-User-Pass-2026!!',
+  SEED_OBSERVER_PASSWORD: process.env.SEED_OBSERVER_PASSWORD ?? 'qnc-dev-pass-1',
+  SEED_SECOND_PASSWORD: process.env.SEED_SECOND_PASSWORD ?? 'qnc-dev-pass-2',
   CORS_ORIGINS: 'http://localhost:5173',
 };
 
@@ -31,7 +36,7 @@ const compose = (args) => spawnSync('docker', ['compose', ...COMPOSE_FILES, ...a
 // Что подняли сами — то и гасим на выходе. Если db/redis шли ДО нас (например, полный стенд),
 // их не трогаем: чужое состояние dev-режиму портить нельзя.
 const weStartedInfra = (() => {
-  const r = spawnSync('docker', ['compose', ...COMPOSE_FILES, 'ps', '--status', 'running', '--services', 'db', 'redis'],
+  const r = spawnSync('docker', ['compose', ...COMPOSE_FILES, 'ps', '--status', 'running', '--services', 'db', 'redis', 'queue'],
     { cwd: ROOT, encoding: 'utf8' });
   return r.status === 0 && r.stdout.trim() === '';
 })();
@@ -48,14 +53,14 @@ function shutdown(code = 0) {
       else c.kill('SIGTERM');
     } catch { /* уже мёртв */ }
   }
-  if (weStartedInfra) { console.log('[dev] гасим db/redis — поднимали мы'); compose(['stop', 'db', 'redis']); }
+  if (weStartedInfra) { console.log('[dev] гасим db/redis/queue — поднимали мы'); compose(['stop', 'db', 'redis', 'queue']); }
   process.exit(code);
 }
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => shutdown()); // SIGBREAK = Ctrl+Break на Windows
 
-// 1. БД и Redis — в docker (если ещё не подняты); override публикует порты на localhost для процесса бека
-console.log('[dev] docker compose up -d db redis');
-const up = compose(['up', '-d', 'db', 'redis']);
+// 1. БД, Redis и очередь — в docker (если ещё не подняты); override публикует порты на localhost для процесса бека
+console.log('[dev] docker compose up -d db redis queue');
+const up = compose(['up', '-d', 'db', 'redis', 'queue']);
 if (up.status !== 0) { console.error('[dev] docker недоступен — поднимите Postgres/Redis сами и задайте DATABASE_URL/REDIS_URL'); process.exit(up.status ?? 1); }
 
 // 2. Сборка бека

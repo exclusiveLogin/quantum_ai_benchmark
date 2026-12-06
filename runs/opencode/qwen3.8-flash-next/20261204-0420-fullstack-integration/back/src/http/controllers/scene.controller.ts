@@ -1,12 +1,17 @@
 // Стык фронта и сервиса (spec-fullstack B): сцена целиком одним запросом.
 // Узлы/пресеты/топологии/акценты — из посеянных таблиц; конфигурация ядра/каналов/лога — доменные
 // константы. Формы ответов совпадают с типами фронта (B4: одно понятие — одна форма).
+//
+// spec-lite: GET /scene — ПУБЛИЧНЫЙ read-only (гость видит сцену; лимит по IP остаётся).
+// POST /scene/commands — только авторизованный: контракт → очередь RabbitMQ → 202; пишет воркер.
 
-import { Controller, Get, Res, UseGuards } from '@nestjs/common';
-import { Response } from 'express';
+import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Request, Response } from 'express';
 import { CoreQueries } from '../../application/core-queries';
 import { SCENE_CHANNELS, SCENE_CORE, SCENE_LOGS } from '../../domain/scene-config';
-import { AuthGuard, ReadLimitGuard } from '../guards';
+import { buildCommandMessage } from '../../domain/command';
+import { QUEUE_PORT, QueuePort } from '../../infra/queue/amqp';
+import { AuthGuard, CommandLimitGuard, ReadLimitGuard } from '../guards';
 
 interface NodeRow { id: string; ord: number; name: string; channel: string; voltage: number; load: number; hue: number }
 interface PresetRow {
@@ -19,10 +24,14 @@ interface AccentRow { id: string; ord: number; label: string; hex: string }
 
 @Controller('api/v1')
 export class SceneController {
-  constructor(private readonly queries: CoreQueries) {}
+  constructor(
+    private readonly queries: CoreQueries,
+    @Inject(QUEUE_PORT) private readonly queue: QueuePort,
+  ) {}
 
+  // Публичный read-only (spec-lite): гость видит ту же сцену; лимит частоты — по IP (anon).
   @Get('scene')
-  @UseGuards(AuthGuard, ReadLimitGuard)
+  @UseGuards(ReadLimitGuard)
   async scene(@Res() res: Response): Promise<void> {
     const [nodes, presets, topologies, accents] = await Promise.all([
       this.queries.catalog<NodeRow>('nodes'),
@@ -58,5 +67,18 @@ export class SceneController {
       },
       accents: accents.map((r) => ({ id: r.id, label: r.label, hex: r.hex })),
     });
+  }
+
+  /**
+   * Команда сцены (spec-lite): авторизованный → контракт → очередь → 202.
+   * Ничего не пишет в БД сама — единственный писатель scene_events воркер.
+   */
+  @Post('scene/commands')
+  @HttpCode(202) // контракт: принято в очередь, пишет воркер (не Nest-дефолт 201)
+  @UseGuards(AuthGuard, CommandLimitGuard)
+  async command(@Req() req: Request, @Body() body: unknown): Promise<{ eventId: string; accepted: true }> {
+    const msg = buildCommandMessage(body, req.auth?.sub ?? null); // контракт до очереди; ошибки мапит фильтр
+    await this.queue.enqueue(msg);
+    return { eventId: msg.eventId, accepted: true };
   }
 }

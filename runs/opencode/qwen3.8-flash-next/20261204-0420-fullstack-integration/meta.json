@@ -1,13 +1,13 @@
 {
   "author": "агент прогона (opencode)",
-  "note": "fullstack-тест: фронт+бек в одном продукте. Первый раунд приёмки — 42/43 (провал G1 был дефектом стенда: безусловный редирект / на /dashboard/). Пересдача под канон формы 04.12: форма front/dist + корневой data.json, режимы lite/full — приёмка 43/43 PASS, провалов 0. Три теста серии одной связкой: demo 81/81, backend 45/45, fullstack 43/43. Заказ профиля объявлен постфактум при сверке с каноном 04.12 (doc/run-meta.md): lite+full.",
+  "note": "fullstack-тест: фронт+бек в одном продукте. Первый раунд приёмки — 42/43 (провал G1 был дефектом стенда: безусловный редирект / на /dashboard/). Пересдача под канон формы 04.12: форма front/dist + корневой data.json, режимы lite/full — 43/43 PASS. Финальная пересдача 06.12 по замечаниям: очередь событий RabbitMQ (queue+worker, E7), гостевой вход одним нажатием (C6-C8/E8), версия в /health (E9), секреты только через env — приёмка 51/51 PASS, провалов 0. Приёмка по дороге нашла и починила два дефекта: бэк отдавал 201 вместо контрактных 202 на команду сцены; харнесс подхватывал осколок .env (TTL=8) от упавшего прогона. Заключительный раунд 06.12 после мержа канона: плашки переведены из position:fixed в поток (не перекрывают UI), приёмка дополнена геометрией баннеров (E2ov/C7ov/C7sov) — 54/54 PASS. Три теста серии одной связкой: demo 81/81, backend 45/45, fullstack 54/54. Заказ профиля объявлен постфактум при сверке с каноном 04.12 (doc/run-meta.md): lite+full.",
   "setup": [
-    "Node v24.12.0; npm 11.6.2; Vite 5 + React 18 (фронт), NestJS-подобный чистый TS-сервис pg+Redis+jwt (бек); Docker 29.10.1, Compose v5.8.1 (PostgreSQL 16, Redis 7, nginx-unprivileged для фронта); Playwright (канал chromium/msedge); Windows 11"
+    "Node v24.12.0; npm 11.6.2; Vite 5 + React 18 (фронт), NestJS-подобный чистый TS-сервис pg+Redis+jwt (бек); Docker 29.10.1, Compose v5.8.1 (PostgreSQL 16, Redis 7, RabbitMQ 3-management, nginx-unprivileged для фронта); Playwright (канал chromium/msedge); Windows 11"
   ],
   "driver": "opencode",
   "model": "qwen3.8-flash-next",
   "startedAt": "2026-12-04T01:20:52Z",
-  "finishedAt": "2026-12-04T14:55:55Z",
+  "finishedAt": "2026-12-06T21:35:00Z",
   "skills": [],
   "modes": [
     "lite",
