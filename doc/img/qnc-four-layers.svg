@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 310" width="1040" height="310">
+  <defs>
+    <linearGradient id="qncBg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#07090e"/>
+      <stop offset="100%" stop-color="#0c1018"/>
+    </linearGradient>
+    <pattern id="hudGrid2" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#00f0ff" stroke-opacity="0.05" stroke-width="1"/>
+    </pattern>
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#00f0ff"/>
+    </marker>
+  </defs>
+
+  <rect width="1040" height="310" rx="14" fill="url(#qncBg2)" stroke="#1e2a3b" stroke-width="1.5"/>
+  <rect width="1040" height="310" rx="14" fill="url(#hudGrid2)"/>
+
+  <circle cx="28" cy="28" r="5" fill="#7a5cff"/>
+  <text x="44" y="32" fill="#e6edf3" font-family="ui-monospace, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="2">
+    ВЕРТИКАЛЬ ПРОВЕРОК • 4 ISOLATED LAYERS
+  </text>
+  <text x="1012" y="32" text-anchor="end" fill="#8b949e" font-family="ui-monospace, Consolas, monospace" font-size="11">
+    Исполнитель не оценивает сам себя
+  </text>
+  <line x1="20" y1="48" x2="1020" y2="48" stroke="#1e2a3b" stroke-width="1"/>
+
+  <!-- Layer 1 -->
+  <rect x="24" y="72" width="222" height="176" rx="10" fill="#0d131f" stroke="#00f0ff" stroke-opacity="0.6" stroke-width="1.5"/>
+  <text x="38" y="96" fill="#00f0ff" font-family="ui-monospace, Consolas, monospace" font-size="11" font-weight="700">01 · BENCH-DEV</text>
+  <text x="38" y="116" fill="#f0f6fc" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="700">Исполнитель</text>
+  <text x="38" y="138" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Читает только spec*/ и</text>
+  <text x="38" y="154" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">sandboxes/. Пишет код,</text>
+  <text x="38" y="170" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">журнал, meta и verdict</text>
+  <rect x="38" y="190" width="194" height="22" rx="4" fill="#1b1019" stroke="#ff2d7a" stroke-opacity="0.5"/>
+  <text x="135" y="205" text-anchor="middle" fill="#ff6ca2" font-family="ui-monospace, Consolas, monospace" font-size="10">ЗАПРЕТ: audit/ и чужие runs/</text>
+  <text x="38" y="234" fill="#00f0ff" font-family="ui-monospace, Consolas, monospace" font-size="10">→ src/, .factory/, verdict.md</text>
+
+  <line x1="246" y1="160" x2="278" y2="160" stroke="#00f0ff" stroke-width="1.5" marker-end="url(#arrowCyan)"/>
+
+  <!-- Layer 2 -->
+  <rect x="282" y="72" width="222" height="176" rx="10" fill="#0d131f" stroke="#3ddc84" stroke-opacity="0.6" stroke-width="1.5"/>
+  <text x="296" y="96" fill="#3ddc84" font-family="ui-monospace, Consolas, monospace" font-size="11" font-weight="700">02 · VERIFY (NO AI)</text>
+  <text x="296" y="116" fill="#f0f6fc" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="700">Машинный каскад</text>
+  <text x="296" y="138" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Факты без ИИ: форма,</text>
+  <text x="296" y="154" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">двери, data.json, хеши</text>
+  <text x="296" y="170" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">журнала, пробы + canary</text>
+  <rect x="296" y="190" width="194" height="22" rx="4" fill="#0c1c16" stroke="#3ddc84" stroke-opacity="0.45"/>
+  <text x="393" y="205" text-anchor="middle" fill="#6ee7b7" font-family="ui-monospace, Consolas, monospace" font-size="10">КОМАНДА: npm run verify</text>
+  <text x="296" y="234" fill="#3ddc84" font-family="ui-monospace, Consolas, monospace" font-size="10">→ .verify/verify_*.json</text>
+
+  <line x1="504" y1="160" x2="536" y2="160" stroke="#00f0ff" stroke-width="1.5" marker-end="url(#arrowCyan)"/>
+
+  <!-- Layer 3 -->
+  <rect x="540" y="72" width="222" height="176" rx="10" fill="#0d131f" stroke="#ff8a00" stroke-opacity="0.6" stroke-width="1.5"/>
+  <text x="554" y="96" fill="#ff8a00" font-family="ui-monospace, Consolas, monospace" font-size="11" font-weight="700">03 · BENCH-AUDITOR</text>
+  <text x="554" y="116" fill="#f0f6fc" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="700">Внутренний аудитор</text>
+  <text x="554" y="138" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Гоняет клики и пробы на</text>
+  <text x="554" y="154" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">живом приложении, ищет</text>
+  <text x="554" y="170" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">расхождения с ТЗ</text>
+  <rect x="554" y="190" width="194" height="22" rx="4" fill="#1e150b" stroke="#ff8a00" stroke-opacity="0.5"/>
+  <text x="651" y="205" text-anchor="middle" fill="#fdba74" font-family="ui-monospace, Consolas, monospace" font-size="10">СКРЫТО: dod/* и datasets/*</text>
+  <text x="554" y="234" fill="#ff8a00" font-family="ui-monospace, Consolas, monospace" font-size="10">→ .verify/auditor_verdict.json</text>
+
+  <line x1="762" y1="160" x2="794" y2="160" stroke="#00f0ff" stroke-width="1.5" marker-end="url(#arrowCyan)"/>
+
+  <!-- Layer 4 -->
+  <rect x="798" y="72" width="218" height="176" rx="10" fill="#0d131f" stroke="#7a5cff" stroke-opacity="0.7" stroke-width="1.5"/>
+  <text x="812" y="96" fill="#a78bfa" font-family="ui-monospace, Consolas, monospace" font-size="11" font-weight="700">04 · BENCH-JUDGE</text>
+  <text x="812" y="116" fill="#f0f6fc" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="700">Независимый судья</text>
+  <text x="812" y="138" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Видит всё: 21 блок DoD,</text>
+  <text x="812" y="154" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">рубрику и скрытые тесты.</text>
+  <text x="812" y="170" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Ставит уровни с фактами</text>
+  <rect x="812" y="190" width="190" height="22" rx="4" fill="#17122b" stroke="#7a5cff" stroke-opacity="0.55"/>
+  <text x="907" y="205" text-anchor="middle" fill="#c4b5fd" font-family="ui-monospace, Consolas, monospace" font-size="10">БАЛЛ: audit/score.mjs</text>
+  <text x="812" y="234" fill="#a78bfa" font-family="ui-monospace, Consolas, monospace" font-size="10">→ .verify/judge_score.json</text>
+
+  <!-- Bottom pipeline bar -->
+  <rect x="24" y="264" width="992" height="30" rx="6" fill="#0b111b" stroke="#1e2a3b"/>
+  <text x="520" y="283" text-anchor="middle" fill="#9fb0c3" font-family="ui-monospace, Consolas, monospace" font-size="11">
+    npm run predash  ──▶  reports/index.json + reports/ranking.json + reports/verify.json  ──▶  Dashboard HUD
+  </text>
+</svg>
