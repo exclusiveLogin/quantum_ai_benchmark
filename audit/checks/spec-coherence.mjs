@@ -464,6 +464,12 @@ console.log('13) метаинфа прогона и группировка по 
   const dodAnon = read(path.join('audit', 'dod', '13-fullstack-and-publishing.md'));
   if (/Анонимный вход \(full\)/.test(dodAnon) && /13\.29/.test(dodAnon) && /13\.30/.test(dodAnon) && /13\.31/.test(dodAnon)) ok('DoD: анонимный вход и плашка — 13.29-13.31');
   else bad('DoD не описывает анонимный вход и плашку');
+  const designAnon = read(path.join('spec', 'DESIGN.md'));
+  if (/не должны перекрывать элементы UI/.test(designAnon) && /не перекрывает элементы UI/.test(tzAnon) && /не перекрывает элементы UI/.test(accAnon) && /13\.35/.test(dodAnon)) {
+    ok('канон и DoD: служебные плашки не перекрывают элементы UI (13.35)');
+  } else {
+    bad('канон или DoD не запрещают перекрытие элементов UI плашкой (DESIGN, PROMPT, ACCEPTANCE, 13.35)');
+  }
 
   // Взрослая инфраструктура: режимы в README, очередь в каноне, ТЗ, DoD, приёмках и пробе стека.
   const rd = read(path.join('README.md'));
