@@ -1,0 +1,19 @@
+{
+  "name": "qnc-fullstack-run",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Quantum Neural Core — fullstack-прогон: front (React 18 + Vite) + back (NestJS + PostgreSQL 16 + Redis 7 + RabbitMQ)",
+  "type": "module",
+  "scripts": {
+    "build": "npm --prefix front run build && npm --prefix back run build",
+    "lite": "npm run build && node scripts/serve-lite.mjs",
+    "full": "docker compose up -d --build --force-recreate",
+    "down": "docker compose down -v --remove-orphans",
+    "verify": "node acceptance/verify.mjs",
+    "rollout": "node scripts/rollout.mjs",
+    "db:backup": "node scripts/db-backup.mjs",
+    "db:restore": "node scripts/db-restore.mjs",
+    "domain:probe": "node back/scripts/probe-domain.mjs",
+    "data:gen": "node back/scripts/gen-data.mjs"
+  }
+}

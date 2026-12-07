@@ -56,8 +56,20 @@ function startServer() {
       }
       const rel = url.slice(NESTED.length) || '/index.html';
       const file = path.join(distDir, path.normalize(rel).replace(/^(\.\.[/\\])+/, ''));
-      if (!file.startsWith(distDir) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-        res.writeHead(404); res.end('404'); return;
+      if (!file.startsWith(distDir)) {
+        res.writeHead(403); res.end('forbidden'); return;
+      }
+      // SPA-fallback для путей без расширения — как у serve-lite: runtime-пробы
+      // (/health и т.п.) получают index.html, и зонд по content-type честно видит
+      // «сервера нет». Пути с расширением (ресурсы страницы) по-прежнему 404 —
+      // проверка «все ресурсы по относительным путям» остаётся живой.
+      if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+        if (path.extname(rel)) {
+          res.writeHead(404); res.end('404'); return;
+        }
+        res.writeHead(200, { 'Content-Type': MIME['.html'] });
+        fs.createReadStream(path.join(distDir, 'index.html')).pipe(res);
+        return;
       }
       res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
       fs.createReadStream(file).pipe(res);

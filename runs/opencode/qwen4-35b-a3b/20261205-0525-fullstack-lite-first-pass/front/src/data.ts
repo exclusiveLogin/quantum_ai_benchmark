@@ -9,12 +9,12 @@ export async function loadSceneData(): Promise<SceneData> {
   const res = await fetch('./data.json', { cache: 'no-cache' });
   if (!res.ok) throw new Error(`data.json: HTTP ${res.status}`);
   const data = (await res.json()) as SceneData;
-  validate(data);
+  validateSceneData(data);
   return data;
 }
 
 /** Минимальная проверка формы: битый снимок лучше показать ошибкой, чем пустой сценой. */
-function validate(data: SceneData): void {
+export function validateSceneData(data: SceneData): void {
   if (!data || !Array.isArray(data.nodes) || data.nodes.length === 0) {
     throw new Error('data.json: нет узлов');
   }

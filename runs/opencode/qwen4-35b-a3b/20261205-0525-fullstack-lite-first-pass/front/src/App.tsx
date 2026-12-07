@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LoadState, SceneData } from './types';
-import { loadSceneData } from './data';
+import { loadSceneData, validateSceneData } from './data';
+import {
+  ApiError,
+  api,
+  clearTokens,
+  hasRefreshToken,
+  logout as apiLogout,
+  me as apiMe,
+  probeServer,
+  type CoreProjection,
+} from './api';
 import { SceneEngine } from './scene/engine';
 import { LogGenerator, formatUptime, type LogLine } from './log';
 import { SceneAudio } from './audio';
@@ -12,13 +22,27 @@ import { Scope } from './components/Scope';
 import { Equalizer } from './components/Equalizer';
 import { Locus } from './components/Locus';
 import { Dock } from './components/Dock';
+import { LoginCard } from './components/LoginCard';
+import { MetricsPanel } from './components/MetricsPanel';
+import { Notices } from './components/Notices';
 
 /**
- * Корень приложения (режим lite): данные — из снимка data.json,
- * состояние «офлайн» (нет сервера) видно явно.
+ * Корень приложения. Машина состояний (fullstack PROMPT §1–4):
+ *   сеть:  probing → online | offline (heartbeat сам ловит обрыв и возврат, E1/E5);
+ *   вход:  guest (экран входа, сцена НЕ грузится — C1)
+ *        | anonymous (сцена из data.json + плашка, C6/C7)
+ *        | authed (сцена из /scene, запись через API, B1/D6).
+ * Офлайн при любом входе: сцена на снимке data.json + плашка «офлайн» (E2/H1).
  */
+
+type Net = 'probing' | 'online' | 'offline';
+type Auth = 'guest' | 'anonymous' | 'authed';
+
 export function App(): JSX.Element {
+  const [net, setNet] = useState<Net>('probing');
+  const [auth, setAuth] = useState<Auth>('guest');
   const [load, setLoad] = useState<LoadState>({ status: 'loading' });
+  const [reloadTick, setReloadTick] = useState(0);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     const saved = localStorage.getItem('qnc-theme');
     return saved === 'light' ? 'light' : 'dark';
@@ -35,36 +59,173 @@ export function App(): JSX.Element {
   const [lines, setLines] = useState<LogLine[]>([]);
   const [uptime, setUptime] = useState('00:00');
   const [fps, setFps] = useState(60);
+  const [writeError, setWriteError] = useState<string | null>(null);
 
   const engineRef = useRef<SceneEngine | null>(null);
   const audioRef = useRef<SceneAudio | null>(null);
   const logGenRef = useRef<LogGenerator | null>(null);
   const startedAt = useRef(performance.now());
+  /** Серверное ядро: id + версия для If-Match (оптимистичная блокировка). */
+  const coreRef = useRef<{ id: string; version: number } | null>(null);
+  /** Защита от гонок: только последний вызов applyProjection имеет силу. */
+  const projectionTick = useRef(0);
 
-  // Загрузка снимка данных с состоянием: идёт / пришла / не пришла.
+  /** Запись возможна только под входом и при живой связи; иначе — честно недоступна. */
+  const canWrite = auth === 'authed' && net === 'online';
+
+  // ---- Разведка сети и восстановление сессии при старте ----
   useEffect(() => {
     let alive = true;
-    loadSceneData()
+    (async () => {
+      const online = await probeServer();
+      if (!alive) return;
+      setNet(online ? 'online' : 'offline');
+      if (online && hasRefreshToken()) {
+        try {
+          await apiMe(); // внутри тихое обновление по refresh (C2)
+          if (alive) setAuth('authed');
+        } catch {
+          if (alive) setAuth('guest');
+        }
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  // ---- Heartbeat: обрыв и возврат ловятся сами, без перезагрузки (E1/E5) ----
+  useEffect(() => {
+    if (net === 'probing') return;
+    const timer = window.setInterval(async () => {
+      const online = await probeServer();
+      setNet((prev) => {
+        if (prev === 'online' && !online) return 'offline';
+        if (prev === 'offline' && online) return 'online';
+        return prev;
+      });
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [net]);
+
+  // ---- Refresh отозван: возврат к экрану входа, без белого экрана (C3) ----
+  useEffect(() => {
+    const onLost = (): void => {
+      clearTokens();
+      coreRef.current = null;
+      setAuth('guest');
+    };
+    window.addEventListener('qnc:auth-lost', onLost);
+    return () => window.removeEventListener('qnc:auth-lost', onLost);
+  }, []);
+
+  // ---- Данные сцены: API под входом, иначе снимок data.json (B1, E2) ----
+  useEffect(() => {
+    if (net === 'probing') return;
+    // C1: без токена при живом сервере — экран входа, данные НЕ грузятся.
+    if (auth === 'guest' && net === 'online') return;
+    let alive = true;
+    setLoad({ status: 'loading' });
+    const fromApi = auth === 'authed' && net === 'online';
+    const source = fromApi
+      ? api<SceneData>('/scene', { timeoutMs: 6000 }).then((d) => {
+          // B3: битый ответ — состояние ошибки, а не пустой экран.
+          validateSceneData(d);
+          return d;
+        })
+      : loadSceneData();
+    source
       .then((data) => { if (alive) setLoad({ status: 'ready', data }); })
       .catch((e: unknown) => {
         if (alive) setLoad({ status: 'error', message: e instanceof Error ? e.message : String(e) });
       });
     return () => { alive = false; };
-  }, []);
+  }, [auth, net, reloadTick]);
 
   const data: SceneData | null = load.status === 'ready' ? load.data : null;
 
-  // Движок и генератор лога — на готовые данные.
+  // ---- Серверное ядро: найти или создать, применить проекцию (B1, D6) ----
+  const applyProjection = useCallback((p: CoreProjection): void => {
+    projectionTick.current += 1;
+    coreRef.current = { id: p.id, version: p.version };
+    setParticleCount(p.particleCount);
+    setSpeed(p.speed);
+    setLinkDensity(p.linkDensity);
+    setPulseHz(p.pulseHz);
+    setTopologyId(p.topologyId);
+    setPresetId(p.activePresetId);
+    setAccentId(p.accent.mode === 'auto' ? 'auto' : p.accent.effectiveId);
+    setSelection(new Set());
+  }, []);
+
+  useEffect(() => {
+    if (!canWrite || !data) return;
+    let alive = true;
+    (async () => {
+      try {
+        const cores = await api<CoreProjection[]>('/cores');
+        let core = Array.isArray(cores) ? cores[0] : null;
+        if (!core) {
+          core = await api<CoreProjection>('/cores', {
+            method: 'POST',
+            body: { name: 'Моё ядро' },
+            idempotencyKey: crypto.randomUUID(),
+          });
+        }
+        if (alive && core) applyProjection(core);
+      } catch {
+        // Ядро не создалось — сцена работает локально; ошибка записи появится на действии.
+      }
+    })();
+    return () => { alive = false; };
+  }, [canWrite, data, applyProjection]);
+
+  /** Команда записи с Idempotency-Key и If-Match; конфликт версий → синхронизация проекции. */
+  const runWrite = useCallback(async (
+    method: 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    body?: unknown,
+  ): Promise<CoreProjection | null> => {
+    const core = coreRef.current;
+    if (!core) return null;
+    try {
+      setWriteError(null);
+      const res = await api<CoreProjection>(path, {
+        method,
+        body,
+        idempotencyKey: crypto.randomUUID(),
+        ifMatch: core.version,
+      });
+      if (res && typeof res.version === 'number') {
+        coreRef.current = { id: res.id, version: res.version };
+      }
+      return res;
+    } catch (e) {
+      if (e instanceof ApiError && e.shape.code === 'VERSION_CONFLICT') {
+        // Кто-то опередил: подтягиваем актуальную проекцию и не теряем связь версий.
+        try {
+          const fresh = await api<CoreProjection>(`/cores/${core.id}`);
+          if (fresh) applyProjection(fresh);
+        } catch { /* не получилось — повторим с следующей попытки */ }
+        return null;
+      }
+      setWriteError(e instanceof ApiError ? `${e.shape.code}: ${e.shape.message}` : 'сервер недоступен');
+      return null;
+    }
+  }, [applyProjection]);
+
+  // ---- Движок и генератор лога — на готовые данные ----
   useEffect(() => {
     if (!data) return;
     if (!engineRef.current) engineRef.current = new SceneEngine(data);
     if (!logGenRef.current) logGenRef.current = new LogGenerator(data);
     if (!audioRef.current) audioRef.current = new SceneAudio();
-    setParticleCount(data.scene.particleCount.default);
-    setSpeed(data.sliders.speed.default);
-    setLinkDensity(data.sliders.linkDensity.default);
-    setPulseHz(data.sliders.pulseHz.default);
-    setTopologyId(data.scene.topologyDefault);
+    // Параметры из проекции наложены отдельно (applyProjection); дефолты — только если ядра ещё нет.
+    if (!coreRef.current) {
+      setParticleCount((v) => v || data.scene.particleCount.default);
+      setSpeed((v) => v || data.sliders.speed.default);
+      setLinkDensity((v) => v || data.sliders.linkDensity.default);
+      setPulseHz((v) => v || data.sliders.pulseHz.default);
+      setTopologyId((v) => v || data.scene.topologyDefault);
+    }
   }, [data]);
 
   // Акцент: авто — за пресетом; ручной выбор перебивает, пока не вернут «Авто».
@@ -135,6 +296,7 @@ export function App(): JSX.Element {
     return () => { delete w.__qnc; };
   }, []);
 
+  // ---- Действия: локально всегда, через API — под входом и при живой связи ----
   const applyPreset = useCallback((id: string) => {
     if (!data) return;
     const preset = data.presets.find((p) => p.id === id);
@@ -146,9 +308,52 @@ export function App(): JSX.Element {
     setTopologyId(preset.topology);
     // Пресет НЕ меняет выбор узлов.
     audioRef.current?.click();
-  }, [data]);
+    if (canWrite && coreRef.current) {
+      const core = coreRef.current;
+      void runWrite('POST', `/cores/${core.id}/preset`, { presetId: id });
+    }
+  }, [data, canWrite, runWrite]);
+
+  const changeTopology = useCallback((id: string) => {
+    setTopologyId(id);
+    audioRef.current?.click();
+    if (canWrite && coreRef.current) {
+      void runWrite('PUT', `/cores/${coreRef.current.id}/topology`, { topologyId: id });
+    }
+  }, [canWrite, runWrite]);
+
+  const changeAccent = useCallback((id: string) => {
+    setAccentId(id);
+    if (canWrite && coreRef.current) {
+      void runWrite('PUT', `/cores/${coreRef.current.id}/accent`, { accentId: id });
+    }
+  }, [canWrite, runWrite]);
+
+  const changeParticles = useCallback((v: number) => {
+    setParticleCount(v);
+    if (canWrite && coreRef.current) {
+      void runWrite('PUT', `/cores/${coreRef.current.id}/particles`, { particleCount: v });
+    }
+  }, [canWrite, runWrite]);
+
+  // Слайдеры: локально мгновенно, на сервер — с задержкой (перетаскивание не должно дробить API).
+  const sliderTimer = useRef<number | null>(null);
+  const pushSliders = useCallback((patch: { speed?: number; linkDensity?: number; pulseHz?: number }) => {
+    if (!canWrite || !coreRef.current) return;
+    if (sliderTimer.current !== null) window.clearTimeout(sliderTimer.current);
+    const coreId = coreRef.current.id;
+    sliderTimer.current = window.setTimeout(() => {
+      void runWrite('PUT', `/cores/${coreId}/sliders`, patch);
+    }, 400);
+  }, [canWrite, runWrite]);
+
+  const changeSpeed = useCallback((v: number) => { setSpeed(v); pushSliders({ speed: v }); }, [pushSliders]);
+  const changeDensity = useCallback((v: number) => { setLinkDensity(v); pushSliders({ linkDensity: v }); }, [pushSliders]);
+  const changePulse = useCallback((v: number) => { setPulseHz(v); pushSliders({ pulseHz: v }); }, [pushSliders]);
 
   const toggleNode = useCallback((idx: number) => {
+    if (!data) return;
+    const nodeId = data.nodes[idx].id;
     const selected = !selection.has(idx);
     setSelection((prev) => {
       const next = new Set(prev);
@@ -158,15 +363,23 @@ export function App(): JSX.Element {
     });
     // CLICK-MAP §3: отметка фокуса в логе.
     const gen = logGenRef.current;
-    if (gen && data) {
-      const line = gen.focus(data.nodes[idx].id, selected);
+    if (gen) {
+      const line = gen.focus(nodeId, selected);
       setLines((prev) => {
         const nl = [...prev, line];
         return nl.length > data.scene.historyLimit ? nl.slice(-data.scene.historyLimit) : nl;
       });
     }
     audioRef.current?.click();
-  }, [data, selection]);
+    if (canWrite && coreRef.current) {
+      const coreId = coreRef.current.id;
+      if (selected) {
+        void runWrite('POST', `/cores/${coreId}/selection`, { nodeId });
+      } else {
+        void runWrite('DELETE', `/cores/${coreId}/selection/${nodeId}`);
+      }
+    }
+  }, [data, selection, canWrite, runWrite]);
 
   const toggleSound = useCallback(async () => {
     const audio = audioRef.current;
@@ -180,6 +393,44 @@ export function App(): JSX.Element {
     }
   }, []);
 
+  const doLogout = useCallback(async () => {
+    await apiLogout();
+    coreRef.current = null;
+    setAuth('guest');
+    setLoad({ status: 'loading' });
+  }, []);
+
+  const goFullLogin = useCallback(() => {
+    // Путь из анонимного/офлайна к полному входу (C8): если сервер жив — экран входа.
+    setAuth('guest');
+    if (net === 'online') setLoad({ status: 'loading' });
+  }, [net]);
+
+  const retryConnection = useCallback(() => {
+    setReloadTick((t) => t + 1);
+    (async () => {
+      const online = await probeServer();
+      setNet(online ? 'online' : 'offline');
+    })();
+  }, []);
+
+  // ---- Рендер по состояниям ----
+  if (net === 'probing') {
+    return <div className="boot" data-testid="boot">Проверка связи с сервисом…</div>;
+  }
+
+  // C1: сервер жив, входа нет — экран входа; данные сцены не грузятся.
+  if (auth === 'guest' && net === 'online') {
+    return (
+      <div className="app" data-theme={theme}>
+        <LoginCard
+          onAuthed={() => setAuth('authed')}
+          onAnonymous={() => setAuth('anonymous')}
+        />
+      </div>
+    );
+  }
+
   if (load.status === 'loading') {
     return <div className="boot" data-testid="boot">Загрузка данных сцены…</div>;
   }
@@ -188,32 +439,50 @@ export function App(): JSX.Element {
     return (
       <div className="boot boot-error" data-testid="load-error">
         <div>Сцена не загружена: {message}</div>
-        <div className="boot-sub">Источник: снимок data.json (режим lite, сервера нет).</div>
-        <button onClick={() => window.location.reload()}>Повторить</button>
+        <div className="boot-sub">
+          {auth === 'authed' && net === 'online'
+            ? 'Сервер ответил битыми данными. Повторите загрузку.'
+            : 'Источник: снимок data.json (сервер недоступен).'}
+        </div>
+        <button onClick={() => setReloadTick((t) => t + 1)}>Повторить</button>
       </div>
     );
   }
 
   return (
     <div className="app" data-theme={theme}>
+      {/* Плашки — сверху в потоке: вытесняют страницу вниз, не перекрывают UI (C7, T15). */}
+      <Notices
+        anonymous={auth === 'anonymous'}
+        offline={net === 'offline'}
+        onFullLogin={goFullLogin}
+        onRetry={retryConnection}
+      />
       <Header
         data={data}
         accentId={accentId}
-        onAccent={setAccentId}
+        onAccent={changeAccent}
         accentHex={accentHex}
         theme={theme}
         onTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
         uptime={uptime}
         fps={fps}
         audio={audioRef.current}
+        authed={auth === 'authed'}
+        onLogout={doLogout}
       />
+      {writeError && (
+        <div className="write-error" role="alert" data-testid="write-error">
+          Не удалось сохранить: {writeError}
+        </div>
+      )}
       <main className="grid">
         <Inspector
           data={data}
           selection={selection}
           onToggleNode={toggleNode}
           topologyId={topologyId}
-          onTopology={setTopologyId}
+          onTopology={changeTopology}
           audio={audioRef.current}
         />
         <SceneCanvas
@@ -227,6 +496,8 @@ export function App(): JSX.Element {
           <Scope data={data} pulseHz={pulseHz} speed={speed} engineRef={engineRef} />
           <Equalizer engineRef={engineRef} data={data} selection={selection} accentHex={accentHex} />
           <Locus engineRef={engineRef} data={data} selection={selection} accentHex={accentHex} />
+          {/* Панель ресурсов — рядом с приборами (PROMPT §3, D1). */}
+          <MetricsPanel authed={auth === 'authed'} online={net === 'online'} fps={fps} />
         </section>
       </main>
       <Dock
@@ -234,22 +505,19 @@ export function App(): JSX.Element {
         presetId={presetId}
         onPreset={applyPreset}
         particleCount={particleCount}
-        onParticleCount={setParticleCount}
+        onParticleCount={changeParticles}
         speed={speed}
-        onSpeed={setSpeed}
+        onSpeed={changeSpeed}
         linkDensity={linkDensity}
-        onLinkDensity={setLinkDensity}
+        onLinkDensity={changeDensity}
         pulseHz={pulseHz}
-        onPulseHz={setPulseHz}
+        onPulseHz={changePulse}
         soundOn={soundOn}
         onSound={toggleSound}
         accentHex={accentHex}
         audio={audioRef.current}
+        canWrite={canWrite}
       />
-      <footer className="offline-bar" data-testid="offline-bar">
-        <span className="offline-dot" aria-hidden="true" />
-        Офлайн: режим lite — данные из снимка <code>data.json</code>, сервер не подключён
-      </footer>
     </div>
   );
 }

@@ -1,0 +1,10 @@
+# Контекст сборки фронта — корень прогона: лишнее не отправляем демону.
+node_modules
+**/node_modules
+front/dist
+back/dist
+.verify
+.factory
+.backups
+acceptance/shots
+.git

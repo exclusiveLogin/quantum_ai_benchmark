@@ -597,3 +597,334 @@ body {
     overflow: visible;
   }
 }
+
+/* ---------- Вход (fullstack §2): карточка поверх страницы, общая тема ---------- */
+
+.login-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(1200px 600px at 50% -10%, color-mix(in srgb, var(--accent, #00f0ff) 8%, transparent), transparent 60%),
+    var(--bg);
+}
+
+.login-card {
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.35);
+}
+
+.login-title {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: 0.12em;
+}
+
+.login-sub {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: 13px;
+}
+
+.login-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.login-tab {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-dim);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.login-tab.active {
+  color: var(--ink);
+  border-color: var(--accent, #00f0ff);
+  background: color-mix(in srgb, var(--accent, #00f0ff) 10%, transparent);
+}
+
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.login-field input {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.login-field input:focus-visible {
+  outline: 2px solid var(--accent, #00f0ff);
+  outline-offset: 1px;
+}
+
+.login-error {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, #ff5470 45%, var(--line));
+  border-radius: 8px;
+  background: color-mix(in srgb, #ff5470 10%, transparent);
+  font-size: 13px;
+}
+
+.login-error code {
+  font-weight: 700;
+}
+
+.login-server-down {
+  border-color: color-mix(in srgb, #ffb454 45%, var(--line));
+  background: color-mix(in srgb, #ffb454 10%, transparent);
+}
+
+.login-submit {
+  padding: 10px 12px;
+  border: 1px solid var(--accent, #00f0ff);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent, #00f0ff) 16%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.login-submit:focus-visible,
+.login-tab:focus-visible,
+.login-anon-btn:focus-visible {
+  outline: 2px solid var(--accent, #00f0ff);
+  outline-offset: 2px;
+}
+
+.login-anon {
+  border-top: 1px dashed var(--line);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.login-anon-btn {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.login-anon-btn:hover {
+  border-color: var(--accent, #00f0ff);
+}
+
+.login-anon-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+/* ---------- Плашки (C7/T15): сверху в потоке, вытесняют страницу вниз ---------- */
+
+.notices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 0;
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-left-width: 4px;
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: 13px;
+}
+
+.notice-anonymous { border-left-color: #ffb454; }
+.notice-offline { border-left-color: #ff5470; }
+.notice-error { border-left-color: #ff5470; }
+
+.notice-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.notice-anonymous .notice-dot { background: #ffb454; }
+.notice-offline .notice-dot { background: #ff5470; }
+
+.notice-body { flex: 1; min-width: 0; }
+
+.notice-text { font-weight: 600; }
+
+.notice-unavailable {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--ink-dim);
+}
+
+.notice-actions {
+  display: flex;
+  gap: 8px;
+  flex: none;
+  align-items: center;
+}
+
+.notice-action,
+.notice-collapse,
+.notice-expand {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.notice-action:hover,
+.notice-collapse:hover,
+.notice-expand:hover {
+  border-color: var(--accent, #00f0ff);
+}
+
+.notice-action:focus-visible,
+.notice-collapse:focus-visible,
+.notice-expand:focus-visible {
+  outline: 2px solid var(--accent, #00f0ff);
+  outline-offset: 1px;
+}
+
+/* Свёрнутая плашка — компактный чип: статус и выход к полному входу остаются. */
+.notice-collapsed {
+  align-items: center;
+  padding: 6px 12px;
+  gap: 8px;
+}
+
+.notice-short {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+/* ---------- Панель ресурсов (PROMPT §3): рядом с приборами ---------- */
+
+.zone-metrics {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.metrics-note {
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  color: var(--ink-dim);
+  font-size: 12px;
+}
+
+.metrics-offline {
+  border-color: color-mix(in srgb, #ff5470 45%, var(--line));
+  color: color-mix(in srgb, #ff5470 80%, var(--ink));
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.metric span {
+  font-size: 11px;
+  color: var(--ink-dim);
+  letter-spacing: 0.04em;
+}
+
+.metric b {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* H2: устаревшие значения помечены, а не выданы за живые. */
+.metrics-stale .metric {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.metric-warning {
+  border-color: color-mix(in srgb, #ffb454 55%, var(--line));
+  color: #ffb454;
+  font-size: 11px;
+  justify-content: center;
+}
+
+/* ---------- Статус записи и ошибка записи ---------- */
+
+.write-state {
+  padding: 6px 14px 10px;
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+
+.write-state[data-can-write='true'] {
+  color: color-mix(in srgb, #7bd88f 80%, var(--ink));
+}
+
+.write-error {
+  margin: 8px 14px 0;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, #ff5470 45%, var(--line));
+  border-radius: 8px;
+  background: color-mix(in srgb, #ff5470 10%, transparent);
+  font-size: 12px;
+}
+
+.logout-btn {
+  margin-left: 4px;
+}

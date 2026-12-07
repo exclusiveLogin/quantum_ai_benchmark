@@ -12,10 +12,13 @@ interface Props {
   uptime: string;
   fps: number;
   audio: SceneAudio | null;
+  /** Пользователь вошёл: видна кнопка выхода (C4). */
+  authed: boolean;
+  onLogout: () => void;
 }
 
-/** Шапка: название, выпадашка акцента, живой UPTIME, статус, тема, fps. */
-export function Header({ data, accentId, onAccent, accentHex, theme, onTheme, uptime, fps, audio }: Props): JSX.Element {
+/** Шапка: название, выпадашка акцента, живой UPTIME, статус, тема, fps, выход. */
+export function Header({ data, accentId, onAccent, accentHex, theme, onTheme, uptime, fps, audio, authed, onLogout }: Props): JSX.Element {
   const accentOptions = useMemo(() => data.accents, [data]);
   return (
     <header className="zone zone-header" style={{ '--accent': accentHex } as React.CSSProperties}>
@@ -51,6 +54,17 @@ export function Header({ data, accentId, onAccent, accentHex, theme, onTheme, up
         >
           {theme === 'dark' ? '☾ dark' : '☀ light'}
         </button>
+        {authed && (
+          <button
+            className="theme-btn logout-btn"
+            data-testid="logout-btn"
+            onClick={() => { onLogout(); audio?.click(); }}
+            onMouseEnter={() => audio?.hover()}
+            aria-label="Выйти из учётной записи"
+          >
+            Выйти
+          </button>
+        )}
       </div>
     </header>
   );
