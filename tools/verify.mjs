@@ -55,10 +55,10 @@ function runInfo(runDir) {
   return { run: rel(runDir), sandbox: parts[1] || '', model: parts[2] || '', name, test };
 }
 
-/** Требуемые двери по тесту: демо — lite, сервер — full, связка — оба. `build` обязателен всегда. */
+/** Требуемые двери по тесту. `build` обязателен всегда. `full` — только связка: это весь продукт. */
 function requiredDoors(test) {
-  if (test === 'backend') return ['build', 'full'];
   if (test === 'fullstack') return ['build', 'lite', 'full'];
+  if (test === 'backend') return ['build'];
   return ['build', 'lite'];
 }
 
@@ -97,7 +97,13 @@ function checkMeta(runDir) {
   else {
     const m = v.data;
     if (!Array.isArray(m.skills)) problems.push('мета без списка скиллов: чистый прогон не отличить от прогона с подсказками');
-    if (!Array.isArray(m.modes) || !m.modes.length) problems.push('в мете нет modes — не сказано, какие режимы заказаны');
+    if (!Array.isArray(m.modes)) problems.push('в мете нет modes — не сказано, какие режимы заказаны');
+    else if (info.test === 'backend') {
+      // Старые прогоны писали ["full"] по прежнему канону. Мету не переписываем и проблемой это не считаем.
+      facts.push(m.modes.length
+        ? 'серверный тест: в мете ' + m.modes.join(', ') + ' (текущий канон — пустой список, full сдаёт связка)'
+        : 'серверный тест: режимы lite/full не заказаны');
+    } else if (!m.modes.length) problems.push('в мете нет modes — не сказано, какие режимы заказаны');
     if (!m.model) problems.push('в мете не названа модель');
     facts.push('поля заполнены: ' + Object.keys(m).join(', '));
     // Доработки: флаг и счётчик обязаны сходиться, иначе мета врёт (перенесено из генератора отчётов).
@@ -137,6 +143,7 @@ function checkForm(runDir) {
   }
   const compose = isFile(path.join(runDir, 'docker-compose.yml')) || isFile(path.join(runDir, 'compose.yaml'));
   if (need.includes('full') && !compose) problems.push('тест требует full, а docker-compose.yml в папке нет');
+  if (info.test === 'backend' && !compose) problems.push('серверный тест без docker-compose.yml — стенд сервиса не поднять');
   if (compose) {
     facts.push('compose есть');
     if (read(path.join(runDir, isFile(path.join(runDir, 'docker-compose.yml')) ? 'docker-compose.yml' : 'compose.yaml')).includes('.env.example') && !isFile(path.join(runDir, '.env.example'))) {
@@ -152,8 +159,8 @@ function checkForm(runDir) {
   } else if (hasFront && hasBack && !isDir(path.join(runDir, 'front'))) {
     facts.push('структура: часть в корне прогона');
   }
-  if (need.includes('full') && !isFile(path.join(runDir, 'Dockerfile')) && !isDir(path.join(runDir, 'back'))) {
-    problems.push('для full нет Dockerfile — образ сервиса не из чего собрать');
+  if ((need.includes('full') || info.test === 'backend') && !isFile(path.join(runDir, 'Dockerfile')) && !isDir(path.join(runDir, 'back'))) {
+    problems.push('нет Dockerfile — образ сервиса не из чего собрать');
   }
   if (isFile(path.join(runDir, 'Dockerfile'))) facts.push('Dockerfile есть');
   if (!isFile(path.join(runDir, '.gitignore'))) facts.push('.gitignore прогона нет (репозиторный закрывает node_modules и dist)');
@@ -172,7 +179,7 @@ function checkForm(runDir) {
   if (declared) {
     if (declared.includes('full') && !compose) problems.push('full заказан, но compose в папке нет — заявленный режим не доставлен');
     if (declared.includes('lite') && !hasDist) problems.push('lite заказан, но сборки фронта нет — заявленный режим не доставлен');
-    if (info.test === 'backend' && !declared.includes('full')) problems.push(`тест «${info.test}» заказан без full — по канону он обязателен`);
+    if (info.test === 'backend' && (declared.includes('lite') || declared.includes('full'))) facts.push('в мете серверного теста названы режимы доставки — текущий канон их не заказывает, мету старых прогонов не переписываем');
     if (info.test === 'fullstack' && !declared.includes('lite')) problems.push('связка заказана без lite — по канону обязательны оба режима');
     if (info.test === 'fullstack' && !declared.includes('full')) problems.push('связка заказана без full — по канону обязательны оба режима');
   }
@@ -228,8 +235,10 @@ function checkJournal(runDir) {
 function checkModes(runDir, skipAll) {
   const facts = [], problems = [];
   if (skipAll) return step('modes', 'режимы по факту', 'tools/run.mjs --check', facts, problems, 'отключено флагом --fast');
+  const info = runInfo(runDir);
   const hasDist = isDir(path.join(runDir, 'dist')) || (isDir(path.join(runDir, 'front')) && isDir(path.join(runDir, 'front', 'dist')));
   const compose = isFile(path.join(runDir, 'docker-compose.yml')) || isFile(path.join(runDir, 'compose.yaml'));
+  const wantsFull = info.test === 'fullstack';
   const docker = hasDocker();
   let skipReason = null;
   if (hasDist) {
@@ -238,7 +247,7 @@ function checkModes(runDir, skipAll) {
     facts.push('lite: ' + tail.slice(0, 160));
     if (r.status !== 0) problems.push('lite не работает: ' + tail.slice(0, 160));
   } else facts.push('lite: сборки нет — проверять нечего');
-  if (compose) {
+  if (wantsFull && compose) {
     if (!docker) {
       facts.push('full: docker недоступен — проверка пропущена');
       skipReason = 'docker недоступен — проверка full пропущена';
@@ -248,7 +257,8 @@ function checkModes(runDir, skipAll) {
       facts.push('full: ' + tail.slice(0, 160));
       if (r.status !== 0) problems.push('full не работает: ' + tail.slice(0, 160));
     }
-  } else facts.push('full: compose нет — проверять нечего');
+  } else if (info.test === 'backend' && compose) facts.push('compose сервера есть; режим full этим тестом не заказывается');
+  else facts.push('full: compose нет — проверять нечего');
   return step('modes', 'режимы по факту', 'tools/run.mjs --check', facts, problems, skipReason);
 }
 

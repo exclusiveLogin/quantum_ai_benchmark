@@ -404,7 +404,7 @@ console.log('13) метаинфа прогона и группировка по 
   else bad('канон не требует записывать заказ профиля в мете');
   // Проверки формы живут в машинном каскаде (tools/verify.mjs), отчёт их ЧИТАЕТ — страж смотрит на каскад.
   const verifySrc = read(path.join('tools', 'verify.mjs'));
-  if (/ordered/.test(read(path.join('tools', 'reports.mjs'))) && /заказан без full/.test(verifySrc)) ok('каскад: заказ профиля и обязательные режимы по тесту');
+  if (/ordered/.test(read(path.join('tools', 'reports.mjs'))) && /связка заказана без full/.test(verifySrc) && /серверный тест без docker-compose/.test(verifySrc)) ok('каскад: заказ профиля и обязательные режимы по тесту');
   else bad('каскад не сверяет заказ профиля с обязательными режимами теста');
   if (/заявленный режим не доставлен/.test(verifySrc)) ok('каскад: заказанный режим обязан быть доставлен');
   else bad('каскад не проверяет, доставлен ли заказанный режим');
@@ -583,7 +583,7 @@ console.log('13) метаинфа прогона и группировка по 
     for (const f of accs) {
       const acc = read(f);
       const items = [...acc.matchAll(/^([A-Z]?\d+)\)/gm)].map((m) => m[1]);
-      const labeled = [...acc.matchAll(/^([A-Z]?\d+)\)\s*\[(lite|full|оба)\]/gm)].map((m) => m[1]);
+      const labeled = [...acc.matchAll(/^([A-Z]?\d+)\)\s*\[(lite|full|оба|стек)\]/gm)].map((m) => m[1]);
       const missing = items.filter((i) => !labeled.includes(i));
       if (missing.length) badAcc.push(`${f}: без пометки ${missing.length} (${missing.slice(0, 6).join(', ')})`);
     }
@@ -612,7 +612,7 @@ console.log('13) метаинфа прогона и группировка по 
     if (/dist\/` и `node_modules\/` прогона в репозиторий не попадают/.test(trD)) ok('канон: сборку и зависимости в git не кладём');
     else bad('канон не запрещает класть dist/ и node_modules/ в git');
     const need = [['spec/PROMPT.md', ['npm run build', 'npm run lite']],
-      ['spec-backend/PROMPT.md', ['npm run build', 'npm run full']],
+      ['spec-backend/PROMPT.md', ['npm run build']],
       ['spec-fullstack/PROMPT.md', ['npm run build', 'npm run lite', 'npm run full']]];
     const noDoors = [];
     for (const [f, ds] of need) {
@@ -693,6 +693,10 @@ console.log('13) метаинфа прогона и группировка по 
     if (!/Тестов три|три теста/i.test(read(path.join('doc', 'target-run.md')) + read('README.md'))) gaps.push('канон формы и README не называют три теста');
     if (gaps.length) bad('оси: ' + gaps.join('; '));
     else ok('оси разведены: тестов три (demo/backend/fullstack), режимов два (lite/full), «трёх режимов» в действующих текстах нет');
+    const modesDoc = read(path.join('doc', 'run-modes.md'));
+    const bePrompt = read(path.join('spec-backend', 'PROMPT.md'));
+    if (/Сервис фронта обязателен всегда/.test(modesDoc) && /не заказывает/.test(bePrompt) && /Дверей[\s\S]{0,80}здесь нет/.test(bePrompt)) ok('full — весь продукт со фронтом; серверный тест режимы lite/full не заказывает');
+    else bad('full снова можно прочитать как сервер без фронта');
   }
 
   // Автор и заказ: из git или вопрос, догадок нет.
@@ -832,7 +836,7 @@ console.log('13) метаинфа прогона и группировка по 
     if (!fe.includes('## Эксплуатация')) gaps.push('ТЗ связки: нет раздела «Эксплуатация»');
     if (!/### F\. Эксплуатация/.test(ba)) gaps.push('приёмка сервера: нет раздела F «Эксплуатация»');
     if (!/## H\. Эксплуатация/.test(fa)) gaps.push('приёмка связки: нет раздела H «Эксплуатация»');
-    if (!ba.includes('[full]')) gaps.push('приёмка сервера: пункты эксплуатации без режима');
+    if (!ba.includes('[стек]')) gaps.push('приёмка сервера: пункты эксплуатации без пометки [стек]');
     const ids = (dod15.match(/^\|\s*15\.\d+\s*\|/gm) || []).length;
     if (ids !== 13) gaps.push(`DoD 15: критериев ${ids}, ожидалось 13`);
     for (const [topic, re] of [['graceful', /graceful/i], ['кеш', /кеш/i], ['брокер', /брокер/i],

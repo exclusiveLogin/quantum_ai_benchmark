@@ -36,7 +36,7 @@
   <text x="44" y="181" fill="#a78bfa" font-family="ui-monospace, Consolas, monospace" font-size="12" font-weight="700">BACKEND · spec-backend/</text>
   <text x="44" y="201" fill="#9fb0c3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">NestJS, Postgres 16, Redis 7, RabbitMQ, CQRS/DDD, атаки S1…S35</text>
   <rect x="394" y="171" width="94" height="24" rx="5" fill="#17122b" stroke="#7a5cff" stroke-opacity="0.6"/>
-  <text x="441" y="187" text-anchor="middle" fill="#c4b5fd" font-family="ui-monospace, Consolas, monospace" font-size="10.5" font-weight="700">full · 388 DoD</text>
+  <text x="441" y="187" text-anchor="middle" fill="#c4b5fd" font-family="ui-monospace, Consolas, monospace" font-size="10.5" font-weight="700">стек · 388 DoD</text>
 
   <rect x="28" y="226" width="474" height="58" rx="8" fill="#0d131f" stroke="#3ddc84" stroke-opacity="0.5"/>
   <text x="44" y="249" fill="#3ddc84" font-family="ui-monospace, Consolas, monospace" font-size="12" font-weight="700">FULLSTACK · spec-fullstack/</text>
