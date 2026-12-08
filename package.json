@@ -2,7 +2,7 @@
   "name": "quantum-ai-benchmark",
   "private": true,
   "type": "module",
-  "description": "Стенд сравнения моделей: три теста (демо, сервис, фронт+бек), отчёты каскадом и дашборд, читающий финальный артефакт",
+  "description": "Стенд сравнения моделей: два задания (lite и full), пакеты DoD, отчёты каскадом и дашборд",
   "scripts": {
     "reports": "node tools/reports.mjs",
     "prep": "node tools/prepare.mjs",
