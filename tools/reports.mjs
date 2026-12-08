@@ -14,6 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SCHEMA_VERSION, RunReport, ScoreCard, ProjectReport, JudgeVerdict, MetaFile, check } from '../schema/reports.mjs';
 import { scanRuns, detectTest, buildDir, composeFile, dataFile, isDir, isFile , trackedRuns, runKey } from './scan.mjs';
+import { detectModes } from './run.mjs';
 import { buildRanking } from './judge-layer.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -274,7 +275,7 @@ for (const { sandbox, model, name, dir: runDir } of allRuns) {
       sandbox, model, name, test,
       date: fs.statSync(runDir).mtime.toISOString().slice(0, 10),
       meta: buildMeta(runDir, sandbox, model, journal, problems),
-      modes: { lite: hasDist, full: Boolean(compose) },
+      modes: { lite: hasDist, full: detectModes(runDir).full.ok },
       ordered: {
         lite: Boolean(declared && declared.includes('lite')),
         full: Boolean(declared && declared.includes('full')),

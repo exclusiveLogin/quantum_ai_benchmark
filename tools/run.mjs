@@ -2,7 +2,8 @@
 // Запуск прогона в одном из двух режимов. Форма прогона — doc/target-run.md.
 //
 //   lite — без сервера: отдаётся сборка фронта, данные из data.json (ровно то, что уходит на Pages)
-//   full — docker compose up -d --build: front + app + db + redis в контейнерах, связаны
+//   full — docker compose up -d --build: весь продукт, front + app + db + redis + queue.
+//          Сервис фронта обязателен всегда. Compose без фронта — не режим full.
 //
 // Запуск:
 //   node tools/run.mjs <папка прогона> --list                  # какие режимы доступны
@@ -51,7 +52,7 @@ function composeServices(file) {
   return out;
 }
 
-const REQUIRED_SERVICES = ['app', 'db', 'redis'];
+const REQUIRED_SERVICES = ['app', 'db', 'redis', 'queue'];
 const FRONT_SERVICE_HINTS = ['front', 'web', 'client', 'ui', 'app-front'];
 
 /** Какие режимы доступны у прогона. Определяем по факту, а не по обещанию. */
@@ -60,14 +61,14 @@ export function detectModes(runDir) {
   const hasData = isFile(path.join(runDir, 'data.json'));
   const compose = ['docker-compose.yml', 'docker-compose.yaml'].map((f) => path.join(runDir, f)).find(isFile) || null;
   const services = compose ? composeServices(compose) : [];
-  const hasFrontDir = isDir(path.join(runDir, 'front'));
   const missing = compose ? REQUIRED_SERVICES.filter((s) => !services.includes(s)) : [];
-  const noFrontService = Boolean(compose) && hasFrontDir && !services.some((s) => FRONT_SERVICE_HINTS.includes(s));
+  const noFrontService = Boolean(compose) && !services.some((s) => FRONT_SERVICE_HINTS.includes(s));
+  const gaps = [...missing];
+  if (noFrontService) gaps.push('front');
 
   let fullNote;
   if (!compose) fullNote = 'нет docker-compose.yml';
-  else if (missing.length) fullNote = `в compose нет обязательных сервисов: ${missing.join(', ')}`;
-  else if (noFrontService) fullNote = 'в compose нет сервиса фронта, хотя front/ есть';
+  else if (gaps.length) fullNote = `в compose нет обязательных сервисов: ${gaps.join(', ')} — без них это не режим full`;
   else fullNote = `сервисы: ${services.join(', ')}`;
 
   return {
@@ -80,11 +81,11 @@ export function detectModes(runDir) {
       hasData,
     },
     full: {
-      supported: Boolean(compose),
+      supported: Boolean(compose) && gaps.length === 0,
       entry: compose ? `${path.basename(compose)} — ${services.join(', ') || 'сервисы не прочитаны'}` : null,
       note: fullNote,
       services,
-      ok: Boolean(compose) && !missing.length && !noFrontService,
+      ok: Boolean(compose) && gaps.length === 0,
     },
   };
 }
@@ -129,7 +130,7 @@ async function checkLite(runDir, modes, port) {
   return { ok: true, why: `страница отвечает (${r.body.length} байт), data.json на месте` };
 }
 
-/** full: compose валиден и объявляет обязательные сервисы (и фронт, если front/ есть). */
+/** full: compose валиден и объявляет весь продукт — фронт, app, db, redis, queue. */
 function checkFull(runDir, modes) {
   if (!modes.full.supported) return { ok: false, why: modes.full.note };
   const probe = spawnSync('docker', ['compose', 'config', '-q'], { cwd: runDir, encoding: 'utf8' });

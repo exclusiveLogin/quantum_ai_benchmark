@@ -78,7 +78,7 @@
 | Тест | ТЗ | Что строит модель | Обязательный режим |
 |---|---|---|---|
 | **Демо (`demo`)** | [`spec/`](spec/PROMPT.md) | Фронтенд на Canvas 2D без сервера | `lite` |
-| **Сервер (`backend`)** | [`spec-backend/`](spec-backend/PROMPT.md) | NestJS + Postgres 16 + Redis 7 + RabbitMQ, CQRS/DDD, `S1…S35` | `full` |
+| **Сервер (`backend`)** | [`spec-backend/`](spec-backend/PROMPT.md) | NestJS + Postgres 16 + Redis 7 + RabbitMQ, CQRS/DDD, `S1…S35` | нет: свой compose, это не `full` |
 | **Связка (`fullstack`)** | [`spec-fullstack/`](spec-fullstack/PROMPT.md) | `front/` + `back/`, вход, метрики ресурсов и офлайн-режим | `lite` и `full` |
 
 - **`lite`** (`npm run lite`) — чистая статика фронтенда + `data.json` без сервера. Уходит в дашборд и на GitHub Pages.

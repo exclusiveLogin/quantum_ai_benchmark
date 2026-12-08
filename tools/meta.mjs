@@ -48,7 +48,7 @@ function gitIdentity() {
 const filled = (m) => ['author', 'driver', 'model', 'startedAt', 'finishedAt'].filter((k) => m[k]).length + (m.skills || []).length + (m.setup || []).length + (m.modes || []).length;
 // Профиль, который ЗАКАЗАЛ пользователь: обязательные режимы задаёт ТЗ, а не модель.
 const MODES = ['lite', 'full'];
-const MANDATORY = { demo: ['lite'], backend: ['full'], fullstack: ['lite', 'full'] };
+const MANDATORY = { demo: ['lite'], backend: [], fullstack: ['lite', 'full'] };
 
 if (flags.list) {
   console.log('метаинфа прогонов:');
@@ -149,7 +149,9 @@ if (asked) {
   await ask('skills', 'применимые скиллы (через ;)');
   const test = detectTest(run.dir, run.name);
   const cur = current.modes ? ` [${current.modes.join(', ')}]` : '';
-  const a = (await rl.question(`профиль: какие режимы заказал пользователь (через ;), для теста «${test}» обязательны ${(MANDATORY[test] || []).join('+')}${cur}: `)).trim();
+  const must = MANDATORY[test] || [];
+  const mustTxt = must.length ? must.join('+') : 'пустой список — full сдаёт связка';
+  const a = (await rl.question(`профиль: какие режимы заказал пользователь (через ;), для теста «${test}» обязательны ${mustTxt}${cur}: `)).trim();
   if (a) next.modes = a.split(/[\s,;]+/).filter((x) => MODES.includes(x));
   await ask('setup', 'устройство: окружение, версии, параметры (через ;)');
   // Доработки: считаем ЗАПРОСЫ человека на правку после сдачи; разговор без просьбы — не считается.
@@ -195,6 +197,9 @@ if (asked) {
   const missing = need.filter((m) => !got.includes(m));
   if (need.length && missing.length) {
     console.error(`! профиль неполный: для теста «${test}» обязательны ${need.join('+')}, а заказано ${got.join('+') || 'ничего'} — не хватает: ${missing.join('+')}`);
+  }
+  if (test === 'backend' && got.some((m) => m === 'lite' || m === 'full')) {
+    console.error('! серверный тест не заказывает lite/full: full — весь продукт со фронтом, его сдаёт связка. В мету пишется пустой список.');
   }
 }
 const v = check(MetaFile, next, 'meta.json');
