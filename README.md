@@ -6,7 +6,7 @@
 
 [![Pages](https://github.com/exclusiveLogin/quantum_ai_benchmark/actions/workflows/pages.yml/badge.svg)](https://github.com/exclusiveLogin/quantum_ai_benchmark/actions/workflows/pages.yml)
 [![версия](https://img.shields.io/badge/версия-0.5.0-2f81f7)](CHANGELOG.md)
-[![тестов](https://img.shields.io/badge/тестов-3-8957e5)](doc/target-run.md)
+[![заданий](https://img.shields.io/badge/заданий-2-8957e5)](doc/target-run.md)
 [![режимы](https://img.shields.io/badge/режимы-lite%20%7C%20full-3fb950)](doc/run-modes.md)
 
 [**Открыть дашборд**](https://exclusivelogin.github.io/quantum_ai_benchmark/) ·
@@ -69,26 +69,27 @@
 
 ---
 
-## 2. Три теста и два режима (`lite` и `full`)
+## 2. Два задания (`lite` и `full`)
 
-Чтобы не путать предмет задачи со способом её запуска, в стенде разделены **три теста** (что строим) и **два режима доставки** (как запускаем). Всё внутри одного теста лежит в **одной папке прогона** с общим корневым `package.json`.
+**Заданий два.** Папка прогона одна: в ней фронт, бек, `data.json` и compose. Запускается `lite` или `full`. Фронт умеет оба источника: в `lite` читает `data.json`, в `full` ходит в API и при обрыве бека возвращается к снимку.
 
-![Три теста и два режима доставки](doc/img/qnc-tests-and-modes.svg)
+Пакеты DoD — не задания. Их может быть много: фронт, бек, Redis, очередь, BFF, связка. Связка живёт блоком DoD, отдельного третьего задания нет. Тексты пакетов лежат в `spec/`, `spec-backend/`, `spec-fullstack/`.
 
-| Тест | ТЗ | Что строит модель | `modes` в мете |
-|---|---|---|---|
-| **Демо (`demo`)** | [`spec/`](spec/PROMPT.md) | Фронтенд на Canvas 2D без сервера | `["lite"]` |
-| **Сервер (`backend`)** | [`spec-backend/`](spec-backend/PROMPT.md) | NestJS + Postgres 16 + Redis 7 + RabbitMQ, CQRS/DDD, `S1…S35` | `[]` — свой compose, не режим |
-| **Связка (`fullstack`)** | [`spec-fullstack/`](spec-fullstack/PROMPT.md) | `front/` + `back/`, вход, метрики ресурсов и офлайн-снимок | `["lite", "full"]` |
+![Два задания и пакеты DoD](doc/img/qnc-tests-and-modes.svg)
+
+| Задание | Что в той же папке | `modes` |
+|---|---|---|
+| **`lite`** | фронт открывается статикой, данные из `data.json`, бек не поднят | `["lite"]` |
+| **`full`** | compose поднимает фронт, сервис, Postgres, Redis и очередь; фронт ходит в API | `["full"]` |
 
 - **`lite`** (`npm run lite`) — чистая статика фронтенда + `data.json` без сервера. Уходит в дашборд и на GitHub Pages.
 - **`full`** (`npm run full`) — полный стек в Docker Compose (`front`, `app`, `db`, `redis`, `queue`). База и очередь настоящие; при любом выходе команды контейнеры нужно убрать за собой.
 
 **Позвали делать прогон — ты исполнитель (`bench-dev`).** Роль не спрашивается: аудитор и судья приходят отдельной просьбой, это не пункт меню.
 
-**Режимы не спрашиваются.** Определение одно: [`doc/run-modes.md`](doc/run-modes.md). Три ТЗ его не переопределяют.
+**Режимы не спрашиваются.** Задание не спрашивается, если оно названо: задание и есть `lite` или `full`. Определение одно: [`doc/run-modes.md`](doc/run-modes.md). Пакеты DoD его не превращают в третье задание.
 
-**Ложное чтение — не развилка и не вопрос.** Фраз «сервер = режим full» и «уточни, демо или fullstack» в каноне нет. `fullstack` — имя теста. `full` — режим связки, весь продукт со фронтом. Нет теста в приглашении — один вопрос: «какой тест: `demo`, `backend` или `fullstack`?»
+**Ложное чтение — не развилка и не вопрос.** Фраз «сервер = режим full», «есть третье задание fullstack» и «уточни, демо или fullstack» в каноне нет. Нет задания в приглашении — один вопрос: «`lite` или `full`?»
 
 ### Что нужно для взрослой оценки
 
@@ -180,7 +181,7 @@ node tools/selftest.mjs --live   # то же + проверка сайта на 
 ## Структура репозитория и правила
 
 ```text
-spec/, spec-backend/, spec-fullstack/   ТЗ трёх тестов (заморожены для прогона)
+spec/, spec-backend/, spec-fullstack/   пакеты DoD: фронт, бек, связка (не задания)
 runs/                                   прогоны моделей (двери по тесту: demo — build/lite, fullstack — ещё full, backend — build и compose)
 audit/                                  пробы, клики, 21 блок DoD, скрытые датасеты (datasets/) и score.mjs
 .agents/skills/, .cursor/skills/        3 ролевых скилла (bench-dev, bench-auditor, bench-judge)

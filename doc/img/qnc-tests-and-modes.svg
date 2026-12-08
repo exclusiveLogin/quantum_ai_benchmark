@@ -14,7 +14,7 @@
 
   <circle cx="28" cy="28" r="5" fill="#00f0ff"/>
   <text x="44" y="32" fill="#e6edf3" font-family="ui-monospace, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="2">
-    МАТРИЦА СТЕНДА • 3 TESTS × 2 DELIVERY MODES
+    МАТРИЦА СТЕНДА • 2 ЗАДАНИЯ • ПАКЕТЫ DoD
   </text>
   <text x="1012" y="32" text-anchor="end" fill="#8b949e" font-family="ui-monospace, Consolas, monospace" font-size="11">
     Один прогон = одна папка (1 root package.json)
@@ -23,7 +23,7 @@
 
   <!-- Left column: 3 Tests -->
   <text x="28" y="76" fill="#00f0ff" font-family="ui-monospace, Consolas, monospace" font-size="11" font-weight="700" letter-spacing="1.4">
-    ТРИ ТЕСТА (ЧТО СТРОИМ)
+    ПАКЕТЫ DoD (НЕ ЗАДАНИЯ)
   </text>
 
   <rect x="28" y="90" width="474" height="58" rx="8" fill="#0d131f" stroke="#00f0ff" stroke-opacity="0.45"/>
@@ -46,7 +46,7 @@
 
   <!-- Right column: 2 Modes -->
   <text x="538" y="76" fill="#ff8a00" font-family="ui-monospace, Consolas, monospace" font-size="11" font-weight="700" letter-spacing="1.4">
-    ДВА РЕЖИМА ДОСТАВКИ (КАК ЗАПУСКАЕМ)
+    ДВА ЗАДАНИЯ (КАК ЗАПУСКАЕМ)
   </text>
 
   <rect x="538" y="90" width="474" height="92" rx="10" fill="#0d131f" stroke="#00f0ff" stroke-opacity="0.5"/>

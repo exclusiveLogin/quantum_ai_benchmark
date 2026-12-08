@@ -561,16 +561,16 @@ console.log('13) метаинфа прогона и группировка по 
 
   // Лицо прогона: одна папка, и в ней названо, статика это (lite) или стек (full).
   const faceCanon = read(path.join('doc', 'target-run.md'));
-  if (/лицо прогона названо \*\*явно\*\*/i.test(faceCanon) && /только статика/.test(faceCanon)
-      && /только стек/.test(faceCanon) && /оба лица/.test(faceCanon)) ok('канон: лицо прогона названо явно (статика / стек / оба)');
-  else bad('канон не называет явно лицо прогона (статика или стек)');
-  if (/лицо названо явно/.test(read(path.join('RUN.md')))) ok('RUN.md: одна папка и объявленное лицо прогона');
+  if (/лицо прогона названо \*\*явно\*\*/i.test(faceCanon) && /Заданий два/.test(faceCanon)
+      && /front\/`.+back\//s.test(faceCanon)) ok('канон: одна папка, фронт и бек, заданий два');
+  else bad('канон не описывает одну папку с фронтом и беком и два задания');
+  if (/лицо названо явно/.test(read(path.join('RUN.md'))) || /Папка одна/.test(read(path.join('RUN.md')))) ok('RUN.md: одна папка и объявленное лицо прогона');
   else bad('RUN.md не требует объявленного лица прогона');
-  const faces = [['spec/PROMPT.md', /только статика/], ['spec-backend/PROMPT.md', /только стек/],
-    ['spec-fullstack/PROMPT.md', /оба лица/]];
+  const faces = [['spec/PROMPT.md', /пакет фронта/], ['spec-backend/PROMPT.md', /пакет бека/],
+    ['spec-fullstack/PROMPT.md', /пакет связки/]];
   const okFaces = faces.filter(([f, re]) => re.test(read(path.join(f)))).length;
-  if (okFaces === 3) ok('ТЗ всех трёх тестов: лицо прогона названо (только статика / только стек / оба лица)');
-  else bad(`лицо прогона названо в ${okFaces} из 3 ТЗ`);
+  if (okFaces === 3) ok('три текста — пакеты DoD (фронт, бек, связка), не три задания');
+  else bad(`пакет DoD назван в ${okFaces} из 3 текстов`);
   if (/14\.22/.test(read(path.join('audit', 'dod', '14-run-modes-and-parity.md')))) ok('DoD: одна папка и объявленное лицо — 14.22');
   else bad('DoD не требует объявленного лица прогона');
 
@@ -593,14 +593,14 @@ console.log('13) метаинфа прогона и группировка по 
 
   // Заказ = тест, а не отдельный вопрос про режимы: у приглашения есть слот теста, режимы — следствие.
   const runMd = read(path.join('RUN.md'));
-  if (/агент <[^>]+>, модель <[^>]+>, тест <[^>]+>/.test(runMd.replace(/\s+/g, ' '))) ok('RUN.md: приглашение содержит слот теста');
-  else bad('RUN.md: в приглашении нет слота теста (агент, модель — есть, теста нет)');
+  if (/агент <[^>]+>, модель <[^>]+>, задание <lite\|full>/.test(runMd.replace(/\s+/g, ' '))) ok('RUN.md: приглашение содержит слот задания lite|full');
+  else bad('RUN.md: в приглашении нет слота задания (агент, модель, lite|full)');
   if (/Про режимы не спрашивай/.test(runMd)) ok('RUN.md: режимы не выспрашиваются — их задаёт тест');
   else bad('RUN.md не говорит, что режимы не выспрашиваются у человека');
-  if (/<тест>-<короткая-заметка>/.test(runMd)) ok('RUN.md: тест входит в имя папки прогона');
-  else bad('RUN.md: имя папки прогона без теста');
-  if (/Заказ пользователя — это тест/.test(read(path.join('doc', 'target-run.md')))) ok('канон: заказ — это тест, режимы — следствие');
-  else bad('канон не говорит, что заказ — это тест');
+  if (/<задание>-<короткая-заметка>/.test(runMd)) ok('RUN.md: задание входит в имя папки прогона');
+  else bad('RUN.md: имя папки прогона без задания');
+  if (/Заказ пользователя — это задание/.test(read(path.join('doc', 'target-run.md')))) ok('канон: заказ — это задание lite или full');
+  else bad('канон не говорит, что заказ — это задание');
 
   // Контракт команд: канон и каждое ТЗ называют двери одними именами и старт из корня прогона.
   {
@@ -680,8 +680,9 @@ console.log('13) метаинфа прогона и группировка по 
   {
     const gaps = [];
     const m = read(path.join('doc', 'mission.md'));
-    if (!/Тестов три/.test(m) || !/demo.*backend.*fullstack/s.test(m)) gaps.push('в миссии не сказано, что тестов три (demo, backend, fullstack)');
+    if (!/Заданий два/.test(m) || !/`lite` и `full`/.test(m)) gaps.push('в миссии не сказано, что заданий два (lite, full)');
     if (!/Режимов доставки два/.test(m) || !/`lite` и `full`/.test(m)) gaps.push('в миссии не сказано, что режимов два (lite, full)');
+    if (!/блок DoD/.test(m)) gaps.push('в миссии связка не названа блоком DoD');
     // Действующие тексты не называют режимы тестами. История (runs/, CHANGELOG) — не в счёт.
     const live = ['README.md', 'doc/target-run.md', 'doc/run-modes.md', 'doc/mission.md', 'AGENTS.md', 'RUN.md'];
     const mixed = [];                       // не «bad»: это имя занято функцией вывода — затру её, и страж упадёт
@@ -690,12 +691,14 @@ console.log('13) метаинфа прогона и группировка по 
       if (/три режима|трёх режимах|3 режима/i.test(read(f).replace(/\s+/g, ' '))) mixed.push(f);
     }
     if (mixed.length) gaps.push('«три режима» в действующих текстах: ' + mixed.join(', '));
-    if (!/Тестов три|три теста/i.test(read(path.join('doc', 'target-run.md')) + read('README.md'))) gaps.push('канон формы и README не называют три теста');
+    const axesDocs = read(path.join('doc', 'target-run.md')) + read('README.md');
+    if (!/Заданий два/.test(axesDocs)) gaps.push('канон формы и README не называют два задания');
+    if (/три теста/i.test(axesDocs)) gaps.push('в каноне формы или README снова три теста как задания');
     if (gaps.length) bad('оси: ' + gaps.join('; '));
-    else ok('оси разведены: тестов три (demo/backend/fullstack), режимов два (lite/full), «трёх режимов» в действующих текстах нет');
+    else ok('оси разведены: заданий два (lite, full), пакетов DoD много, «трёх режимов» в действующих текстах нет');
     const modesDoc = read(path.join('doc', 'run-modes.md'));
     const bePrompt = read(path.join('spec-backend', 'PROMPT.md'));
-    if (/Сервис фронта обязателен всегда/.test(modesDoc) && /не заказывает/.test(bePrompt) && /Дверей[\s\S]{0,80}здесь нет/.test(bePrompt)) ok('full — весь продукт со фронтом; серверный тест режимы lite/full не заказывает');
+    if (/Сервис фронта обязателен всегда/.test(modesDoc) && /пакет бека/.test(bePrompt) && /пакет связки/.test(read(path.join('spec-fullstack', 'PROMPT.md')))) ok('full — весь продукт со фронтом; бек и связка — пакеты, не задания');
     else bad('full снова можно прочитать как сервер без фронта');
     if (/единственное определение режимов/.test(modesDoc) && /Ложное чтение/.test(modesDoc) && /Ложное чтение/.test(read('README.md'))) ok('ложное чтение «сервер = режим full» названо и закрыто');
     else bad('ложное чтение «сервер = режим full» снова можно принять за развилку');
