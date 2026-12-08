@@ -1,2 +1,5 @@
 # локальный кэш tsc — не артефакт прогона
 front/tsconfig.tsbuildinfo
+
+# Дампы БД (артефакт пробы F4, содержат данные) — в git не нужны, пересоздаются `npm run db:backup`.
+.backups/

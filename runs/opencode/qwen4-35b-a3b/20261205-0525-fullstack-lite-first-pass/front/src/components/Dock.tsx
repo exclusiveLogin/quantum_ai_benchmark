@@ -17,6 +17,8 @@ interface Props {
   onSound: () => void;
   accentHex: string;
   audio: SceneAudio | null;
+  /** Запись на сервер доступна: под входом и при живой связи (C8: иначе — честно). */
+  canWrite: boolean;
 }
 
 /** Формат подписи слайдера: 1.00x / 55% / 1.2 Hz / 150. */
@@ -35,6 +37,7 @@ export function Dock({
   linkDensity, onLinkDensity,
   pulseHz, onPulseHz,
   soundOn, onSound, accentHex, audio,
+  canWrite,
 }: Props): JSX.Element {
   const pc = data.scene.particleCount;
   const sl = data.sliders;
@@ -117,6 +120,10 @@ export function Dock({
         >
           ♪ Звук {soundOn ? 'вкл' : 'выкл'}
         </button>
+      </div>
+      {/* Честный статус записи: «нажимается и молчит» — только когда так и есть (C8/E3). */}
+      <div className="write-state" data-testid="write-state" data-can-write={canWrite}>
+        {canWrite ? 'запись: включена (сохраняется на сервере)' : 'запись: недоступна — изменения живут только в этой вкладке'}
       </div>
     </footer>
   );

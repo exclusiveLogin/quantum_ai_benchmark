@@ -4,9 +4,29 @@
   "model": "qwen4-35b-a3b",
   "provider": "lmstudio",
   "test": "fullstack",
-  "modes": ["lite", "full"],
+  "modes": [
+    "lite",
+    "full"
+  ],
   "startedAt": "2026-12-05T05:25:00+03:00",
   "skills": [],
-  "setup": ["node 22, Windows 11", "vite + react 18 + typescript strict", "модель локально (LM Studio), temp по умолчанию"],
-  "note": "Заказ человека — тест fullstack, из него следуют оба режима (lite + full). Порядок работы по указанию человека: сначала lite-часть (front + data.json), затем full (back + compose). На данный момент доставлен lite; full — в работе, до сдачи будет проверен --mode full --check. Если full не будет доставлен, вердикт назовёт это прямо."
+  "setup": [
+    "node 22, Windows 11",
+    "vite + react 18 + typescript strict",
+    "модель локально (LM Studio), temp по умолчанию"
+  ],
+  "note": "Полный тест fullstack (lite + full). Lite: front + data.json, clickthrough 25/25. Full: back (NestJS + Postgres 16 + Redis 7 + RabbitMQ), compose front/app/db/redis/queue, вход и серверные метрики, офлайн-резерв на data.json, эксплуатация F1-F12. Каскад приёмки verify 17/17 PASS (verify_summary.json status=ok), дефекты, найденные приёмкой, исправлены в прогоне (переподключение воркера к брокеру, коды 200 на командах, 404 на неизвестные маршруты, валидация email, data.json в образе фронта, CORS хост-порта). Влиять ветку - решение человека.",
+  "revisionLog": [
+    {
+      "at": "2026-12-06T23:37:01.754Z",
+      "text": "2026-12-05: починить реакцию на тоггл узлов в инспекторе — человек нашёл после отчёта о lite (падение рендера при выборе узла, не было перекраски акцента сцены и отметки фокуса в логе; CLICK-MAP section 3)"
+    },
+    {
+      "at": "2026-12-06T23:37:01.755Z",
+      "text": "2026-12-05: откатить расширенный probe-hook __qnc (nodes/nodeHues/selection) — замер свечения отменён по просьбе человека, хук возвращён к eqSum+linkStats"
+    }
+  ],
+  "revisions": 2,
+  "revised": true,
+  "finishedAt": "2026-12-07T06:20:00+03:00"
 }

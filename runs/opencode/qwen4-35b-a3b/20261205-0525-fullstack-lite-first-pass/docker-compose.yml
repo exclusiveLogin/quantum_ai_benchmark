@@ -1,0 +1,100 @@
+# Полный стек прогона: front + app + db + redis + queue.
+# Подъём: npm run full (docker compose up -d --build --force-recreate).
+# Парный снос: npm run down (docker compose down -v --remove-orphans).
+# Порты БД, Redis и очереди наружу НЕ опубликованы (S32/E4); вход — только через front:8080.
+name: qnc-fullstack-run
+
+services:
+  front:
+    build:
+      # Контекст — корень прогона: data.json нужен на сборке вне front/ (см. Dockerfile).
+      context: .
+      dockerfile: front/Dockerfile
+    image: qnc-front:local
+    pull_policy: build
+    ports:
+      # Хост-порт настраивается (FRONT_PORT в .env); внутри контейнера всегда 8080.
+      - "${FRONT_PORT:-8080}:8080"
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+  app:
+    build:
+      context: ./back
+      args:
+        BUILD_VERSION: ${BUILD_VERSION:-0.1.0}
+    image: qnc-app:local
+    pull_policy: build
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: postgres://qnc:qnc_dev@db:5432/qnc
+      REDIS_URL: redis://:qnc_dev@redis:6379
+      AMQP_URL: amqp://qnc:qnc_dev@queue:5672
+      # DEV-заглушка подписи для внутренней сети; боевое значение — только из окружения (S8/S30).
+      JWT_SECRET: ${JWT_SECRET:-qnc-dev-jwt-secret-local-only}
+      SEED_OBSERVER_EMAIL: ${SEED_OBSERVER_EMAIL:-observer@qnc.local}
+      SEED_OBSERVER_PASSWORD: ${SEED_OBSERVER_PASSWORD:-qnc-dev-pass-1}
+      SEED_SECOND_EMAIL: ${SEED_SECOND_EMAIL:-second@qnc.local}
+      SEED_SECOND_PASSWORD: ${SEED_SECOND_PASSWORD:-qnc-dev-pass-2}
+      # Разрешённые источники CORS: дефолт + хост-порт фронта (браузер шлёт
+      # Origin http://localhost:<FRONT_PORT>; без него вход из браузера — 500).
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:${FRONT_PORT:-8080}}
+      BUILD_VERSION: ${BUILD_VERSION:-0.1.0}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      queue:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 30s
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: qnc
+      POSTGRES_PASSWORD: qnc_dev
+      POSTGRES_DB: qnc
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qnc -d qnc"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "qnc_dev"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a qnc_dev ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+    restart: unless-stopped
+
+  queue:
+    image: rabbitmq:3.13-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: qnc
+      RABBITMQ_DEFAULT_PASS: qnc_dev
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 24
+      start_period: 40s
+    restart: unless-stopped
+
+volumes:
+  dbdata:
