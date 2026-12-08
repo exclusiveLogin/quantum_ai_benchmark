@@ -304,6 +304,9 @@ console.log('10) эскалации: кто решает');
   const rl = read(path.join('doc', 'run-log.md'));
   if (/#<seq>/.test(rl)) ok('run-log.md: как записывается ответ на эскалацию');
   else bad('run-log.md: не сказано, как записывается ответ');
+  const cutDocs = [rl, read(path.join('RUN.md')), read(path.join('orchestrators', 'rules.md'))];
+  if (cutDocs.every((t) => /Объём закрыт по смыслу/.test(t) && /не размазан/.test(t))) ok('нарезка: объём ТЗ закрыт по смыслу, требование не размазано');
+  else bad('нарезка не требует закрыть объём ТЗ по смыслу без размазывания');
   if (/escalation/.test(read(path.join('runs', 'README.md')))) ok('runs/README.md: правило про эскалации');
   else bad('runs/README.md: нет правила про эскалации');
 }
