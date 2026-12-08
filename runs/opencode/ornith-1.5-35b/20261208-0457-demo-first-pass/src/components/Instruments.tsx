@@ -19,6 +19,15 @@ export function Instruments() {
     eqPeak.current = Array.from({ length: nodeCount }, () => new Array<number>(6).fill(0));
   }, [nodeCount]);
 
+  /** Буфер instrument-main = размер дисплея (дефолт 300×150 → размытие эквалайзера/локуса). Ресайз-следим. */
+  useEffect(() => {
+    const canvas = canvasRef.current; if (!canvas) return;
+    const sync = () => { canvas.width = Math.round(canvas.clientWidth); canvas.height = Math.round(canvas.clientHeight); };
+    sync();
+    const ro = new ResizeObserver(sync); ro.observe(canvas);
+    return () => ro.disconnect();
+  }, []);
+
   useEffect(() => {
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext('2d')!;
@@ -41,6 +50,17 @@ export function Instruments() {
 
   const loadW = useRef<HTMLCanvasElement>(null);
   const specW = useRef<HTMLCanvasElement>(null);
+
+  /** Буфер виджетов = размер дисплея (дефолт 300×150 → размытие). Ресайз-следим за каждым. */
+  useEffect(() => {
+    const sync = (canvas: HTMLCanvasElement | null) => { if (!canvas) return; canvas.width = Math.round(canvas.clientWidth); canvas.height = Math.round(canvas.clientHeight); };
+    sync(loadW.current); sync(specW.current);
+    const ro = new ResizeObserver(() => { sync(loadW.current); sync(specW.current); });
+    if (loadW.current) ro.observe(loadW.current);
+    if (specW.current) ro.observe(specW.current);
+    return () => ro.disconnect();
+  }, []);
+
   useEffect(() => {
     const drawLoad = () => { if (!loadW.current || !scene) return; drawLoadWidget(loadW.current.getContext('2d')!, state.nodes, state.selectedNodes, state.sliders.pulseHz); };
     const drawSpec = () => { if (!specW.current || !scene) return; drawSpectrumWidget(specW.current.getContext('2d')!, state.nodes, state.channels, state.selectedNodes, state.sliders.pulseHz); };

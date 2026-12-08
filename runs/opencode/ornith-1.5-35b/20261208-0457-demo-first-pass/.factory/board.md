@@ -5,8 +5,8 @@
 - прогон: opencode/ornith-1.5-35b
 - старт: 2026-12-08T02:01:28.870Z
 - финиш: —
-- текущая роль: lead
-- событий в журнале: 35
+- текущая роль: developer
+- событий в журнале: 46
 
 ## Задачи
 
@@ -25,12 +25,15 @@
 | x | T11 | Dock + presets: 3 sliders (speed/density/pulse) + particleCount, labels 1.00x/55%/1.2Hz/150 immediate visible effect; 4 preset-ethalons with EXACT values (Calm cyan sphere 1.00/55/1.2 calm; Storm magenta bundle-broken 2.40/85/3.2 WARN; Drift blue vortex 1.8/70/2.2; Overclock amber torus XZ 3.00/100/4.5 PULSE); sound button off by default on gesture | developer | done | 0 |
 | x | T12 | Accent + theme: accent dropdown (Auto + 6 colors from data), one color for UI+scene (borders/sliders/titles/widgets/log/scene), manual overrides Auto until Auto or new preset; theme dark/light remembered, light contrast abs(ink-bg) >=0.25 and not worse than 0.7 of dark; scrollbars in theme+accent (webkit rules, firefox @supports, scrollbar-color NOT set in chromium) | developer | done | 0 |
 | x | T13 | Topology library: 14 types, morph ~0.85s ease-in-out, each distinct at first glance, own link pattern, fractals real recursion, torus/disc in XZ plane; clusters contiguous block k=floor(i*nodeCount/particleCount) not i%nodeCount | developer | done | 0 |
-|   | T14 | Acceptance: cascade npm run verify (form, data.json, journal, modes) + artifacts .verify/; 20 acceptance clickthroughs with before/after screenshots in acceptance/; zero console errors; factory-log check no broken chain | — | todo | 0 |
-|   | T15 | Handover: verdict.md (PASS/FAIL with facts), meta.json (author/provider/modes/skills/setup filled), run README, commit own folder to branch run/opencode-ornith-1.5-35b-20261208, MR | — | todo | 0 |
+| x | T14 | Acceptance: cascade npm run verify (form, data.json, journal, modes) + artifacts .verify/; 20 acceptance clickthroughs with before/after screenshots in acceptance/; zero console errors; factory-log check no broken chain | developer | done | 0 |
+| x | T15 | Handover: verdict.md (PASS/FAIL with facts), meta.json (author/provider/modes/skills/setup filled), run README, commit own folder to branch run/opencode-ornith-1.5-35b-20261208, MR | developer | done | 0 |
+| x | T16 | T16 | developer | done | 0 |
+| x | T17 | T17 | developer | done | 0 |
+| x | T18 | T18 | developer | done | 0 |
 
 ## Сводка
 
-- проверок (verify): 0, из них упало: 0
+- проверок (verify): 2, из них упало: 0
 - ошибок: 0
 - эскалаций: 0
 - компакций/событий контекста: 0

@@ -20,7 +20,7 @@ export class AudioEngine {
     if (!this.ctx) {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.12;
+      this.master.gain.value = 0.2;
       this.master.connect(this.ctx.destination);
     }
     if (this.running) this.stop(); else this.start();
@@ -33,7 +33,7 @@ export class AudioEngine {
     const freqs = [midiToFreq(45), midiToFreq(52), midiToFreq(59)];
     for (const f of freqs) {
       const osc = this.ctx.createOscillator(); osc.type = 'sine'; osc.frequency.value = f;
-      const g = this.ctx.createGain(); g.gain.value = 0.33 / freqs.length;
+      const g = this.ctx.createGain(); g.gain.value = 0.5 / freqs.length;
       const lfo = this.ctx.createOscillator(); lfo.frequency.value = 0.15;
       const lfoG = this.ctx.createGain(); lfoG.gain.value = 0.12;
       lfo.connect(lfoG); lfoG.connect(g.gain);
@@ -41,7 +41,7 @@ export class AudioEngine {
       osc.start(); lfo.start();
       this.oscillators.push(osc, lfo);
     }
-    this.master.gain.setTargetAtTime(0.12, this.ctx.currentTime, 0.3);
+    this.master.gain.setTargetAtTime(0.2, this.ctx.currentTime, 0.3);
     this.running = true;
   }
 
@@ -54,9 +54,9 @@ export class AudioEngine {
   }
 
   /** Мягкий клик наведения (короткий высокий щелчок). */
-  hover(): void { if (!this.running || !this.ctx) return; this.beep(68, 0.04, 0.05); }
+  hover(): void { if (!this.running || !this.ctx) return; this.beep(68, 0.15, 0.05); }
   /** Клик нажатия. */
-  press(): void { if (!this.running || !this.ctx) return; this.beep(60, 0.06, 0.08); }
+  press(): void { if (!this.running || !this.ctx) return; this.beep(60, 0.22, 0.08); }
 
   private beep(note: number, vol: number, dur: number): void {
     if (!this.ctx) return;

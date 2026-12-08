@@ -110,8 +110,18 @@ await step(1, 'Старт — 5 зон, сцена, лог, осциллогра
     const scope = await cnt('.scope-canvas'), widgets = await cnt('.widget-canvas'), nodes = await cnt('.node-row');
     const uptime = await val('.uptime');
     const logRows = await cnt('.log-row');
-    const ok = zones.h && zones.i && zones.s && zones.t && zones.d && scope >= 1 && widgets >= 2 && nodes === 8 && logRows >= 1;
-    return { ok, note: `зоны H${zones.h}/I${zones.i}/S${zones.s}/T${zones.t}/D${zones.d}; scope${scope} widgets${widgets} nodes${nodes} logRows${logRows}; uptime="${uptime}"` };
+    // геометрия HUD-сетки: сцена — средняя колонка (1fr), должна быть шире инспектора и телеметрии;
+    // ни одна зона не выходит за viewport. Ловит баг «зоны сложились в одну колонку».
+    const geo = await page.evaluate(() => {
+      const w = (s) => { const e = document.querySelector(s); return e ? e.clientWidth : 0; };
+      const inspector = w('.inspector'), scene = w('.scene'), telemetry = w('.telemetry-col');
+      const overflow = [...document.querySelectorAll('.header, .zone, .dock')].some((el) =>
+        el.getBoundingClientRect().right > window.innerWidth || el.getBoundingClientRect().bottom > window.innerHeight);
+      return { inspector, scene, telemetry, overflow };
+    });
+    const layoutOk = geo.scene > geo.inspector && geo.scene > geo.telemetry && !geo.overflow;
+    const ok = zones.h && zones.i && zones.s && zones.t && zones.d && scope >= 1 && widgets >= 2 && nodes === 8 && logRows >= 1 && layoutOk;
+    return { ok, note: `зоны H${zones.h}/I${zones.i}/S${zones.s}/T${zones.t}/D${zones.d}; scene=${geo.scene}px > inspector=${geo.inspector}px, telemetry=${geo.telemetry}px; scope${scope} widgets${widgets} nodes${nodes} logRows${logRows}; uptime="${uptime}"` };
   });
 
 // 2) Neuronal Calm -> циан, док 1.00x/55%/1.2 Hz, кнопка подсвечена.

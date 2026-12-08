@@ -88,7 +88,7 @@ const vortex: TopologyFn = (n) => {
   return Array.from({ length: n }, (_, i) => {
     const t = i / n;
     const y = 1 - t * 2;                 // верх широк, низ (горловина) узко
-    const rad = (0.15 + 0.8 * smooth(y)) * (1 + 0.15 * detJitter(i));
+    const rad = (0.15 + 0.8 * (1 - smooth(t))) * (1 + 0.15 * detJitter(i));
     const theta = GOLDEN_ANGLE * i * 1.4 + (1 - t) * Math.PI;
     return { x: Math.cos(theta) * rad, y, z: Math.sin(theta) * rad };
   });
@@ -108,7 +108,7 @@ const latticeCube: TopologyFn = (n) => {
     const x = -1 + (c + 0.5) * step;
     const y = -1 + (b + 0.5) * step;
     const z = -1 + (a + 0.5) * step;
-    return { x, y, z };
+    return { x: x * 0.9, y: y * 0.9, z: z * 0.9 };
   });
 };
 
@@ -119,10 +119,11 @@ const shardField: TopologyFn = (n) => {
     const s = Math.floor(i / (n / shards));      // непрерывный блок -> один осколок
     const local = (i - s * (n / shards)) / (n / shards);
     const angle = GOLDEN_ANGLE * s;
-    const center = { x: Math.cos(angle) * 0.5, y: (s / shards) * 2 - 1, z: Math.sin(angle) * 0.5 };
+    const center = { x: Math.cos(angle) * 0.5, y: (s / shards) * 1.2 - 0.6, z: Math.sin(angle) * 0.5 };
     const rad = 0.22 * (0.6 + 0.6 * local);
-    const p = fibonacciSphere(i % 37, Math.max(1, i % 37), rad);
-    return { x: center.x + p.x, y: center.y + p.y * 0.8, z: center.z + p.z };
+    const li = Math.min(39, Math.floor(i - s * (n / shards)));
+    const p = fibonacciSphere(li, 40, rad);
+    return { x: center.x + p.x, y: center.y + p.y * rad, z: center.z + p.z };
   });
 };
 
@@ -164,7 +165,7 @@ const fractalTree: TopologyFn = (n) => {
   // нормируем и распределяем n частиц по собранным точкам (повторяя при нехватке)
   const maxLen = Math.max(1, ...branches.flatMap((b) => [Math.abs(b.y), Math.abs(b.z)]));
   return Array.from({ length: n }, (_, i) => {
-    const b = branches[i % branches.length];
+    const b = branches[Math.floor((i / n) * branches.length)];
     // слегка размазываем по близким точкам, чтобы частиц было ровно n
     const j = detJitter(i) * 0.05;
     return { x: b.x + j, y: b.y / maxLen, z: b.z / maxLen };
@@ -178,8 +179,9 @@ const fractalShell: TopologyFn = (n) => {
     const layer = Math.floor(i / (n / layers));
     const radius = Math.pow(0.5, layer);
     const local = (i - layer * (n / layers)) / (n / layers);
-    const p = fibonacciSphere(local * 31, Math.max(1, Math.round(local * 31)), radius);
-    return { x: p.x, y: p.y, z: p.z };
+    const li = Math.min(36, Math.floor(local * 37));
+    const p = fibonacciSphere(li, 37, 1);
+    return { x: p.x * radius, y: p.y * radius, z: p.z * radius };
   });
 };
 
@@ -207,7 +209,7 @@ const fractalSnowflake: TopologyFn = (n) => {
     KochArm({ x: 0, y: 0, z: 0 }, dir, 0.9, depth);
   }
   return Array.from({ length: n }, (_, i) => {
-    const p = pts[i % pts.length];
+    const p = pts[Math.floor((i / n) * pts.length)];
     const j = detJitter(i) * 0.03;
     return { x: p.x + j, y: p.y, z: p.z + j };
   });
@@ -234,7 +236,7 @@ const fractalTetra: TopologyFn = (n) => {
   function mid(p: Vec3, q: Vec3): Vec3 { return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, z: (p.z + q.z) / 2 }; }
   sub(V[0], V[1], V[2], V[3], depth);
   return Array.from({ length: n }, (_, i) => {
-    const p = pts[i % pts.length];
+    const p = pts[Math.floor((i / n) * pts.length)];
     const j = detJitter(i) * 0.04;
     return { x: p.x + j, y: p.y, z: p.z + j };
   });

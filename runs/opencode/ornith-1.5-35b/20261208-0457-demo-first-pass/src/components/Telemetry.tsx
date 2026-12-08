@@ -113,6 +113,15 @@ function Oscilloscope({ channels, pulseHz }: {
   const buf2 = useRef<number[]>(new Array(128).fill(0.5)); // CH2 энергия ядра
   const timeRef = useRef(0);
 
+  /** Буфер canvas осциллографа = размер дисплея (дефолт 300×150 растягивается → размытие). Ресайз-следим. */
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    const sync = () => { canvas.width = Math.round(canvas.clientWidth); canvas.height = Math.round(canvas.clientHeight); };
+    sync();
+    const ro = new ResizeObserver(sync); ro.observe(canvas);
+    return () => ro.disconnect();
+  }, []);
+
   useEffect(() => {
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext('2d')!;

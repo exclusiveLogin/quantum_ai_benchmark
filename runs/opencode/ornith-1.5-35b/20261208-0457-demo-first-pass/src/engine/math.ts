@@ -21,9 +21,12 @@ export function rotateZ(p: { x: number; y: number; z: number }, a: number): { x:
   return { x: p.x * c - p.y * s, y: p.x * s + p.y * c, z: p.z };
 }
 
-/** Перспектива: ближе к камере (меньше depth) → крупнее. depth измерен вдоль оси взгляда. */
+/** Перспектива: ближе к камере (меньше depth) → крупнее. Измерено вдоль оси взгляда.
+ *  Масштаб зажат в [0.8, 1.3], чтобы частицы не «упирались» в камеру (взрыв размера/уход за экран) —
+ *  глубина передаётся сжатой перспективой + прозрачностью/размером в рендере, а не бесконечным масштабом. */
 export function projectScale(depth: number, fov: number): number {
-  return fov / (fov + depth);
+  const s = fov / (fov + depth);
+  return Math.min(1.3, Math.max(0.8, s));
 }
 
 /** Fibonacci-сфера: частицы по поверхности по золотому сечению.

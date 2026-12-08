@@ -54,6 +54,16 @@ export function SceneCanvas() {
     }
   }, [state.sliders.particleCount]);
 
+  /** Буфер canvas = размер дисплея (иначе дефолт 300×150 растягивается CSS → размытие/искажение частиц).
+   Синхронизируем при загрузке и при любом ресайзе окна. Рендер ниже рисует в CSS-пикселях (rect.w/h). */
+  useEffect(() => {
+    const canvas = canvasRef.current; if (!canvas) return;
+    const sync = () => { canvas.width = Math.round(canvas.clientWidth); canvas.height = Math.round(canvas.clientHeight); };
+    sync();
+    const ro = new ResizeObserver(sync); ro.observe(canvas);
+    return () => ro.disconnect();
+  }, []);
+
   /** rAF-loop: интеграция + рендер. */
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -62,8 +72,15 @@ export function SceneCanvas() {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       const scene = sceneRef.current;
       if (scene) {
+        // курсор живёт в ref и не вызывает re-render — подтягиваем его свежим каждый кадр,
+        // иначе paramsRef простывает (cursor: null) и сцена не реагирует на движение мыши.
+        paramsRef.current.cursor = cursorRef.current;
         const rect = canvas.getBoundingClientRect();
         const w = rect.width, h = rect.height;
+        // на ресайзе между кадрами буфер может отстать — догоняем перед рендером
+        if (canvas.width !== Math.round(w) || canvas.height !== Math.round(h)) {
+          canvas.width = Math.round(w); canvas.height = Math.round(h);
+        }
         scene.update(dt, paramsRef.current, now, w, h);
         scene.render(canvas.getContext('2d')!, paramsRef.current, w, h);
       }

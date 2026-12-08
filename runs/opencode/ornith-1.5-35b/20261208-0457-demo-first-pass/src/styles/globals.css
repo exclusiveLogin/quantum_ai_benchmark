@@ -40,7 +40,15 @@ html, body, #root {
 .app {
   height: 100vh; overflow: hidden;
   background: var(--bg); /* фон страницы — переменная темы (light меняет и фон, не только чернила) */
+}
+
+/* HUD-сетка: все 5 зон — прямые дети и получают grid-area (шапка теперь ВНУТРЬ сетки, верхний ряд).
+   height: 100% — сетка заполняет всю высоту .app (100vh, определённая); тогда auto/1fr/auto раскладываются
+   по этой высоте: средняя 1fr растягивается, док (auto) прижимается к низу окна — без пустоты и переполнения.
+   (flex:1 на grid-контейнере с 1fr давал конфликт роста — поэтому не используем flex.) */
+.hud-grid {
   display: grid;
+  height: 100%;
   grid-template-columns: 260px 1fr 340px;
   grid-template-rows: auto 1fr auto;
   grid-template-areas:
@@ -49,7 +57,6 @@ html, body, #root {
     "dock dock dock";
   gap: 6px;
   padding: 6px;
-  /* контраст светлой темы: тонкие линии и чернила ощутимы (|carinal-bg| >= 0.25) */
 }
 
 /* ---------- Шапка ---------- */
@@ -103,7 +110,8 @@ html, body, #root {
 .spec-body { font-size: 8px; line-height: 1.3; color: var(--ink-faint); display: block; margin-top: 2px; }
 
 /* ---------- Телеметрия ---------- */
-.log { flex: 1 1 26%; min-height: 88px; overflow-y: auto; font-size: 10px; line-height: 1.5; }
+.log { flex: 0 1 140px; min-height: 88px; max-height: 140px; overflow-y: auto; font-size: 10px; line-height: 1.5;
+  /* лог компактный (место уступает приборам): фиксированная высота + внутренний скролл, не раздувает колонку и шаблон */ }
 .log-row { display: flex; gap: 6px; white-space: nowrap; animation: row-in 0.22s ease-out; }
 .log-row.level-INFO { color: var(--ink-dim); }
 .log-row.level-BOOT { color: #a06cff; }

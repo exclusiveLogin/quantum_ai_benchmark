@@ -39,16 +39,18 @@ export interface LocusPoint {
   selected: boolean;
 }
 
-const FOV = 2.2;
+const FOV = 3.0; // крупнее камеру (мягче перспектива): ближние не взрываются размером
 /** Максimum связей на частицу. */
 const MAX_LINKS = 5;
 /** Радиus влияния курсора (пиксель). */
 const CURSOR_RADIUS = 160;
-/** Сила отталкивания курсора (мировых единиц/с). */
-const CURSOR_FORCE = 8;
-/** Жесткость пружины возврата. */
-const SPRING_K = 3.4;
-const DAMPING = 0.86;
+/** Сила отталкивания курсора. CLICK-MAP: «сила ~5200» при их интеграции; здесь смещение нормируется на span и
+ *  гасится пружиной (SPRING_K), поэтому эффективная константа ниже — подбирается по видимому «расступанию»
+ *  (~40–80 px, не выкачивая весь радиус 160 px). */
+const CURSOR_FORCE = 4200; // отталкивание курсора - мягкое «расступание» (~50px), не выкачивая радиус 160 px
+/** Жесткость пружина возврата. Поле восстанавливается за ~1 с после ухода курсора. */
+const SPRING_K = 16;
+const DAMPING = 0.9; // гашение - стабильно, без перешёста
 /** Порог связи в спроецированных мировых единицах (1 мировая единица ≈ span пикселей). */
 const LINK_CUTOFF = 0.42;
 /** Конечное число или 0 — цвета canvas не терпят NaN (addColorStop падает с pageerror). */
@@ -109,12 +111,26 @@ export class Scene {
     this.particleCount = count;
   }
 
+  /** Поворот точки в мировые координаты кадра (без перспективы) — инвариантен относительно связи. */
+  private rotateWorld(p: Particle): Vec3 {
+    const r = rotateY({ x: p.bx + p.dx, y: p.by + p.dy, z: p.bz + p.dz }, this.rotationY);
+    return rotateX(r, this.tilt);
+  }
+
   /** Спроецировать частицу: мировые спроецированные координаты (1 единица ≈ span пикселей) + глубина. */
   private world(p: Particle): { wx: number; wy: number; scale: number; depth: number } {
-    const r = rotateY({ x: p.bx + p.dx, y: p.by + p.dy, z: p.bz + p.dz }, this.rotationY);
-    const rt = rotateX(r, this.tilt);
+    const rt = this.rotateWorld(p);
     const scale = projectScale(rt.z, FOV);
     return { wx: rt.x * scale, wy: rt.y * scale, scale, depth: rt.z };
+  }
+
+  /** Адаптивный порог связи в мировых единицах. Плотность растёт с числом частиц → порог сужается
+   *  (~n^(-1/3), как падает расстояние до ближайшего соседа в объёмной форме). Гарантирует, что при
+   *  любом n (мин. 60) у каждой частицы есть ближайшие соседи и связи не исчезают; кап MAX_LINKS
+   *  держит каждую связь локальной — «верёвок» нет. Канон: cutoffDefault=0.42 при n=150. */
+  private cutoffFor(n: number): number {
+    const c = LINK_CUTOFF * Math.pow(150 / Math.max(60, n), 1 / 3);
+    return Math.min(0.6, Math.max(0.3, c));
   }
 
   /** В экран (пиксели). */
@@ -138,7 +154,7 @@ export class Scene {
     this.rotationY += params.speed * dt * 0.6;
     this.tilt += (this.targetTilt - this.tilt) * Math.min(1, dt * 4);
 
-    const span = Math.min(w, h) * 0.72;
+    const span = Math.min(w, h) * 0.42;
     const cx = params.cursor?.x, cy = params.cursor?.y, inside = params.cursor?.inside ?? false;
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
@@ -185,7 +201,7 @@ export class Scene {
   /** Рендер в canvas 2D. */
   render(ctx: CanvasRenderingContext2D, params: SceneParams, w: number, h: number): void {
     ctx.clearRect(0, 0, w, h);
-    const span = Math.min(w, h) * 0.72;
+    const span = Math.min(w, h) * 0.42;
     const cx = w / 2, cy = h / 2;
 
     // фоновое свечение акцентом
@@ -204,7 +220,7 @@ export class Scene {
       const isSel = selected.has(p.nodeIndex);
       let size = (isSel ? 2.6 : 1.5) + near * 1.4;
       if (!Number.isFinite(size) || size <= 0) size = 0.5;
-      const bright = 0.45 + near * 0.55;
+      const bright = (0.45 + near * 0.55) * (0.82 + 0.18 * Math.sin(performance.now() / 1000 * params.pulseHz * Math.PI * 2));
       ctx.shadowColor = isSel ? this.hslA(hue, 0.5) : 'transparent';
       ctx.shadowBlur = isSel ? 8 : 0;
       ctx.fillStyle = this.hslA(hue, bright);
@@ -228,27 +244,33 @@ export class Scene {
     const ps = this.particles;
     const selected = params.selectedNodes;
     const usedCount = new Array(ps.length).fill(0);
+    // связи мерим в 3D-мире (rotateWorld инвариантен к повороту) — не в 2D-проекции: при перспективе частицы
+    // разной глубины совпадают по проекции и соединяются длинными «верёвками», а при вращении сеть флukтуирует.
+    const wp = ps.map((p) => this.rotateWorld(p));
     const proj = ps.map((p) => { const wl = this.world(p); return { wx: wl.wx * span, wy: wl.wy * span, node: p.nodeIndex }; });
     const pairs: Array<{ i: number; j: number }> = [];
     for (let i = 0; i < ps.length; i++) {
       if (usedCount[i] >= MAX_LINKS) continue;
       for (let j = i + 1; j < ps.length; j++) {
         if (usedCount[j] >= MAX_LINKS) continue;
-        const dx = proj[i].wx - proj[j].wx, dy = proj[i].wy - proj[j].wy;
-        const d = Math.sqrt(dx * dx + dy * dy);
-        if (d < LINK_CUTOFF * span) { pairs.push({ i, j }); usedCount[i]++; usedCount[j]++; }
+        const dx = wp[i].x - wp[j].x, dy = wp[i].y - wp[j].y, dz = wp[i].z - wp[j].z;
+        const d3 = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (d3 < this.cutoffFor(ps.length)) { pairs.push({ i, j }); usedCount[i]++; usedCount[j]++; if (usedCount[i] >= MAX_LINKS) break; }
       }
     }
 
     const t = performance.now() / 1000;
     ctx.lineCap = 'round';
-    const stride = Math.max(1, Math.round((1 - params.linkDensity) * pairs.length + 1));
+    // плотность линейна: сохраняем ~linkDensity% связей, равномерно распределённых по всей пачке
+    // (Bresenham-подобный отбор) — движение слайдера меняет густоту на глазах в любом диапазоне.
+    // Старый stride=(1-density)*len давал при 55% шаг ~168 на 370 пар -> почти пустая сцена.
+    const keep = params.linkDensity;
     for (let k = 0; k < pairs.length; k++) {
-      if (params.linkDensity < 1 && (k % stride) !== 0) continue; // равномерное прореживание шагом
+      if (keep < 1 && Math.floor(k * keep) === Math.floor((k - 1) * keep)) continue; // индекс не сдвинулся -> прореживаем
       const { i, j } = pairs[k];
       const nodeI = ps[i].nodeIndex, nodeJ = ps[j].nodeIndex;
       const focused = selected.size > 0 && (selected.has(nodeI) || selected.has(nodeJ));
-      let flicker = 0.7 + 0.3 * Math.sin(t * 1.5 + (this.linkPhase[k] ?? 0));
+      let flicker = 0.7 + 0.3 * Math.sin(t * params.pulseHz * Math.PI * 2 + (this.linkPhase[k] ?? 0));
       let baseAlpha: number;
       // цвет связи — один раз в нужном формате (hexA/hslA), без повторного обёртания → без NaN.
       let colorOf: (a: number) => string;

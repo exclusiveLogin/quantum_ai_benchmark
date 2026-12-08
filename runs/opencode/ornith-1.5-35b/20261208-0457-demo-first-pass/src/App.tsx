@@ -52,8 +52,8 @@ export function App() {
   return (
     <StoreProvider state={state} dispatch={dispatch}>
       <div className={`app app-${state.theme}`} style={{ '--accent': accent } as React.CSSProperties}>
-        <Header />
         <main className="hud-grid">
+          <Header />
           <Inspector />
           <SceneCanvas />
           <div className="telemetry-col">
