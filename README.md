@@ -84,6 +84,10 @@
 - **`lite`** (`npm run lite`) — чистая статика фронтенда + `data.json` без сервера. Уходит в дашборд и на GitHub Pages.
 - **`full`** (`npm run full`) — полный стек в Docker Compose (`front`, `app`, `db`, `redis`, `queue`). База и очередь настоящие; при любом выходе команды контейнеры нужно убрать за собой.
 
+**Позвали делать прогон — ты исполнитель (`bench-dev`).** Роль не спрашивается: аудитор и судья приходят отдельной просьбой, это не пункт меню.
+
+**Режимы не спрашиваются.** Их уже задаёт тест из таблицы: `demo` → `lite`; `backend` → `"modes": []` и свой compose (это не режим `full`); `fullstack` → `lite` и `full`. `fullstack` — имя теста. `full` — режим связки, весь продукт со фронтом. Нет теста в приглашении — один вопрос: «какой тест: `demo`, `backend` или `fullstack`?»
+
 ### Что нужно для взрослой оценки
 
 Для `demo` достаточно браузера и Node.js. Чтобы честно гонять `backend`, `fullstack` и независимое судейство, нужны:
@@ -175,7 +179,7 @@ node tools/selftest.mjs --live   # то же + проверка сайта на 
 
 ```text
 spec/, spec-backend/, spec-fullstack/   ТЗ трёх тестов (заморожены для прогона)
-runs/                                   прогоны моделей (двери build/lite/full/verify и артефакты)
+runs/                                   прогоны моделей (двери по тесту: demo — build/lite, fullstack — ещё full, backend — build и compose)
 audit/                                  пробы, клики, 21 блок DoD, скрытые датасеты (datasets/) и score.mjs
 .agents/skills/, .cursor/skills/        3 ролевых скилла (bench-dev, bench-auditor, bench-judge)
 schema/, reports/                       Zod-схемы и собранные отчёты (index.json, ranking.json, verify.json)
