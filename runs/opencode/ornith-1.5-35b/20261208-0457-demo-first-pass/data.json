@@ -1,0 +1,317 @@
+{
+  "nodes": {
+    "nodes": [
+      {
+        "id": "NX-01",
+        "name": "Cortex Alpha",
+        "channel": "QCH-01",
+        "voltage": 0.84,
+        "load": 0.41,
+        "hue": 196
+      },
+      {
+        "id": "NX-02",
+        "name": "Cortex Beta",
+        "channel": "QCH-02",
+        "voltage": 0.77,
+        "load": 0.35,
+        "hue": 220
+      },
+      {
+        "id": "NX-03",
+        "name": "Synapse Ring",
+        "channel": "QCH-03",
+        "voltage": 1.12,
+        "load": 0.72,
+        "hue": 244
+      },
+      {
+        "id": "NX-04",
+        "name": "Axon Bridge",
+        "channel": "QCH-04",
+        "voltage": 0.65,
+        "load": 0.28,
+        "hue": 268
+      },
+      {
+        "id": "NX-05",
+        "name": "Dendrite Halo",
+        "channel": "QCH-05",
+        "voltage": 0.93,
+        "load": 0.55,
+        "hue": 292
+      },
+      {
+        "id": "NX-06",
+        "name": "Myelin Lattice",
+        "channel": "QCH-06",
+        "voltage": 0.58,
+        "load": 0.22,
+        "hue": 316
+      },
+      {
+        "id": "NX-07",
+        "name": "Quantum Gate",
+        "channel": "QCH-07",
+        "voltage": 1.26,
+        "load": 0.88,
+        "hue": 340
+      },
+      {
+        "id": "NX-08",
+        "name": "Coherence Pool",
+        "channel": "QCH-08",
+        "voltage": 0.71,
+        "load": 0.33,
+        "hue": 364
+      }
+    ]
+  },
+  "presets": {
+    "presets": [
+      {
+        "id": "neuronal-calm",
+        "label": "Neuronal Calm",
+        "accent": "#00f0ff",
+        "topology": "sphere",
+        "speed": 1,
+        "linkDensity": 0.55,
+        "pulseHz": 1.2,
+        "logMood": "calm"
+      },
+      {
+        "id": "synaptic-storm",
+        "label": "Synaptic Storm",
+        "accent": "#ff0055",
+        "topology": "bundle-broken",
+        "speed": 2.4,
+        "linkDensity": 0.85,
+        "pulseHz": 3.2,
+        "logMood": "warn"
+      },
+      {
+        "id": "quantum-drift",
+        "label": "Quantum Drift",
+        "accent": "#0066ff",
+        "topology": "vortex",
+        "speed": 1.8,
+        "linkDensity": 0.7,
+        "pulseHz": 2.2,
+        "logMood": "info"
+      },
+      {
+        "id": "core-overclock",
+        "label": "Core Overclock",
+        "accent": "#ff8a00",
+        "topology": "torus",
+        "speed": 3,
+        "linkDensity": 1,
+        "pulseHz": 4.5,
+        "logMood": "pulse"
+      }
+    ]
+  },
+  "topologies": {
+    "topologies": [
+      {
+        "id": "sphere",
+        "label": "Fibonacci sphere",
+        "family": "base",
+        "camera": "slight-tilt",
+        "links": "neighbour-by-radius"
+      },
+      {
+        "id": "torus",
+        "label": "Torus",
+        "family": "ring",
+        "plane": "XZ",
+        "camera": "above-ring",
+        "links": "ring-and-cross"
+      },
+      {
+        "id": "disc",
+        "label": "Disc",
+        "family": "ring",
+        "plane": "XZ",
+        "camera": "near-top",
+        "links": "radial-spiral"
+      },
+      {
+        "id": "helix",
+        "label": "Double helix",
+        "family": "spiral",
+        "camera": "along-axis",
+        "links": "along-strands"
+      },
+      {
+        "id": "bundle",
+        "label": "Bundle",
+        "family": "bundle",
+        "camera": "along-axis",
+        "links": "along-axis"
+      },
+      {
+        "id": "bundle-broken",
+        "label": "Broken bundle",
+        "family": "bundle",
+        "camera": "across-axis",
+        "links": "segmented-with-sparks",
+        "jagged": true
+      },
+      {
+        "id": "fractal-tree",
+        "label": "Fractal tree",
+        "family": "fractal",
+        "recursionDepth": 5,
+        "camera": "into-root",
+        "links": "branches"
+      },
+      {
+        "id": "fractal-shell",
+        "label": "Fractal shell",
+        "family": "fractal",
+        "recursionDepth": 4,
+        "camera": "slow-orbit",
+        "links": "layer-surfaces"
+      },
+      {
+        "id": "fractal-snowflake",
+        "label": "Fractal snowflake",
+        "family": "fractal",
+        "recursionDepth": 4,
+        "camera": "near-frontal",
+        "links": "recursive-arms"
+      },
+      {
+        "id": "fractal-tetra",
+        "label": "Sierpinski tetra",
+        "family": "fractal",
+        "recursionDepth": 4,
+        "camera": "isometric",
+        "links": "sub-tetra-edges"
+      },
+      {
+        "id": "shard-field",
+        "label": "Shard field",
+        "family": "cluster",
+        "camera": "low-orbit",
+        "links": "rare-long"
+      },
+      {
+        "id": "vortex",
+        "label": "Vortex",
+        "family": "spiral",
+        "camera": "into-throat",
+        "links": "spiral-funnel"
+      },
+      {
+        "id": "lattice-cube",
+        "label": "Cube lattice",
+        "family": "lattice",
+        "camera": "isometric",
+        "links": "axis-aligned"
+      },
+      {
+        "id": "nebula",
+        "label": "Nebula",
+        "family": "cloud",
+        "camera": "slow-orbit",
+        "links": "dense-core-sparse-edge"
+      }
+    ]
+  },
+  "accents": {
+    "accents": [
+      {
+        "id": "auto",
+        "label": "Авто (по пресету)",
+        "hex": ""
+      },
+      {
+        "id": "cyan",
+        "label": "Циан",
+        "hex": "#00f0ff"
+      },
+      {
+        "id": "magenta",
+        "label": "Магента",
+        "hex": "#ff0055"
+      },
+      {
+        "id": "blue",
+        "label": "Синий",
+        "hex": "#0066ff"
+      },
+      {
+        "id": "amber",
+        "label": "Янтарь",
+        "hex": "#ff8a00"
+      },
+      {
+        "id": "green",
+        "label": "Зелень",
+        "hex": "#3ddc84"
+      },
+      {
+        "id": "violet",
+        "label": "Фиолет",
+        "hex": "#a06cff"
+      }
+    ]
+  },
+  "channels": {
+    "channels": [
+      {
+        "id": "CH1",
+        "name": "импульсы",
+        "color": "#00f0ff",
+        "character": "pulses"
+      },
+      {
+        "id": "CH2",
+        "name": "энергия ядра",
+        "color": "#ff2d7a",
+        "character": "slow-wave"
+      }
+    ]
+  },
+  "specs": {
+    "specs": [
+      {
+        "id": "geometry",
+        "title": "Fibonacci sphere",
+        "body": "particles on a golden-ratio spiral — кластеры узлов непрерывным блоком, а не россыпью"
+      },
+      {
+        "id": "render",
+        "title": "Canvas 2D",
+        "body": "custom X/Y/Z matrices and perspective — объём через глубину и свечение, без 3D-движка"
+      },
+      {
+        "id": "scope",
+        "title": "dual-channel scope",
+        "body": "осциллограф со шлейфом «ЭПТ-луч»; приборы живут геометрией сцены, а не частотой импульсов"
+      },
+      {
+        "id": "topology",
+        "title": "14 topologies",
+        "body": "морфинг ~0.85 с; каждая форма читается с одного взгляда по силуэту и рисунку связей"
+      }
+    ]
+  },
+  "core": {
+    "core": {
+      "title": "QUANTUM NEURAL CORE",
+      "subtitle": "монитор нейро-ядра и телеметрии",
+      "status": "CORE ONLINE",
+      "particleCount": {
+        "default": 150,
+        "min": 60,
+        "max": 400,
+        "step": 10
+      },
+      "logHistoryLimit": 240,
+      "morphMs": 850
+    }
+  }
+}

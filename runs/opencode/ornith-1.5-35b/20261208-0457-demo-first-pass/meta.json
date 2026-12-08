@@ -1,0 +1,20 @@
+{
+  "author": "ornith-1.5-35b (агент opencode, прогон от ТЗ)",
+  "driver": "opencode",
+  "model": "ornith-1.5-35b",
+  "provider": "lmstudio (локально)",
+  "startedAt": "2026-12-08T02:01:28.870Z",
+  "finishedAt": "2026-12-08T05:30:00.000Z",
+  "skills": [],
+  "setup": [
+    "React 18 + TypeScript strict + Vite 5 + npm",
+    "Canvas 2D + Web Audio только; без Three.js/MUI/AntD, без аудиофайлов",
+    "Windows; приёмка прокликиванием через Playwright (channel: edge), экран 1280x900",
+    "node v24; data.json пересобирается на build из src/data/*.json"
+  ],
+  "modes": ["lite"],
+  "note": "Lite-демок Quantum Neural Core. Данные отделены от кода (src/data/*.json + корневой data.json). Сцена — собственные повороты X/Y/Z и перспектива без 3D-движков; приборы (эквалайзер, локус) от геометрии сцены, не от частоты импульсов. Нарезка в журнале — слайс-копия spec/ без потерь. Прогон шёл от ТЗ, без скиллов окружения.",
+  "revised": false,
+  "revisions": 0,
+  "revisionLog": []
+}

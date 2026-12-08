@@ -1,0 +1,10 @@
+{
+  "core": {
+    "title": "QUANTUM NEURAL CORE",
+    "subtitle": "монитор нейро-ядра и телеметрии",
+    "status": "CORE ONLINE",
+    "particleCount": { "default": 150, "min": 60, "max": 400, "step": 10 },
+    "logHistoryLimit": 240,
+    "morphMs": 850
+  }
+}

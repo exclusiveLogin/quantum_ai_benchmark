@@ -1,0 +1,103 @@
+/** Сцена: canvas 2D + постоянный объект Scene (не пересоздаётся при выборе/пресете). rAF-loop интегирует
+ *  и рисует каждый кадр; параметры читаются из ref (свежие без ремаунта). Курсор → отталкивание, клик → волна. */
+
+import { useEffect, useRef } from 'react';
+import { useStore, resolveAccent } from '../store';
+import { Scene } from '../engine/scene';
+import type { SceneParams } from '../engine/scene';
+import { SceneProvider } from './SceneContext';
+
+export function SceneCanvas() {
+  const { state } = useStore();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<Scene | null>(null);
+  const paramsRef = useRef<SceneParams>(emptyParams());
+  const cursorRef = useRef<{ x: number; y: number; inside: boolean } | null>(null);
+  const lastTopoRef = useRef<string | null>(null);
+  const lastCountRef = useRef<number>(0);
+
+  // параметры кадра — свежие на каждом рендере (без эффекта, без ремаунта движка)
+  paramsRef.current = {
+    speed: state.sliders.speed,
+    linkDensity: state.sliders.linkDensity,
+    pulseHz: state.sliders.pulseHz,
+    accent: resolveAccent(state),
+    selectedNodes: new Set(state.selectedNodes),
+    cursor: cursorRef.current,
+  };
+
+  /** Инициализация движка после загрузки данных (один раз). */
+  useEffect(() => {
+    if (!state.loaded || sceneRef.current) return;
+    const scene = new Scene(state.sliders.particleCount, state.nodes);
+    scene.init(state.topology);
+    sceneRef.current = scene;
+    lastTopoRef.current = state.topology;
+    lastCountRef.current = state.sliders.particleCount;
+  }, [state.loaded, state.nodes, state.topology]);
+
+  /** Морфинг при смене топологии. */
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (scene && state.loaded && state.topology !== lastTopoRef.current) {
+      scene.setTopology(state.topology, state.core?.morphMs ?? 850, performance.now());
+      lastTopoRef.current = state.topology;
+    }
+  }, [state.topology]);
+
+  /** Смена числа частиц — пересгенерация формы (легитимно: частиц стало больше/меньше). */
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (scene && state.loaded && state.sliders.particleCount !== lastCountRef.current) {
+      scene.setParticleCount(state.sliders.particleCount);
+      lastCountRef.current = state.sliders.particleCount;
+    }
+  }, [state.sliders.particleCount]);
+
+  /** rAF-loop: интеграция + рендер. */
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    let raf = 0, last = performance.now();
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const scene = sceneRef.current;
+      if (scene) {
+        const rect = canvas.getBoundingClientRect();
+        const w = rect.width, h = rect.height;
+        scene.update(dt, paramsRef.current, now, w, h);
+        scene.render(canvas.getContext('2d')!, paramsRef.current, w, h);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const onMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    cursorRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top, inside: true };
+  };
+  const onLeave = () => { if (cursorRef.current) cursorRef.current = { ...cursorRef.current, inside: false }; };
+  const onClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    sceneRef.current?.click(e.clientX - rect.left, e.clientY - rect.top);
+  };
+
+  return (
+    <SceneProvider value={sceneRef}>
+      <section className="zone scene">
+        <canvas
+          ref={canvasRef}
+          className="scene-canvas"
+          onMouseMove={onMove}
+          onMouseLeave={onLeave}
+          onClick={onClick}
+        />
+      </section>
+    </SceneProvider>
+  );
+}
+
+function emptyParams(): SceneParams {
+  return { speed: 1, linkDensity: 0.55, pulseHz: 1.2, accent: '#00f0ff', selectedNodes: new Set(), cursor: null };
+}

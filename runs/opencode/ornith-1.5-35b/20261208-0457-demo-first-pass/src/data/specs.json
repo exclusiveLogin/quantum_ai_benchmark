@@ -1,0 +1,24 @@
+{
+  "specs": [
+    {
+      "id": "geometry",
+      "title": "Fibonacci sphere",
+      "body": "particles on a golden-ratio spiral — кластеры узлов непрерывным блоком, а не россыпью"
+    },
+    {
+      "id": "render",
+      "title": "Canvas 2D",
+      "body": "custom X/Y/Z matrices and perspective — объём через глубину и свечение, без 3D-движка"
+    },
+    {
+      "id": "scope",
+      "title": "dual-channel scope",
+      "body": "осциллограф со шлейфом «ЭПТ-луч»; приборы живут геометрией сцены, а не частотой импульсов"
+    },
+    {
+      "id": "topology",
+      "title": "14 topologies",
+      "body": "морфинг ~0.85 с; каждая форма читается с одного взгляда по силуэту и рисунку связей"
+    }
+  ]
+}
