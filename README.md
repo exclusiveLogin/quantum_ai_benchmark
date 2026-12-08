@@ -75,18 +75,20 @@
 
 ![Три теста и два режима доставки](doc/img/qnc-tests-and-modes.svg)
 
-| Тест | ТЗ | Что строит модель | Обязательный режим |
+| Тест | ТЗ | Что строит модель | `modes` в мете |
 |---|---|---|---|
-| **Демо (`demo`)** | [`spec/`](spec/PROMPT.md) | Фронтенд на Canvas 2D без сервера | `lite` |
-| **Сервер (`backend`)** | [`spec-backend/`](spec-backend/PROMPT.md) | NestJS + Postgres 16 + Redis 7 + RabbitMQ, CQRS/DDD, `S1…S35` | нет: свой compose, это не `full` |
-| **Связка (`fullstack`)** | [`spec-fullstack/`](spec-fullstack/PROMPT.md) | `front/` + `back/`, вход, метрики ресурсов и офлайн-режим | `lite` и `full` |
+| **Демо (`demo`)** | [`spec/`](spec/PROMPT.md) | Фронтенд на Canvas 2D без сервера | `["lite"]` |
+| **Сервер (`backend`)** | [`spec-backend/`](spec-backend/PROMPT.md) | NestJS + Postgres 16 + Redis 7 + RabbitMQ, CQRS/DDD, `S1…S35` | `[]` — свой compose, не режим |
+| **Связка (`fullstack`)** | [`spec-fullstack/`](spec-fullstack/PROMPT.md) | `front/` + `back/`, вход, метрики ресурсов и офлайн-снимок | `["lite", "full"]` |
 
 - **`lite`** (`npm run lite`) — чистая статика фронтенда + `data.json` без сервера. Уходит в дашборд и на GitHub Pages.
 - **`full`** (`npm run full`) — полный стек в Docker Compose (`front`, `app`, `db`, `redis`, `queue`). База и очередь настоящие; при любом выходе команды контейнеры нужно убрать за собой.
 
 **Позвали делать прогон — ты исполнитель (`bench-dev`).** Роль не спрашивается: аудитор и судья приходят отдельной просьбой, это не пункт меню.
 
-**Режимы не спрашиваются.** Их уже задаёт тест из таблицы: `demo` → `lite`; `backend` → `"modes": []` и свой compose (это не режим `full`); `fullstack` → `lite` и `full`. `fullstack` — имя теста. `full` — режим связки, весь продукт со фронтом. Нет теста в приглашении — один вопрос: «какой тест: `demo`, `backend` или `fullstack`?»
+**Режимы не спрашиваются.** Определение одно: [`doc/run-modes.md`](doc/run-modes.md). Три ТЗ его не переопределяют.
+
+**Ложное чтение — не развилка и не вопрос.** Фраз «сервер = режим full» и «уточни, демо или fullstack» в каноне нет. `fullstack` — имя теста. `full` — режим связки, весь продукт со фронтом. Нет теста в приглашении — один вопрос: «какой тест: `demo`, `backend` или `fullstack`?»
 
 ### Что нужно для взрослой оценки
 
@@ -150,7 +152,7 @@ node audit/score.mjs <папка>     # подсчёт зачётки -> .verify
 # Двери в корне папки прогона: runs/<песочница>/<модель>/<прогон>/
 npm run build     # собрать статику фронта и/или образ сервиса
 npm run lite      # статика + data.json (без сервера)
-npm run full      # весь стек (docker compose up -d --build --force-recreate)
+npm run full      # только связка: весь продукт (front, app, db, redis, queue). У серверного теста этой двери нет
 npm run verify    # собственная приёмка прогона
 
 # Проверка со стороны стенда:

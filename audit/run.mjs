@@ -59,7 +59,7 @@ if (appDir && fs.existsSync(path.join(appDir, 'index.html'))) {
     reason: 'нет собранного приложения (dist/index.html или --app) — сначала сборка прогона' };
 }
 
-// 2.5) серверный стек: машинная проба режима full. Если стек уже поднят — не трогаем его
+// 2.5) серверный стек: машинная проба compose (не определение режима full). Если стек уже поднят — не трогаем его
 // (проверяем как есть); иначе поднимаем. Полный цикл down -v/up — по флагу --cycle.
 const composeFile = ['docker-compose.yml', 'docker-compose.yaml'].map((f) => path.join(runDir, f)).find((f) => fs.existsSync(f));
 if (composeFile) {

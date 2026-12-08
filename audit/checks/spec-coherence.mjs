@@ -697,6 +697,8 @@ console.log('13) метаинфа прогона и группировка по 
     const bePrompt = read(path.join('spec-backend', 'PROMPT.md'));
     if (/Сервис фронта обязателен всегда/.test(modesDoc) && /не заказывает/.test(bePrompt) && /Дверей[\s\S]{0,80}здесь нет/.test(bePrompt)) ok('full — весь продукт со фронтом; серверный тест режимы lite/full не заказывает');
     else bad('full снова можно прочитать как сервер без фронта');
+    if (/единственное определение режимов/.test(modesDoc) && /Ложное чтение/.test(modesDoc) && /Ложное чтение/.test(read('README.md'))) ok('ложное чтение «сервер = режим full» названо и закрыто');
+    else bad('ложное чтение «сервер = режим full» снова можно принять за развилку');
     const readme = read('README.md');
     const agents = read('AGENTS.md');
     if (/Режимы не спрашиваются/.test(readme) && /Роль не спрашивается/.test(readme)
