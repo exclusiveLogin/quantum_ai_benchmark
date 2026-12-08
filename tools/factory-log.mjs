@@ -16,7 +16,7 @@
 //   node tools/factory-log.mjs init [--dir <папка прогона>]
 //   node tools/factory-log.mjs start --agent opencode --model qwen3.8-flash-next [--brief spec/PROMPT.md]
 //   node tools/factory-log.mjs plan --task "T1|каркас 5 зон|src/|пять зон на месте, тема переключается" [--task ...]
-//   DoD — свои слова. Нарезка целиком закрывает объём ТЗ по смыслу: ничего не потеряно и не размазано.
+//   DoD — свои слова. Нарезка по существу закрывает объём ТЗ (слайс-копия, без потерь и выдумки).
 //   node tools/factory-log.mjs task --id T1 --status doing --role developer [--parent T1] [--micro] [--why "..."]
 //   node tools/factory-log.mjs role --to developer --why "нужен код" [--initiator self|prompt]
 //   node tools/factory-log.mjs note --role lead --text "..."
