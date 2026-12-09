@@ -95,7 +95,7 @@ html, body, #root {
 .inspector { grid-area: inspector; }
 .scene { grid-area: scene; padding: 0; position: relative; overflow: hidden; }
 .scene-canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
-.telemetry-col { grid-area: telemetry; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.telemetry-col { grid-area: telemetry; display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; overflow-y: auto; /* на маленьких по высоте экранах колонка скроится, а не давит приборы/виджеты друг на друга (канон: скroллбары в теме, содержимое не давится) */ }
 
 /* ---------- Инспектор ---------- */
 .node-list { list-style: none; margin: 0; padding: 0; }
@@ -134,13 +134,13 @@ html, body, #root {
 .scope-legend { display: flex; justify-content: space-between; font-size: 9px; margin-top: 4px; }
 
 /* ---------- Приборы ---------- */
-.instruments { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.sensor-stack { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 0; }
+.instruments { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; /* на тесном по высоте экране стек приборов/виджеты скроится внутри панели, а не вытекает ниже неё (overlap) — канон: scroллбары в теме */ }
+.sensor-stack { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 174px; /* ЭКЛАЛАЙЗЕР(84)+gap+ЛОКУС(84): приборы не сжимаются ниже канонических — на тесном экране скроится колонка, а не они */ }
 .instrument-main { width: 100%; flex: 1 1 auto; min-height: 84px; display: block; background: rgba(0,0,0,0.12); border-radius: 6px; }
 .app-light .instrument-main { background: rgba(255,255,255,0.3); }
 .locus-canvas { width: 100%; flex: 1 1 auto; min-height: 84px; display: block; background: rgba(0,0,0,0.12); border-radius: 6px; }
 .app-light .locus-canvas { background: rgba(255,255,255,0.3); }
-.widget-col { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.widget-col { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; flex: 0 1 110px; min-height: 110px; /* 2 виджеты по 52px + gap: не сжимаются — на тесном экране скроится колонка, а не виджеты */ }
 .widget-canvas { width: 100%; height: 52px; display: block; background: rgba(0,0,0,0.12); border-radius: 6px; }
 .app-light .widget-canvas { background: rgba(255,255,255,0.3); }
 
