@@ -360,6 +360,22 @@ function cmdContext(args) {
   console.log(`context: ${e.data.event} (seq ${e.seq})`);
 }
 
+// События оверлея Armory (`armory.*`): принимаются через CLI без прямой правки JSONL руками.
+function cmdArmoryEvent(args) {
+  const dir = findRunDir(args);
+  const kind = args.kind && args.kind !== true ? String(args.kind) : 'armory.phase';
+  if (!kind.startsWith('armory.')) die(`armory-event: --kind должен начинаться с armory. (получено ${kind})`);
+  let payload = {};
+  if (args.json && args.json !== true) {
+    try { payload = JSON.parse(String(args.json)); } catch (err) { die(`armory-event: битый --json: ${err.message}`); }
+  }
+  const e = appendEvent(dir, kind, { role: args.role || 'lead' }, {
+    task: args.task && args.task !== true ? args.task : null,
+    ...payload,
+  });
+  console.log(`${kind}: seq ${e.seq}`);
+}
+
 // ---------- рендеры ----------
 
 function renderBoard(dir, events) {
@@ -457,7 +473,10 @@ function renderChat(dir, events) {
       case 'escalation': body = `эскалация (${d.kind}): ${String(d.text || '').slice(0, 200)}`; break;
       case 'context.event': body = `контекст: ${d.event}${d.peak ? `, пик ${d.peak}` : ''}`; break;
       case 'run.end': body = `финиш: ${d.status}`; break;
-      default: body = e.type;
+      default:
+        body = e.type.startsWith('armory.')
+          ? `${e.type}${d.task ? ` [${d.task}]` : ''}${d.summary ? `: ${d.summary}` : ''}`
+          : e.type;
     }
     lines.push(`**${t} · ${role}** — ${body}`);
     lines.push('');
@@ -492,7 +511,8 @@ const args = parseArgs(argv.slice(1));
 const table = {
   init: cmdInit, start: cmdStart, end: cmdEnd, plan: cmdPlan, task: cmdTask,
   role: cmdRole, note: cmdNote, verify: cmdVerify, verdict: cmdVerdict,
-  error: cmdError, escalation: cmdEscalation, escalations: cmdEscalations, context: cmdContext, check: cmdCheck,
+  error: cmdError, escalation: cmdEscalation, escalations: cmdEscalations, context: cmdContext,
+  'armory-event': cmdArmoryEvent, check: cmdCheck,
   board: a => { const d = findRunDir(a); renderBoard(d, readJournal(factoryPaths(d).journal)); console.log('board.md обновлён'); },
   chat: a => { const d = findRunDir(a); renderChat(d, readJournal(factoryPaths(d).journal)); console.log('chat.md обновлён'); },
 };

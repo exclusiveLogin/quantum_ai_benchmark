@@ -1,6 +1,6 @@
 ---
 title: "План внедрения Armory Specs (armory-overlay) в quantum_ai_benchmark"
-status: "draft"
+status: "implemented"
 branch: "canon/armory-overlay"
 base: "origin/main (7432ef7)"
 scope: "doc/, schema/, tools/, .agents/skills/, .cursor/, .claude/, sandboxes/"
@@ -226,14 +226,14 @@ armory_spec/
 
 ---
 
-## 9. Дорожная карта по этапам
+## 9. Дорожная карта по этапам (статус выполнения)
 
-1. **Этап 0:** изолированный worktree `../quantum_ai_benchmark-wt-armory-overlay` и ветка `canon/armory-overlay` от `origin/main` + `doc/armory-implementation-plan.md`.
-2. **Этап 1:** `.gitignore`, `schema/armory.mjs`, каркас `armory_spec/` + `.armory/`, `tools/armory.mjs` (сессии, жизненный цикл тасок, `handoff`/`msg`/`board`, QNC-мост в `tools/factory-log.mjs`).
-3. **Этап 2:** реестр `Canon` (`scope` + `global`), `TriadGraph`, `discover` (`explorer`, `debt`/`voids`), `ground` (`Orphan -> Baseline`), `impact`, `graph export`, когеренция в `audit/checks/spec-coherence.mjs`.
-4. **Этап 2.5:** `codemode` / `RSI` (`tool register|promote|check`) и когеренция `артефакт <-> тулинг`.
-5. **Этап 3:** слои `baseline/tasks/history`, система боли `failures.json` (в т.ч. `verify.mjs --failures`), двухтактная `diffuse` (пробы -> целевая перепроверка `global`/`partial` -> ослепление с отчётом / `HITL`) и `archive` с сжатием в `goals/`.
-6. **Этап 4:** `tools/armory-policy.mjs`, тик-движок `tools/armory-hook.mjs` (`<armory>`-теги, `fail-closed` на `Canon`, `prompt-submit`, `confirm-gates`, компактизация) и адаптеры для Cursor, Claude Code, OpenCode.
-7. **Этап 5:** изолированный `ARMORY.md`, 3 уровня скиллов в `.agents/skills/` + `.cursor/skills/`, обновление `doc/run-meta.md` (`"skills": ["armory"]` vs `[]`).
-8. **Этап 6:** тесты в `tools/selftest.mjs`, обратная совместимость `npm run verify`, пилот в `strict`-режиме.
-9. **Этап 7:** отдельное обновление документации и SVG-слайдов в `../armory_specs/` (только универсальное ядро Armory без QNC-специфики).
+1. **[x] Этап 0:** изолированный worktree `../quantum_ai_benchmark-wt-armory-overlay` и ветка `canon/armory-overlay` от `origin/main` + `doc/armory-implementation-plan.md` (коммит `5423cd7`).
+2. **[x] Этап 1:** `.gitignore`, `schema/armory.mjs`, каркас `armory_spec/` + `.armory/`, `tools/armory-core.mjs`, `tools/armory.mjs`, QNC-мост в `tools/factory-log.mjs`.
+3. **[x] Этап 2:** реестр `Canon` (`scope` + `global`), `TriadGraph`, `discover`, `ground`, `impact`, `graph export`, когеренция (`tools/armory-graph.mjs` + секция 17 в `audit/checks/spec-coherence.mjs`).
+4. **[x] Этап 2.5:** `codemode` / `RSI` (`tool register|promote|check`) и кроссплатформенная защита в `tools/armory-graph.mjs`.
+5. **[x] Этап 3:** слои `baseline/tasks/history`, система боли `failures.json` (в т.ч. `verify.mjs --failures`), двухтактная `diffuse` и `archive` с сжатием в `goals/` (`tools/armory-diffuse.mjs`).
+6. **[x] Этап 4:** `tools/armory-policy.mjs`, тик-движок `tools/armory-hook.mjs` (`<armory>`-теги, `fail-closed` на `Canon`, `prompt-submit`, `confirm-gates`, компактизация) и адаптеры (`.cursor/hooks.json`, `.claude/settings.json`, `sandboxes/opencode/armory-plugin.mjs`, `sandboxes/{cursor,claude,opencode}/README.md`).
+7. **[x] Этап 5:** изолированный `ARMORY.md`, 3 уровня скиллов (13 скиллов в `.agents/skills/armory-*` и `.cursor/skills/armory-*`), обновление `doc/run-meta.md` (`"skills": ["armory"]` vs `[]`).
+8. **[x] Этап 6:** сквозной `strict`-пилот `tools/armory-selftest.mjs`, интеграция в `tools/selftest.mjs`, проверка `npm run verify:fast` и `node tools/selftest.mjs` (`SELFTEST — PASS: 5 проверок`).
+9. **[x] Этап 7:** отдельное обновление документации (`README.md`, `docs/{ARCHITECTURE,WORKFLOW,SKILLS,CONTEXT-AND-TOKENS}.md`) и 3 новых SVG-слайда в `../armory_specs/docs/assets/`.

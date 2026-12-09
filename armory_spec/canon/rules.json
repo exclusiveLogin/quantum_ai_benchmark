@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "1",
+  "rules": [
+    {
+      "id": "CANON-BRANCH",
+      "title": "Ветвление от origin/main",
+      "statement": "Любая работа ведётся в отдельной ветке от свежей origin/main; прямой пуш в main запрещён",
+      "scope": [
+        "global"
+      ],
+      "docs": [
+        "AGENTS.md"
+      ],
+      "protected": true,
+      "probeRef": null
+    },
+    {
+      "id": "CANON-AUDIT-ISOLATION",
+      "title": "Граница видимости audit/",
+      "statement": "Исполнитель прогона не читает audit/ и чужие прогоны; запрет живёт в QNC-адаптере",
+      "scope": [
+        "audit/**",
+        "runs/**"
+      ],
+      "docs": [
+        "doc/roles.md"
+      ],
+      "protected": true,
+      "probeRef": null
+    },
+    {
+      "id": "CANON-DOORS",
+      "title": "Контракт дверей прогона",
+      "statement": "Обязательные двери прогона в package.json: build, lite, full (для fullstack), verify из корня прогона",
+      "scope": [
+        "spec*/**",
+        "doc/target-run.md"
+      ],
+      "docs": [
+        "doc/target-run.md"
+      ],
+      "protected": true,
+      "probeRef": null
+    },
+    {
+      "id": "CANON-CLEANUP",
+      "title": "Обязательная уборка Docker-стека",
+      "statement": "При подъёме full стека уборка docker compose down -v --remove-orphans обязательна при любом коде выхода",
+      "scope": [
+        "spec-backend/**",
+        "spec-fullstack/**"
+      ],
+      "docs": [
+        "doc/target-run.md"
+      ],
+      "protected": true,
+      "probeRef": null
+    },
+    {
+      "id": "CANON-SKILLS-META",
+      "title": "Чистый прогон vs Armory в meta.json",
+      "statement": "Чистый прогон пишет skills: [], прогон под оверлеем Armory обязан писать skills: [armory]",
+      "scope": [
+        "doc/run-meta.md",
+        "schema/reports.mjs"
+      ],
+      "docs": [
+        "doc/run-meta.md"
+      ],
+      "protected": true,
+      "probeRef": null
+    },
+    {
+      "id": "CANON-ARMORY-ISOLATION",
+      "title": "Изоляция оверлея Armory от QNC Baseline",
+      "statement": "Оверлей Armory активируется только явно; без активной сессии или триггера хуки полностью прозрачны",
+      "scope": [
+        "tools/armory*.mjs",
+        "ARMORY.md"
+      ],
+      "docs": [
+        "ARMORY.md"
+      ],
+      "protected": true,
+      "probeRef": null
+    }
+  ]
+}
