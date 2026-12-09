@@ -11,7 +11,10 @@ export interface NodeData {
   hue: number;
 }
 
-/** Пресет: задаёт акцент (если «авто»), топологию, темп, плотность, тон лога. Узлы не выбирает. */
+/** Пресет: задаёт акцент (если «авто»), топологию, темп, плотность, тон лога. Узлы не выбирает
+ *  (не отмечает их в inspector), но подсвечивает свои `litNodes` в сцене и приборах — см.
+ *  settings.json particleGlow.source: ["preset.activeNodes", "focus"]. litNodes — id узлов,
+ *  выбранных по ранжированию нагрузки (calm → тишиные, warn/pulse → активные, info → средние). */
 export interface PresetData {
   id: string;
   label: string;
@@ -21,6 +24,8 @@ export interface PresetData {
   linkDensity: number;
   pulseHz: number;
   logMood: 'calm' | 'info' | 'drift' | 'warn' | 'pulse';
+  /** id узлов, которые пресет подсвечивает в сцене/приборах (не выбирает их в inspector). */
+  litNodes?: string[];
 }
 
 /** Мета топологии (из settings): морфология, наклон камеры, рисунок связей. Формулы — в topology.ts. */

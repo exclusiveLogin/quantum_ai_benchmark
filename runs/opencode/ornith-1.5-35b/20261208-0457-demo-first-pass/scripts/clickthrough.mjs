@@ -53,6 +53,23 @@ const shots = (name, tag) => page.screenshot({ path: path.join(ACC, `${++n}-${na
 const val = (sel) => page.locator(sel).textContent().catch(() => '').then((t) => t.trim());
 /** Число элементов селектора. */
 const cnt = (sel) => page.locator(sel).count();
+/** Доля «цветных» пикселей в canvas (макс-мин каналы >30 и светлее 40) — ловит пустой рендер. */
+async function canvasRatio(sel) {
+  return page.evaluate((s) => {
+    const c = document.querySelector(s); if (!c || !c.width) return null;
+    const ctx = c.getContext('2d'); if (!ctx) return null;
+    const n = Math.min(c.width * c.height, 40000);
+    const step = Math.max(1, Math.floor(c.width * c.height / n));
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    let colored = 0, total = 0;
+    for (let i = 0; i < d.length; i += 4 * step) {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      if (Math.max(r, g, b) - Math.min(r, g, b) > 30 && Math.max(r, g, b) > 40) colored++;
+      total++;
+    }
+    return total ? colored / total : 0;
+  }, sel);
+}
 /** Ждать появления/исчезновения. */
 const waitSel = (sel, state, ms = 3000) => page.waitForSelector(sel, { state, timeout: ms });
 
@@ -120,8 +137,14 @@ await step(1, 'Старт — 5 зон, сцена, лог, осциллогра
       return { inspector, scene, telemetry, overflow };
     });
     const layoutOk = geo.scene > geo.inspector && geo.scene > geo.telemetry && !geo.overflow;
-    const ok = zones.h && zones.i && zones.s && zones.t && zones.d && scope >= 1 && widgets >= 2 && nodes === 8 && logRows >= 1 && layoutOk;
-    return { ok, note: `зоны H${zones.h}/I${zones.i}/S${zones.s}/T${zones.t}/D${zones.d}; scene=${geo.scene}px > inspector=${geo.inspector}px, telemetry=${geo.telemetry}px; scope${scope} widgets${widgets} nodes${nodes} logRows${logRows}; uptime="${uptime}"` };
+    // датчики должны РИНЕРТЬСЯ, а не быть пустыми канвасами: доля цветных пикселей эквалайзера/локуса
+    // и виджетов (ловит баг «SceneProvider только в зоне сцены» — приборы читали null).
+    const eqRatio = await canvasRatio('.instrument-main');
+    const loadRatio = await canvasRatio('.widget-canvas:nth-child(1)');
+    const specRatio = await canvasRatio('.widget-canvas:nth-child(2)');
+    const instrumentsOk = eqRatio != null && eqRatio > 0.12 && loadRatio != null && loadRatio > 0.12 && specRatio != null && specRatio > 0.12;
+    const ok = zones.h && zones.i && zones.s && zones.t && zones.d && scope >= 1 && widgets >= 2 && nodes === 8 && logRows >= 1 && layoutOk && instrumentsOk;
+    return { ok, note: `зоны H${zones.h}/I${zones.i}/S${zones.s}/T${zones.t}/D${zones.d}; scene=${geo.scene}px > inspector=${geo.inspector}px, telemetry=${geo.telemetry}px; scope${scope} widgets${widgets} nodes${nodes} logRows${logRows}; датчики EQ=${eqRatio?.toFixed(2)} LOAD=${loadRatio?.toFixed(2)} SPEC=${specRatio?.toFixed(2)} (>0.12); uptime="${uptime}"` };
   });
 
 // 2) Neuronal Calm -> циан, док 1.00x/55%/1.2 Hz, кнопка подсвечена.

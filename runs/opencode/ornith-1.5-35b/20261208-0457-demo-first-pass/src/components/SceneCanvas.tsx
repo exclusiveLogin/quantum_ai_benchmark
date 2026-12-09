@@ -5,12 +5,13 @@ import { useEffect, useRef } from 'react';
 import { useStore, resolveAccent } from '../store';
 import { Scene } from '../engine/scene';
 import type { SceneParams } from '../engine/scene';
-import { SceneProvider } from './SceneContext';
+import { useSceneRef } from './SceneContext';
 
 export function SceneCanvas() {
   const { state } = useStore();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const sceneRef = useRef<Scene | null>(null);
+  /** Реф на движок — из SceneContext (общий с приборами; создаётся здесь, читается в Instruments). */
+  const sceneRef = useSceneRef();
   const paramsRef = useRef<SceneParams>(emptyParams());
   const cursorRef = useRef<{ x: number; y: number; inside: boolean } | null>(null);
   const lastTopoRef = useRef<string | null>(null);
@@ -23,6 +24,7 @@ export function SceneCanvas() {
     pulseHz: state.sliders.pulseHz,
     accent: resolveAccent(state),
     selectedNodes: new Set(state.selectedNodes),
+    litNodes: new Set(state.litNodes),
     cursor: cursorRef.current,
   };
 
@@ -45,13 +47,22 @@ export function SceneCanvas() {
     }
   }, [state.topology]);
 
-  /** Смена числа частиц — пересгенерация формы (легитимно: частиц стало больше/меньше). */
+  /** Смена числа частиц — пересгенерация формы (легитимно: частиц стало больше/меньше). Дебаунс: при
+   *  перетягивании слайдера не перес генерировать на каждом промежуточном значении — каждый вызов
+   *  перезапускает морф ~0.85 с от нынешних позиций, и при цепочке сдвигов геометрия «чёрнит/дрейфует»
+   *  в реальном времени (всегда в середине морфа). Применяем один раз когда слайдер остановился — одна
+   *  чистая морф к финальному числу («при выборе количества»). */
+  const countTimer = useRef(0);
   useEffect(() => {
-    const scene = sceneRef.current;
-    if (scene && state.loaded && state.sliders.particleCount !== lastCountRef.current) {
-      scene.setParticleCount(state.sliders.particleCount);
-      lastCountRef.current = state.sliders.particleCount;
-    }
+    if (!state.loaded) return;
+    clearTimeout(countTimer.current);
+    countTimer.current = setTimeout(() => {
+      const scene = sceneRef.current;
+      if (scene && state.sliders.particleCount !== lastCountRef.current) {
+        scene.setParticleCount(state.sliders.particleCount);
+        lastCountRef.current = state.sliders.particleCount;
+      }
+    }, 160);
   }, [state.sliders.particleCount]);
 
   /** Буфер canvas = размер дисплея (иначе дефолт 300×150 растягивается CSS → размытие/искажение частиц).
@@ -101,20 +112,18 @@ export function SceneCanvas() {
   };
 
   return (
-    <SceneProvider value={sceneRef}>
-      <section className="zone scene">
-        <canvas
-          ref={canvasRef}
-          className="scene-canvas"
-          onMouseMove={onMove}
-          onMouseLeave={onLeave}
-          onClick={onClick}
-        />
-      </section>
-    </SceneProvider>
+    <section className="zone scene">
+      <canvas
+        ref={canvasRef}
+        className="scene-canvas"
+        onMouseMove={onMove}
+        onMouseLeave={onLeave}
+        onClick={onClick}
+      />
+    </section>
   );
 }
 
 function emptyParams(): SceneParams {
-  return { speed: 1, linkDensity: 0.55, pulseHz: 1.2, accent: '#00f0ff', selectedNodes: new Set(), cursor: null };
+  return { speed: 1, linkDensity: 0.55, pulseHz: 1.2, accent: '#00f0ff', selectedNodes: new Set(), litNodes: new Set(), cursor: null };
 }

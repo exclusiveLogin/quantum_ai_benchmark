@@ -4,7 +4,7 @@
   "model": "ornith-1.5-35b",
   "provider": "lmstudio (локально)",
   "startedAt": "2026-12-08T02:01:28.870Z",
-  "finishedAt": "2026-12-08T05:30:00.000Z",
+  "finishedAt": "2026-12-09T18:30:00.000Z",
   "skills": [],
   "setup": [
     "React 18 + TypeScript strict + Vite 5 + npm",
@@ -14,7 +14,13 @@
   ],
   "modes": ["lite"],
   "note": "Lite-демок Quantum Neural Core. Данные отделены от кода (src/data/*.json + корневой data.json). Сцена — собственные повороты X/Y/Z и перспектива без 3D-движков; приборы (эквалайзер, локус) от геометрии сцены, не от частоты импульсов. Нарезка в журнале — слайс-копия spec/ без потерь. Прогон шёл от ТЗ, без скиллов окружения.",
-  "revised": false,
-  "revisions": 0,
-  "revisionLog": []
+  "revised": true,
+  "revisions": 5,
+  "revisionLog": [
+    "2026-12-09 (догонка #1, post-sale): пресет не подсвечивал свои узлы в сцене (светились только клинутые в inspector). Добавлен `litNodes` в пресеты + свечение по объединению «пресет+фокус» в сцене и приборах — соответствие settings.json particleGlow.source [\"preset.activeNodes\",\"focus\"] и ACCEPTANCE п.23/п.93 («горящие точки», Calm 2 / Storm 6). Метка inspector `.node[data-selected=true]` остаётся только у кликов (presetDoesNotSelect, MATH.md §3). Пересборка + приёмка: 21/21 PASS.",
+    "2026-12-09 (догонка #2): датчики были пустые — 0 цветных пикселей. `SceneProvider` оборачивал только зону сцены, приборы в соседних зонах читали `useScene()===null`. Правка: поднят на `App`, `SceneContext` как `MutableRefObject` + `useSceneRef()`, `Instruments.tsx` читает `sceneRef.current` в каждом кадре rAF. Соответствие MATH.md §5, CLICK-MAP п.7/83-89, ACCEPTANCE п.1. Приёмка укреплена: п.1 меряет canvasRatio (>0.12). 21/21 PASS.",
+    "2026-12-09 (R1): макет правой колонки «Датчики». ЭКЛАЛАЙЗЕР и ЛОКУС разделены на отдельные полноширинные канвасы (`sensor-stack`), виджеты НАГРУЗКА/СПЕКТР вертикально (`widget-col`) — по settings.json widgets.columns=1; НАГРУЗКА перерисована как дуга-индикатор (насыщенная дорожка + деления + % в цвет акцента) по CLICK-MAP п.15. 21/21 PASS.",
+    "2026-12-09 (R2): для дуги НАГРУЗКА добавлен хелпер `accentHue(hex)→hue(0..360)`, приглушённая дорожка строится из него. `npm run build`: tsc strict + vite exit 0, без TS2304/TS6133.",
+    "2026-12-09 (R3-A): фризы. Idle — O(n²)→O(n) 3D-пространственная сетка в renderLinks (cap MAX_LINKS=5 и порог cutoffFor(n) сохранены, связи локальные без верёвок). Взаимодействие — throttling dock onChange через rAF+pending (один dispatch за кадр), убран шторм re-render. R3-B: дрифт геометрии при смене числа частиц — дебаунс setParticleCount 160мс (морф пересгенерируется один раз после остановки слайдера); доказано наземным SET_PC-инструментом (2 вызова за drag вместо dozens). Признание дефекта: во время оптимизации унёс `span` из proj → связи пропали; не отловил (упад сборки на TS6133 остановил pipeline до accept, _gridtest мерял число пар не рендер); исправлено (span возвращён), проверено приёмкой п.16. Итог: build exit 0; приёмка 21/21 PASS, console/pageerror 0, 404 0; verify ok 5/5."
+  ]
 }

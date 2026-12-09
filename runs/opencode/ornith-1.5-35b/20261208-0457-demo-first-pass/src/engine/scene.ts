@@ -23,7 +23,9 @@ export interface SceneParams {
   linkDensity: number;    // 0..1, прореживание связей
   pulseHz: number;        // пульс яркости/лога (приборы НЕ гоняет)
   accent: string;         // #rrggbb — цвет сцены (связи, волна, кольцо, фоновое свечение)
-  selectedNodes: Set<number>;
+  selectedNodes: Set<number>;  // узлы, выбранные кликом (фокус связей + метка inspector)
+  /** узлы, подсвеченные активным пресетом в сцене (settings.json preset.activeNodes); не фокус связей. */
+  litNodes: Set<number>;
   cursor?: { x: number; y: number; inside: boolean } | null;
 }
 
@@ -213,16 +215,19 @@ export class Scene {
     this.renderLinks(ctx, params, w, h, span);
 
     const selected = params.selectedNodes;
+    const lit = params.litNodes;
     for (const p of this.particles) {
       const s = this.screen(p, w, h, span);
       const near = 1 - (s.depth + 1) / 2;
       const hue = this.nodes[p.nodeIndex].hue;
-      const isSel = selected.has(p.nodeIndex);
-      let size = (isSel ? 2.6 : 1.5) + near * 1.4;
+      // свечение — у выбранных кликом и у подсвеченных пресетом узлов (preset.activeNodes + focus);
+      // без выбора светиться не должна ни одна частица (топология-маркеры инертны).
+      const glow = selected.has(p.nodeIndex) || lit.has(p.nodeIndex);
+      let size = (glow ? 2.6 : 1.5) + near * 1.4;
       if (!Number.isFinite(size) || size <= 0) size = 0.5;
       const bright = (0.45 + near * 0.55) * (0.82 + 0.18 * Math.sin(performance.now() / 1000 * params.pulseHz * Math.PI * 2));
-      ctx.shadowColor = isSel ? this.hslA(hue, 0.5) : 'transparent';
-      ctx.shadowBlur = isSel ? 8 : 0;
+      ctx.shadowColor = glow ? this.hslA(hue, 0.5) : 'transparent';
+      ctx.shadowBlur = glow ? 8 : 0;
       ctx.fillStyle = this.hslA(hue, bright);
       ctx.beginPath();
       ctx.arc(s.sx, s.sy, size, 0, Math.PI * 2);
@@ -247,15 +252,33 @@ export class Scene {
     // связи мерим в 3D-мире (rotateWorld инвариантен к повороту) — не в 2D-проекции: при перспективе частицы
     // разной глубины совпадают по проекции и соединяются длинными «верёвками», а при вращении сеть флukтуирует.
     const wp = ps.map((p) => this.rotateWorld(p));
-    const proj = ps.map((p) => { const wl = this.world(p); return { wx: wl.wx * span, wy: wl.wy * span, node: p.nodeIndex }; });
+    // proj строим из уже вычисленного поворота — world() пересчитывал бы rotateWorld дважды.
+    const proj = ps.map((p, i) => { const s = projectScale(wp[i].z, FOV); return { wx: wp[i].x * s * span, wy: wp[i].y * s * span, node: p.nodeIndex }; });
+    // поиск близких пар через 3D-сетку (ячейка = cutoff): O(n) вместо O(n^2). При 400 частицах ~80k дистанций/
+    // кадр заменяются на размещение в ячейки + осмотр 27 соседних — главный idle-затрат сцены. Порог и cap
+    // MAX_LINKS те же, что у последовательного скана, поэтому «верёвок» нет и связь остаётся локальной.
+    const cutoff = this.cutoffFor(ps.length);
+    const grid = new Map<string, number[]>();
+    for (let i = 0; i < ps.length; i++) {
+      const k = Math.floor(wp[i].x / cutoff) + ',' + Math.floor(wp[i].y / cutoff) + ',' + Math.floor(wp[i].z / cutoff);
+      let b = grid.get(k); if (!b) { b = []; grid.set(k, b); } b.push(i);
+    }
     const pairs: Array<{ i: number; j: number }> = [];
+    const seen = new Set<string>();
     for (let i = 0; i < ps.length; i++) {
       if (usedCount[i] >= MAX_LINKS) continue;
-      for (let j = i + 1; j < ps.length; j++) {
-        if (usedCount[j] >= MAX_LINKS) continue;
-        const dx = wp[i].x - wp[j].x, dy = wp[i].y - wp[j].y, dz = wp[i].z - wp[j].z;
-        const d3 = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (d3 < this.cutoffFor(ps.length)) { pairs.push({ i, j }); usedCount[i]++; usedCount[j]++; if (usedCount[i] >= MAX_LINKS) break; }
+      const bx = Math.floor(wp[i].x / cutoff), by = Math.floor(wp[i].y / cutoff), bz = Math.floor(wp[i].z / cutoff);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+        const b = grid.get((bx + dx) + ',' + (by + dy) + ',' + (bz + dz)); if (!b) continue;
+        for (const j of b) {
+          if (j <= i || usedCount[j] >= MAX_LINKS) continue;
+          const dxv = wp[i].x - wp[j].x, dyv = wp[i].y - wp[j].y, dzv = wp[i].z - wp[j].z;
+          if (Math.sqrt(dxv * dxv + dyv * dyv + dzv * dzv) < cutoff) {
+            const key = i + '|' + j; if (seen.has(key)) continue; seen.add(key);
+            pairs.push({ i, j }); usedCount[i]++; usedCount[j]++; if (usedCount[i] >= MAX_LINKS) break;
+          }
+        }
+        if (usedCount[i] >= MAX_LINKS) break;
       }
     }
 

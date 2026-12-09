@@ -1,16 +1,18 @@
 /** App: прогрузка данных (loadAll), reducer состояния, применение темы/акцента в CSS-переменные,
  *  сетка HUD 3 колонки: шапка · (инспектор · сцена · телеметрия) · док. */
 
-import { useReducer, useEffect } from 'react';
+import { useReducer, useEffect, useRef } from 'react';
 import { StoreProvider, reducer, type AppState } from './store';
 import { loadAll } from './engine/loader';
-import { resolveAccent } from './store';
+import { resolveAccent, litIndicesFor } from './store';
 import { Header } from './components/Header';
 import { Inspector } from './components/Inspector';
 import { SceneCanvas } from './components/SceneCanvas';
 import { Telemetry } from './components/Telemetry';
 import { Instruments } from './components/Instruments';
 import { Dock } from './components/dock';
+import { SceneProvider } from './components/SceneContext';
+import type { Scene } from './engine/scene';
 
 const THEME_KEY = 'qnc-theme';
 
@@ -22,12 +24,15 @@ function preloaded(): AppState {
     theme: (localStorage.getItem(THEME_KEY) as 'dark' | 'light') ?? 'dark',
     accentMode: 'auto', activePreset: 'neuronal-calm', topology: 'sphere',
     sliders: { speed: 1, linkDensity: 0.55, pulseHz: 1.2, particleCount: 150 },
-    selectedNodes: [],
+    selectedNodes: [], litNodes: [],
   };
 }
 
 export function App() {
   const [state, dispatch] = useReducer(reducer, preloaded());
+  /** Единый реф на движок сцены: создается в SceneCanvas, читается приборами (эквалайзер/локус) через
+   *  SceneContext. Првайдер лежит здесь — над всей сеткой, чтобы приборы (соседние зоны) его видели. */
+  const sceneRef = useRef<Scene | null>(null);
 
   useEffect(() => {
     loadAll().then((d) => {
@@ -38,7 +43,7 @@ export function App() {
         theme: (localStorage.getItem(THEME_KEY) as 'dark' | 'light') ?? 'dark',
         accentMode: 'auto', activePreset: first?.id ?? 'neuronal-calm',
         topology: first?.topology ?? 'sphere',
-        selectedNodes: [],
+        selectedNodes: [], litNodes: litIndicesFor(first, d.nodes),
         sliders: { speed: first?.speed ?? 1, linkDensity: first?.linkDensity ?? 0.55,
           pulseHz: first?.pulseHz ?? 1.2, particleCount: d.core?.particleCount.default ?? 150 },
       } });
@@ -52,16 +57,18 @@ export function App() {
   return (
     <StoreProvider state={state} dispatch={dispatch}>
       <div className={`app app-${state.theme}`} style={{ '--accent': accent } as React.CSSProperties}>
-        <main className="hud-grid">
-          <Header />
-          <Inspector />
-          <SceneCanvas />
-          <div className="telemetry-col">
-            <Telemetry />
-            <Instruments />
-          </div>
-          <Dock />
-        </main>
+        <SceneProvider value={sceneRef}>
+          <main className="hud-grid">
+            <Header />
+            <Inspector />
+            <SceneCanvas />
+            <div className="telemetry-col">
+              <Telemetry />
+              <Instruments />
+            </div>
+            <Dock />
+          </main>
+        </SceneProvider>
       </div>
     </StoreProvider>
   );

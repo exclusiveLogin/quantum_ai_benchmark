@@ -19,6 +19,22 @@ export function Dock() {
   const audio = audioRef.current;
   const [soundOn, setSoundOn] = useState(false);
 
+  // throttling слайдеров: при перетягивании onChange срабатывает часто (>vsync); диспатчим не каждый раз, а один
+  // раз за кадр (requestAnimationFrame), несущий последнее значение. Режёт шторм re-render React — Telemetry
+  // пробегает ~240 строк лога на каждом state-изменении, и это и есть фриз при взаимодействии. Сцена читает
+  // paramsRef, поэтому задержка ~1 кадр не влияет на отзывчивость; для числа частиц regen один раз за
+  // финальное значение (а не за каждый промежутный сдвиг).
+  const pendingSlider = useRef<{ name: 'speed' | 'linkDensity' | 'pulseHz' | 'particleCount'; value: number } | null>(null);
+  const flushRAF = useRef(0);
+  const scheduleSlider = (name: 'speed' | 'linkDensity' | 'pulseHz' | 'particleCount', value: number) => {
+    pendingSlider.current = { name, value };
+    if (flushRAF.current) return;
+    flushRAF.current = requestAnimationFrame(() => {
+      flushRAF.current = 0;
+      const p = pendingSlider.current; if (p) { dispatch({ type: 'setSlider', name: p.name, value: p.value }); pendingSlider.current = null; }
+    });
+  };
+
   return (
     <footer className="zone dock">
       <div className="sliders">
@@ -29,7 +45,7 @@ export function Dock() {
               type="range"
               min={s.min} max={s.max} step={s.step}
               value={state.sliders[s.name]}
-              onChange={(e) => dispatch({ type: 'setSlider', name: s.name, value: parseFloat(e.target.value) })}
+              onChange={(e) => scheduleSlider(s.name, parseFloat(e.target.value))}
               onMouseEnter={() => audio.hover()}
             />
             <span className="slider-value">{s.fmt(state.sliders[s.name])}</span>
@@ -42,7 +58,7 @@ export function Dock() {
             min={state.core?.particleCount.min ?? 60} max={state.core?.particleCount.max ?? 400}
             step={state.core?.particleCount.step ?? 10}
             value={state.sliders.particleCount}
-            onChange={(e) => dispatch({ type: 'setSlider', name: 'particleCount', value: parseInt(e.target.value, 10) })}
+            onChange={(e) => scheduleSlider('particleCount', parseInt(e.target.value, 10))}
             onMouseEnter={() => audio.hover()}
           />
           <span className="slider-value">{state.sliders.particleCount}</span>

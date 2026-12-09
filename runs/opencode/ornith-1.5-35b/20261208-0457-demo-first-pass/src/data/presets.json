@@ -8,7 +8,8 @@
       "speed": 1.0,
       "linkDensity": 0.55,
       "pulseHz": 1.2,
-      "logMood": "calm"
+      "logMood": "calm",
+      "litNodes": ["NX-06", "NX-04"]
     },
     {
       "id": "synaptic-storm",
@@ -18,7 +19,8 @@
       "speed": 2.4,
       "linkDensity": 0.85,
       "pulseHz": 3.2,
-      "logMood": "warn"
+      "logMood": "warn",
+      "litNodes": ["NX-01", "NX-02", "NX-03", "NX-05", "NX-07", "NX-08"]
     },
     {
       "id": "quantum-drift",
@@ -28,7 +30,8 @@
       "speed": 1.8,
       "linkDensity": 0.7,
       "pulseHz": 2.2,
-      "logMood": "info"
+      "logMood": "info",
+      "litNodes": ["NX-08", "NX-02", "NX-01", "NX-05"]
     },
     {
       "id": "core-overclock",
@@ -38,7 +41,8 @@
       "speed": 3.0,
       "linkDensity": 1.0,
       "pulseHz": 4.5,
-      "logMood": "pulse"
+      "logMood": "pulse",
+      "litNodes": ["NX-01", "NX-02", "NX-03", "NX-04", "NX-05", "NX-06", "NX-07", "NX-08"]
     }
   ]
 }

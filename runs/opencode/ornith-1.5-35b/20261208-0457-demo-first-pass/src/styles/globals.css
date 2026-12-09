@@ -125,11 +125,14 @@ html, body, #root {
 .scope-legend { display: flex; justify-content: space-between; font-size: 9px; margin-top: 4px; }
 
 /* ---------- Приборы ---------- */
-.instruments { flex: 1 1 auto; min-height: 0; }
-.instrument-main { width: 100%; flex: 1; min-height: 84px; display: block; background: rgba(0,0,0,0.12); border-radius: 6px; }
+.instruments { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.sensor-stack { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 0; }
+.instrument-main { width: 100%; flex: 1 1 auto; min-height: 84px; display: block; background: rgba(0,0,0,0.12); border-radius: 6px; }
 .app-light .instrument-main { background: rgba(255,255,255,0.3); }
-.widget-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
-.widget-canvas { width: 100%; height: 48px; display: block; background: rgba(0,0,0,0.12); border-radius: 6px; }
+.locus-canvas { width: 100%; flex: 1 1 auto; min-height: 84px; display: block; background: rgba(0,0,0,0.12); border-radius: 6px; }
+.app-light .locus-canvas { background: rgba(255,255,255,0.3); }
+.widget-col { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.widget-canvas { width: 100%; height: 52px; display: block; background: rgba(0,0,0,0.12); border-radius: 6px; }
 .app-light .widget-canvas { background: rgba(255,255,255,0.3); }
 
 /* ---------- Док ---------- */

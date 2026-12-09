@@ -2,16 +2,23 @@
  *  eqHistogram()/locus() каждый кадр). Движок создаётся в SceneCanvas и передаётся сюда. */
 
 import { createContext, useContext } from 'react';
-import type { RefObject } from 'react';
+import type { MutableRefObject } from 'react';
 import type { Scene } from '../engine/scene';
 
-const SceneContext = createContext<RefObject<Scene | null>>({ current: null });
+/** Реф на движок: Mutable (SceneCanvas его заполняет), читаем приборами. Дефолт — пустой реф. */
+const SceneContext = createContext<MutableRefObject<Scene | null>>({ current: null });
 
-export function SceneProvider({ value, children }: { value: RefObject<Scene | null>; children: React.ReactNode }) {
+export function SceneProvider({ value, children }: { value: MutableRefObject<Scene | null>; children: React.ReactNode }) {
   return <SceneContext.Provider value={value}>{children}</SceneContext.Provider>;
 }
 
 /** Текущий экземпляр Scene (null до инициализации). */
 export function useScene(): Scene | null {
   return useContext(SceneContext).current;
+}
+
+/** Объект-реф на Scene (стабильный, от провайдера). Нужен компоненту, который сам создаёт/заполняет
+ *  движок (SceneCanvas), чтобы писать в тот же реф, что читают приборы. */
+export function useSceneRef(): MutableRefObject<Scene | null> {
+  return useContext(SceneContext);
 }
