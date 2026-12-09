@@ -108,9 +108,9 @@ const sid = resolveSessionId(args.session || payload.session_id || payload.conve
 const activeOverlay = hasArmoryOverlay(root);
 let session = activeOverlay ? readSession(root, sid) : null;
 
-// Быстрый выход для чистых QNC-прогонов: если нет оверлея и это не триггерный промпт — не мешаем.
+// Быстрый выход для чистых QNC-прогонов: если нет активной сессии и это не явная команда включения Armory — не мешаем.
 const promptText = String(payload.prompt || payload.user_prompt || payload.text || '');
-const triggerRx = /(?:используй\s+армори|включи\s+армори|\barmory\b)/i;
+const triggerRx = /(?:(?:используй|включи|запусти|активируй|через)\s+(?:армори|armory)|(?:use|enable|start|activate|with)\s+armory\b)/i;
 
 if (event === 'prompt-submit') {
   if (!session && !triggerRx.test(promptText)) {

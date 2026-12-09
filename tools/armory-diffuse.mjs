@@ -154,11 +154,16 @@ export function runTaskProbes(root, taskId, { includeBaseline = false } = {}) {
 
   let passed = 0;
   const failures = [];
+  const activeProbes = [];
   for (const item of probesToRun) {
     const r = executeProbe(root, item.probe, item);
+    activeProbes.push({ testId: item.testId, probe: item.probe, dodId: item.dodId || null, ok: r.ok });
     if (r.ok) passed += 1;
     else failures.push(r.failure);
   }
+  const shadowedProbes = (baseline.criteria || [])
+    .filter((c) => c.shadowedBy)
+    .map((c) => ({ dodId: c.id, probe: c.probeRef, shadowedBy: c.shadowedBy }));
 
   const report = checkArmory(FailuresReport, {
     schemaVersion: ARMORY_SCHEMA_VERSION,
@@ -171,6 +176,13 @@ export function runTaskProbes(root, taskId, { includeBaseline = false } = {}) {
   if (!report.ok) die(report.issues.join('; '));
 
   writeJson(path.join(p.stateDir, taskId, 'failures.json'), report.data);
+  writeJson(path.join(p.stateDir, taskId, 'active-set.json'), {
+    schemaVersion: ARMORY_SCHEMA_VERSION,
+    taskId,
+    checkedAt: report.data.checkedAt,
+    active: activeProbes,
+    shadowed: shadowedProbes,
+  });
   return report.data;
 }
 

@@ -173,6 +173,8 @@ try {
     const fJson = JSON.parse(fs.readFileSync(path.join(tmp, '.armory', 'state', 'T1', 'failures.json'), 'utf8'));
     assert.equal(fJson.failed, 1);
     assert.equal(fJson.failures.length, 1);
+    assert.ok(fs.existsSync(path.join(tmp, '.armory', 'state', 'T1', 'active-set.json')), 'active-set.json должен сохраняться рядом с failures.json');
+    assert.ok(fs.existsSync(path.join(tmp, '.armory', 'state', 'T1', 'active-set.json')), 'active-set.json должен сохраняться рядом с failures.json');
 
     const pain = runNode(ARMORY, ['pain', '--task', 'T1'], { cwd: tmp });
     assert.match(pain.stdout, /expected x = 2/);
