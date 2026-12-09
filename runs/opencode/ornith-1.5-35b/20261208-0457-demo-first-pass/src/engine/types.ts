@@ -68,6 +68,7 @@ export interface CoreData {
   title: string;
   subtitle: string;
   status: string;
+  deployment: { mode: string; backend: string; source: string };
   particleCount: { default: number; min: number; max: number; step: number };
   logHistoryLimit: number;
   morphMs: number;

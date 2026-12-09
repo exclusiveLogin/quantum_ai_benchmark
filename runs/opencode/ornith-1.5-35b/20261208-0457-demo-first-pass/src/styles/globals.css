@@ -38,7 +38,7 @@ html, body, #root {
 }
 
 .app {
-  height: 100vh; overflow: hidden;
+  height: 100vh; overflow: hidden; display: flex; flex-direction: column;
   background: var(--bg); /* фон страницы — переменная темы (light меняет и фон, не только чернила) */
 }
 
@@ -48,7 +48,7 @@ html, body, #root {
    (flex:1 на grid-контейнере с 1fr давал конфликт роста — поэтому не используем flex.) */
 .hud-grid {
   display: grid;
-  height: 100%;
+  flex: 1 1 auto; min-height: 0; /* в flex-колонне .app занимает оставшуюся высоту после плашки «офлайн» (было height:100%) */
   grid-template-columns: 260px 1fr 340px;
   grid-template-rows: auto 1fr auto;
   grid-template-areas:
@@ -58,6 +58,15 @@ html, body, #root {
   gap: 6px;
   padding: 6px;
 }
+
+/* ---------- Служебная плашка режима (офлайн/lite) — верх в потоке, вытесняет HUD-сетку вниз без наложения, не перекрывает UI */
+.mode-banner { flex: 0 0 auto; display: flex; align-items: center; gap: 10px;
+  padding: 5px 12px; background: var(--panel-2); border-bottom: 1px solid var(--border);
+  font-size: 9px; letter-spacing: 1px; }
+.mode-dot { width: 8px; height: 8px; border-radius: 50%; background: #ffb449; box-shadow: 0 0 8px rgba(255,180,73,0.4); }
+.mode-tag { font-weight: 700; color: #ffb449; }
+.mode-mode { color: var(--accent); font-weight: 700; }
+.mode-note { color: var(--ink-dim); }
 
 /* ---------- Шапка ---------- */
 .header { grid-area: header; display: flex; align-items: center; justify-content: space-between;

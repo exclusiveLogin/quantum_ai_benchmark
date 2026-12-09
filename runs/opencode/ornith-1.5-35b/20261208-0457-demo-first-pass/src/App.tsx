@@ -57,6 +57,14 @@ export function App() {
   return (
     <StoreProvider state={state} dispatch={dispatch}>
       <div className={`app app-${state.theme}`} style={{ '--accent': accent } as React.CSSProperties}>
+        {state.core?.deployment?.backend === 'offline' && (
+          <div className="mode-banner" role="status" aria-live="polite">
+            <span className="mode-dot" />
+            <span className="mode-tag">ОФЛАЙН</span>
+            <span className="mode-mode">· {state.core?.deployment?.mode ?? 'lite'}</span>
+            <span className="mode-note">— без сервера и БД · данные из data.json</span>
+          </div>
+        )}
         <SceneProvider value={sceneRef}>
           <main className="hud-grid">
             <Header />

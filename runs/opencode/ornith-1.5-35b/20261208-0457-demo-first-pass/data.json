@@ -332,6 +332,11 @@
       "title": "QUANTUM NEURAL CORE",
       "subtitle": "монитор нейро-ядра и телеметрии",
       "status": "CORE ONLINE",
+      "deployment": {
+        "mode": "lite",
+        "backend": "offline",
+        "source": "data.json"
+      },
       "particleCount": {
         "default": 150,
         "min": 60,
