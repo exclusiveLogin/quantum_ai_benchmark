@@ -8,20 +8,28 @@
 - Ветка: `run/pi-deepseek-v4.1-flash-20261210` (от `origin/main`, коммит 8d8bd21)
 - Заказ режима: только `lite` (см. `meta.json`)
 
-## Как собрать и открыть
+## Двери (контракт команд, всё — из корня прогона)
 
 ```bash
-npm install          # зависимости локальны, в гит не идут
-npm run build        # data.json -> src/data/*.json, tsc --noEmit, vite build (base './')
-npm run preview      # или любой статический сервер над dist/
+npm install   # зависимости локальны, в гит не идут
+npm run build # data.json -> src/data/*.json, tsc --noEmit strict, vite build (base './')
+npm run lite  # статика + data.json без сервера: http://127.0.0.1:5178/ (порт: -- --port 5188)
+npm run verify # каскад самопроверки: форма, данные, сборка, журнал, режим lite, приёмка, мета
 ```
 
-Сборка открывается из вложенного пути (`.../dist/`): пути к ресурсам относительные, 404 нет.
+- `npm run lite` — обязательная дверь режима `lite`: отдаёт `dist/` как страницу и `/data.json`
+  из корня прогона, никакого API нет. Остановка — **Ctrl+C** (сервера приложения нет, сносить нечего).
+- `npm run verify` — своя приёмка для судьи: пишет артефакты `.verify/verify_<шаг>.json` и
+  сводку `.verify/verify_summary.json` по форме `schema/verify.mjs` стенда (локальная копия формы —
+  `scripts/schema.mjs`, чтобы каскад работал без стенда). Артефакты читает дашборд/аудитор/судья.
+- Сборка открывается из вложенного пути (`.../dist/`): пути к ресурсам относительные, 404 нет.
+- Отдельной двери `npm run full` нет и быть не может: этот тест серверный стек не сдаёт
+  (`full` — задание `spec-fullstack/`). Двери `npm run down` тоже нет: в режиме `lite` нечего сносить.
 
 ## Приёмка
 
 ```bash
-npm run accept       # playwright-core + системный Chrome, окно 1280×900
+npm run accept  # playwright-core + системный Chrome, окно 1280×900 (48 проверок, кадры в acceptance/)
 ```
 
 Кадры — `acceptance/*.png`, отчёт — `acceptance/report.md` и `acceptance/report.json`

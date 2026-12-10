@@ -4,8 +4,30 @@
 Своя приёмка: `npm run build` → 0, `npm run accept` → **48/48 проверок, 0 провалов** (окно 1280×900,
 Chromium headless, кадры в `acceptance/`, отчёт `acceptance/report.md` + `report.json`).
 
-Журнал прогона: `.factory/journal.jsonl` — событий 24+; `factory-log check` → «событий 24, проблем 0»
-(цепочка целая). Задач по нарезке: 12, закрыто 11, открыта 1 (сдача).
+Журнал прогона: `.factory/journal.jsonl` — событий 30+; `factory-log check` — цепочка целая.
+Задач по нарезке: 12, закрыто 12.
+
+## Контракт команд (часть ТЗ, `spec/PROMPT.md` + `doc/target-run.md`)
+
+Всё стартует из корня прогона, один `package.json`:
+
+| дверь | что делает | проверено |
+|---|---|---|
+| `npm run build` | split-data → `tsc --noEmit` strict → `vite build` | exit 0 |
+| `npm run lite` | статика `dist/` + `/data.json` без сервера (`scripts/serve.mjs`, порт 5178) | `GET /` 200, `/data.json` 200, ассеты 200, 0 404 |
+| `npm run verify` | каскад: форма, данные, сборка, журнал, режим lite, приёмка, мета | **7 ok / 0 problem / 0 skip** |
+| `npm run accept` | прокликивание Playwright со скриншотами | 48/48 |
+
+Каскад оставляет артефакты `.verify/verify_<шаг>.json` и `.verify/verify_summary.json` по форме
+`schema/verify.mjs` (локальная копия формы — `scripts/schema.mjs`, чтобы проверка гонялась без стенда).
+Двери `npm run full` нет: серверный стек — задание `spec-fullstack/`, этот тест его не сдаёт.
+
+### Доработка после сдачи (revision #1)
+
+Человек после сдачи указал: `npm run lite` → `Missing script`. Дверь контракта действительно
+отсутствовала — исправлено: добавлены `npm run lite` и `npm run verify`, README называет команды,
+приёмка и каскад перезапущены (48/48 и 7 ok). Факт просьбы и правки записан в `meta.json`
+(`revised`, `revisions`, `revisionLog`).
 
 ## Что подтверждено (числа и кадры)
 

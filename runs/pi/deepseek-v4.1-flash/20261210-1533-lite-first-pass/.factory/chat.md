@@ -55,3 +55,23 @@
 **2026-12-10 23:14:07 · techwriter** — задача T12: doing -> done (вердикт, мета, коммит папки)
 
 **2026-12-10 23:14:07 · techwriter** — финиш: done
+
+**2026-12-10 23:37:43 · developer** — роль: techwriter -> developer, инициатор prompt (контракт команд: нет двери npm run lite)
+
+**2026-12-10 23:37:44 · developer** — ошибка (contract): npm run lite: Missing script "lite"; каскада verify не было: в package.json не было дверей контракта (spec/PROMPT.md, doc/target-run.md)
+
+**2026-12-10 23:37:44 · developer** — микротаск T13 [T12]: — -> doing (дверь lite + каскад verify)
+
+**2026-12-10 23:37:45 · developer** — проверка `npm run verify (до правки)` -> 1
+
+**2026-12-10 23:37:45 · developer** — проверка `npm run lite --port 5188` -> 0
+
+**2026-12-10 23:37:45 · developer** — проверка `npm run verify` -> 0
+
+**2026-12-10 23:37:46 · developer** — микротаск T13 [T12]: doing -> done (двери build/lite/verify, каскад 7 ok)
+
+**2026-12-10 23:37:46 · techwriter** — роль: developer -> techwriter, инициатор self (обновить README/verdict/meta после доработки)
+
+**2026-12-10 23:37:47 · techwriter** — Доработка после сдачи (revision #1 по просьбе человека): добавлены двери npm run lite (статика dist/ + /data.json, без сервера) и npm run verify (каскад form/data/build/journal/modes/accept/meta с артефактами .verify/ по форме schema/verify.mjs). Читал doc/target-run.md и spec/PROMPT.md — контракт команд там явный, пропустил при первом проходе.
+
+**2026-12-10 23:37:47 · techwriter** — финиш: done
