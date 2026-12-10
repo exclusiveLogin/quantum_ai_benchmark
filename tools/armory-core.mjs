@@ -8,6 +8,7 @@
  *   - QNC-специфичная трансляция в `.factory/journal.jsonl` работает опционально, только если `.factory/` есть.
  */
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -109,6 +110,7 @@ export function armoryPaths(root, sessionId = resolveSessionId()) {
     rsiRegistry: path.join(runtime, 'rsi', 'registry.json'),
     tickDir: path.join(runtime, 'tick'),
     tickEvents: path.join(runtime, 'tick', 'events.jsonl'),
+    sessionMarker: path.join(runtime, 'tick', `${sessionId}.armed`),
   };
 }
 
@@ -178,13 +180,84 @@ export function readSession(root, sessionId = resolveSessionId()) {
   return v.ok ? v.data : null;
 }
 
-/** Сохранение активной сессии. */
+/** Сохранение активной сессии + защитного маркера (чтобы поймать ручное удаление файла сессии без `session end`). */
 export function writeSession(root, session) {
   const v = checkArmory(ArmorySession, session, 'session.json');
   if (!v.ok) throw new Error(v.issues.join('; '));
   const p = armoryPaths(root, v.data.sessionId);
   writeJson(p.sessionFile, v.data);
+  writeJson(p.sessionMarker, {
+    sessionId: v.data.sessionId,
+    role: v.data.role,
+    taskId: v.data.taskId,
+    armedAt: nowIso(),
+  });
   return v.data;
+}
+
+/** Штатное закрытие сессии: удаляет и файл сессии, и маркер `.armed`. */
+export function endSessionCleanly(root, sessionId = resolveSessionId()) {
+  const p = armoryPaths(root, sessionId);
+  const hadSession = isFile(p.sessionFile);
+  if (hadSession) fs.unlinkSync(p.sessionFile);
+  if (isFile(p.sessionMarker)) fs.unlinkSync(p.sessionMarker);
+  return hadSession;
+}
+
+/** Проверка, была ли сессия удалена вручную без штатного выхода. */
+export function hasOrphanedSessionMarker(root, sessionId = resolveSessionId()) {
+  const p = armoryPaths(root, sessionId);
+  return !isFile(p.sessionFile) && isFile(p.sessionMarker);
+}
+
+/** Однократно забирает и очищает маркер нештатно удалённой сессии (для предупреждения о когеренции). */
+export function consumeOrphanedSessionMarker(root, sessionId = resolveSessionId()) {
+  const p = armoryPaths(root, sessionId);
+  if (isFile(p.sessionFile) || !isFile(p.sessionMarker)) return null;
+  const marker = readJson(p.sessionMarker, { sessionId });
+  fs.unlinkSync(p.sessionMarker);
+  return marker;
+}
+
+/** Список всех зарегистрированных сессий в `.armory/sessions/*.json`. */
+export function listSessions(root) {
+  const p = armoryPaths(root);
+  if (!isDir(p.sessionsDir)) return [];
+  const out = [];
+  for (const name of fs.readdirSync(p.sessionsDir)) {
+    if (!name.endsWith('.json')) continue;
+    const raw = readJson(path.join(p.sessionsDir, name), null);
+    if (!raw) continue;
+    const v = checkArmory(ArmorySession, raw, `sessions/${name}`);
+    if (v.ok) out.push(v.data);
+  }
+  return out.sort((a, b) => a.sessionId.localeCompare(b.sessionId));
+}
+
+/** Поиск других сессий в статусе `busy` (исключая `excludeSessionId`). */
+export function findOtherBusySessions(root, excludeSessionId = '') {
+  return listSessions(root).filter((s) => s.sessionId !== excludeSessionId && (s.status || 'busy') === 'busy');
+}
+
+/** Чтение только новых сообщений из `.armory/bus/*.jsonl` для роли/сессии после `session.lastBusAt`. */
+export function readUnreadBus(root, session) {
+  const p = armoryPaths(root);
+  if (!session || !isDir(p.busDir)) return { messages: [], latestTs: session?.lastBusAt || null };
+  const msgs = [];
+  let latestTs = session.lastBusAt || null;
+  for (const f of fs.readdirSync(p.busDir)) {
+    if (!f.endsWith('.jsonl')) continue;
+    for (const m of readJsonl(path.join(p.busDir, f))) {
+      const targetOk = m.toRole === 'all' || m.toRole === session.role || m.toSession === session.sessionId;
+      if (!targetOk) continue;
+      if (m.fromWorker === session.sessionId) continue;
+      if (session.lastBusAt && m.ts <= session.lastBusAt) continue;
+      msgs.push(m);
+      if (!latestTs || m.ts > latestTs) latestTs = m.ts;
+    }
+  }
+  msgs.sort((a, b) => String(a.ts || '').localeCompare(String(b.ts || '')));
+  return { messages: msgs, latestTs };
 }
 
 /** Загрузка метаданных задачи. */
@@ -226,12 +299,143 @@ export function listActiveTasks(root) {
   return out.sort((a, b) => a.id.localeCompare(b.id));
 }
 
-/** Загрузка Canon с нормализацией. */
+/** Короткий детерминированный SHA-256 (16 hex-символов). */
+export function sha256Text(text) {
+  return crypto.createHash('sha256').update(String(text)).digest('hex').slice(0, 16);
+}
+
+/** SHA-256 файла с нормализацией CRLF -> LF, чтобы хэши совпадали на Windows/Linux. */
+export function sha256File(absPath) {
+  if (!isFile(absPath)) return null;
+  const buf = fs.readFileSync(absPath);
+  const norm = buf.toString('utf8').replace(/\r\n/g, '\n');
+  return sha256Text(norm);
+}
+
+/** Поиск доменных шардов Canon (`armory_spec/canon/<domain>/rules.json` или `*.canon.json` кроме корневого `canon/rules.json`). */
+export function findCanonShardFiles(root) {
+  const p = armoryPaths(root);
+  if (!isDir(p.canonDir)) return [];
+  const out = [];
+  const walk = (dir, depth = 0) => {
+    if (depth > 5) return;
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(abs, depth + 1);
+      else if (ent.isFile() && (ent.name === 'rules.json' || ent.name.endsWith('.canon.json'))) {
+        const rel = normPath(path.relative(root, abs));
+        if (rel !== 'armory_spec/canon/rules.json') out.push(rel);
+      }
+    }
+  };
+  walk(p.canonDir);
+  return out.sort();
+}
+
+/** Каскадный хэш одного правила Canon: поля правила + хэши связанных `.md`/документов внутри `armory_spec/canon/`. */
+export function computeRuleCascadeHash(root, rule) {
+  const docHashes = [];
+  for (const d of (rule.docs || []).map(normPath).sort()) {
+    if (!d.startsWith('armory_spec/canon/')) continue;
+    const h = sha256File(path.join(root, d));
+    docHashes.push(`${d}:${h || 'missing'}`);
+  }
+  return sha256Text(JSON.stringify({
+    id: rule.id,
+    title: rule.title,
+    statement: rule.statement,
+    scope: rule.scope,
+    docs: rule.docs || [],
+    probeRef: rule.probeRef ?? null,
+    docHashes,
+  }));
+}
+
+/** Вычисляет каскадное дерево хэшей Canon (правила -> доменные шарды -> rootHash оглавления) без записи на диск. */
+export function computeCanonCascade(root) {
+  const p = armoryPaths(root);
+  const rawRoot = readJson(p.canonRules, { schemaVersion: ARMORY_SCHEMA_VERSION, rules: [], shards: [] });
+  const vRoot = checkArmory(CanonFile, rawRoot, 'canon/rules.json');
+  const rootRules = (vRoot.ok ? vRoot.data.rules : []).map((r) => ({ ...r, hash: computeRuleCascadeHash(root, r) }));
+
+  const shardFiles = findCanonShardFiles(root);
+  const shards = [];
+  const shardDocs = new Map();
+  const allRules = [...rootRules];
+
+  for (const rel of shardFiles) {
+    const rawShard = readJson(path.join(root, rel), { schemaVersion: ARMORY_SCHEMA_VERSION, rules: [] });
+    const vShard = checkArmory(CanonFile, rawShard, rel);
+    const sRules = (vShard.ok ? vShard.data.rules : []).map((r) => ({ ...r, hash: computeRuleCascadeHash(root, r) }));
+    const sHash = sha256Text(JSON.stringify(sRules.map((r) => `${r.id}:${r.hash}`)));
+    shards.push({ path: rel, hash: sHash });
+    shardDocs.set(rel, { ...(vShard.ok ? vShard.data : { schemaVersion: ARMORY_SCHEMA_VERSION }), rootHash: sHash, rules: sRules });
+    allRules.push(...sRules);
+  }
+
+  const rootHash = sha256Text(JSON.stringify({
+    rules: rootRules.map((r) => `${r.id}:${r.hash}`),
+    shards: shards.map((s) => `${s.path}:${s.hash}`),
+  }));
+
+  return {
+    rootHash,
+    rootRules,
+    shards,
+    allRules,
+    shardDocs,
+    storedRootHash: vRoot.ok ? vRoot.data.rootHash : null,
+    storedShards: vRoot.ok ? vRoot.data.shards : [],
+    storedRules: vRoot.ok ? vRoot.data.rules : [],
+  };
+}
+
+/** Пересчёт и запись каскадного оглавления Canon (вызывается из `armory canon`, `heal` и `after-edit` на `canon/**`). */
+export function syncCanonHashes(root) {
+  const p = armoryPaths(root);
+  const c = computeCanonCascade(root);
+  for (const [rel, doc] of c.shardDocs.entries()) {
+    writeJson(path.join(root, rel), {
+      schemaVersion: ARMORY_SCHEMA_VERSION,
+      rootHash: doc.rootHash,
+      shards: [],
+      rules: doc.rules,
+    });
+  }
+  writeJson(p.canonRules, {
+    schemaVersion: ARMORY_SCHEMA_VERSION,
+    rootHash: c.rootHash,
+    shards: c.shards,
+    rules: c.rootRules,
+  });
+  return { rootHash: c.rootHash, shards: c.shards, rules: c.allRules };
+}
+
+/** Быстрая загрузка Canon (индекс `rules.json` + подключённые шарды без пересчёта хэшей файлов). */
 export function readCanon(root) {
   const p = armoryPaths(root);
-  const raw = readJson(p.canonRules, { schemaVersion: ARMORY_SCHEMA_VERSION, rules: [] });
+  const raw = readJson(p.canonRules, { schemaVersion: ARMORY_SCHEMA_VERSION, rootHash: null, shards: [], rules: [] });
   const v = checkArmory(CanonFile, raw, 'canon/rules.json');
-  return v.ok ? v.data : { schemaVersion: ARMORY_SCHEMA_VERSION, rules: [] };
+  if (!v.ok) return { schemaVersion: ARMORY_SCHEMA_VERSION, rootHash: null, shards: [], rules: [] };
+  const rules = [...v.data.rules];
+  const shardPaths = new Set([
+    ...v.data.shards.map((s) => normPath(s.path)),
+    ...findCanonShardFiles(root),
+  ]);
+  for (const rel of shardPaths) {
+    const sRaw = readJson(path.join(root, rel), null);
+    if (!sRaw) continue;
+    const sv = checkArmory(CanonFile, sRaw, rel);
+    if (sv.ok) rules.push(...sv.data.rules);
+  }
+  return { ...v.data, rules };
+}
+
+/** Инкремент логического `seq` активной сессии (для дельта-инжекта в хуке). */
+export function bumpSessionSeq(root, sessionId = resolveSessionId(), patch = {}) {
+  const cur = readSession(root, sessionId);
+  if (!cur) return null;
+  return writeSession(root, { ...cur, ...patch, seq: (cur.seq || 0) + 1 });
 }
 
 /** Загрузка TriadGraph с нормализацией. */
@@ -250,6 +454,47 @@ export function readFailures(root, taskId) {
   if (!raw) return null;
   const v = checkArmory(FailuresReport, raw, `state/${taskId}/failures.json`);
   return v.ok ? v.data : null;
+}
+
+/**
+ * Сбрасывает актуальность отчёта проб при правке кода задачи (`stale: true`),
+ * чтобы гейты не пропускали устаревший зелёный отчёт.
+ */
+export function markFailuresStale(root, taskId, reason = 'code changed') {
+  if (!taskId) return false;
+  const p = armoryPaths(root);
+  const file = path.join(p.stateDir, taskId, 'failures.json');
+  const cur = readFailures(root, taskId);
+  if (!cur) return false;
+  if (cur.stale && cur.staleReason === reason) return true;
+  writeJson(file, { ...cur, stale: true, staleReason: reason, staleAt: nowIso() });
+  return true;
+}
+
+/** Проверка наличия реальных скриптов `task probes` на диске (`probeRef` или `tasks/<id>/probes/*.mjs`). */
+export function hasTaskProbeFiles(root, taskId) {
+  const p = armoryPaths(root);
+  const dodDoc = readJson(path.join(p.tasksDir, taskId, 'dod.json'), { criteria: [] });
+  const existing = [];
+  const missing = [];
+  for (const c of dodDoc.criteria || []) {
+    if (c.probeRef) {
+      const abs = path.isAbsolute(c.probeRef) ? c.probeRef : path.join(root, c.probeRef);
+      if (isFile(abs)) existing.push(normPath(c.probeRef));
+      else missing.push(normPath(c.probeRef));
+    }
+  }
+  const probesDir = path.join(p.tasksDir, taskId, 'probes');
+  if (isDir(probesDir)) {
+    for (const f of fs.readdirSync(probesDir)) {
+      if (/\.m?js$/i.test(f)) {
+        const rel = normPath(path.relative(root, path.join(probesDir, f)));
+        if (!existing.includes(rel)) existing.push(rel);
+      }
+    }
+  }
+  const needProbeForFull = (dodDoc.criteria || []).some((c) => c.coverage === 'full');
+  return { existing, missing, needProbeForFull };
 }
 
 /**
@@ -315,6 +560,18 @@ export function syncFactoryEvent(root, kind, role, taskId = null, payload = {}) 
   const argv = [logCli, 'armory-event', '--dir', root, '--kind', kind, '--role', role || 'lead'];
   if (taskId) argv.push('--task', taskId);
   argv.push('--json', JSON.stringify(payload));
+  const r = spawnSync(process.execPath, argv, { encoding: 'utf8', timeout: 15000 });
+  return r.status === 0;
+}
+
+/** Синхронизация статуса задачи/слайса в `.factory/journal.jsonl`, если он присутствует. */
+export function syncFactoryTask(root, id, status, role = 'lead', note = '') {
+  const factoryDir = path.join(root, '.factory');
+  const journal = path.join(factoryDir, 'journal.jsonl');
+  const logCli = path.join(ENGINE_ROOT, 'tools', 'factory-log.mjs');
+  if (!isDir(factoryDir) || !isFile(journal) || !isFile(logCli)) return false;
+  const argv = [logCli, 'task', '--dir', root, '--id', id, '--status', status, '--role', role];
+  if (note) argv.push('--note', note);
   const r = spawnSync(process.execPath, argv, { encoding: 'utf8', timeout: 15000 });
   return r.status === 0;
 }

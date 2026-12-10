@@ -21,6 +21,9 @@ export const ArmoryRole = z.enum([
 ]);
 
 export const ArmoryHarness = z.enum(['cursor', 'opencode', 'claude', 'cli']);
+export const ArmoryProfile = z.enum(['strict', 'balanced', 'relaxed']);
+/** Статус жизненного цикла сессии: busy (в работе), stopped (остановлена штатно), blocked (заблокирована сверху/гейтом). */
+export const SessionStatus = z.enum(['busy', 'stopped', 'blocked']);
 export const TaskPhase = z.enum(['propose', 'implement', 'diffuse', 'baseline', 'archived']);
 export const TaskReadiness = z.enum(['cold', 'warm', 'hot']);
 export const GateMode = z.enum(['confirm', 'auto']);
@@ -38,10 +41,18 @@ export const CanonRule = z.object({
   docs: z.array(z.string().min(1)).default([]),
   protected: z.literal(true).default(true),
   probeRef: z.string().nullable().default(null),
+  hash: z.string().nullable().default(null),
+});
+
+export const CanonShardRef = z.object({
+  path: z.string().min(1),
+  hash: z.string().min(1),
 });
 
 export const CanonFile = z.object({
   schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
+  rootHash: z.string().nullable().default(null),
+  shards: z.array(CanonShardRef).default([]),
   rules: z.array(CanonRule).default([]),
 });
 
@@ -58,6 +69,10 @@ export const DoDCriterion = z.object({
   scope: z.array(z.string().min(1)).default([]),
   probeRef: z.string().nullable().default(null),
   shadowedBy: z.string().nullable().default(null),
+  // Подтверждение приёмки по критерию (для защиты от потери DoD слабыми моделями):
+  verified: z.boolean().default(false),
+  verifiedBy: z.string().nullable().default(null),
+  verifyNote: z.string().default(''),
 });
 
 /** Подзадача (блок) при нарезке таски на старте реализации — источник проекции `board`. */
@@ -114,11 +129,20 @@ export const ArmorySession = z.object({
   sessionId: z.string().min(1),
   harness: ArmoryHarness.default('cli'),
   role: ArmoryRole.default('coordinator'),
+  status: SessionStatus.default('busy'),
+  statusReason: z.string().default(''),
+  blockedBy: z.string().nullable().default(null),
   taskId: z.string().nullable().default(null),
   phase: TaskPhase.nullable().default(null),
-  strict: z.boolean().default(true),
-  gates: GateMode.default('confirm'),
+  profile: ArmoryProfile.default('balanced'),
+  strict: z.boolean().default(false),
+  gates: GateMode.default('auto'),
   activeSkill: z.string().nullable().default(null),
+  seq: z.number().int().min(0).default(0),
+  injectedSeq: z.number().int().min(0).default(0),
+  canonHash: z.string().nullable().default(null),
+  seenCanon: z.array(z.string()).default([]),
+  lastBusAt: z.string().nullable().default(null),
   tickCount: z.number().int().min(0).default(0),
   editsSinceLastRun: z.number().int().min(0).default(0),
   startedAt: z.string().min(1),
@@ -168,6 +192,10 @@ export const FailuresReport = z.object({
   schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
   taskId: z.string().min(1),
   checkedAt: z.string().min(1),
+  layer: z.enum(['task', 'all']).default('task'),
+  stale: z.boolean().default(false),
+  staleReason: z.string().default(''),
+  staleAt: z.string().nullable().default(null),
   passed: z.number().int().min(0),
   failed: z.number().int().min(0),
   failures: z.array(FailureItem).default([]),

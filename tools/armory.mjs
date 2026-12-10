@@ -21,10 +21,16 @@ import {
 import {
   appendJsonl,
   armoryPaths,
+  bumpSessionSeq,
+  endSessionCleanly,
   ensureArmoryLayout,
+  findOtherBusySessions,
   formatArmoryXml,
+  hasOrphanedSessionMarker,
+  hasTaskProbeFiles,
   isFile,
   listActiveTasks,
+  listSessions,
   normPath,
   nowIso,
   parseCliArgs,
@@ -39,14 +45,29 @@ import {
   resolveSessionId,
   syncFactoryEvent,
   syncFactoryRole,
+  syncFactoryTask,
   writeJson,
   writeSession,
   writeTaskMeta,
 } from './armory-core.mjs';
+import { computeImpact } from './armory-graph.mjs';
 
 function die(msg, code = 2) {
   console.error('armory: ' + msg);
   process.exit(code);
+}
+
+function resolveProfileConfig(args, fallbackProfile = 'balanced') {
+  const raw = args.profile && args.profile !== true ? String(args.profile).toLowerCase() : null;
+  const profile = raw && ['strict', 'balanced', 'relaxed'].includes(raw)
+    ? raw
+    : (args.strict ? 'strict' : (args.relaxed ? 'relaxed' : fallbackProfile));
+  const strict = profile === 'strict';
+  const defaultGate = strict ? 'confirm' : 'auto';
+  const gates = args.auto
+    ? 'auto'
+    : (args.gates && args.gates !== true ? String(args.gates) : defaultGate);
+  return { profile, strict, gates };
 }
 
 /** Сборка компактного JIT-контекста для роли/фазы в формате `<armory>`. */
@@ -54,22 +75,30 @@ function buildJitBrief(root, session, meta) {
   const canon = readCanon(root);
   const globalRules = canon.rules.filter((r) => r.scope.includes('global')).map((r) => `${r.id}: ${r.title}`);
   const fail = session.taskId ? readFailures(root, session.taskId) : null;
+  const profile = session.profile || (session.strict ? 'strict' : 'balanced');
+  const status = session.status || 'busy';
+  const look = session.taskId ? `armory_spec/tasks/${session.taskId}/meta.json` : 'ARMORY.md';
   const lines = [
-    `role=${session.role} | phase=${session.phase || '—'} | task=${session.taskId || '—'} | strict=${session.strict} | gates=${session.gates}`,
+    `role=${session.role} | status=${status} | phase=${session.phase || '—'} | task=${session.taskId || '—'} | profile=${profile} | gates=${session.gates} | seq=${session.seq || 0}`,
   ];
+  if (status === 'blocked') {
+    lines.push(`blocked_by=${session.blockedBy || 'coordinator'} | reason=${session.statusReason || 'ожидание разблокировки'}`);
+  }
   if (meta) {
     lines.push(`readiness=${meta.readiness} | paused=${meta.paused} | scope=${meta.scope.join(', ') || '—'}`);
   }
   if (globalRules.length && ['propose', 'diffuse', 'baseline'].includes(session.phase || '')) {
     lines.push(`global_canon: ${globalRules.join(' ; ')}`);
   }
-  if (fail && fail.failed > 0) {
-    lines.push(`pain_failures=${fail.failed} -> запусти \`node tools/armory.mjs pain --task ${session.taskId}\``);
+  if (fail && (fail.failed > 0 || fail.stale)) {
+    lines.push(`probe_report: failed=${fail.failed} stale=${Boolean(fail.stale)} -> \`node tools/armory.mjs pain --task ${session.taskId}\``);
   }
   return formatArmoryXml('jit', {
     role: session.role,
+    status,
     task: session.taskId || '',
     phase: session.phase || '',
+    look,
   }, lines.join('\n'));
 }
 
@@ -87,22 +116,73 @@ function cmdStatus(args) {
   const s = readSession(root, sid);
   const tasks = listActiveTasks(root);
   if (!s) {
+    if (hasOrphanedSessionMarker(root, sid)) {
+      const taskNames = tasks.map((t) => `${t.id}(${t.phase})`).join(', ') || 'нет';
+      console.log(formatArmoryXml('status', { session: sid, active: 'false', coherence_warning: 'orphaned_session' },
+        [
+          `ВНИМАНИЕ: файл сессии Armory (sessions/${sid}.json) был удалён без штатного выхода (\`session end\`).`,
+          `Режим Armory сейчас ОТКЛЮЧЁН (воркфлоу не действует), но остаётся риск нарушения когеренции незавершённых задач: [${taskNames}].`,
+          `Для возврата контроля запусти \`node tools/armory.mjs session start --role coordinator\` или скажи «используй армори».`,
+        ].join('\n')));
+      return;
+    }
     console.log(formatArmoryXml('status', { session: sid, active: 'false' },
-      `Активной сессии нет (root=${normPath(root)}). Запусти: node tools/armory.mjs session start --role coordinator`));
+      `Активной сессии нет (root=${normPath(root)}). Воркфлоу Armory отключён — работай как обычный агент. Включить: \`node tools/armory.mjs session start --role coordinator\`.`));
     return;
   }
   const meta = s.taskId ? readTaskMeta(root, s.taskId) : null;
   const fail = s.taskId ? readFailures(root, s.taskId) : null;
+  const profile = s.profile || (s.strict ? 'strict' : 'balanced');
+  const status = s.status || 'busy';
   const lines = [
-    `session=${s.sessionId} harness=${s.harness} role=${s.role} strict=${s.strict} gates=${s.gates}`,
+    `session=${s.sessionId} status=${status} harness=${s.harness} role=${s.role} profile=${profile} strict=${s.strict} gates=${s.gates} seq=${s.seq || 0}`,
+    status === 'blocked' ? `blocked_by=${s.blockedBy || 'coordinator'} reason=${s.statusReason || '—'}` : null,
     `task=${s.taskId || 'none'} phase=${s.phase || 'none'} readiness=${meta?.readiness || '—'} paused=${meta?.paused ?? false}`,
     `active_tasks=${tasks.length} ticks=${s.tickCount} edits_since_run=${s.editsSinceLastRun}`,
-    `pain_failed=${fail ? fail.failed : 0}`,
-  ];
-  console.log(formatArmoryXml('status', { role: s.role, task: s.taskId || '', phase: s.phase || '' }, lines.join('\n')));
+    `probe_report=${fail ? `failed:${fail.failed},stale:${Boolean(fail.stale)},layer:${fail.layer}` : 'none'}`,
+  ].filter(Boolean);
+  console.log(formatArmoryXml('status', {
+    role: s.role,
+    status,
+    task: s.taskId || '',
+    phase: s.phase || '',
+    look: s.taskId ? `armory_spec/tasks/${s.taskId}/meta.json` : 'ARMORY.md',
+  }, lines.join('\n')));
 }
 
 // ---------- session ----------
+
+function blockSessionEntry(root, targetSess, byLabel, reason) {
+  const updated = writeSession(root, {
+    ...targetSess,
+    status: 'blocked',
+    blockedBy: byLabel,
+    statusReason: reason,
+    seq: (targetSess.seq || 0) + 1,
+  });
+  const p = armoryPaths(root);
+  appendJsonl(path.join(p.busDir, 'coordinator.jsonl'), {
+    ts: nowIso(),
+    fromWorker: byLabel,
+    fromRole: 'coordinator',
+    toRole: targetSess.role,
+    toSession: targetSess.sessionId,
+    taskId: targetSess.taskId || null,
+    text: `BLOCKED: ${reason}`,
+    readBy: [],
+  });
+  return updated;
+}
+
+function unblockSessionEntry(root, targetSess) {
+  return writeSession(root, {
+    ...targetSess,
+    status: 'busy',
+    blockedBy: null,
+    statusReason: '',
+    seq: (targetSess.seq || 0) + 1,
+  });
+}
 
 function cmdSession(args) {
   const sub = args._[0] || 'status';
@@ -113,20 +193,55 @@ function cmdSession(args) {
 
   if (sub === 'status') return cmdStatus(args);
 
+  if (sub === 'list') {
+    const sessions = listSessions(root);
+    if (!sessions.length) {
+      console.log('Активных или сохранённых сессий нет.');
+      return;
+    }
+    const lines = sessions.map((s) => {
+      const st = s.status || 'busy';
+      const extra = st === 'blocked' ? ` reason="${s.statusReason || '—'}" by=${s.blockedBy || '—'}` : '';
+      return `- ${s.sessionId}: status=${st} role=${s.role} task=${s.taskId || '—'} phase=${s.phase || '—'} profile=${s.profile}${extra}`;
+    });
+    console.log(formatArmoryXml('sessions', { count: sessions.length, look: '.armory/sessions/' }, lines.join('\n')));
+    return;
+  }
+
   if (sub === 'start') {
     const taskId = args.task && args.task !== true ? String(args.task) : (cur?.taskId || null);
     const meta = taskId ? readTaskMeta(root, taskId) : null;
     const role = String(args.role && args.role !== true ? args.role : 'coordinator');
+    const { profile, strict, gates } = resolveProfileConfig(args, cur?.profile || 'balanced');
+    if (role === 'architect') {
+      const busy = findOtherBusySessions(root, sid);
+      if (busy.length > 0 && !args['lock-sessions']) {
+        const list = busy.map((s) => `${s.sessionId}(${s.role}${s.taskId ? `:${s.taskId}` : ''})`).join(', ');
+        die(`нельзя стартовать сразу в architect, пока работают busy-сессии [${list}]. Дождись их остановки или добавь \`--lock-sessions\`.`);
+      }
+      if (busy.length > 0 && args['lock-sessions']) {
+        for (const b of busy) blockSessionEntry(root, b, `architect:${sid}`, 'canon_lock: правка Canon архитектором');
+      }
+    }
     const next = writeSession(root, {
       schemaVersion: ARMORY_SCHEMA_VERSION,
       sessionId: sid,
       harness: String(args.harness && args.harness !== true ? args.harness : 'cli'),
       role,
+      status: 'busy',
+      statusReason: '',
+      blockedBy: null,
       taskId,
       phase: args.phase && args.phase !== true ? String(args.phase) : (meta?.phase || (role === 'dev' ? 'implement' : 'propose')),
-      strict: args.relaxed ? false : true,
-      gates: args.auto ? 'auto' : (args.gates === 'auto' ? 'auto' : 'confirm'),
+      profile,
+      strict,
+      gates,
       activeSkill: args.skill && args.skill !== true ? String(args.skill) : `armory-${role}`,
+      seq: 1,
+      injectedSeq: 0,
+      canonHash: readCanon(root).rootHash || null,
+      seenCanon: [],
+      lastBusAt: null,
       tickCount: 0,
       editsSinceLastRun: 0,
       startedAt: nowIso(),
@@ -139,11 +254,100 @@ function cmdSession(args) {
     return;
   }
 
+  if (sub === 'block') {
+    const targetId = args.target && args.target !== true ? String(args.target) : null;
+    const reason = args.reason && args.reason !== true ? String(args.reason) : 'приостановлено координатором';
+    const byLabel = cur ? `${cur.role}:${cur.sessionId}` : `coordinator:${sid}`;
+    const all = listSessions(root);
+    const targets = args.all
+      ? all.filter((s) => s.sessionId !== sid)
+      : (targetId ? all.filter((s) => s.sessionId === targetId) : []);
+    if (!targets.length) die('session block: укажи --target <sessionId> или --all (исключая текущую сессию)');
+    const blockedNames = [];
+    for (const t of targets) {
+      blockSessionEntry(root, t, byLabel, reason);
+      blockedNames.push(t.sessionId);
+    }
+    console.log(formatArmoryXml('blocked', { targets: blockedNames.join(','), look: '.armory/sessions/' },
+      `Заблокированы сессии [${blockedNames.join(', ')}] (reason="${reason}").`));
+    return;
+  }
+
+  if (sub === 'unblock') {
+    const targetId = args.target && args.target !== true ? String(args.target) : null;
+    const canonLockOnly = Boolean(args['canon-lock'] || args['unlock-sessions']);
+    const all = listSessions(root);
+    const targets = all.filter((s) => {
+      if (s.status !== 'blocked') return false;
+      if (targetId) return s.sessionId === targetId;
+      if (canonLockOnly) return String(s.statusReason || '').startsWith('canon_lock') || String(s.blockedBy || '').startsWith('architect:');
+      return Boolean(args.all);
+    });
+    if (!targets.length) die('session unblock: некого разблокировать (укажи --target <sid>, --canon-lock или --all)');
+    const resumed = [];
+    for (const t of targets) {
+      unblockSessionEntry(root, t);
+      resumed.push(t.sessionId);
+    }
+    console.log(formatArmoryXml('unblocked', { targets: resumed.join(','), look: '.armory/sessions/' },
+      `Разблокированы сессии [${resumed.join(', ')}] -> status=busy.`));
+    return;
+  }
+
   if (!cur) die('нет активной сессии; сначала `armory session start`');
+
+  if (sub === 'stop') {
+    if (cur.status === 'blocked') {
+      die(`сессия ${sid} заблокирована (${cur.blockedBy || 'coordinator'}): ${cur.statusReason}. Снять блок можно только через \`session unblock\`.`);
+    }
+    const reason = args.reason && args.reason !== true ? String(args.reason) : 'штатная остановка агентом';
+    writeSession(root, { ...cur, status: 'stopped', statusReason: reason, seq: (cur.seq || 0) + 1 });
+    console.log(formatArmoryXml('stopped', { session: sid, status: 'stopped', look: `.armory/sessions/${sid}.json` },
+      `Сессия ${sid} переведена в status=stopped (${reason}). Возобновить: \`session resume\` или новый промпт.`));
+    return;
+  }
+
+  if (sub === 'resume') {
+    if (cur.status === 'blocked' && !args.force) {
+      die(`сессия ${sid} заблокирована (${cur.blockedBy || 'coordinator'}): ${cur.statusReason}. Дождись \`session unblock --target ${sid}\`.`);
+    }
+    const next = writeSession(root, { ...cur, status: 'busy', statusReason: '', blockedBy: null, seq: (cur.seq || 0) + 1 });
+    console.log(buildJitBrief(root, next, next.taskId ? readTaskMeta(root, next.taskId) : null));
+    return;
+  }
+
+  if (cur.status === 'blocked' && sub !== 'end') {
+    die(`сессия ${sid} заблокирована (${cur.blockedBy || 'coordinator'}): ${cur.statusReason}. Сними блок через \`session unblock --target ${sid}\`.`);
+  }
 
   if (sub === 'role') {
     const to = args.to && args.to !== true ? String(args.to) : (args.role && args.role !== true ? String(args.role) : null);
     if (!to) die('session role: нужен --to <role>');
+    const lockedList = [];
+    if (to === 'architect') {
+      const busy = findOtherBusySessions(root, sid);
+      if (busy.length > 0 && !args['lock-sessions']) {
+        const list = busy.map((s) => `${s.sessionId}(${s.role}${s.taskId ? `:${s.taskId}` : ''})`).join(', ');
+        die(`нельзя надеть роль architect, пока в работе есть busy-сессии [${list}]. Дождись их перехода в stopped/end или осознанно поставь на паузу: \`node tools/armory.mjs session role --to architect --lock-sessions\`.`);
+      }
+      if (busy.length > 0 && args['lock-sessions']) {
+        for (const b of busy) {
+          blockSessionEntry(root, b, `architect:${sid}`, 'canon_lock: правка Canon архитектором');
+          lockedList.push(b.sessionId);
+        }
+      }
+    }
+
+    const unlockedList = [];
+    if (cur.role === 'architect' && to !== 'architect' && args['unlock-sessions']) {
+      for (const s of listSessions(root)) {
+        if (s.status === 'blocked' && (s.blockedBy === `architect:${sid}` || String(s.statusReason || '').startsWith('canon_lock'))) {
+          unblockSessionEntry(root, s);
+          unlockedList.push(s.sessionId);
+        }
+      }
+    }
+
     const taskId = args.task && args.task !== true ? String(args.task) : cur.taskId;
     const meta = taskId ? readTaskMeta(root, taskId) : null;
     const phase = args.phase && args.phase !== true
@@ -151,13 +355,21 @@ function cmdSession(args) {
       : (to === 'dev' ? 'implement' : (to === 'diffuser' ? 'diffuse' : (meta?.phase || cur.phase)));
     const next = writeSession(root, {
       ...cur,
+      status: 'busy',
       role: to,
       taskId,
       phase,
       activeSkill: `armory-${to}`,
+      seq: (cur.seq || 0) + 1,
       lastJournalAt: nowIso(),
     });
     syncFactoryRole(root, to, args.why && args.why !== true ? String(args.why) : 'armory role switch', 'self');
+    if (lockedList.length) {
+      console.log(`canon_lock: поставлены на паузу (blocked) сессии [${lockedList.join(', ')}]`);
+    }
+    if (unlockedList.length) {
+      console.log(`canon_unlock: разблокированы (busy) сессии [${unlockedList.join(', ')}]`);
+    }
     console.log(buildJitBrief(root, next, meta));
     return;
   }
@@ -167,7 +379,7 @@ function cmdSession(args) {
     if (!taskId) die('session task: нужен --id <taskId>');
     const meta = readTaskMeta(root, taskId);
     if (!meta) die(`задача ${taskId} не найдена в armory_spec/tasks/`);
-    const next = writeSession(root, { ...cur, taskId, phase: meta.phase });
+    const next = writeSession(root, { ...cur, taskId, phase: meta.phase, seq: (cur.seq || 0) + 1, seenCanon: [] });
     console.log(buildJitBrief(root, next, meta));
     return;
   }
@@ -175,17 +387,34 @@ function cmdSession(args) {
   if (sub === 'phase') {
     const phase = args.to && args.to !== true ? String(args.to) : (args.phase && args.phase !== true ? String(args.phase) : null);
     if (!phase) die('session phase: нужен --to <propose|implement|diffuse|baseline>');
-    const next = writeSession(root, { ...cur, phase });
+    const next = writeSession(root, { ...cur, phase, seq: (cur.seq || 0) + 1 });
     syncFactoryEvent(root, 'armory.phase', next.role, next.taskId, { phase, summary: `phase=${phase}` });
     console.log(`session ${sid}: phase=${phase}`);
     return;
   }
 
+  if (sub === 'profile') {
+    const to = args.to && args.to !== true ? String(args.to).toLowerCase() : (args.profile && args.profile !== true ? String(args.profile).toLowerCase() : null);
+    if (!to || !['strict', 'balanced', 'relaxed'].includes(to)) die('session profile: нужен --to <strict|balanced|relaxed>');
+    const { profile, strict, gates } = resolveProfileConfig({ ...args, profile: to }, to);
+    const next = writeSession(root, { ...cur, profile, strict, gates, seq: (cur.seq || 0) + 1 });
+    syncFactoryEvent(root, 'armory.phase', next.role, next.taskId, { profile, summary: `profile=${profile} gates=${gates}` });
+    console.log(buildJitBrief(root, next, next.taskId ? readTaskMeta(root, next.taskId) : null));
+    return;
+  }
+
   if (sub === 'end') {
-    const p = armoryPaths(root, sid);
-    if (isFile(p.sessionFile)) fs.unlinkSync(p.sessionFile);
+    endSessionCleanly(root, sid);
     syncFactoryEvent(root, 'armory.phase', cur.role, cur.taskId, { ended: true, summary: `session ${sid} closed` });
-    console.log(`session ${sid}: закрыта`);
+    const leftTaskNote = cur.taskId
+      ? `Задача ${cur.taskId} сохранена в armory_spec/tasks/${cur.taskId}/ (не удалена).`
+      : '';
+    console.log(formatArmoryXml('exit', { session: sid, active: 'false' }, [
+      `Сессия Armory ${sid} закрыта. Режим Armory ОТКЛЮЧЁН.`,
+      'Не следуй больше воркфлоу Armory (не вызывай `new/propose/slice/diffuse/archive`, смены ролей и `armory run`). Работай как обычный агент.',
+      leftTaskNote,
+      'Защита `armory_spec/canon/**` остаётся активной.',
+    ].filter(Boolean).join('\n')));
     return;
   }
 
@@ -240,9 +469,57 @@ function cmdNew(args) {
 
   const sid = resolveSessionId(args.session);
   const cur = readSession(root, sid);
-  if (cur) writeSession(root, { ...cur, taskId: id, phase: 'propose' });
+  if (cur) writeSession(root, { ...cur, taskId: id, phase: 'propose', seq: (cur.seq || 0) + 1, seenCanon: [] });
   syncFactoryEvent(root, 'armory.phase', cur?.role || 'coordinator', id, { phase: 'propose', readiness: 'cold', summary: `new ${id}: ${title}` });
   console.log(`new: ${id} (phase=${meta.phase}, readiness=${meta.readiness})`);
+
+  // Пакетный режим: если вместе с `new` сразу переданы --dod / --slice / --ready / --impact / --go,
+  // выполняем постановку без лишних последовательных CLI-ходов (единый регламент, но в параллель).
+  if ((args.multi.dod && args.multi.dod.length) || (args.multi.slice && args.multi.slice.length) || args.ready || args.impact || args.go || args['to-dev']) {
+    cmdPropose({ ...args, id, task: id, _: [id] });
+  }
+}
+
+function mergeSlices(meta, rawSlices) {
+  const slices = [...meta.slices];
+  for (const raw of rawSlices || []) {
+    // Формат: "S1|название блока|src/a,src/b|DOD-1,DOD-2|parallel|S0"
+    const [slId, title, sc = '', dods = '', par = 'seq', deps = ''] = String(raw).split('|').map((s) => s.trim());
+    if (!slId || !title) die(`slice: плохой --slice "${raw}"`);
+    const parsed = checkArmory(TaskSlice, {
+      id: slId,
+      title,
+      scope: sc ? sc.split(',').map((x) => normPath(x.trim())).filter(Boolean) : meta.scope,
+      dodIds: dods ? dods.split(',').map((x) => x.trim()).filter(Boolean) : meta.dodIds,
+      parallelizable: par === 'parallel' || par === 'true',
+      dependsOn: deps ? deps.split(',').map((x) => x.trim()).filter(Boolean) : [],
+      status: 'todo',
+      assigneeRole: 'dev',
+    }, `slice:${slId}`);
+    if (!parsed.ok) die(parsed.issues.join('; '));
+    const idx = slices.findIndex((s) => s.id === slId);
+    if (idx >= 0) slices[idx] = parsed.data; else slices.push(parsed.data);
+  }
+  return slices;
+}
+
+function assertReadyGate(root, meta, cmdName) {
+  if (!meta.dodIds.length) die(`${cmdName}: у задачи ${meta.id} нет DoD — сначала \`armory propose\``);
+  if (!meta.slices.length) {
+    die(`${cmdName}: у задачи ${meta.id} 0 слайсов. Слайсы — это атомарные шаги для выполнения DoD; нарежь хотя бы один (\`--slice "S1|...|..."\`).`);
+  }
+  const covered = new Set(meta.slices.flatMap((s) => s.dodIds || []));
+  const uncovered = meta.dodIds.filter((d) => !covered.has(d));
+  if (uncovered.length) {
+    die(`${cmdName}: DoD [${uncovered.join(', ')}] не привязаны ни к одному слайсу — распредели их по слайсам перед переходом в hot.`);
+  }
+  const probeInfo = hasTaskProbeFiles(root, meta.id);
+  if (probeInfo.missing.length) {
+    die(`${cmdName}: указанные probeRef не найдены на диске [${probeInfo.missing.join(', ')}]. Напиши реальные скрипты проб перед переводом задачи в hot.`);
+  }
+  if (probeInfo.needProbeForFull && probeInfo.existing.length === 0) {
+    die(`${cmdName}: в ${meta.id} есть DoD с coverage=full, но нет ни одного скрипта пробы в armory_spec/tasks/${meta.id}/probes/*.mjs.`);
+  }
 }
 
 function cmdPropose(args) {
@@ -250,7 +527,7 @@ function cmdPropose(args) {
   const p = ensureArmoryLayout(root);
   const id = String(args.task && args.task !== true ? args.task : (args.id && args.id !== true ? args.id : (args._[0] || ''))).trim();
   if (!id) die('propose: нужен id задачи');
-  const meta = readTaskMeta(root, id);
+  let meta = readTaskMeta(root, id);
   if (!meta) die(`задача ${id} не найдена; сначала \`armory new ${id}\``);
 
   const scopeAdd = parseScopeList(args);
@@ -281,26 +558,80 @@ function cmdPropose(args) {
 
   const dodIds = dodDoc.criteria.map((c) => c.id);
   const featureRefs = [...new Set([...meta.featureRefs, ...dodDoc.criteria.map((c) => c.featureId)])];
-  const readiness = args.ready ? 'hot' : (args.readiness && args.readiness !== true ? String(args.readiness) : (dodIds.length && scope.length ? 'warm' : 'cold'));
+  const goDev = Boolean(args.go || args['to-dev']);
+  const readiness = (args.ready || goDev)
+    ? 'hot'
+    : (args.readiness && args.readiness !== true ? String(args.readiness) : (dodIds.length && scope.length ? 'warm' : 'cold'));
 
-  const updated = writeTaskMeta(root, {
+  meta = {
     ...meta,
-    phase: 'propose',
+    phase: goDev ? 'implement' : 'propose',
     readiness,
     paused: false,
     scope,
     dodIds,
     featureRefs,
-  });
+  };
+  if (args.multi.slice && args.multi.slice.length) {
+    meta = { ...meta, slices: mergeSlices(meta, args.multi.slice) };
+  }
+  if (args.ready || goDev) {
+    assertReadyGate(root, meta, 'propose');
+  }
+
+  // Опциональный встроенный расчёт impact в том же вызове (`--impact` или `--go`)
+  let impact = null;
+  if (args.impact || goDev) {
+    // Запишем предварительную мету, чтобы computeImpact видел актуальные scope/dodIds
+    writeTaskMeta(root, meta);
+    impact = computeImpact(root, { taskId: id });
+    meta = {
+      ...meta,
+      canonRefs: impact.touchedCanon.map((r) => r.id),
+      blastRadius: impact.touchedBaseline.map((c) => c.id),
+    };
+  }
+
+  const updated = writeTaskMeta(root, meta);
 
   // Подгружаем глобальные инварианты Canon на фазе propose (неизмеримые правила с scope: "global").
   const canon = readCanon(root);
   const globals = canon.rules.filter((r) => r.scope.includes('global'));
-  syncFactoryEvent(root, 'armory.phase', 'proposer', id, { phase: 'propose', readiness, dodCount: dodIds.length, summary: `propose ${id} -> ${readiness}` });
-  console.log(`propose: ${id} readiness=${updated.readiness} dod=${dodIds.length} scope=${scope.join(',') || '—'}`);
+  syncFactoryEvent(root, 'armory.phase', 'proposer', id, {
+    phase: updated.phase,
+    readiness,
+    dodCount: dodIds.length,
+    sliceCount: updated.slices.length,
+    summary: `propose ${id} -> ${readiness} (dod=${dodIds.length}, slices=${updated.slices.length})`,
+  });
+  console.log(`propose: ${id} readiness=${updated.readiness} phase=${updated.phase} dod=${dodIds.length} slices=${updated.slices.length} scope=${scope.join(',') || '—'}`);
+  if (impact) {
+    console.log(formatArmoryXml('impact', { task: id },
+      `touched_canon=[${impact.touchedCanon.map((r) => r.id).join(', ')}] | blast_radius=[${impact.touchedBaseline.map((c) => c.id).join(', ')}]`));
+  }
   if (globals.length) {
     console.log(formatArmoryXml('global', { task: id, phase: 'propose' },
       globals.map((g) => `- ${g.id} (${g.title}): ${g.statement}`).join('\n')));
+  }
+
+  if (goDev) {
+    const sid = resolveSessionId(args.session);
+    const cur = readSession(root, sid);
+    appendJsonl(path.join(p.tasksDir, id, 'handoffs.jsonl'), {
+      ts: nowIso(),
+      fromRole: cur?.role || 'coordinator',
+      toRole: 'dev',
+      done: `Пакетная постановка (dod=${dodIds.length}, slices=${updated.slices.length})`,
+      need: 'Реализация и пробы',
+      questions: [],
+    });
+    if (cur) {
+      const nextSess = writeSession(root, { ...cur, role: 'dev', taskId: id, phase: 'implement', activeSkill: 'armory-dev', seq: (cur.seq || 0) + 1, lastJournalAt: nowIso() });
+      syncFactoryRole(root, 'dev', `propose --go -> dev (${id})`, 'self');
+      console.log(buildJitBrief(root, nextSess, updated));
+    }
+  } else {
+    bumpSessionSeq(root, resolveSessionId(args.session), { taskId: id, phase: updated.phase });
   }
 }
 
@@ -309,8 +640,9 @@ function cmdReady(args) {
   const id = String(args.task && args.task !== true ? args.task : (args._[0] || '')).trim();
   const meta = readTaskMeta(root, id);
   if (!meta) die(`ready: задача ${id} не найдена`);
-  if (!meta.dodIds.length) die(`ready: у задачи ${id} нет DoD — сначала \`armory propose\``);
+  assertReadyGate(root, meta, 'ready');
   const next = writeTaskMeta(root, { ...meta, readiness: 'hot', paused: false });
+  bumpSessionSeq(root, resolveSessionId(args.session), { taskId: id });
   syncFactoryEvent(root, 'armory.phase', 'proposer', id, { readiness: 'hot', summary: `task ${id} -> hot` });
   console.log(`ready: ${id} -> hot`);
   return next;
@@ -334,7 +666,7 @@ function cmdPauseOrDrop(kind, args) {
   const sid = resolveSessionId(args.session);
   const cur = readSession(root, sid);
   if (cur && cur.taskId === id) {
-    writeSession(root, { ...cur, role: 'coordinator', taskId: null, phase: null, activeSkill: 'armory-coordinator', editsSinceLastRun: 0 });
+    writeSession(root, { ...cur, role: 'coordinator', taskId: null, phase: null, activeSkill: 'armory-coordinator', editsSinceLastRun: 0, seq: (cur.seq || 0) + 1, seenCanon: [] });
   }
   syncFactoryEvent(root, 'armory.phase', cur?.role || 'coordinator', id, { [kind]: true, summary: `${kind} ${id}` });
   console.log(`${kind}: ${next.id} (paused=${next.paused}, dropped=${next.dropped}); сессия сброшена в coordinator`);
@@ -342,35 +674,56 @@ function cmdPauseOrDrop(kind, args) {
 
 function cmdSlice(args) {
   const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const sid = resolveSessionId(args.session);
+  const cur = readSession(root, sid);
+  const sub = args._[0];
+
+  // Подкоманда `slice status --task <id> --slice <S1|S1,S2|all> --status <todo|doing|review|done|blocked>`
+  if (sub === 'status' || (args.status && args.status !== true)) {
+    const id = String(args.task && args.task !== true ? args.task : (cur?.taskId || '')).trim();
+    const rawTarget = String((args.multi.slice && args.multi.slice.join(',')) || (args.slice && args.slice !== true ? args.slice : (args._[1] || ''))).trim();
+    const nextStatus = String(args.status && args.status !== true ? args.status : '').trim();
+    if (!id || !rawTarget || !nextStatus) die('slice status: нужны --task, --slice <S1|S1,S2|all> и --status <todo|doing|review|done|blocked>');
+    const meta = readTaskMeta(root, id);
+    if (!meta) die(`slice status: задача ${id} не найдена`);
+    const slices = [...meta.slices];
+    const targets = rawTarget.toLowerCase() === 'all'
+      ? slices.filter((s) => s.status !== 'done' && s.status !== 'blocked').map((s) => s.id)
+      : rawTarget.split(',').map((x) => x.trim()).filter(Boolean);
+    if (!targets.length) die(`slice status: нет подходящих слайсов в ${id}`);
+    const changed = [];
+    for (const sliceId of targets) {
+      const idx = slices.findIndex((s) => s.id === sliceId);
+      if (idx < 0) die(`slice status: слайс ${sliceId} не найден в ${id}`);
+      const target = slices[idx];
+      if (['doing', 'review', 'done'].includes(nextStatus) && target.dependsOn.length) {
+        const blockedBy = target.dependsOn.filter((dep) => {
+          const d = slices.find((s) => s.id === dep);
+          return !d || d.status !== 'done';
+        });
+        if (blockedBy.length) die(`slice status: ${sliceId} заблокирован незавершёнными зависимостями [${blockedBy.join(', ')}]`);
+      }
+      slices[idx] = { ...target, status: nextStatus };
+      syncFactoryTask(root, `${id}:${sliceId}`, nextStatus, cur?.role || 'dev', args.note && args.note !== true ? String(args.note) : '');
+      changed.push(sliceId);
+    }
+    writeTaskMeta(root, { ...meta, slices });
+    console.log(`slice status: ${id}/[${changed.join(',')}] -> ${nextStatus}`);
+    return;
+  }
+
   const id = String(args.task && args.task !== true ? args.task : (args._[0] || '')).trim();
   const meta = readTaskMeta(root, id);
   if (!meta) die(`slice: задача ${id} не найдена`);
 
-  const slices = [...meta.slices];
-  for (const raw of args.multi.slice || []) {
-    // Формат: "S1|название блока|src/a,src/b|DOD-1,DOD-2|parallel|S0"
-    const [sid, title, sc = '', dods = '', par = 'seq', deps = ''] = String(raw).split('|').map((s) => s.trim());
-    if (!sid || !title) die(`slice: плохой --slice "${raw}"`);
-    const parsed = checkArmory(TaskSlice, {
-      id: sid,
-      title,
-      scope: sc ? sc.split(',').map((x) => normPath(x.trim())).filter(Boolean) : meta.scope,
-      dodIds: dods ? dods.split(',').map((x) => x.trim()).filter(Boolean) : meta.dodIds,
-      parallelizable: par === 'parallel' || par === 'true',
-      dependsOn: deps ? deps.split(',').map((x) => x.trim()).filter(Boolean) : [],
-      status: 'todo',
-      assigneeRole: 'dev',
-    }, `slice:${sid}`);
-    if (!parsed.ok) die(parsed.issues.join('; '));
-    const idx = slices.findIndex((s) => s.id === sid);
-    if (idx >= 0) slices[idx] = parsed.data; else slices.push(parsed.data);
-  }
+  const slices = mergeSlices(meta, args.multi.slice || []);
   writeTaskMeta(root, { ...meta, slices });
   console.log(`slice: ${id} -> блоков ${slices.length}`);
 }
 
 function cmdBoard(args) {
   const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const p = armoryPaths(root);
   const tasks = listActiveTasks(root);
   if (!tasks.length) {
     console.log('board: активных задач в armory_spec/tasks/ нет');
@@ -379,9 +732,18 @@ function cmdBoard(args) {
   const lines = ['# Armory Board (проекция armory_spec/tasks/)', ''];
   for (const t of tasks) {
     const mark = t.paused ? 'PAUSED' : t.phase;
-    lines.push(`- **${t.id}** [${mark} | ${t.readiness}] ${t.title} (scope: ${t.scope.join(', ') || '—'}, DoD: ${t.dodIds.length})`);
+    const dodDoc = readJson(path.join(p.tasksDir, t.id, 'dod.json'), { criteria: [] });
+    const doneDod = (dodDoc.criteria || []).filter((c) => c.verified).length;
+    lines.push(`- **${t.id}** [${mark} | ${t.readiness}] ${t.title} (scope: ${t.scope.join(', ') || '—'}, DoD: ${doneDod}/${t.dodIds.length} verified)`);
     for (const s of t.slices) {
-      lines.push(`    - [${s.status}] ${s.id}: ${s.title} (${s.parallelizable ? 'parallel' : 'seq'}${s.dependsOn.length ? `, deps: ${s.dependsOn.join(',')}` : ''})`);
+      // Карта делегируемости субагенту: можно отдавать на сторону, если parallelizable и нет незакрытых зависимостей.
+      const unresolvedDeps = s.dependsOn.filter((dep) => {
+        const d = t.slices.find((x) => x.id === dep);
+        return !d || d.status !== 'done';
+      });
+      const canDelegate = s.parallelizable && unresolvedDeps.length === 0;
+      const subTag = canDelegate ? 'субагент: ДА' : `субагент: НЕТ (${!s.parallelizable ? 'seq' : `ждёт ${unresolvedDeps.join(',')}`})`;
+      lines.push(`    - [${s.status}] ${s.id}: ${s.title} (${subTag}, scope: ${s.scope.join(',') || '—'}, DoD: ${s.dodIds.join(',') || '—'})`);
     }
   }
   console.log(lines.join('\n'));
@@ -418,19 +780,39 @@ function cmdMsg(args) {
   const sid = resolveSessionId(args.session);
   const s = readSession(root, sid);
   const worker = String(args.worker && args.worker !== true ? args.worker : sid).replace(/[^a-zA-Z0-9._-]+/g, '_');
+  const toSession = args.target && args.target !== true ? String(args.target) : null;
   const entry = {
     ts: nowIso(),
     fromWorker: worker,
     fromRole: s?.role || String(args.from || 'coordinator'),
     toRole: String(args.to && args.to !== true ? args.to : 'all'),
+    ...(toSession ? { toSession } : {}),
     taskId: args.task && args.task !== true ? String(args.task) : (s?.taskId || null),
     text: String(args.text && args.text !== true ? args.text : (args._.join(' ') || '')),
     readBy: [],
   };
   if (!entry.text) die('msg: нужен --text "..."');
   appendJsonl(path.join(p.busDir, `${worker}.jsonl`), entry);
-  syncFactoryEvent(root, 'armory.comms', entry.fromRole, entry.taskId, { kind: 'bus', to: entry.toRole, summary: entry.text.slice(0, 120) });
-  console.log(`msg -> .armory/bus/${worker}.jsonl (${entry.toRole})`);
+  syncFactoryEvent(root, 'armory.comms', entry.fromRole, entry.taskId, { kind: 'bus', to: toSession || entry.toRole, summary: entry.text.slice(0, 120) });
+
+  if (args.block) {
+    const all = listSessions(root);
+    const targets = all.filter((sess) => sess.sessionId !== sid && (
+      toSession ? sess.sessionId === toSession : (entry.toRole === 'all' || sess.role === entry.toRole)
+    ));
+    for (const t of targets) {
+      writeSession(root, {
+        ...t,
+        status: 'blocked',
+        blockedBy: `${entry.fromRole}:${worker}`,
+        statusReason: entry.text,
+        seq: (t.seq || 0) + 1,
+      });
+    }
+    console.log(`msg -> .armory/bus/${worker}.jsonl (${toSession || entry.toRole}, blocked=[${targets.map((t) => t.sessionId).join(',')}])`);
+    return;
+  }
+  console.log(`msg -> .armory/bus/${worker}.jsonl (${toSession || entry.toRole})`);
 }
 
 function cmdInbox(args) {
@@ -444,12 +826,12 @@ function cmdInbox(args) {
   for (const f of fs.readdirSync(p.busDir)) {
     if (!f.endsWith('.jsonl')) continue;
     for (const m of readJsonl(path.join(p.busDir, f))) {
-      if (m.toRole === 'all' || m.toRole === myRole) msgs.push(m);
+      if (m.toRole === 'all' || m.toRole === myRole || m.toSession === sid) msgs.push(m);
     }
   }
   if (!msgs.length) { console.log('inbox: пусто'); return; }
-  console.log(formatArmoryXml('comms', { role: myRole, count: msgs.length },
-    msgs.slice(-10).map((m) => `- [${m.ts}] ${m.fromRole}(${m.fromWorker}) -> ${m.toRole}: ${m.text}`).join('\n')));
+  console.log(formatArmoryXml('comms', { role: myRole, count: msgs.length, look: '.armory/bus/' },
+    msgs.slice(-10).map((m) => `- [${m.ts}] ${m.fromRole}(${m.fromWorker}) -> ${m.toSession || m.toRole}: ${m.text}`).join('\n')));
 }
 
 // ---------- заглушки маршрутизации к модулям Этапов 2, 2.5, 3 (динамический импорт) ----------
@@ -503,6 +885,7 @@ const handlers = {
   run: (a) => delegate('armory-diffuse.mjs', 'cmdRun', a),
   pain: (a) => delegate('armory-diffuse.mjs', 'cmdPain', a),
   diffuse: (a) => delegate('armory-diffuse.mjs', 'cmdDiffuse', a),
+  reject: (a) => delegate('armory-diffuse.mjs', 'cmdReject', a),
   archive: (a) => delegate('armory-diffuse.mjs', 'cmdArchive', a),
   promote: (a) => delegate('armory-diffuse.mjs', 'cmdArchive', a),
 };

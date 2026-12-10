@@ -6,10 +6,12 @@ disable-model-invocation: true
 
 # Воркфлоу: Создание/обновление Canon (`CANON-*`)
 
-1. Убедись, что текущая роль — `architect`: `node tools/armory.mjs session role --to architect`.
+1. Убедись, что текущая роль — `architect` (если есть чужие `busy`-сессии, дождись их остановки или поставь в `blocked` через `--lock-sessions`):
+   `node tools/armory.mjs session role --to architect` (или `--lock-sessions`).
 2. Определи `scope`:
    - для локальных/модульных законов — glob-пути (`--scope "src/api/**"`), плюс по возможности `--probe`;
    - для неизмеримых общесистемных инвариантов — `--scope global` (автоподгрузка в `propose` и Такте 2 `diffuse`).
-3. Добавь правило:
-   `node tools/armory.mjs canon add --id CANON-1 --title "..." --statement "..." --scope "src/**" --doc docs/arch.md`
+3. Добавь правило (для больших проектов можно шардировать в доменную папку `--shard armory_spec/canon/<domain>/rules.json` и привязать `.md`-вики `--doc armory_spec/canon/<domain>/SPEC.md`):
+   `node tools/armory.mjs canon add --id CANON-1 --title "..." --statement "..." --scope "src/**" --doc armory_spec/canon/<domain>/SPEC.md`
+   (Каскадный SHA-256 оглавления `rules.json` (`rootHash`) пересчитается автоматически; при ручной правке `.md`-файла вызови `node tools/armory.mjs canon rehash` или `coherence --heal`.)
 4. Проверь затронутые узлы: `node tools/armory.mjs coherence`.

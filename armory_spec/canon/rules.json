@@ -1,5 +1,7 @@
 {
   "schemaVersion": "1",
+  "rootHash": "f063d38604b13099",
+  "shards": [],
   "rules": [
     {
       "id": "CANON-BRANCH",
@@ -12,7 +14,8 @@
         "AGENTS.md"
       ],
       "protected": true,
-      "probeRef": null
+      "probeRef": null,
+      "hash": "26768fc266952a4d"
     },
     {
       "id": "CANON-AUDIT-ISOLATION",
@@ -26,7 +29,8 @@
         "doc/roles.md"
       ],
       "protected": true,
-      "probeRef": null
+      "probeRef": null,
+      "hash": "58bcb01862ca70ab"
     },
     {
       "id": "CANON-DOORS",
@@ -40,7 +44,8 @@
         "doc/target-run.md"
       ],
       "protected": true,
-      "probeRef": null
+      "probeRef": null,
+      "hash": "39db6bbe4e98e7cc"
     },
     {
       "id": "CANON-CLEANUP",
@@ -54,7 +59,8 @@
         "doc/target-run.md"
       ],
       "protected": true,
-      "probeRef": null
+      "probeRef": null,
+      "hash": "340dcea5479d2e43"
     },
     {
       "id": "CANON-SKILLS-META",
@@ -68,7 +74,8 @@
         "doc/run-meta.md"
       ],
       "protected": true,
-      "probeRef": null
+      "probeRef": null,
+      "hash": "08bea586ae644939"
     },
     {
       "id": "CANON-ARMORY-ISOLATION",
@@ -82,7 +89,8 @@
         "ARMORY.md"
       ],
       "protected": true,
-      "probeRef": null
+      "probeRef": null,
+      "hash": "2f699d3cbc7c1f39"
     }
   ]
 }

@@ -17,6 +17,7 @@ import {
   checkArmory,
 } from '../schema/armory.mjs';
 import {
+  appendJsonl,
   armoryPaths,
   ensureArmoryLayout,
   formatArmoryXml,
@@ -33,6 +34,8 @@ import {
   resolveArmoryRoot,
   resolveSessionId,
   syncFactoryEvent,
+  syncFactoryRole,
+  syncFactoryTask,
   writeJson,
   writeSession,
   writeTaskMeta,
@@ -169,6 +172,10 @@ export function runTaskProbes(root, taskId, { includeBaseline = false } = {}) {
     schemaVersion: ARMORY_SCHEMA_VERSION,
     taskId,
     checkedAt: nowIso(),
+    layer: includeBaseline ? 'all' : 'task',
+    stale: false,
+    staleReason: '',
+    staleAt: null,
     passed,
     failed: failures.length,
     failures,
@@ -183,6 +190,28 @@ export function runTaskProbes(root, taskId, { includeBaseline = false } = {}) {
     active: activeProbes,
     shadowed: shadowedProbes,
   });
+
+  // Автоматически помечаем как verified только критерии с coverage=full, у которых проба прошла PASS.
+  // Критерии с coverage=partial|manual или без пробы требуют явной вычитки на Такте 2 (diffuser/coordinator).
+  let dodChanged = false;
+  for (const c of dodDoc.criteria || []) {
+    if (c.probeRef) {
+      const probeRes = activeProbes.find((x) => x.probe === c.probeRef);
+      if (probeRes) {
+        if (probeRes.ok && c.coverage === 'full' && !c.verified) {
+          c.verified = true;
+          c.verifiedBy = 'probe';
+          dodChanged = true;
+        } else if (!probeRes.ok && c.verified) {
+          c.verified = false;
+          c.verifiedBy = null;
+          dodChanged = true;
+        }
+      }
+    }
+  }
+  if (dodChanged) writeJson(path.join(p.tasksDir, taskId, 'dod.json'), dodDoc);
+
   return report.data;
 }
 
@@ -219,11 +248,11 @@ export function cmdRun(args) {
   });
 
   if (report.failed > 0) {
-    console.log(formatArmoryXml('pain', { task: taskId, passed: report.passed, failed: report.failed },
+    console.log(formatArmoryXml('pain', { task: taskId, passed: report.passed, failed: report.failed, look: `.armory/state/${taskId}/failures.json` },
       report.failures.map((f) => `- [${f.signalKind}] ${f.testId} (${f.probe}): expected="${f.expected}" actual="${f.actual}"`).join('\n')));
     process.exit(1);
   }
-  console.log(formatArmoryXml('run', { task: taskId, passed: report.passed, failed: 0 }, `PASS (${report.passed} проб)`));
+  console.log(formatArmoryXml('run', { task: taskId, passed: report.passed, failed: 0, look: `.armory/state/${taskId}/failures.json` }, `PASS (${report.passed} проб)`));
 }
 
 export function cmdPain(args) {
@@ -234,15 +263,17 @@ export function cmdPain(args) {
   if (!taskId) die('pain: нужен --task <id>');
 
   const rep = readFailures(root, taskId);
+  const lookFile = `.armory/state/${taskId}/failures.json`;
   if (!rep) {
-    console.log(formatArmoryXml('pain', { task: taskId, failed: 0 }, 'Отчёт failures.json ещё не собирался — запусти `armory run`'));
+    console.log(formatArmoryXml('pain', { task: taskId, failed: 0, look: lookFile }, 'Отчёт failures.json ещё не собирался — запусти `armory run`'));
     return;
   }
   if (rep.failed === 0) {
-    console.log(formatArmoryXml('pain', { task: taskId, passed: rep.passed, failed: 0 }, 'Сбоев нет (failures = 0)'));
+    console.log(formatArmoryXml('pain', { task: taskId, passed: rep.passed, failed: 0, stale: Boolean(rep.stale), look: lookFile },
+      rep.stale ? `Предыдущий прогон зелёный, но отчёт устарел (${rep.staleReason}) — перезапусти \`armory run\`` : 'Сбоев нет (failures = 0)'));
     return;
   }
-  console.log(formatArmoryXml('pain', { task: taskId, passed: rep.passed, failed: rep.failed },
+  console.log(formatArmoryXml('pain', { task: taskId, passed: rep.passed, failed: rep.failed, stale: Boolean(rep.stale), look: lookFile },
     rep.failures.map((f) => `- [${f.signalKind}] ${f.testId} dod=${f.dodId || '—'} probe=${f.probe}\n  expected: ${f.expected}\n  actual: ${f.actual}`).join('\n')));
 }
 
@@ -268,14 +299,35 @@ export function cmdDiffuse(args) {
       ...rep.failures.map((f) => `- [${f.signalKind}] ${f.testId} (${f.probe}): ${f.actual}`),
       conflicts.length ? 'Обнаружен конфликт с Baseline DoD — требуется правка или HITL-разбор (DoD vs DoD).' : '',
     ].filter(Boolean).join('\n');
-    console.log(formatArmoryXml('pain', { task: taskId, phase: 'diffuse', tact: 1 }, body));
+    console.log(formatArmoryXml('pain', { task: taskId, phase: 'diffuse', tact: 1, look: `.armory/state/${taskId}/failures.json` }, body));
     process.exit(1);
   }
 
-  // Такт 2: при зелёных пробах — проверка Canon (global + touched) и partial/manual reviewScope.
+  // Такт 2: при зелёных пробах — полная вычитка по ВСЕМ DoD, Canon (global + touched) и partial/manual reviewScope.
   const impact = computeImpact(root, { taskId });
   const baseline = readJson(p.baselineIndex, { criteria: [] });
-  const dodDoc = readJson(path.join(p.tasksDir, taskId, 'dod.json'), { criteria: [] });
+  const dodFile = path.join(p.tasksDir, taskId, 'dod.json');
+  const dodDoc = readJson(dodFile, { criteria: [] });
+  const reviewerRole = s?.role || 'diffuser';
+
+  // Подтверждение ручных/частичных DoD по результатам вычитки: `--verify-dod DOD-1,DOD-2` или `--confirm-review`
+  const verifyIds = new Set(
+    args['verify-dod'] && args['verify-dod'] !== true
+      ? String(args['verify-dod']).split(',').map((x) => x.trim()).filter(Boolean)
+      : [],
+  );
+  const confirmAll = Boolean(args['confirm-review']);
+  let dodUpdated = false;
+  for (const c of dodDoc.criteria || []) {
+    if (confirmAll || verifyIds.has(c.id)) {
+      c.verified = true;
+      c.verifiedBy = c.verifiedBy || reviewerRole;
+      if (args.note && args.note !== true) c.verifyNote = String(args.note);
+      dodUpdated = true;
+    }
+  }
+  if (dodUpdated) writeJson(dodFile, dodDoc);
+
   const reviewItems = [
     ...impact.touchedBaseline.filter((c) => c.coverage !== 'full' && !c.shadowedBy),
     ...(dodDoc.criteria || []).filter((c) => c.coverage !== 'full'),
@@ -302,15 +354,32 @@ export function cmdDiffuse(args) {
     });
   }
 
+  // Единый гейт доски: при `--confirm-review` в done переходят ТОЛЬКО слайсы, уже доведённые исполнителем до `review`,
+  // и у которых все DoD подтверждены (никаких прыжков todo -> done ни в одном профиле).
+  const slices = [...(meta.slices || [])];
+  if (confirmAll) {
+    for (let i = 0; i < slices.length; i++) {
+      const sl = slices[i];
+      if (sl.status === 'review') {
+        const allOk = sl.dodIds.every((did) => (dodDoc.criteria || []).some((c) => c.id === did && c.verified));
+        if (allOk) {
+          slices[i] = { ...sl, status: 'done' };
+          syncFactoryTask(root, `${taskId}:${sl.id}`, 'done', reviewerRole, 'diffuse tact2 verified');
+        }
+      }
+    }
+  }
+
   const nextMeta = writeTaskMeta(root, {
     ...meta,
     phase: 'diffuse',
+    slices,
     canonRefs: impact.touchedCanon.map((r) => r.id),
     blastRadius: impact.touchedBaseline.map((c) => c.id),
     shadowedReport,
   });
   if (s) writeSession(root, { ...s, taskId, phase: 'diffuse', lastCheckAt: nowIso() });
-  syncFactoryEvent(root, 'armory.diffuse', s?.role || 'diffuser', taskId, {
+  syncFactoryEvent(root, 'armory.diffuse', reviewerRole, taskId, {
     tact: 2,
     passed: rep.passed,
     canonCount: impact.touchedCanon.length,
@@ -318,15 +387,140 @@ export function cmdDiffuse(args) {
     summary: `diffuse ${taskId}: tact1 PASS (${rep.passed}), tact2 review items=${reviewItems.length}`,
   });
 
+  const unverified = (dodDoc.criteria || []).filter((c) => !c.verified);
+  const openSlices = slices.filter((sl) => sl.status !== 'done');
+  const notInReview = openSlices.filter((sl) => sl.status !== 'review');
+  const dodChecklist = (dodDoc.criteria || []).map(
+    (c) => `  - [${c.verified ? `VERIFIED:${c.verifiedBy || 'ok'}` : 'NEEDS_REVIEW'}] ${c.id} (${c.coverage}): ${c.statement}`,
+  );
   const tact2Lines = [
     `Такт 1 PASS: ${rep.passed} проб (task + baseline) зелёные.`,
-    `Такт 2 (целевое ревью):`,
+    `Такт 2 (вычитка и сверка по ВСЕМ DoD):`,
+    ...dodChecklist,
     `  Canon (global + touched, ${impact.touchedCanon.length}): ${impact.touchedCanon.map((r) => `${r.id}(${r.title})`).join(', ') || 'нет'}`,
     `  Partial/Manual reviewScope (${reviewItems.length}): ${reviewItems.map((c) => `${c.id}[${c.coverage}]: ${(c.reviewScope || c.scope).join(',')}`).join(' ; ') || 'нет'}`,
     shadowedReport.length ? `  Shadowed probes (${shadowedReport.length}): ${shadowedReport.map((x) => `${x.baselineDodId}->${x.newDodId}`).join(', ')}` : '',
-    `Готово к archive: node tools/armory.mjs archive --task ${taskId}`,
-  ].filter(Boolean).join('\n');
-  console.log(formatArmoryXml('diffuse', { task: taskId, phase: nextMeta.phase, tact: 2 }, tact2Lines));
+    notInReview.length
+      ? `Слайсы не переведены в review: [${notInReview.map((x) => `${x.id}:${x.status}`).join(', ')}] — сначала сдвинь по доске (\`slice status --task ${taskId} --slice all --status review\`) или верни в dev: \`armory reject --task ${taskId} --reason "..."\``
+      : (unverified.length || openSlices.length
+        ? `Нужна допроверка или возврат: unverified_dod=[${unverified.map((c) => c.id).join(',')}], open_slices=[${openSlices.map((x) => `${x.id}:${x.status}`).join(',')}]. Подтверди \`diffuse --confirm-review\` или верни в dev: \`armory reject --task ${taskId} --reason "..."\``
+        : `Все DoD и слайсы подтверждены. Готово к archive: node tools/armory.mjs archive --task ${taskId}`),
+  ].filter(Boolean);
+  console.log(formatArmoryXml('diffuse', {
+    task: taskId,
+    phase: nextMeta.phase,
+    tact: 2,
+    status: unverified.length || openSlices.length ? 'needs_review' : 'ready_to_archive',
+    look: `armory_spec/tasks/${taskId}/dod.json`,
+  }, tact2Lines.join('\n')));
+}
+
+// ---------- reject (возврат с приёмки по доске обратно в dev) ----------
+
+export function cmdReject(args) {
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const p = ensureArmoryLayout(root);
+  const sid = resolveSessionId(args.session);
+  const s = readSession(root, sid);
+  const taskId = String(args.task && args.task !== true ? args.task : (args._[0] || s?.taskId || '')).trim();
+  const reason = String(args.reason && args.reason !== true ? args.reason : '').trim();
+  if (!taskId || !reason) die('reject: нужны --task <id> и --reason "<что не сошлось>"');
+
+  const meta = readTaskMeta(root, taskId);
+  if (!meta) die(`reject: задача ${taskId} не найдена`);
+
+  const targetSlice = args.slice && args.slice !== true ? String(args.slice) : null;
+  const targetDod = args.dod && args.dod !== true ? String(args.dod) : null;
+  const dodFile = path.join(p.tasksDir, taskId, 'dod.json');
+  const dodDoc = readJson(dodFile, { schemaVersion: ARMORY_SCHEMA_VERSION, taskId, criteria: [] });
+
+  // Сбрасываем verified у спорного DoD (или всех, если конкретный не указан)
+  const affectedDodIds = new Set();
+  for (const c of dodDoc.criteria || []) {
+    if (!targetDod || c.id === targetDod) {
+      c.verified = false;
+      c.verifiedBy = null;
+      c.verifyNote = reason;
+      affectedDodIds.add(c.id);
+    }
+  }
+  writeJson(dodFile, dodDoc);
+
+  // Возвращаем слайсы (review/done -> doing) — в .factory/ это честно учтётся как rework
+  const slices = [...(meta.slices || [])];
+  const reopened = [];
+  for (let i = 0; i < slices.length; i++) {
+    const sl = slices[i];
+    const matchSlice = targetSlice ? sl.id === targetSlice : (!targetDod || sl.dodIds.some((d) => affectedDodIds.has(d)));
+    if (matchSlice && sl.status !== 'doing') {
+      slices[i] = { ...sl, status: 'doing' };
+      reopened.push(sl.id);
+      syncFactoryTask(root, `${taskId}:${sl.id}`, 'doing', s?.role || 'diffuser', `reject: ${reason}`);
+    }
+  }
+
+  writeTaskMeta(root, { ...meta, phase: 'implement', slices });
+
+  // Фиксируем отбивку в failures.json (вектор боли), handoffs.jsonl и возвращаем шапку в dev
+  const prevRep = readFailures(root, taskId);
+  const rejectItem = {
+    testId: `REVIEW_REJECT:${targetDod || targetSlice || taskId}`,
+    probe: 'review:dod-checklist',
+    signalKind: 'probe_fail',
+    scope: meta.scope,
+    dodId: targetDod || null,
+    featureId: meta.featureRefs[0] || null,
+    reviewScope: meta.scope,
+    expected: 'Выполнение всех DoD на вычитке',
+    actual: reason,
+  };
+  const nextFailures = [...(prevRep?.failures || []), rejectItem];
+  writeJson(path.join(p.stateDir, taskId, 'failures.json'), {
+    schemaVersion: ARMORY_SCHEMA_VERSION,
+    taskId,
+    checkedAt: nowIso(),
+    layer: prevRep?.layer || 'all',
+    stale: false,
+    staleReason: '',
+    staleAt: null,
+    passed: prevRep?.passed || 0,
+    failed: nextFailures.length,
+    failures: nextFailures,
+  });
+
+  const busText = `REJECT ${taskId} (${targetDod || targetSlice || 'DoD'}): ${reason}`;
+  appendJsonl(path.join(p.busDir, `${s?.sessionId || 'diffuser'}.jsonl`), {
+    ts: nowIso(),
+    fromWorker: s?.sessionId || 'diffuser',
+    fromRole: s?.role || 'diffuser',
+    toRole: 'dev',
+    taskId,
+    text: busText,
+    readBy: [],
+  });
+
+  appendJsonl(path.join(p.tasksDir, taskId, 'handoffs.jsonl'), {
+    ts: nowIso(),
+    fromRole: s?.role || 'diffuser',
+    toRole: 'dev',
+    done: `Вычитка выявила расхождение (${targetDod || targetSlice || 'DoD'})`,
+    need: reason,
+    questions: [],
+  });
+
+  if (s) {
+    writeSession(root, { ...s, role: 'dev', taskId, phase: 'implement', activeSkill: 'armory-dev', seq: (s.seq || 0) + 1, lastJournalAt: nowIso() });
+  }
+  syncFactoryRole(root, 'dev', `reject -> return to dev: ${reason}`, 'self');
+  syncFactoryEvent(root, 'armory.pain', s?.role || 'diffuser', taskId, {
+    rejected: true,
+    reopened,
+    reason,
+    summary: `reject ${taskId} -> dev (${reason})`,
+  });
+
+  console.log(formatArmoryXml('pain', { task: taskId, phase: 'implement', role: 'dev', rejected: 'true', look: `.armory/state/${taskId}/failures.json` },
+    `Приёмка отклонила ${taskId} (слайсы -> doing: ${reopened.join(',') || '—'}).\nПричина: ${reason}\nРоль возвращена в dev.`));
 }
 
 // ---------- archive / promote + сжатие в goals/ ----------
@@ -342,10 +536,27 @@ export function cmdArchive(args) {
   const meta = readTaskMeta(root, taskId);
   if (!meta) die(`archive: задача ${taskId} не найдена`);
   const rep = readFailures(root, taskId);
-  if (rep && rep.failed > 0) die(`archive: у задачи ${taskId} есть ${rep.failed} непройденных проб в failures.json`);
+  if (rep && rep.failed > 0) die(`archive: у задачи ${taskId} есть ${rep.failed} непройденных проб/отклонений в failures.json`);
+  if (rep && rep.stale) die(`archive: отчёт проб ${taskId} устарел (${rep.staleReason}) — перепрогони \`node tools/armory.mjs diffuse --task ${taskId}\``);
 
   const taskDir = path.join(p.tasksDir, taskId);
   const dodDoc = readJson(path.join(taskDir, 'dod.json'), { criteria: [] });
+  const profile = s?.profile || (s ? (s.strict ? 'strict' : 'balanced') : 'balanced');
+  // Регламент приёмки единый для всех рабочих профилей (strict и balanced):
+  // в archive допускается только задача с нарезанными слайсами (>0), все слайсы в done и все DoD подтверждены.
+  if (profile !== 'relaxed' && !args.force) {
+    if (!(meta.slices || []).length) {
+      die(`archive (${profile}): у задачи ${taskId} 0 слайсов — задача без декомпозиции не может быть принята.`);
+    }
+    const unverified = (dodDoc.criteria || []).filter((c) => !c.verified).map((c) => c.id);
+    if (unverified.length) {
+      die(`archive (${profile}): не подтверждена вычитка по DoD [${unverified.join(', ')}]. Проведи \`diffuse --confirm-review\` (или \`--verify-dod\`), либо отклони в dev через \`armory reject\``);
+    }
+    const openSlices = (meta.slices || []).filter((sl) => sl.status !== 'done').map((sl) => `${sl.id}:${sl.status}`);
+    if (openSlices.length) {
+      die(`archive (${profile}): не все слайсы закрыты в done [${openSlices.join(', ')}]. Сдвинь их в review (\`slice status --slice all --status review\`) и подтверди \`diffuse --confirm-review\`, либо верни в dev через \`armory reject\``);
+    }
+  }
   const baseline = readJson(p.baselineIndex, { schemaVersion: ARMORY_SCHEMA_VERSION, updatedAt: nowIso(), criteria: [] });
 
   // 1. Вытесняем ослеплённые пробы в history/ (если есть shadowedReport).
@@ -411,7 +622,7 @@ export function cmdArchive(args) {
 
   syncTriadGraph(root);
   if (s && s.taskId === taskId) {
-    writeSession(root, { ...s, role: 'coordinator', taskId: null, phase: null, activeSkill: 'armory-coordinator', editsSinceLastRun: 0 });
+    writeSession(root, { ...s, role: 'coordinator', taskId: null, phase: null, activeSkill: 'armory-coordinator', editsSinceLastRun: 0, seq: (s.seq || 0) + 1, seenCanon: [] });
   }
   syncFactoryEvent(root, 'armory.phase', s?.role || 'diffuser', taskId, {
     phase: 'archived',

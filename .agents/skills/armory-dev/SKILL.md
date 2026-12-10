@@ -10,15 +10,19 @@ disable-model-invocation: true
 
 ## Рабочий цикл
 
-1. Проверь статус и ворота: `node tools/armory.mjs status` (задача должна быть `readiness=hot` и `paused=false`).
+1. Проверь статус, ворота и доску: `node tools/armory.mjs status` и `node tools/armory.mjs board` (задача должна быть `readiness=hot` и `paused=false`).
 2. Работай **только** внутри объявленного `scope` задачи. Если нужен файл вне `scope` — расширь его через `propose` / `ground`, а не правь втихую.
-3. Регулярно гоняй пробы: `node tools/armory.mjs run --task <id>`.
-4. При сбоях читай только систему боли (`armory-pain`): `node tools/armory.mjs pain --task <id>`.
-5. После зелёных проб переходи в диффузию (`armory-diffuse`):
+3. Независимые слайсы с меткой `субагент: ДА` можно параллельно отдавать субагентам в их `scope`; перед стартом слайса ставь `doing`:
+   `node tools/armory.mjs slice status --task <id> --slice S1 --status doing`
+4. После правок кода отчёт проб автоматически сбрасывается (`stale: true`), поэтому перед отправкой в `review` обязательно перепрогони пробы: `node tools/armory.mjs run --task <id>`.
+5. При сбоях или после `armory reject` читай только систему боли (`armory-pain`): `node tools/armory.mjs pain --task <id>`.
+6. Когда слайс готов и пробы зелёные — не закрывай задачу сам в `done`, а отправь слайсы в `review` (можно сразу все через `--slice all`) и передай эстафету приёмщику (`armory-diffuse`):
+   - `node tools/armory.mjs slice status --task <id> --slice all --status review`
+   - `node tools/armory.mjs handoff --task <id> --to diffuser --done "S1 реализован, пробы PASS" --need "Такт 2 вычитка всех DoD"`
    - `node tools/armory.mjs session role --to diffuser --task <id>`
    - `node tools/armory.mjs diffuse --task <id>`
 
 ## Границы
 
 - Нельзя редактировать `armory_spec/canon/**`.
-- В `strict`-режиме сдача с непройденными пробами или `edits_since_run > 0` блокируется.
+- В профиле `strict`: сдача без `ready` или правка вне `scope`, а также правка `probes/`/`tests/` из роли `dev` блокируются (`deny`); в `balanced` смежные файлы и смена роли дают `warn`, а обязательными остаются зелёные пробы (`run`) и вычитка `DoD` (`diffuse --confirm-review`).

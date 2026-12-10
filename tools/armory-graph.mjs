@@ -8,6 +8,7 @@ import path from 'node:path';
 import process from 'node:process';
 import {
   ARMORY_SCHEMA_VERSION,
+  CanonFile,
   CanonRule,
   ToolRegistryEntry,
   TriadGraph,
@@ -15,6 +16,7 @@ import {
 } from '../schema/armory.mjs';
 import {
   armoryPaths,
+  computeCanonCascade,
   ensureArmoryLayout,
   formatArmoryXml,
   isDir,
@@ -28,6 +30,7 @@ import {
   readTaskMeta,
   readTriad,
   resolveArmoryRoot,
+  syncCanonHashes,
   syncFactoryEvent,
   writeJson,
   writeTaskMeta,
@@ -172,8 +175,16 @@ export function cmdCanon(args) {
     const rows = scopeFilter
       ? doc.rules.filter((r) => r.scope.includes('global') || matchScope(scopeFilter, r.scope))
       : doc.rules;
-    console.log(formatArmoryXml('canon', { count: rows.length },
-      rows.map((r) => `- ${r.id} [${r.scope.join(', ')}]: ${r.title} — ${r.statement}`).join('\n') || '(пусто)'));
+    console.log(formatArmoryXml('canon', { count: rows.length, rootHash: doc.rootHash || '' },
+      rows.map((r) => `- ${r.id} [${r.scope.join(', ')}]${r.hash ? ` #${r.hash}` : ''}: ${r.title}${r.docs.length ? ` (docs: ${r.docs.join(', ')})` : ''} — ${r.statement}`).join('\n') || '(пусто)'));
+    return;
+  }
+
+  if (sub === 'rehash' || sub === 'sync') {
+    const res = syncCanonHashes(root);
+    syncTriadGraph(root);
+    syncFactoryEvent(root, 'armory.canon', 'architect', null, { rootHash: res.rootHash, count: res.rules.length, summary: `canon rehash rootHash=${res.rootHash}` });
+    console.log(`canon rehash: rootHash=${res.rootHash} (rules=${res.rules.length}, shards=${res.shards.length})`);
     return;
   }
 
@@ -193,15 +204,24 @@ export function cmdCanon(args) {
       docs: (args.multi.doc || []).map(normPath),
       protected: true,
       probeRef: args.probe && args.probe !== true ? normPath(args.probe) : null,
+      hash: null,
     }, `canon:${id}`);
     if (!v.ok) die(v.issues.join('; '));
 
-    const idx = doc.rules.findIndex((r) => r.id === id);
-    if (idx >= 0) doc.rules[idx] = v.data; else doc.rules.push(v.data);
-    writeJson(p.canonRules, doc);
+    // Опциональная запись в доменный шард (`--shard armory_spec/canon/auth/rules.json`) + каскадный пересчёт оглавления.
+    const shardArg = args.shard && args.shard !== true ? normPath(String(args.shard)) : null;
+    const targetFile = shardArg ? path.join(root, shardArg) : p.canonRules;
+    const targetRaw = readJson(targetFile, { schemaVersion: ARMORY_SCHEMA_VERSION, rootHash: null, shards: [], rules: [] });
+    const targetV = checkArmory(CanonFile, targetRaw, shardArg || 'canon/rules.json');
+    const targetDoc = targetV.ok ? targetV.data : { schemaVersion: ARMORY_SCHEMA_VERSION, rootHash: null, shards: [], rules: [] };
+
+    const idx = targetDoc.rules.findIndex((r) => r.id === id);
+    if (idx >= 0) targetDoc.rules[idx] = v.data; else targetDoc.rules.push(v.data);
+    writeJson(targetFile, targetDoc);
+    const hashed = syncCanonHashes(root);
     syncTriadGraph(root);
-    syncFactoryEvent(root, 'armory.canon', 'architect', null, { id, scope: v.data.scope, summary: `canon ${id} updated` });
-    console.log(`canon add: ${id} (scope=${v.data.scope.join(',')})`);
+    syncFactoryEvent(root, 'armory.canon', 'architect', null, { id, scope: v.data.scope, rootHash: hashed.rootHash, summary: `canon ${id} updated` });
+    console.log(`canon add: ${id} (scope=${v.data.scope.join(',')}, rootHash=${hashed.rootHash})`);
     return;
   }
 
@@ -491,7 +511,27 @@ export function cmdCoherence(args) {
   const issues = [];
 
   if (!isDir(p.spec)) issues.push('нет armory_spec/');
-  const canon = readCanon(root);
+  let canon = readCanon(root);
+
+  // Проверка каскадного Merkle-оглавления Canon (`canon/rules.json` <-> шарды и файлы `.md` внутри `canon/`).
+  const cascade = computeCanonCascade(root);
+  if (canon.rootHash && canon.rootHash !== cascade.rootHash) {
+    if (args.heal) {
+      syncCanonHashes(root);
+      canon = readCanon(root);
+    } else {
+      const drifted = cascade.allRules
+        .filter((cr) => {
+          const prev = canon.rules.find((r) => r.id === cr.id);
+          return prev && prev.hash && prev.hash !== cr.hash;
+        })
+        .map((r) => r.id);
+      issues.push(
+        `canon rootHash mismatch (stored=${canon.rootHash} actual=${cascade.rootHash}${drifted.length ? `, drifted=[${drifted.join(',')}]` : ''}) — проверь несанкционированные правки в canon/ или запусти \`armory canon rehash\` / \`coherence --heal\``,
+      );
+    }
+  }
+
   for (const r of canon.rules) {
     if (r.probeRef && !isFile(path.join(root, r.probeRef))) issues.push(`${r.id}: не найден файл пробы ${r.probeRef}`);
   }

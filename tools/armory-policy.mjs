@@ -10,6 +10,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
+  findOtherBusySessions,
   formatArmoryXml,
   hasArmoryOverlay,
   matchScope,
@@ -43,31 +44,79 @@ export function evaluatePolicy(root, session, action) {
     ? normPath(path.isAbsolute(targetRaw) ? path.relative(root, targetRaw) : targetRaw)
     : targetRaw;
 
-  const canon = hasArmoryOverlay(root) ? readCanon(root) : { rules: [] };
-  const canonHints = action.kind === 'edit'
-    ? canon.rules.filter((r) => r.scope.includes('global') || matchScope(rel, r.scope)).map((r) => `${r.id}: ${r.title}`)
+  const canon = hasArmoryOverlay(root) ? readCanon(root) : { rootHash: null, rules: [] };
+  const matched = action.kind === 'edit'
+    ? canon.rules.filter((r) => r.scope.includes('global') || matchScope(rel, r.scope))
     : [];
+  const canonRefs = matched.map((r) => ({
+    id: r.id,
+    title: r.title,
+    docs: r.docs || [],
+    isGlobal: r.scope.includes('global'),
+    hash: r.hash || null,
+  }));
+  const canonHints = canonRefs.map((r) => `${r.id}: ${r.title}`);
+  const out = evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHints);
+  return {
+    ...out,
+    canonRefs: out.canonHints.length ? canonRefs : [],
+    canonRootHash: canon.rootHash || null,
+  };
+}
 
-  // 1. Жёсткий fail-closed на Canon (даже если активной сессии нет, но кто-то пытается править canon).
+function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHints) {
+
+  // 0. Принудительная блокировка сессии сверху (координатор / canon_lock / bus): стоп-кран на все действия.
+  if (session && session.status === 'blocked') {
+    const by = session.blockedBy || 'coordinator';
+    const why = session.statusReason || 'сессия поставлена на паузу до разблокировки';
+    return {
+      decision: 'deny',
+      reason: `Сессия ${session.sessionId} заблокирована (${by}): ${why}. Останови работу в этом окне и дождись команды продолжения (unblock).`,
+      canonHints,
+    };
+  }
+
+  // 1. Жёсткий fail-closed на Canon (только architect И только когда нет чужих busy-сессий).
   if (action.kind === 'edit' && isCanonPath(rel)) {
     if (!session || session.role !== 'architect') {
       return {
         decision: 'deny',
-        reason: `Fail-closed: правка ${rel} разрешена только роли architect (текущая роль: ${session?.role || 'none'}).`,
+        reason: `Fail-closed: правка ${rel} разрешена только роли architect (текущая роль: ${session?.role || 'none'}). Для изменения Canon нужно переключиться в architect (при отсутствии других busy-сессий).`,
         canonHints,
       };
     }
-    return { decision: 'allow', reason: 'architect: правка Canon разрешена', canonHints };
+    const busy = findOtherBusySessions(root, session.sessionId);
+    if (busy.length > 0) {
+      const list = busy.map((s) => `${s.sessionId}(${s.role}${s.taskId ? `:${s.taskId}` : ''})`).join(', ');
+      return {
+        decision: 'deny',
+        reason: `Гейт консистентности Canon: правка ${rel} заблокирована, пока в работе есть другие busy-сессии [${list}]. Дождись их остановки (stopped/end) или осознанно поставь их на паузу: \`node tools/armory.mjs session role --to architect --lock-sessions\`.`,
+        canonHints,
+      };
+    }
+    return { decision: 'allow', reason: 'architect: правка Canon разрешена (чужих busy-сессий нет)', canonHints };
   }
 
   if (action.kind === 'shell' && /armory_spec\/canon|armory_spec\\canon/i.test(targetRaw)) {
     const looksLikeWrite = /(?:>|>>|Set-Content|Out-File|Add-Content|sed\s+-i|tee\b|rm\b|del\b|mv\b)/i.test(targetRaw);
-    if (looksLikeWrite && session?.role !== 'architect') {
-      return {
-        decision: 'deny',
-        reason: `Fail-closed: shell-модификация Canon запрещена для роли ${session?.role || 'none'}.`,
-        canonHints,
-      };
+    if (looksLikeWrite) {
+      if (session?.role !== 'architect') {
+        return {
+          decision: 'deny',
+          reason: `Fail-closed: shell-модификация Canon запрещена для роли ${session?.role || 'none'}. Переключись в architect.`,
+          canonHints,
+        };
+      }
+      const busy = findOtherBusySessions(root, session.sessionId);
+      if (busy.length > 0) {
+        const list = busy.map((s) => `${s.sessionId}(${s.role}${s.taskId ? `:${s.taskId}` : ''})`).join(', ');
+        return {
+          decision: 'deny',
+          reason: `Гейт консистентности Canon: shell-правка заблокирована, пока есть чужие busy-сессии [${list}]. Поставь их на паузу через \`--lock-sessions\` или дождись остановки.`,
+          canonHints,
+        };
+      }
     }
   }
 
@@ -77,13 +126,15 @@ export function evaluatePolicy(root, session, action) {
   }
 
   const role = session.role;
+  const profile = session.profile || (session.strict ? 'strict' : 'balanced');
+  const isStrict = profile === 'strict';
   const meta = session.taskId ? readTaskMeta(root, session.taskId) : null;
 
   if (action.kind === 'shell') {
-    if (session.strict && /git\s+push\b/i.test(targetRaw)) {
+    if (profile !== 'relaxed' && /git\s+push\b/i.test(targetRaw)) {
       return {
         decision: 'deny',
-        reason: 'strict: git push в активной Armory-сессии требует явного решения пользователя.',
+        reason: `${profile}: git push в активной Armory-сессии требует явного решения пользователя.`,
         canonHints,
       };
     }
@@ -95,53 +146,78 @@ export function evaluatePolicy(root, session, action) {
     return { decision: 'allow', reason: 'runtime state', canonHints };
   }
 
-  // Матрица ролей для редактирования файлов:
+  // В relaxed работает только fail-closed на Canon и защита .armory/; остальной код не тормозится.
+  if (profile === 'relaxed') {
+    return { decision: 'allow', reason: 'relaxed: правка разрешена (Canon под защитой)', canonHints };
+  }
+
+  // Матрица ролей для редактирования файлов (`strict` vs `balanced`):
   switch (role) {
     case 'coordinator':
     case 'explorer': {
       const ok = rel.startsWith('armory_spec/tasks/') || rel.startsWith('armory_spec/graph/');
-      return ok
-        ? { decision: 'allow', reason: `${role}: разрешена работа с tasks/graph`, canonHints }
-        : {
+      if (ok) return { decision: 'allow', reason: `${role}: разрешена работа с tasks/graph`, canonHints };
+      return isStrict
+        ? {
           decision: 'deny',
-          reason: `Роль ${role} не правит код (${rel}). Переключись в proposer (спека) или dev (реализация).`,
+          reason: `strict (${role}): правка кода (${rel}) запрещена. Переключись в proposer (спека) или dev (реализация).`,
+          canonHints,
+        }
+        : {
+          decision: 'warn',
+          reason: `balanced (${role}): правишь ${rel} из роли ${role} — для фиксации DoD/проб лучше привязать задачу или переключиться в dev.`,
           canonHints,
         };
     }
 
     case 'proposer': {
       const ok = isArmoryMetaPath(rel) || isProbeOrTest(rel);
-      return ok
-        ? { decision: 'allow', reason: 'proposer: разрешены артефакты spec/probes', canonHints }
-        : {
+      if (ok) return { decision: 'allow', reason: 'proposer: разрешены артефакты spec/probes', canonHints };
+      return isStrict
+        ? {
           decision: 'deny',
-          reason: `Роль proposer не правит боевой код (${rel}). Сначала заверши спеку/DoD и переключись в dev.`,
+          reason: `strict (proposer): не правит боевой код (${rel}). Сначала заверши спеку/DoD и переключись в dev.`,
+          canonHints,
+        }
+        : {
+          decision: 'warn',
+          reason: `balanced (proposer): правка кода (${rel}) вне спеки — не забудь синхронизировать DoD/пробы.`,
           canonHints,
         };
     }
 
     case 'dev': {
       if (!meta) {
-        return session.strict
+        return isStrict
           ? { decision: 'deny', reason: 'dev: нет активной задачи (--task). Запусти `armory new/propose` или `session task`.', canonHints }
-          : { decision: 'warn', reason: 'dev: нет активной задачи', canonHints };
+          : { decision: 'warn', reason: 'balanced (dev): нет активной задачи — регрессия и DoD не отслеживаются до привязки задачи.', canonHints };
       }
       if (meta.paused) {
         return { decision: 'deny', reason: `Задача ${meta.id} на паузе (paused=true). Сними с паузы или выбери другую.`, canonHints };
       }
-      if (session.strict && session.gates === 'confirm' && meta.readiness !== 'hot') {
+      if (isStrict && session.gates === 'confirm' && meta.readiness !== 'hot') {
         return {
           decision: 'deny',
           reason: `Ворота confirm: задача ${meta.id} в readiness=${meta.readiness} (нужно hot через \`armory ready\`).`,
           canonHints,
         };
       }
-      // Разрешаем правку проб задачи и scope задачи; в armory_spec/tasks/<id>/ можно вести decisions.md / probes/.
-      if (rel.startsWith(`armory_spec/tasks/${meta.id}/`) || isProbeOrTest(rel)) {
-        return { decision: 'allow', reason: 'dev: артефакты/пробы текущей задачи', canonHints };
+      // В strict закрываем дыру подгонки тестов: dev не правит probes/tests!
+      if (isProbeOrTest(rel)) {
+        return isStrict
+          ? {
+            decision: 'deny',
+            reason: `strict (dev): правка проб/тестов (${rel}) запрещена — чтобы не подгонять проверки под код. Изменение критерия только через proposer/HITL.`,
+            canonHints,
+          }
+          : { decision: 'allow', reason: 'balanced (dev): правка проб разрешена (проверяется на diffuse)', canonHints };
+      }
+      // Разрешаем артефакты самой задачи (например decisions.md), но не probes/ в strict (отсечено выше).
+      if (rel.startsWith(`armory_spec/tasks/${meta.id}/`)) {
+        return { decision: 'allow', reason: 'dev: артефакты текущей задачи', canonHints };
       }
       if (meta.scope.length && !matchScope(rel, meta.scope)) {
-        return session.strict
+        return isStrict
           ? {
             decision: 'deny',
             reason: `Scope guard (strict): файл ${rel} вне scope задачи ${meta.id} [${meta.scope.join(', ')}].`,
@@ -149,7 +225,7 @@ export function evaluatePolicy(root, session, action) {
           }
           : {
             decision: 'warn',
-            reason: `Файл ${rel} вне scope задачи ${meta.id} — не забудь обновить impact.`,
+            reason: `balanced (scope): файл ${rel} вне scope задачи ${meta.id} [${meta.scope.join(', ')}] — не забудь проверить impact.`,
             canonHints,
           };
       }
@@ -157,15 +233,20 @@ export function evaluatePolicy(root, session, action) {
     }
 
     case 'diffuser': {
-      const ok = rel.startsWith('armory_spec/baseline/')
+      const okDiffuse = rel.startsWith('armory_spec/baseline/')
         || rel.startsWith('armory_spec/history/')
         || rel.startsWith('armory_spec/goals/')
         || rel.startsWith('armory_spec/tasks/')
-        || isProbeOrTest(rel)
-        || (meta && meta.scope.length > 0 && matchScope(rel, meta.scope));
-      return ok
-        ? { decision: 'allow', reason: 'diffuser: разрешено слияние/выравнивание', canonHints }
-        : { decision: 'deny', reason: `diffuser: файл ${rel} вне зоны диффузии и scope задачи.`, canonHints };
+        || isProbeOrTest(rel);
+      if (okDiffuse) return { decision: 'allow', reason: 'diffuser: разрешено слияние/выравнивание', canonHints };
+      if (!isStrict && meta && meta.scope.length > 0 && matchScope(rel, meta.scope)) {
+        return { decision: 'warn', reason: `balanced (diffuser): мелкий фикс в ${rel} — предпочтительнее вернуть на доработку через \`armory reject\`.`, canonHints };
+      }
+      return {
+        decision: 'deny',
+        reason: `${profile} (diffuser): файл ${rel} вне зоны диффузии. При ошибке в коде верни задачу в dev через \`armory reject\`.`,
+        canonHints,
+      };
     }
 
     case 'architect':

@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Утилита: RSI / Codemode тулинг
 
+> Скрипты ядра (`tools/armory*.mjs`) — инвариантный валидатор и гейты; этот скилл отвечает за прикладной тулинг проекта под `.armory/rsi/` и `armory_spec/codemode/`, который агент пишет и улучшает сам.
+
 - Зарегистрировать локальный скрипт:
   `node tools/armory.mjs tool register --id <id> --script .armory/rsi/<name>.mjs --artifact <DOD|CANON> --platform win32`
 - Промоутнуть проверенный тул в шаримый слой `armory_spec/codemode/`:
