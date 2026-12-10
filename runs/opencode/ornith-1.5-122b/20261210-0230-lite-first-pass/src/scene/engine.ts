@@ -68,9 +68,8 @@ export class Engine {
   // живые параметры
   params: SceneParams = { particleCount: 150, speed: 1.0, linkDensity: 0.55, pulseHz: 1.2 }
   presetId = 'neuronal-calm'
-  accentChoice = 'auto' // 'auto' | id цвета
+  accentChoice = 'auto' // 'auto' | id цвета из выпадашки
   selectedNodes = new Set<number>()
-  accentNodeHue: number | null = null // оттенок последнего фокуса (красит сцену)
 
   // камера
   yaw = 0.3
@@ -162,8 +161,7 @@ export class Engine {
     this.params.linkDensity = p.linkDensity
     this.params.pulseHz = p.pulseHz
     this.setTopology(p.topology)
-    if (this.accentChoice === 'auto') this.accentNodeHue = null
-    // пресет выделяет свои узлы (замена текущему мультивыбору): Calm 2 / Storm 6 и т.д.
+    // акцент пресета берётся в sceneAccentHex() из p.accent (режим auto); выделение — свои узлы
     this.selectedNodes = new Set(p.activeNodes)
   }
 
@@ -176,28 +174,14 @@ export class Engine {
   }
 
   setAccent(id: string): void {
-    this.accentChoice = id
-    if (id !== 'auto') this.accentNodeHue = null // ручной выбор перебивает фокус-узел
+    this.accentChoice = id // ручной выбор цвета через выпадашку; 'auto' — акцент пресета
   }
 
-  /** Клик по строке узла: мультивыбор (toggle). Повторный — снимает. */
+  /** Клик по строке узла: мультивыбор (toggle). Повторный — снимает. ВЫБОР УЗЛА НЕ трогает акцент —
+   *  акцент задаётся только выпадашкой (setAccent) или пресетом (p.accent). */
   toggleNode(index: number): void {
-    if (this.selectedNodes.has(index)) {
-      this.selectedNodes.delete(index)
-      // если снимем узел, чей hue красил сцену, и других выбранных нет — отдаём акцент режиму «авто»
-      if (this.accentNodeHue !== null && this.hueOf(index) === this.accentNodeHue) {
-        const arr = Array.from(this.selectedNodes)
-        const remaining = arr.length ? arr[arr.length - 1] : null
-        this.accentNodeHue = remaining !== null ? this.hueOf(remaining) : null
-      }
-    } else {
-      this.selectedNodes.add(index)
-      this.accentNodeHue = this.hueOf(index) // акцент сцены перекрашивается под узел
-    }
-  }
-
-  private hueOf(index: number): number {
-    return this.nodes[index]?.hue ?? 196
+    if (this.selectedNodes.has(index)) this.selectedNodes.delete(index)
+    else this.selectedNodes.add(index)
   }
 
   setCursor(pt: { x: number; y: number } | null): void {
@@ -554,9 +538,9 @@ export class Engine {
     return { ch1: this.ch1, ch2: this.ch2 }
   }
 
-  /** Цвет акцента сцены: фокус-узел перебивает; иначе ручной выбор или пресет. */
+  /** Цвет акцента сцены: ручной выбор через выпадашку перебивает; иначе — акцент текущего пресета.
+   *  Выбор узлов в инспекторе НЕ влияет на акцент (см. toggleNode). */
   sceneAccentHex(): string {
-    if (this.accentNodeHue !== null) return hueToHex(this.accentNodeHue)
     if (this.accentChoice !== 'auto') {
       const a = this.accents.find((x) => x.id === this.accentChoice)
       if (a?.hex) return a.hex

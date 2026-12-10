@@ -3,6 +3,14 @@ import type { Engine } from '../scene/engine'
 import { useEngineFrame } from './useEngine'
 import { getVar, hueToHex } from './themeVars'
 
+// Ellipse/arc бросают IndexSizeError на нечисловой (NaN) радиус — Math.max(2, NaN) = NaN.
+// Вырожденный кластер (мало частиц / совпадающие центроиды) даёт NaN-моменты → защищаем оси.
+const RAD_FLOOR = 2
+const RAD_SAFE = (v: number): number => (Number.isFinite(v) && v > RAD_FLOOR ? v : RAD_FLOOR)
+// ядро энергии не floored в 2 (умножается на коэффициент <1) — защищаем только от NaN/отрицательного
+const CORE_FLOOR = 0.6
+const CORE_SAFE = (v: number): number => (Number.isFinite(v) && v > CORE_FLOOR ? v : CORE_FLOOR)
+
 interface Props { engine: Engine; theme: 'dark' | 'light' }
 
 /**
@@ -77,8 +85,8 @@ export function Locus({ engine, theme }: Props): JSX.Element {
     // эллипсы 1σ + ядра энергии
     for (const s of stats) {
       const x = toX(s.cx), y = toY(s.cy)
-      const rx = Math.max(2, s.rx * scale)
-      const ry = Math.max(2, s.ry * scale)
+      const rx = RAD_SAFE(s.rx * scale)
+      const ry = RAD_SAFE(s.ry * scale)
       const col = hueToHex(e.nodes[s.nodeIndex].hue, dark ? 0.6 : 0.42)
       ctx.strokeStyle = col
       ctx.globalAlpha = s.selected ? 0.95 : 0.5
@@ -87,7 +95,7 @@ export function Locus({ engine, theme }: Props): JSX.Element {
       ctx.ellipse(x, y, rx, ry, s.angle, 0, 6.2832)
       ctx.stroke()
       // ядро ∝ √энергии
-      const coreR = Math.max(2, 4 + 10 * Math.sqrt(s.energy / maxE)) * Math.min(1, scale / 40 + 0.3)
+      const coreR = CORE_SAFE(Math.max(2, 4 + 10 * Math.sqrt(s.energy / maxE)) * Math.min(1, scale / 40 + 0.3))
       ctx.globalAlpha = s.selected ? 1 : 0.7
       ctx.fillStyle = col
       ctx.beginPath()

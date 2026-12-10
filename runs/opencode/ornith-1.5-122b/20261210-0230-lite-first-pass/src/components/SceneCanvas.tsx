@@ -3,6 +3,12 @@ import type { Engine } from '../scene/engine'
 import type { Projected } from '../scene/types'
 import { getVar, hueToHex } from './themeVars'
 
+// Canvas2D бросает IndexSizeError на отрицательный/нечисловой радиус (arc/ellipse). Даже при
+// выходящем за диапазон кадре (крайняя глубина, вырожденный кластер, float-каскад по времени)
+// радиус должен оставаться допустимым — иначе рендер падает и сцена не запускается.
+const RAD_FLOOR = 0.6
+const RAD_SAFE = (v: number): number => (Number.isFinite(v) && v > RAD_FLOOR ? v : RAD_FLOOR)
+
 interface Props { engine: Engine; theme: 'dark' | 'light' }
 
 /**
@@ -87,26 +93,20 @@ export function SceneCanvas({ engine, theme }: Props): JSX.Element {
 
         const x1 = pa.x + engine.disp[a].x, y1 = pa.y + engine.disp[a].y
         const x2 = pb.x + engine.disp[b].x, y2 = pb.y + engine.disp[b].y
-        const grad = ctx.createLinearGradient(x1, y1, x2, y2)
-        grad.addColorStop(0.0, `rgba(${accentRgb}, ${baseAlpha * 0.9})`)
-        grad.addColorStop(0.28, `rgba(${accentRgb}, ${baseAlpha * 0.35})`)
-        grad.addColorStop(0.5, `rgba(${accentRgb}, ${baseAlpha * 0.12})`)
-        grad.addColorStop(0.72, `rgba(${accentRgb}, ${baseAlpha * 0.35})`)
-        grad.addColorStop(1.0, `rgba(${accentRgb}, ${baseAlpha * 0.9})`)
-        ctx.strokeStyle = grad
+        // плоский цвет вместо градиента по каждой связи: createLinearGradient на N связей/кадр —
+        // главный источник аллокаций и GC-пауз при большом числе частиц. Глубину держим альфой.
+        const linkColor = `rgba(${accentRgb}, ${baseAlpha * 0.85})`
+        ctx.strokeStyle = linkColor
         ctx.lineWidth = belongSel ? 1.0 : 0.7
         ctx.setLineDash(belongSel ? [3, 3] : [])
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
         ctx.setLineDash([])
 
         if (belongSel && dark) {
-          ctx.save()
-          ctx.strokeStyle = `rgba(${accentRgb}, ${baseAlpha * 0.5})`
+          // мягкое свечение без shadowBlur (дорог на GPU): широкая полупрозрачная линия
+          ctx.strokeStyle = `rgba(${accentRgb}, ${baseAlpha * 0.4})`
           ctx.lineWidth = 3
-          ctx.shadowColor = `rgba(${accentRgb}, 0.6)`
-          ctx.shadowBlur = 7
           ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
-          ctx.restore()
         }
       }
 
@@ -119,11 +119,11 @@ export function SceneCanvas({ engine, theme }: Props): JSX.Element {
         const depthScale = Math.max(0.5, Math.min(1.8, pr.scale / 1200))
         const node = engine.nodes[pr.nodeIndex]
         const voltage = node?.voltage ?? 0.7
-        let r = (0.9 + 0.9 * pr.brightness) * depthScale
+        let r = RAD_SAFE((0.9 + 0.9 * pr.brightness) * depthScale)
         let alpha = dark ? (0.55 + 0.4 * pr.brightness) : (0.8 + 0.2 * pr.brightness)
         let color = dark ? '#dfe8f4' : '#1b2733'
         if (selNode) {
-          r = (2.2 + 1.4 * voltage) * depthScale
+          r = RAD_SAFE((2.2 + 1.4 * voltage) * depthScale)
           alpha = dark ? 1 : 0.95
           color = hueToHex(node!.hue, dark ? 0.66 : 0.42)
         }
@@ -131,12 +131,11 @@ export function SceneCanvas({ engine, theme }: Props): JSX.Element {
         ctx.globalAlpha = alpha
         ctx.beginPath(); ctx.arc(px, py, r, 0, 6.2832); ctx.fill()
         if (selNode) {
-          ctx.save()
-          ctx.globalAlpha = dark ? 0.5 : 0.22
-          ctx.shadowColor = dark ? color : 'rgba(20,40,70,0.5)'
-          ctx.shadowBlur = dark ? 12 : 8
-          ctx.beginPath(); ctx.arc(px, py, r * (dark ? 0.9 : 1.15), 0, 6.2832); ctx.fill()
-          ctx.restore()
+          // дешёвое свечение без shadowBlur: большой круг с малой альфой (shadowBlur GPU-тяжёлый,
+          // его стоимость растёт с числом выбранных частиц = частиц на узел × число выбранных узлов).
+          ctx.globalAlpha = dark ? 0.16 : 0.1
+          ctx.fillStyle = color
+          ctx.beginPath(); ctx.arc(px, py, RAD_SAFE(r * (dark ? 1.9 : 2.2)), 0, 6.2832); ctx.fill()
         }
         ctx.globalAlpha = 1
       }
@@ -147,7 +146,7 @@ export function SceneCanvas({ engine, theme }: Props): JSX.Element {
         const pulse = 0.5 + 0.5 * Math.sin(time * 3)
         ctx.strokeStyle = `rgba(${accentRgb}, ${0.18 + 0.12 * pulse})`
         ctx.lineWidth = 1
-        ctx.beginPath(); ctx.arc(c.x, c.y, 14 + 4 * pulse, 0, 6.2832); ctx.stroke()
+        ctx.beginPath(); ctx.arc(c.x, c.y, RAD_SAFE(14 + 4 * pulse), 0, 6.2832); ctx.stroke()
       }
       // --- ударная волна: расходящееся кольцо ---
       if (engine.wave) {
@@ -155,7 +154,7 @@ export function SceneCanvas({ engine, theme }: Props): JSX.Element {
         if (life < 1) {
           ctx.strokeStyle = `rgba(${accentRgb}, ${(1 - life) * 0.3})`
           ctx.lineWidth = 2
-          ctx.beginPath(); ctx.arc(engine.wave.cx, engine.wave.cy, 720 * life, 0, 6.2832); ctx.stroke()
+          ctx.beginPath(); ctx.arc(engine.wave.cx, engine.wave.cy, RAD_SAFE(720 * life), 0, 6.2832); ctx.stroke()
         }
       }
     }
