@@ -5,8 +5,8 @@
 - прогон: opencode/ornith-1.5-122b
 - старт: 2026-12-09T23:45:41.543Z
 - финиш: done @ 2026-12-10T04:34:18.115Z
-- текущая роль: lead
-- событий в журнале: 23
+- текущая роль: developer
+- событий в журнале: 29
 
 ## Задачи
 
@@ -27,8 +27,8 @@
 
 ## Сводка
 
-- проверок (verify): 4, из них упало: 0
-- ошибок: 2
+- проверок (verify): 6, из них упало: 0
+- ошибок: 3
 - эскалаций: 0
 - компакций/событий контекста: 0
 - вердиктов: 1 (PASS)
@@ -37,3 +37,4 @@
 
 - probe: ПРОБА-кириллица-ok
 - runtime: accept first run crashed: React #310 hook-order - rAF useEffect sat after early return LoadingScreen, hook count changed between renders so app crashed and canv
+- runtime: user-reported IndexSizeError: negative arc radius (-1.58) in prod build index-HtRi6eQs.js; crashed render -> white screen

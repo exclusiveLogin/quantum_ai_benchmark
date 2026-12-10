@@ -47,3 +47,15 @@
 **2026-12-10 04:34:18 · developer** — вердикт PASS
 
 **2026-12-10 04:34:18 · lead** — финиш: done
+
+**2026-12-10 09:20:53 · developer** — ошибка (runtime): user-reported IndexSizeError: negative arc radius (-1.58) in prod build index-HtRi6eQs.js; crashed render -> white screen
+
+**2026-12-10 09:20:53 · lead** — fix1 guard every arc/ellipse radius RAD_SAFE/CORE_SAFE (SceneCanvas x5, Locus rx/ry/coreR)
+
+**2026-12-10 09:20:54 · lead** — fix2 accent decoupled from node select: removed accentNodeHue; accent only via dropdown or preset
+
+**2026-12-10 09:20:54 · lead** — fix3 perf: flat link color not per-link gradient; glow without shadowBlur
+
+**2026-12-10 09:20:54 · developer** — проверка `npm run verify` -> 0
+
+**2026-12-10 09:20:54 · developer** — проверка `npm run accept` -> 0
