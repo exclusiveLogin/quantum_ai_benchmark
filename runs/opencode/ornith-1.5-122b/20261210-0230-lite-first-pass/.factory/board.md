@@ -6,7 +6,7 @@
 - старт: 2026-12-09T23:45:41.543Z
 - финиш: done @ 2026-12-10T04:34:18.115Z
 - текущая роль: developer
-- событий в журнале: 29
+- событий в журнале: 36
 
 ## Задачи
 
@@ -27,8 +27,8 @@
 
 ## Сводка
 
-- проверок (verify): 6, из них упало: 0
-- ошибок: 3
+- проверок (verify): 8, из них упало: 0
+- ошибок: 4
 - эскалаций: 0
 - компакций/событий контекста: 0
 - вердиктов: 1 (PASS)
@@ -38,3 +38,4 @@
 - probe: ПРОБА-кириллица-ok
 - runtime: accept first run crashed: React #310 hook-order - rAF useEffect sat after early return LoadingScreen, hook count changed between renders so app crashed and canv
 - runtime: user-reported IndexSizeError: negative arc radius (-1.58) in prod build index-HtRi6eQs.js; crashed render -> white screen
+- runtime: user-reported: reducing particle count throws Uncaught TypeError Cannot read properties of undefined reading 'x'; animation stops

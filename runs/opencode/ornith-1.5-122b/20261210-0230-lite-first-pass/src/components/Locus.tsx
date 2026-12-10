@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import type { Engine } from '../scene/engine'
-import { useEngineFrame } from './useEngine'
+import { useEngineCanvas } from './useEngineCanvas'
 import { getVar, hueToHex } from './themeVars'
 
 // Ellipse/arc бросают IndexSizeError на нечисловой (NaN) радиус — Math.max(2, NaN) = NaN.
@@ -17,25 +17,10 @@ interface Props { engine: Engine; theme: 'dark' | 'light' }
  * Локус распределения энергии — математическая модель окна: по каждому кластеру узла фактические
  * моменты облака частиц (центроид, σ, ковариация → эллипс 1σ с наклоном), энергия = нагрузка×напряжение×частицы.
  * Единый масштаб по обеим осям (форма не искажается). Кривая идёт по центроидам в порядке узлов.
- * От частоты импульсов не зависит — темп задаёт сама сцена.
+ * От частоты импульсов не зависит — темп задаёт сама сцена. Рисуется из подписки движка (без React-рендера).
  */
 export function Locus({ engine, theme }: Props): JSX.Element {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
   const dark = theme === 'dark'
-  const tick = useEngineFrame(engine)
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')!
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    const rect = canvas.getBoundingClientRect()
-    canvas.width = Math.round(rect.width * dpr)
-    canvas.height = Math.round(rect.height * dpr)
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    draw(ctx, rect.width, rect.height)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [engine, dark, tick])
 
   const draw = (ctx: CanvasRenderingContext2D, W: number, H: number): void => {
     const e = engine
@@ -87,7 +72,8 @@ export function Locus({ engine, theme }: Props): JSX.Element {
       const x = toX(s.cx), y = toY(s.cy)
       const rx = RAD_SAFE(s.rx * scale)
       const ry = RAD_SAFE(s.ry * scale)
-      const col = hueToHex(e.nodes[s.nodeIndex].hue, dark ? 0.6 : 0.42)
+      const node = e.nodes[s.nodeIndex]
+      const col = hueToHex(node.hue, dark ? 0.6 : 0.42)
       ctx.strokeStyle = col
       ctx.globalAlpha = s.selected ? 0.95 : 0.5
       ctx.lineWidth = s.selected ? 1.6 : 1
@@ -110,6 +96,8 @@ export function Locus({ engine, theme }: Props): JSX.Element {
     ctx.font = '8px monospace'
     ctx.fillText(`${stats.length} NODES · LOCUS · ΣE ${sumE.toFixed(0)}`, pad, H - 4)
   }
+
+  const canvasRef = useEngineCanvas(engine, [dark], draw)
 
   return (
     <div className="instr">

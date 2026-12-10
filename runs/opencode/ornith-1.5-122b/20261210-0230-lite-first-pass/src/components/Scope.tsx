@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import type { Engine } from '../scene/engine'
-import { useEngineFrame } from './useEngine'
+import { useEngineCanvas } from './useEngineCanvas'
 import { getVar } from './themeVars'
 
 interface Props { engine: Engine; theme: 'dark' | 'light' }
@@ -8,25 +8,10 @@ interface Props { engine: Engine; theme: 'dark' | 'light' }
 /**
  * Осциллограф (второй canvas): сетка, два канала — CH1 импульсы (циан), CH2 энергия ядра (розовый),
  * скользящее окно времени и горизонтальный градиентный шлейф затухания («ЭПТ-луч»). Управляется
- * частотой импульсов; приборы от него не зависят.
+ * частотой импульсов; приборы от него не зависят. Рисуется из подписки движка (без React-рендера).
  */
 export function Scope({ engine, theme }: Props): JSX.Element {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
   const dark = theme === 'dark'
-  const tick = useEngineFrame(engine)
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')!
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    const rect = canvas.getBoundingClientRect()
-    canvas.width = Math.round(rect.width * dpr)
-    canvas.height = Math.round(rect.height * dpr)
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    draw(ctx, rect.width, rect.height)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [engine, dark, tick])
 
   const draw = (ctx: CanvasRenderingContext2D, W: number, H: number): void => {
     const e = engine
@@ -52,6 +37,8 @@ export function Scope({ engine, theme }: Props): JSX.Element {
     drawChannel(ctx, ch1, '#26e6ff', padL, plotW, plotH, padT)
     drawChannel(ctx, ch2, '#ff6fae', padL, plotW, plotH, padT)
   }
+
+  const canvasRef = useEngineCanvas(engine, [dark], draw)
 
   return (
     <div className="scope-zone">

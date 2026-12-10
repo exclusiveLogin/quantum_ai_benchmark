@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import type { Engine } from '../scene/engine'
-import { useEngineFrame } from './useEngine'
+import { useEngineCanvas } from './useEngineCanvas'
 import { getVar, hueToHex } from './themeVars'
 
 interface Props { engine: Engine; theme: 'dark' | 'light' }
@@ -8,26 +8,11 @@ interface Props { engine: Engine; theme: 'dark' | 'light' }
 /**
  * Эквалайзер-спектрограф. Полос ровно узлов×6 — по распределению частиц КАЖДОГО узла по глубине
  * (бин 0 — ближе к камере). Вращение/наклон/морфинг двигают полосы живьём. От частоты импульсов
- * не зависит. Выбранные узлы дышат темпом сцены.
+ * не зависит. Выбранные узлы дышат темпом сцены. Рисуется из подписки движка (без React-рендера).
  */
 export function Equalizer({ engine, theme }: Props): JSX.Element {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
   const dark = theme === 'dark'
-  const tick = useEngineFrame(engine)
   const peakRef = useRef<number[]>([])
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')!
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    const rect = canvas.getBoundingClientRect()
-    canvas.width = Math.round(rect.width * dpr)
-    canvas.height = Math.round(rect.height * dpr)
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    draw(ctx, rect.width, rect.height)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [engine, dark, tick])
 
   const draw = (ctx: CanvasRenderingContext2D, W: number, H: number): void => {
     const e = engine
@@ -103,6 +88,8 @@ export function Equalizer({ engine, theme }: Props): JSX.Element {
     ctx.fillStyle = getVar('--accent', dark)
     ctx.fillText(`${nodes.length} NODES · ${bands * nodes.length} BANDS · SEL ${selCount}`, padL, H - 6)
   }
+
+  const canvasRef = useEngineCanvas(engine, [dark], draw)
 
   return (
     <div className="instr">

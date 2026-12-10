@@ -59,3 +59,17 @@
 **2026-12-10 09:20:54 · developer** — проверка `npm run verify` -> 0
 
 **2026-12-10 09:20:54 · developer** — проверка `npm run accept` -> 0
+
+**2026-12-10 10:05:09 · lead** — refactor: instruments draw from store.subscribe via useEngineCanvas (no per-frame React render) to kill movement freezes
+
+**2026-12-10 10:16:31 · developer** — ошибка (runtime): user-reported: reducing particle count throws Uncaught TypeError Cannot read properties of undefined reading 'x'; animation stops
+
+**2026-12-10 10:16:31 · lead** — fix-crash step() truncates this.proj.length=n so stale tail projections from a larger count cannot outlive disp; render guards disp[i]
+
+**2026-12-10 10:16:31 · lead** — fix-width styles.css .topo-card display:block width:100% box-sizing:border-box -> all topology cards equal full-column width
+
+**2026-12-10 10:16:31 · lead** — fix-freeze new useEngineCanvas hook draws instruments from store.subscribe (no per-frame React render); converted Equalizer/Locus/Scope/LoadWidget/Spectrum; removed dead useEngineFrame
+
+**2026-12-10 10:16:31 · developer** — проверка `probe-verify3` -> 0
+
+**2026-12-10 10:16:31 · developer** — проверка `probe-motion` -> 0

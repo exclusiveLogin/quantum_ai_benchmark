@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import type { Engine } from '../scene/engine'
-import { useEngineFrame } from './useEngine'
+import { useEngineCanvas } from './useEngineCanvas'
 import { getVar, hueToHex } from './themeVars'
 
 interface Props { engine: Engine; theme: 'dark' | 'light' }
@@ -8,25 +8,10 @@ interface Props { engine: Engine; theme: 'dark' | 'light' }
 /**
  * Нагрузка ядра: сегментов ровно по числу узлов, цвет и длина каждого — живая нагрузка узла.
  * Стрелка показывает общую (среднюю) нагрузку. Фокус на узле подсвечивает его сегмент.
- * От узлов и их данных — не от осциллографа.
+ * От узлов и их данных — не от осциллографа. Рисуется из подписки движка (без React-рендера).
  */
 export function LoadWidget({ engine, theme }: Props): JSX.Element {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
   const dark = theme === 'dark'
-  const tick = useEngineFrame(engine)
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')!
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    const rect = canvas.getBoundingClientRect()
-    canvas.width = Math.round(rect.width * dpr)
-    canvas.height = Math.round(rect.height * dpr)
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    draw(ctx, rect.width, rect.height)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [engine, dark, tick])
 
   const draw = (ctx: CanvasRenderingContext2D, W: number, H: number): void => {
     const e = engine
@@ -57,9 +42,10 @@ export function LoadWidget({ engine, theme }: Props): JSX.Element {
       ctx.fillStyle = col
       ctx.fillRect(padL, y + rowH * 0.28, bw, rowH * 0.44)
       if (sel) {
+        // дешёвое свечение без shadowBlur: широкая полупрозрачная заливка (shadowBlur GPU-тяжёлый)
         ctx.save()
-        ctx.globalAlpha = 0.4
-        ctx.shadowColor = col; ctx.shadowBlur = 8
+        ctx.globalAlpha = 0.35
+        ctx.fillStyle = col
         ctx.fillRect(padL, y + rowH * 0.28, bw, rowH * 0.44)
         ctx.restore()
       }
@@ -88,6 +74,8 @@ export function LoadWidget({ engine, theme }: Props): JSX.Element {
     ctx.font = '8px monospace'
     ctx.fillText(`${nodes.length} NODES · Σ ${(sum).toFixed(2)}`, padL, H - 4)
   }
+
+  const canvasRef = useEngineCanvas(engine, [dark], draw)
 
   return (
     <div className="instr">

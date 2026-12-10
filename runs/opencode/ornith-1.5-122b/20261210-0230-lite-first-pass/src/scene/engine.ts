@@ -332,6 +332,11 @@ export class Engine {
 
     if (this.linksDirty) this.buildLinks()
 
+    // обрезаем хвост proj от предыдущего (большего) числа частиц: иначе при уменьшении числа
+    // частиц рендер ходит по устаревшим проекциям, а disp уже короче → disp[i] === undefined
+    // и «Cannot read properties of undefined (reading 'x')», после чего анимация встаёт.
+    this.proj.length = n
+
     // проекция + реакции в экранном пространстве
     const cursorWorld = this.cursor ? this.screenToWorldPlane(this.cursor.x, this.cursor.y) : null
     for (let i = 0; i < n; i++) {

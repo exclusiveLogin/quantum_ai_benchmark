@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import type { Engine } from '../scene/engine'
-import { useEngineFrame } from './useEngine'
+import { useEngineCanvas } from './useEngineCanvas'
 import { getVar, hueToHex } from './themeVars'
 
 interface Props { engine: Engine; theme: 'dark' | 'light' }
@@ -22,24 +22,10 @@ function hex(s: string): number[] {
 /**
  * Спектр частот: групп столбиков = числу узлов, цвет группы — цвет узла, макушка столбика — цвет
  * канала (CH1/CH2). Высота и темп — от нагрузки узла и частоты импульсов. Не управляет приборами.
+ * Рисуется из подписки движка (без React-рендера).
  */
 export function SpectrumWidget({ engine, theme }: Props): JSX.Element {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
   const dark = theme === 'dark'
-  const tick = useEngineFrame(engine)
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')!
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    const rect = canvas.getBoundingClientRect()
-    canvas.width = Math.round(rect.width * dpr)
-    canvas.height = Math.round(rect.height * dpr)
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    draw(ctx, rect.width, rect.height)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [engine, dark, tick])
 
   const draw = (ctx: CanvasRenderingContext2D, W: number, H: number): void => {
     const e = engine
@@ -92,6 +78,8 @@ export function SpectrumWidget({ engine, theme }: Props): JSX.Element {
     ctx.font = '8px monospace'
     ctx.fillText(`${nodes.length} NODES · ${e.channels.length} CH`, padL, H - 4)
   }
+
+  const canvasRef = useEngineCanvas(engine, [dark], draw)
 
   return (
     <div className="instr">

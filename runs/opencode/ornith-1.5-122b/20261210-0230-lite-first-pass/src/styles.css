@@ -231,7 +231,10 @@ html, body {
 .spec-cards { flex: 0 0 auto; max-height: 46%; overflow-y: auto; padding: 8px 10px 10px; border-top: 1px solid var(--line); }
 .spec-cards .cap { font-size: 10px; letter-spacing: var(--track); text-transform: uppercase; color: var(--ink-faint); margin: 2px 4px 8px; }
 .topo-card {
-  text-align: left; background: var(--panel-2); color: var(--ink);
+  /* block + width:100% → все карточки топологий одинаковой ширины (по колонке инспектора);
+     по умолчанию <button> inline-block и растягивается под текст → «расползание» разной ширины */
+  display: block; width: 100%; box-sizing: border-box; text-align: left;
+  background: var(--panel-2); color: var(--ink);
   border: 1px solid var(--line); border-radius: 6px;
   padding: 6px 9px; margin-bottom: 6px; cursor: pointer;
   font: inherit; transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;

@@ -113,11 +113,13 @@ export function SceneCanvas({ engine, theme }: Props): JSX.Element {
       // --- частицы (только заполнение; глоу — мягкий, только у выбранных) ---
       for (let i = 0; i < proj.length; i++) {
         const pr = proj[i]
-        const px = pr.x + engine.disp[i].x
-        const py = pr.y + engine.disp[i].y
+        const di = engine.disp[i]
+        if (!di) continue // защитная отсечка: proj и disp должны совпадать по длине
+        const px = pr.x + di.x
+        const py = pr.y + di.y
         const selNode = selected.has(pr.nodeIndex)
         const depthScale = Math.max(0.5, Math.min(1.8, pr.scale / 1200))
-        const node = engine.nodes[pr.nodeIndex]
+        const node = engine.nodes[pr.nodeIndex]!
         const voltage = node?.voltage ?? 0.7
         let r = RAD_SAFE((0.9 + 0.9 * pr.brightness) * depthScale)
         let alpha = dark ? (0.55 + 0.4 * pr.brightness) : (0.8 + 0.2 * pr.brightness)
