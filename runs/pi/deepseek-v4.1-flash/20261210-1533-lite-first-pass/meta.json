@@ -1,0 +1,18 @@
+{
+  "author": "Serenity",
+  "driver": "pi",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "provider": "openrouter",
+  "startedAt": "2026-12-10T15:34:00+03:00",
+  "finishedAt": "2026-12-11T02:15:00+03:00",
+  "modes": ["lite"],
+  "skills": [],
+  "setup": [
+    "Windows 11, node 20.19.2, npm 10.8.2",
+    "Vite 5.4.21, React 18.3, TypeScript 5.6 strict (noEmit)",
+    "Chromium (системный Google Chrome 143) под playwright-core 1.49, viewport 1280×900, headless",
+    "pi sandbox: PI_MODEL=deepseek/deepseek-v4.1-flash-1017, PI_PROVIDER=openrouter, PI_REASONING_LEVEL=low",
+    "git worktree C:/Users/ssavin/Desktop/qab-pi-run, ветка run/pi-deepseek-v4.1-flash-20261210 от origin/main 8d8bd21"
+  ],
+  "note": "Режим заказан человеком как lite (первый тест spec/), full не заказывался. Скиллы агента не использовались: работал от ТЗ (spec/) и собственных скриптов. Данные сцены живут одним data.json в корне прогона, в сборку попадают через scripts/split-data.mjs в src/data/*.json (ленивый import). Приёмка своя: scripts/accept.mjs (playwright-core + системный Chrome), 48/48 проверок, 0 провалов, кадры в acceptance/ (22 кадра прокликивания + 14 кадров галереи топологий + 3 кадра сцены). Спорное в ТЗ: ACCEPTANCE требует «выбор пресета = 2/6 узлов», а settings.json/MATH/CLICK-MAP — «при старте пусто, пресет не выбирает»; выбран машинный канон (settings.json), факт записан событием escalation в журнале и в verdict.md. Quantum Drift взята как helix (спираль-лента), потому что settings.json допускает topologyAlt=helix, а ACCEPTANCE принимает состояние глазами по силуэту «лента». tools/run.mjs --mode lite --check не запускал (инструмент проверяющего) — вместо него своя проверка открытия сборки из вложенного пути /dist/ (ноль 404, кадр 22-nested-path.png). Часы машины в ходе прогона скакнули (журнал: старт 12:34Z, финиш 23:10Z)."
+}

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "auto",
+    "label": "Авто (по пресету)",
+    "hex": ""
+  },
+  {
+    "id": "cyan",
+    "label": "Циан",
+    "hex": "#00f0ff"
+  },
+  {
+    "id": "magenta",
+    "label": "Магента",
+    "hex": "#ff0055"
+  },
+  {
+    "id": "blue",
+    "label": "Синий",
+    "hex": "#0066ff"
+  },
+  {
+    "id": "amber",
+    "label": "Янтарь",
+    "hex": "#ff8a00"
+  },
+  {
+    "id": "green",
+    "label": "Зелень",
+    "hex": "#3ddc84"
+  },
+  {
+    "id": "violet",
+    "label": "Фиолет",
+    "hex": "#a06cff"
+  }
+]

@@ -1,0 +1,17 @@
+[
+  {
+    "title": "Fibonacci sphere",
+    "term": "particles on a golden-ratio spiral",
+    "note": "раскладка без полос и сгустков"
+  },
+  {
+    "title": "Canvas 2D",
+    "term": "custom X/Y/Z matrices and perspective",
+    "note": "собственная математика поворотов"
+  },
+  {
+    "title": "dual-channel scope",
+    "term": "осциллограф со шлейфом",
+    "note": "CH1 импульсы · CH2 энергия ядра"
+  }
+]
