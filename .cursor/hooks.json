@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      {
+        "command": "node tools/armory-hook.mjs prompt-submit --harness cursor"
+      }
+    ],
+    "preToolUse": [
+      {
+        "matcher": "Write|Edit|StrReplace|Delete",
+        "command": "node tools/armory-hook.mjs before-edit --harness cursor"
+      },
+      {
+        "matcher": "Shell|Bash",
+        "command": "node tools/armory-hook.mjs before-shell --harness cursor"
+      }
+    ],
+    "afterFileEdit": [
+      {
+        "command": "node tools/armory-hook.mjs after-edit --harness cursor"
+      }
+    ],
+    "preCompact": [
+      {
+        "command": "node tools/armory-hook.mjs pre-compact --harness cursor"
+      }
+    ],
+    "stop": [
+      {
+        "command": "node tools/armory-hook.mjs stop --harness cursor"
+      }
+    ]
+  }
+}

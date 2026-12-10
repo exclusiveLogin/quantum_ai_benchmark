@@ -1203,6 +1203,52 @@ console.log('16) роли, скиллы, слои проверок и canary-л�
   for (const f of stillLegacy) bad('остался устаревший путь в: ' + f);
 }
 
+// 17. оверлей Armory Specs: изолирован от чистого прогона, схемы/тулы/хуки/скиллы на месте и в паритете
+console.log('17) оверлей Armory Specs');
+{
+  const reqFiles = [
+    'ARMORY.md',
+    'schema/armory.mjs',
+    'tools/armory.mjs',
+    'tools/armory-core.mjs',
+    'tools/armory-graph.mjs',
+    'tools/armory-diffuse.mjs',
+    'tools/armory-policy.mjs',
+    'tools/armory-hook.mjs',
+    'tools/armory-selftest.mjs',
+    '.cursor/hooks.json',
+    '.claude/settings.json',
+    'sandboxes/opencode/armory-plugin.mjs',
+  ];
+  const miss = reqFiles.filter((f) => !exists(f));
+  if (miss.length) bad('armory overlay: отсутствуют файлы: ' + miss.join(', '));
+  else ok(`armory overlay: все ${reqFiles.length} обязательных файлов на месте`);
+
+  const armSkills = fs.readdirSync(path.join(ROOT, '.agents', 'skills')).filter((d) => d.startsWith('armory-')).sort();
+  const curSkills = fs.readdirSync(path.join(ROOT, '.cursor', 'skills')).filter((d) => d.startsWith('armory-')).sort();
+  const sDiff = [];
+  if (armSkills.length < 13) sDiff.push(`ожидалось >=13 скиллов armory-*, найдено ${armSkills.length}`);
+  if (JSON.stringify(armSkills) !== JSON.stringify(curSkills)) sDiff.push('списки armory-* в .agents/skills и .cursor/skills расходятся');
+  for (const s of armSkills) {
+    const a = path.join('.agents', 'skills', s, 'SKILL.md');
+    const c = path.join('.cursor', 'skills', s, 'SKILL.md');
+    if (!exists(a) || !exists(c) || read(a) !== read(c)) sDiff.push(`${s}: рассинхрон`);
+  }
+  if (sDiff.length) bad('armory скиллы: ' + sDiff.join('; '));
+  else ok(`armory скиллы: ${armSkills.length} шт. в полном паритете .agents/skills <-> .cursor/skills`);
+
+  if (/"skills":\s*\["armory"\]/.test(read(path.join('doc', 'run-meta.md')))) ok('doc/run-meta.md: документирован маркер "skills": ["armory"]');
+  else bad('doc/run-meta.md не описывает "skills": ["armory"] для Armory-прогонов');
+
+  if (exists(path.join('armory_spec', 'canon', 'rules.json')) && exists(path.join('armory_spec', 'graph', 'triad.json'))) {
+    const coh = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'armory.mjs'), 'coherence', '--dir', ROOT], { encoding: 'utf8', timeout: 15000 });
+    if (coh.status === 0) ok('armory_spec: Canon, TriadGraph и coherence — PASS');
+    else bad('armory_spec coherence провален: ' + (coh.stdout || coh.stderr || '').slice(0, 140));
+  } else {
+    bad('armory_spec/canon/rules.json или graph/triad.json отсутствуют');
+  }
+}
+
 console.log();
 if (problems.length) {
   console.log(`VERIFY:SPEC — FAIL, проблем ${problems.length}`);

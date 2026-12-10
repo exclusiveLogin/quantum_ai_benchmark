@@ -28,3 +28,7 @@ dashboard/app.bundle.js
 # Задания слоям ИИ генерируются инструментами заново — в git не нужны.
 **/.verify/*_task.md
 # А вот вердикты слоёв ИИ (auditor_verdict.json, judge_verdict.json) — это запись разбора: они в git.
+
+# Индивидуальный runtime / движок Armory (сессии, тикеры, система боли, шина, локальный RSI):
+# шарится только armory_spec/, а .armory/ остаётся локальным.
+**/.armory/

@@ -1,0 +1,586 @@
+{
+  "schemaVersion": "1",
+  "updatedAt": "2026-12-09T23:41:43.408Z",
+  "nodes": [
+    {
+      "id": "CANON-BRANCH",
+      "slice": "canon",
+      "title": "Ветвление от origin/main",
+      "status": "baseline",
+      "scope": [
+        "global"
+      ],
+      "docs": [
+        "AGENTS.md"
+      ],
+      "parentId": null
+    },
+    {
+      "id": "CANON-AUDIT-ISOLATION",
+      "slice": "canon",
+      "title": "Граница видимости audit/",
+      "status": "debt",
+      "scope": [
+        "audit/**",
+        "runs/**"
+      ],
+      "docs": [
+        "doc/roles.md"
+      ],
+      "parentId": null
+    },
+    {
+      "id": "CANON-DOORS",
+      "slice": "canon",
+      "title": "Контракт дверей прогона",
+      "status": "debt",
+      "scope": [
+        "spec*/**",
+        "doc/target-run.md"
+      ],
+      "docs": [
+        "doc/target-run.md"
+      ],
+      "parentId": null
+    },
+    {
+      "id": "CANON-CLEANUP",
+      "slice": "canon",
+      "title": "Обязательная уборка Docker-стека",
+      "status": "debt",
+      "scope": [
+        "spec-backend/**",
+        "spec-fullstack/**"
+      ],
+      "docs": [
+        "doc/target-run.md"
+      ],
+      "parentId": null
+    },
+    {
+      "id": "CANON-SKILLS-META",
+      "slice": "canon",
+      "title": "Чистый прогон vs Armory в meta.json",
+      "status": "debt",
+      "scope": [
+        "doc/run-meta.md",
+        "schema/reports.mjs"
+      ],
+      "docs": [
+        "doc/run-meta.md"
+      ],
+      "parentId": null
+    },
+    {
+      "id": "CANON-ARMORY-ISOLATION",
+      "slice": "canon",
+      "title": "Изоляция оверлея Armory от QNC Baseline",
+      "status": "debt",
+      "scope": [
+        "tools/armory*.mjs",
+        "ARMORY.md"
+      ],
+      "docs": [
+        "ARMORY.md"
+      ],
+      "parentId": null
+    },
+    {
+      "id": "CODE:dashboard/app.bundle.js",
+      "slice": "code_scope",
+      "title": "dashboard/app.bundle.js",
+      "status": "orphan",
+      "scope": [
+        "dashboard/app.bundle.js"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:dashboard/app.js",
+      "slice": "code_scope",
+      "title": "dashboard/app.js",
+      "status": "orphan",
+      "scope": [
+        "dashboard/app.js"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:dashboard/index.html",
+      "slice": "code_scope",
+      "title": "dashboard/index.html",
+      "status": "orphan",
+      "scope": [
+        "dashboard/index.html"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:dashboard/styles.css",
+      "slice": "code_scope",
+      "title": "dashboard/styles.css",
+      "status": "orphan",
+      "scope": [
+        "dashboard/styles.css"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:package-lock.json",
+      "slice": "code_scope",
+      "title": "package-lock.json",
+      "status": "orphan",
+      "scope": [
+        "package-lock.json"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:package.json",
+      "slice": "code_scope",
+      "title": "package.json",
+      "status": "orphan",
+      "scope": [
+        "package.json"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:sandboxes/claude/sandbox.json",
+      "slice": "code_scope",
+      "title": "sandboxes/claude/sandbox.json",
+      "status": "orphan",
+      "scope": [
+        "sandboxes/claude/sandbox.json"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:sandboxes/codex/sandbox.json",
+      "slice": "code_scope",
+      "title": "sandboxes/codex/sandbox.json",
+      "status": "orphan",
+      "scope": [
+        "sandboxes/codex/sandbox.json"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:sandboxes/cursor/sandbox.json",
+      "slice": "code_scope",
+      "title": "sandboxes/cursor/sandbox.json",
+      "status": "orphan",
+      "scope": [
+        "sandboxes/cursor/sandbox.json"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:sandboxes/hermes/sandbox.json",
+      "slice": "code_scope",
+      "title": "sandboxes/hermes/sandbox.json",
+      "status": "orphan",
+      "scope": [
+        "sandboxes/hermes/sandbox.json"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:sandboxes/opencode/armory-plugin.mjs",
+      "slice": "code_scope",
+      "title": "sandboxes/opencode/armory-plugin.mjs",
+      "status": "orphan",
+      "scope": [
+        "sandboxes/opencode/armory-plugin.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:sandboxes/opencode/sandbox.json",
+      "slice": "code_scope",
+      "title": "sandboxes/opencode/sandbox.json",
+      "status": "orphan",
+      "scope": [
+        "sandboxes/opencode/sandbox.json"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:sandboxes/pi/sandbox.json",
+      "slice": "code_scope",
+      "title": "sandboxes/pi/sandbox.json",
+      "status": "orphan",
+      "scope": [
+        "sandboxes/pi/sandbox.json"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:sandboxes/_template/sandbox.json",
+      "slice": "code_scope",
+      "title": "sandboxes/_template/sandbox.json",
+      "status": "orphan",
+      "scope": [
+        "sandboxes/_template/sandbox.json"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:schema/armory.mjs",
+      "slice": "code_scope",
+      "title": "schema/armory.mjs",
+      "status": "orphan",
+      "scope": [
+        "schema/armory.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:schema/reports.mjs",
+      "slice": "code_scope",
+      "title": "schema/reports.mjs",
+      "status": "baseline",
+      "scope": [
+        "schema/reports.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:schema/verify.mjs",
+      "slice": "code_scope",
+      "title": "schema/verify.mjs",
+      "status": "orphan",
+      "scope": [
+        "schema/verify.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:spec/settings.json",
+      "slice": "code_scope",
+      "title": "spec/settings.json",
+      "status": "baseline",
+      "scope": [
+        "spec/settings.json"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:spec-backend/settings.json",
+      "slice": "code_scope",
+      "title": "spec-backend/settings.json",
+      "status": "baseline",
+      "scope": [
+        "spec-backend/settings.json"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/armory-core.mjs",
+      "slice": "code_scope",
+      "title": "tools/armory-core.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/armory-core.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/armory-diffuse.mjs",
+      "slice": "code_scope",
+      "title": "tools/armory-diffuse.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/armory-diffuse.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/armory-graph.mjs",
+      "slice": "code_scope",
+      "title": "tools/armory-graph.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/armory-graph.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/armory-hook.mjs",
+      "slice": "code_scope",
+      "title": "tools/armory-hook.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/armory-hook.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/armory-policy.mjs",
+      "slice": "code_scope",
+      "title": "tools/armory-policy.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/armory-policy.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/armory-selftest.mjs",
+      "slice": "code_scope",
+      "title": "tools/armory-selftest.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/armory-selftest.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/armory.mjs",
+      "slice": "code_scope",
+      "title": "tools/armory.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/armory.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/audit-layer.mjs",
+      "slice": "code_scope",
+      "title": "tools/audit-layer.mjs",
+      "status": "orphan",
+      "scope": [
+        "tools/audit-layer.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/dash.mjs",
+      "slice": "code_scope",
+      "title": "tools/dash.mjs",
+      "status": "orphan",
+      "scope": [
+        "tools/dash.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/factory-log.mjs",
+      "slice": "code_scope",
+      "title": "tools/factory-log.mjs",
+      "status": "orphan",
+      "scope": [
+        "tools/factory-log.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/judge-layer.mjs",
+      "slice": "code_scope",
+      "title": "tools/judge-layer.mjs",
+      "status": "orphan",
+      "scope": [
+        "tools/judge-layer.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/meta.mjs",
+      "slice": "code_scope",
+      "title": "tools/meta.mjs",
+      "status": "orphan",
+      "scope": [
+        "tools/meta.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/metrics.mjs",
+      "slice": "code_scope",
+      "title": "tools/metrics.mjs",
+      "status": "orphan",
+      "scope": [
+        "tools/metrics.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/prepare.mjs",
+      "slice": "code_scope",
+      "title": "tools/prepare.mjs",
+      "status": "orphan",
+      "scope": [
+        "tools/prepare.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/reports.mjs",
+      "slice": "code_scope",
+      "title": "tools/reports.mjs",
+      "status": "orphan",
+      "scope": [
+        "tools/reports.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/run.mjs",
+      "slice": "code_scope",
+      "title": "tools/run.mjs",
+      "status": "orphan",
+      "scope": [
+        "tools/run.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/scan.mjs",
+      "slice": "code_scope",
+      "title": "tools/scan.mjs",
+      "status": "orphan",
+      "scope": [
+        "tools/scan.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/selftest.mjs",
+      "slice": "code_scope",
+      "title": "tools/selftest.mjs",
+      "status": "orphan",
+      "scope": [
+        "tools/selftest.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/serve.mjs",
+      "slice": "code_scope",
+      "title": "tools/serve.mjs",
+      "status": "orphan",
+      "scope": [
+        "tools/serve.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/site.mjs",
+      "slice": "code_scope",
+      "title": "tools/site.mjs",
+      "status": "orphan",
+      "scope": [
+        "tools/site.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    },
+    {
+      "id": "CODE:tools/verify.mjs",
+      "slice": "code_scope",
+      "title": "tools/verify.mjs",
+      "status": "orphan",
+      "scope": [
+        "tools/verify.mjs"
+      ],
+      "docs": [],
+      "parentId": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "CANON-SKILLS-META",
+      "to": "CODE:schema/reports.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-DOORS",
+      "to": "CODE:spec/settings.json",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-DOORS",
+      "to": "CODE:spec-backend/settings.json",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-CLEANUP",
+      "to": "CODE:spec-backend/settings.json",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-ARMORY-ISOLATION",
+      "to": "CODE:tools/armory-core.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-ARMORY-ISOLATION",
+      "to": "CODE:tools/armory-diffuse.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-ARMORY-ISOLATION",
+      "to": "CODE:tools/armory-graph.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-ARMORY-ISOLATION",
+      "to": "CODE:tools/armory-hook.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-ARMORY-ISOLATION",
+      "to": "CODE:tools/armory-policy.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-ARMORY-ISOLATION",
+      "to": "CODE:tools/armory-selftest.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-ARMORY-ISOLATION",
+      "to": "CODE:tools/armory.mjs",
+      "kind": "scope"
+    }
+  ]
+}

@@ -22,3 +22,7 @@
 - Локальные модели (если используются) идут **по одной за раз** — см. `../../orchestrators/run-matrix.md`.
 
 Агент: общий маршрут — [`../../AGENTS.md`](../../AGENTS.md); прогон создаётся в `../../runs/`.
+
+## Опциональный оверлей Armory Specs
+
+В чистом прогоне не включается (`"skills": []`). При изоляции OpenCode (свой `git init` в `runs/opencode/.../`) оверлей подключается через [`armory-plugin.mjs`](armory-plugin.mjs) (с `ARMORY_HOOK_PATH` на `tools/armory-hook.mjs`), а корень проекта ищется по `armory_spec/` в папке прогона. В `meta.json` указывается `"skills": ["armory"]`.

@@ -1,0 +1,609 @@
+/**
+ * @fileoverview Базовое ядро Armory Specs: резолв корней, сессии, scope-матчер, XML-сигналы и QNC-мост.
+ *
+ * Архитектурный принцип:
+ *   - `ENGINE_ROOT` определяется от `import.meta.url` (скрипты движка могут лежать отдельно от целевого проекта);
+ *   - `armoryRoot` ищется вверх от `cwd` (или берётся из `--dir`), поэтому изолированные прогоны
+ *     и корень стенда не смешиваются;
+ *   - QNC-специфичная трансляция в `.factory/journal.jsonl` работает опционально, только если `.factory/` есть.
+ */
+import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+import {
+  ARMORY_SCHEMA_VERSION,
+  ArmorySession,
+  CanonFile,
+  FailuresReport,
+  TaskMeta,
+  TriadGraph,
+  checkArmory,
+} from '../schema/armory.mjs';
+
+export const ENGINE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export const nowIso = () => new Date().toISOString();
+export const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
+export const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+export const normPath = (p) => String(p || '').replace(/\\/g, '/').replace(/^\.\//, '');
+
+/**
+ * Поиск корня Armory вверх от `startDir`.
+ * При отсутствии `armory_spec/` или `.armory/` возвращает `path.resolve(startDir)`.
+ *
+ * @param {string} [startDir]
+ * @param {string|null} [explicitDir]
+ * @returns {string}
+ */
+export function resolveArmoryRoot(startDir = process.cwd(), explicitDir = null) {
+  if (explicitDir && explicitDir !== true) return path.resolve(startDir, String(explicitDir));
+  let cur = path.resolve(startDir);
+  while (true) {
+    if (isDir(path.join(cur, 'armory_spec')) || isDir(path.join(cur, '.armory'))) return cur;
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    cur = parent;
+  }
+  return path.resolve(startDir);
+}
+
+/**
+ * Проверка, инициализирован ли контур Armory в указанном корне.
+ *
+ * @param {string} root
+ * @returns {boolean}
+ */
+export function hasArmoryOverlay(root) {
+  return isDir(path.join(root, 'armory_spec')) || isDir(path.join(root, '.armory'));
+}
+
+/**
+ * Определение идентификатора сессии для исключения гонок между параллельными воркерами.
+ *
+ * @param {string|null} [explicit]
+ * @returns {string}
+ */
+export function resolveSessionId(explicit = null) {
+  const raw = (explicit && explicit !== true ? String(explicit) : '')
+    || process.env.ARMORY_SESSION_ID
+    || process.env.ORCA_TERMINAL_HANDLE
+    || process.env.HERDR_PANE_ID
+    || process.env.CURSOR_SESSION_ID
+    || 'default';
+  return raw.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 80) || 'default';
+}
+
+/**
+ * Карта путей персистентного (`armory_spec/`) и локального (`.armory/`) слоёв.
+ *
+ * @param {string} root
+ * @param {string} [sessionId]
+ */
+export function armoryPaths(root, sessionId = resolveSessionId()) {
+  const spec = path.join(root, 'armory_spec');
+  const runtime = path.join(root, '.armory');
+  return {
+    root,
+    spec,
+    canonDir: path.join(spec, 'canon'),
+    canonRules: path.join(spec, 'canon', 'rules.json'),
+    graphDir: path.join(spec, 'graph'),
+    triadFile: path.join(spec, 'graph', 'triad.json'),
+    baselineDir: path.join(spec, 'baseline'),
+    baselineIndex: path.join(spec, 'baseline', 'index.json'),
+    baselineProbes: path.join(spec, 'baseline', 'probes'),
+    tasksDir: path.join(spec, 'tasks'),
+    archiveDir: path.join(spec, 'tasks', 'archive'),
+    goalsDir: path.join(spec, 'goals'),
+    historyDir: path.join(spec, 'history'),
+    codemodeDir: path.join(spec, 'codemode'),
+    codemodeRegistry: path.join(spec, 'codemode', 'registry.json'),
+    runtime,
+    sessionsDir: path.join(runtime, 'sessions'),
+    sessionFile: path.join(runtime, 'sessions', `${sessionId}.json`),
+    stateDir: path.join(runtime, 'state'),
+    busDir: path.join(runtime, 'bus'),
+    rsiDir: path.join(runtime, 'rsi'),
+    rsiRegistry: path.join(runtime, 'rsi', 'registry.json'),
+    tickDir: path.join(runtime, 'tick'),
+    tickEvents: path.join(runtime, 'tick', 'events.jsonl'),
+    sessionMarker: path.join(runtime, 'tick', `${sessionId}.armed`),
+  };
+}
+
+export function readJson(file, fallback = null) {
+  if (!isFile(file)) return fallback;
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
+}
+
+export function writeJson(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n', 'utf8');
+}
+
+export function readJsonl(file) {
+  if (!isFile(file)) return [];
+  return fs.readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => { try { return JSON.parse(line); } catch { return null; } })
+    .filter(Boolean);
+}
+
+export function appendJsonl(file, obj) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, JSON.stringify(obj) + '\n', 'utf8');
+}
+
+/**
+ * Создание каркаса `armory_spec/` (shared) и `.armory/` (runtime).
+ * Повторный вызов идемпотентен — существующие файлы не затираются.
+ *
+ * @param {string} root
+ */
+export function ensureArmoryLayout(root) {
+  const p = armoryPaths(root);
+  const dirs = [
+    p.canonDir, p.graphDir, p.baselineDir, p.baselineProbes,
+    p.tasksDir, p.archiveDir, p.goalsDir, p.historyDir, p.codemodeDir,
+    p.sessionsDir, p.stateDir, p.busDir, p.rsiDir, p.tickDir,
+  ];
+  for (const d of dirs) fs.mkdirSync(d, { recursive: true });
+
+  if (!isFile(p.canonRules)) {
+    writeJson(p.canonRules, { schemaVersion: ARMORY_SCHEMA_VERSION, rules: [] });
+  }
+  if (!isFile(p.triadFile)) {
+    writeJson(p.triadFile, { schemaVersion: ARMORY_SCHEMA_VERSION, updatedAt: nowIso(), nodes: [], edges: [] });
+  }
+  if (!isFile(p.baselineIndex)) {
+    writeJson(p.baselineIndex, { schemaVersion: ARMORY_SCHEMA_VERSION, updatedAt: nowIso(), criteria: [] });
+  }
+  if (!isFile(p.codemodeRegistry)) {
+    writeJson(p.codemodeRegistry, { schemaVersion: ARMORY_SCHEMA_VERSION, tools: [] });
+  }
+  if (!isFile(p.rsiRegistry)) {
+    writeJson(p.rsiRegistry, { schemaVersion: ARMORY_SCHEMA_VERSION, tools: [] });
+  }
+  return p;
+}
+
+/** Чтение активной сессии с валидацией схемой. */
+export function readSession(root, sessionId = resolveSessionId()) {
+  const p = armoryPaths(root, sessionId);
+  const raw = readJson(p.sessionFile, null);
+  if (!raw) return null;
+  const v = checkArmory(ArmorySession, raw, 'session.json');
+  return v.ok ? v.data : null;
+}
+
+/** Сохранение активной сессии + защитного маркера (чтобы поймать ручное удаление файла сессии без `session end`). */
+export function writeSession(root, session) {
+  const v = checkArmory(ArmorySession, session, 'session.json');
+  if (!v.ok) throw new Error(v.issues.join('; '));
+  const p = armoryPaths(root, v.data.sessionId);
+  writeJson(p.sessionFile, v.data);
+  writeJson(p.sessionMarker, {
+    sessionId: v.data.sessionId,
+    role: v.data.role,
+    taskId: v.data.taskId,
+    armedAt: nowIso(),
+  });
+  return v.data;
+}
+
+/** Штатное закрытие сессии: удаляет и файл сессии, и маркер `.armed`. */
+export function endSessionCleanly(root, sessionId = resolveSessionId()) {
+  const p = armoryPaths(root, sessionId);
+  const hadSession = isFile(p.sessionFile);
+  if (hadSession) fs.unlinkSync(p.sessionFile);
+  if (isFile(p.sessionMarker)) fs.unlinkSync(p.sessionMarker);
+  return hadSession;
+}
+
+/** Проверка, была ли сессия удалена вручную без штатного выхода. */
+export function hasOrphanedSessionMarker(root, sessionId = resolveSessionId()) {
+  const p = armoryPaths(root, sessionId);
+  return !isFile(p.sessionFile) && isFile(p.sessionMarker);
+}
+
+/** Однократно забирает и очищает маркер нештатно удалённой сессии (для предупреждения о когеренции). */
+export function consumeOrphanedSessionMarker(root, sessionId = resolveSessionId()) {
+  const p = armoryPaths(root, sessionId);
+  if (isFile(p.sessionFile) || !isFile(p.sessionMarker)) return null;
+  const marker = readJson(p.sessionMarker, { sessionId });
+  fs.unlinkSync(p.sessionMarker);
+  return marker;
+}
+
+/** Список всех зарегистрированных сессий в `.armory/sessions/*.json`. */
+export function listSessions(root) {
+  const p = armoryPaths(root);
+  if (!isDir(p.sessionsDir)) return [];
+  const out = [];
+  for (const name of fs.readdirSync(p.sessionsDir)) {
+    if (!name.endsWith('.json')) continue;
+    const raw = readJson(path.join(p.sessionsDir, name), null);
+    if (!raw) continue;
+    const v = checkArmory(ArmorySession, raw, `sessions/${name}`);
+    if (v.ok) out.push(v.data);
+  }
+  return out.sort((a, b) => a.sessionId.localeCompare(b.sessionId));
+}
+
+/** Поиск других сессий в статусе `busy` (исключая `excludeSessionId`). */
+export function findOtherBusySessions(root, excludeSessionId = '') {
+  return listSessions(root).filter((s) => s.sessionId !== excludeSessionId && (s.status || 'busy') === 'busy');
+}
+
+/** Чтение только новых сообщений из `.armory/bus/*.jsonl` для роли/сессии после `session.lastBusAt`. */
+export function readUnreadBus(root, session) {
+  const p = armoryPaths(root);
+  if (!session || !isDir(p.busDir)) return { messages: [], latestTs: session?.lastBusAt || null };
+  const msgs = [];
+  let latestTs = session.lastBusAt || null;
+  for (const f of fs.readdirSync(p.busDir)) {
+    if (!f.endsWith('.jsonl')) continue;
+    for (const m of readJsonl(path.join(p.busDir, f))) {
+      const targetOk = m.toRole === 'all' || m.toRole === session.role || m.toSession === session.sessionId;
+      if (!targetOk) continue;
+      if (m.fromWorker === session.sessionId) continue;
+      if (session.lastBusAt && m.ts <= session.lastBusAt) continue;
+      msgs.push(m);
+      if (!latestTs || m.ts > latestTs) latestTs = m.ts;
+    }
+  }
+  msgs.sort((a, b) => String(a.ts || '').localeCompare(String(b.ts || '')));
+  return { messages: msgs, latestTs };
+}
+
+/** Загрузка метаданных задачи. */
+export function readTaskMeta(root, taskId) {
+  const p = armoryPaths(root);
+  const activeFile = path.join(p.tasksDir, taskId, 'meta.json');
+  const archivedFile = path.join(p.archiveDir, taskId, 'meta.json');
+  const file = isFile(activeFile) ? activeFile : (isFile(archivedFile) ? archivedFile : null);
+  if (!file) return null;
+  const raw = readJson(file, null);
+  if (!raw) return null;
+  const v = checkArmory(TaskMeta, raw, `tasks/${taskId}/meta.json`);
+  return v.ok ? v.data : null;
+}
+
+/** Запись метаданных задачи. */
+export function writeTaskMeta(root, meta) {
+  const next = { ...meta, updatedAt: nowIso() };
+  const v = checkArmory(TaskMeta, next, `tasks/${meta.id}/meta.json`);
+  if (!v.ok) throw new Error(v.issues.join('; '));
+  const p = armoryPaths(root);
+  const dir = meta.phase === 'archived'
+    ? path.join(p.archiveDir, meta.id)
+    : path.join(p.tasksDir, meta.id);
+  writeJson(path.join(dir, 'meta.json'), v.data);
+  return v.data;
+}
+
+/** Список всех активных задач в `armory_spec/tasks/` (без `archive/`). */
+export function listActiveTasks(root) {
+  const p = armoryPaths(root);
+  if (!isDir(p.tasksDir)) return [];
+  const out = [];
+  for (const name of fs.readdirSync(p.tasksDir)) {
+    if (name === 'archive' || name.startsWith('.')) continue;
+    const meta = readTaskMeta(root, name);
+    if (meta) out.push(meta);
+  }
+  return out.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** Короткий детерминированный SHA-256 (16 hex-символов). */
+export function sha256Text(text) {
+  return crypto.createHash('sha256').update(String(text)).digest('hex').slice(0, 16);
+}
+
+/** SHA-256 файла с нормализацией CRLF -> LF, чтобы хэши совпадали на Windows/Linux. */
+export function sha256File(absPath) {
+  if (!isFile(absPath)) return null;
+  const buf = fs.readFileSync(absPath);
+  const norm = buf.toString('utf8').replace(/\r\n/g, '\n');
+  return sha256Text(norm);
+}
+
+/** Поиск доменных шардов Canon (`armory_spec/canon/<domain>/rules.json` или `*.canon.json` кроме корневого `canon/rules.json`). */
+export function findCanonShardFiles(root) {
+  const p = armoryPaths(root);
+  if (!isDir(p.canonDir)) return [];
+  const out = [];
+  const walk = (dir, depth = 0) => {
+    if (depth > 5) return;
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(abs, depth + 1);
+      else if (ent.isFile() && (ent.name === 'rules.json' || ent.name.endsWith('.canon.json'))) {
+        const rel = normPath(path.relative(root, abs));
+        if (rel !== 'armory_spec/canon/rules.json') out.push(rel);
+      }
+    }
+  };
+  walk(p.canonDir);
+  return out.sort();
+}
+
+/** Каскадный хэш одного правила Canon: поля правила + хэши связанных `.md`/документов внутри `armory_spec/canon/`. */
+export function computeRuleCascadeHash(root, rule) {
+  const docHashes = [];
+  for (const d of (rule.docs || []).map(normPath).sort()) {
+    if (!d.startsWith('armory_spec/canon/')) continue;
+    const h = sha256File(path.join(root, d));
+    docHashes.push(`${d}:${h || 'missing'}`);
+  }
+  return sha256Text(JSON.stringify({
+    id: rule.id,
+    title: rule.title,
+    statement: rule.statement,
+    scope: rule.scope,
+    docs: rule.docs || [],
+    probeRef: rule.probeRef ?? null,
+    docHashes,
+  }));
+}
+
+/** Вычисляет каскадное дерево хэшей Canon (правила -> доменные шарды -> rootHash оглавления) без записи на диск. */
+export function computeCanonCascade(root) {
+  const p = armoryPaths(root);
+  const rawRoot = readJson(p.canonRules, { schemaVersion: ARMORY_SCHEMA_VERSION, rules: [], shards: [] });
+  const vRoot = checkArmory(CanonFile, rawRoot, 'canon/rules.json');
+  const rootRules = (vRoot.ok ? vRoot.data.rules : []).map((r) => ({ ...r, hash: computeRuleCascadeHash(root, r) }));
+
+  const shardFiles = findCanonShardFiles(root);
+  const shards = [];
+  const shardDocs = new Map();
+  const allRules = [...rootRules];
+
+  for (const rel of shardFiles) {
+    const rawShard = readJson(path.join(root, rel), { schemaVersion: ARMORY_SCHEMA_VERSION, rules: [] });
+    const vShard = checkArmory(CanonFile, rawShard, rel);
+    const sRules = (vShard.ok ? vShard.data.rules : []).map((r) => ({ ...r, hash: computeRuleCascadeHash(root, r) }));
+    const sHash = sha256Text(JSON.stringify(sRules.map((r) => `${r.id}:${r.hash}`)));
+    shards.push({ path: rel, hash: sHash });
+    shardDocs.set(rel, { ...(vShard.ok ? vShard.data : { schemaVersion: ARMORY_SCHEMA_VERSION }), rootHash: sHash, rules: sRules });
+    allRules.push(...sRules);
+  }
+
+  const rootHash = sha256Text(JSON.stringify({
+    rules: rootRules.map((r) => `${r.id}:${r.hash}`),
+    shards: shards.map((s) => `${s.path}:${s.hash}`),
+  }));
+
+  return {
+    rootHash,
+    rootRules,
+    shards,
+    allRules,
+    shardDocs,
+    storedRootHash: vRoot.ok ? vRoot.data.rootHash : null,
+    storedShards: vRoot.ok ? vRoot.data.shards : [],
+    storedRules: vRoot.ok ? vRoot.data.rules : [],
+  };
+}
+
+/** Пересчёт и запись каскадного оглавления Canon (вызывается из `armory canon`, `heal` и `after-edit` на `canon/**`). */
+export function syncCanonHashes(root) {
+  const p = armoryPaths(root);
+  const c = computeCanonCascade(root);
+  for (const [rel, doc] of c.shardDocs.entries()) {
+    writeJson(path.join(root, rel), {
+      schemaVersion: ARMORY_SCHEMA_VERSION,
+      rootHash: doc.rootHash,
+      shards: [],
+      rules: doc.rules,
+    });
+  }
+  writeJson(p.canonRules, {
+    schemaVersion: ARMORY_SCHEMA_VERSION,
+    rootHash: c.rootHash,
+    shards: c.shards,
+    rules: c.rootRules,
+  });
+  return { rootHash: c.rootHash, shards: c.shards, rules: c.allRules };
+}
+
+/** Быстрая загрузка Canon (индекс `rules.json` + подключённые шарды без пересчёта хэшей файлов). */
+export function readCanon(root) {
+  const p = armoryPaths(root);
+  const raw = readJson(p.canonRules, { schemaVersion: ARMORY_SCHEMA_VERSION, rootHash: null, shards: [], rules: [] });
+  const v = checkArmory(CanonFile, raw, 'canon/rules.json');
+  if (!v.ok) return { schemaVersion: ARMORY_SCHEMA_VERSION, rootHash: null, shards: [], rules: [] };
+  const rules = [...v.data.rules];
+  const shardPaths = new Set([
+    ...v.data.shards.map((s) => normPath(s.path)),
+    ...findCanonShardFiles(root),
+  ]);
+  for (const rel of shardPaths) {
+    const sRaw = readJson(path.join(root, rel), null);
+    if (!sRaw) continue;
+    const sv = checkArmory(CanonFile, sRaw, rel);
+    if (sv.ok) rules.push(...sv.data.rules);
+  }
+  return { ...v.data, rules };
+}
+
+/** Инкремент логического `seq` активной сессии (для дельта-инжекта в хуке). */
+export function bumpSessionSeq(root, sessionId = resolveSessionId(), patch = {}) {
+  const cur = readSession(root, sessionId);
+  if (!cur) return null;
+  return writeSession(root, { ...cur, ...patch, seq: (cur.seq || 0) + 1 });
+}
+
+/** Загрузка TriadGraph с нормализацией. */
+export function readTriad(root) {
+  const p = armoryPaths(root);
+  const raw = readJson(p.triadFile, { schemaVersion: ARMORY_SCHEMA_VERSION, updatedAt: nowIso(), nodes: [], edges: [] });
+  const v = checkArmory(TriadGraph, raw, 'graph/triad.json');
+  return v.ok ? v.data : { schemaVersion: ARMORY_SCHEMA_VERSION, updatedAt: nowIso(), nodes: [], edges: [] };
+}
+
+/** Загрузка отчёта боли (`failures.json`) для таски. */
+export function readFailures(root, taskId) {
+  if (!taskId) return null;
+  const p = armoryPaths(root);
+  const raw = readJson(path.join(p.stateDir, taskId, 'failures.json'), null);
+  if (!raw) return null;
+  const v = checkArmory(FailuresReport, raw, `state/${taskId}/failures.json`);
+  return v.ok ? v.data : null;
+}
+
+/**
+ * Сбрасывает актуальность отчёта проб при правке кода задачи (`stale: true`),
+ * чтобы гейты не пропускали устаревший зелёный отчёт.
+ */
+export function markFailuresStale(root, taskId, reason = 'code changed') {
+  if (!taskId) return false;
+  const p = armoryPaths(root);
+  const file = path.join(p.stateDir, taskId, 'failures.json');
+  const cur = readFailures(root, taskId);
+  if (!cur) return false;
+  if (cur.stale && cur.staleReason === reason) return true;
+  writeJson(file, { ...cur, stale: true, staleReason: reason, staleAt: nowIso() });
+  return true;
+}
+
+/** Проверка наличия реальных скриптов `task probes` на диске (`probeRef` или `tasks/<id>/probes/*.mjs`). */
+export function hasTaskProbeFiles(root, taskId) {
+  const p = armoryPaths(root);
+  const dodDoc = readJson(path.join(p.tasksDir, taskId, 'dod.json'), { criteria: [] });
+  const existing = [];
+  const missing = [];
+  for (const c of dodDoc.criteria || []) {
+    if (c.probeRef) {
+      const abs = path.isAbsolute(c.probeRef) ? c.probeRef : path.join(root, c.probeRef);
+      if (isFile(abs)) existing.push(normPath(c.probeRef));
+      else missing.push(normPath(c.probeRef));
+    }
+  }
+  const probesDir = path.join(p.tasksDir, taskId, 'probes');
+  if (isDir(probesDir)) {
+    for (const f of fs.readdirSync(probesDir)) {
+      if (/\.m?js$/i.test(f)) {
+        const rel = normPath(path.relative(root, path.join(probesDir, f)));
+        if (!existing.includes(rel)) existing.push(rel);
+      }
+    }
+  }
+  const needProbeForFull = (dodDoc.criteria || []).some((c) => c.coverage === 'full');
+  return { existing, missing, needProbeForFull };
+}
+
+/**
+ * Простой glob-матчер для `scope` (поддержка `**`, `*`, префиксов каталогов и `"global"`).
+ *
+ * @param {string} relFile
+ * @param {string[]} patterns
+ * @returns {boolean}
+ */
+export function matchScope(relFile, patterns = []) {
+  const target = normPath(relFile);
+  for (const patRaw of patterns || []) {
+    const pat = normPath(patRaw);
+    if (!pat) continue;
+    if (pat === 'global' || pat === '*') return true;
+    if (pat.endsWith('/') && target.startsWith(pat)) return true;
+    if (!pat.includes('*') && (target === pat || target.startsWith(pat + '/'))) return true;
+    const escaped = pat
+      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*\*\//g, '(?:.+/)?')
+      .replace(/\*\*/g, '.*')
+      .replace(/\*/g, '[^/]*');
+    if (new RegExp(`^${escaped}$`).test(target)) return true;
+  }
+  return false;
+}
+
+/**
+ * Форматирование системной вставки для RL-моделей.
+ * Тег `<armory ...>` отделяет сигнал среды/тикера от пользовательских запросов.
+ *
+ * @param {string} kind
+ * @param {Record<string, string|number|boolean|null|undefined>} attrs
+ * @param {string} body
+ * @returns {string}
+ */
+export function formatArmoryXml(kind, attrs = {}, body = '') {
+  const attrStr = Object.entries({ kind, ...attrs })
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => `${k}="${String(v).replace(/"/g, '&quot;')}"`)
+    .join(' ');
+  const inner = String(body || '').trim();
+  return `<armory ${attrStr}>\n${inner}\n</armory>`;
+}
+
+/**
+ * QNC-адаптер: если в `root` заведён журнал `.factory/journal.jsonl`,
+ * аккуратно транслирует событие Armory в единый append-only лог стенда.
+ * В сторонних проектах без `.factory/` ничего не пишет.
+ *
+ * @param {string} root
+ * @param {string} kind
+ * @param {string} role
+ * @param {string|null} taskId
+ * @param {Record<string, unknown>} [payload]
+ */
+export function syncFactoryEvent(root, kind, role, taskId = null, payload = {}) {
+  const factoryDir = path.join(root, '.factory');
+  const journal = path.join(factoryDir, 'journal.jsonl');
+  const logCli = path.join(ENGINE_ROOT, 'tools', 'factory-log.mjs');
+  if (!isDir(factoryDir) || !isFile(journal) || !isFile(logCli)) return false;
+
+  const argv = [logCli, 'armory-event', '--dir', root, '--kind', kind, '--role', role || 'lead'];
+  if (taskId) argv.push('--task', taskId);
+  argv.push('--json', JSON.stringify(payload));
+  const r = spawnSync(process.execPath, argv, { encoding: 'utf8', timeout: 15000 });
+  return r.status === 0;
+}
+
+/** Синхронизация статуса задачи/слайса в `.factory/journal.jsonl`, если он присутствует. */
+export function syncFactoryTask(root, id, status, role = 'lead', note = '') {
+  const factoryDir = path.join(root, '.factory');
+  const journal = path.join(factoryDir, 'journal.jsonl');
+  const logCli = path.join(ENGINE_ROOT, 'tools', 'factory-log.mjs');
+  if (!isDir(factoryDir) || !isFile(journal) || !isFile(logCli)) return false;
+  const argv = [logCli, 'task', '--dir', root, '--id', id, '--status', status, '--role', role];
+  if (note) argv.push('--note', note);
+  const r = spawnSync(process.execPath, argv, { encoding: 'utf8', timeout: 15000 });
+  return r.status === 0;
+}
+
+/** Синхронизация переключения роли в `.factory/journal.jsonl`, если он присутствует. */
+export function syncFactoryRole(root, toRole, why = '', initiator = 'self') {
+  const factoryDir = path.join(root, '.factory');
+  const journal = path.join(factoryDir, 'journal.jsonl');
+  const logCli = path.join(ENGINE_ROOT, 'tools', 'factory-log.mjs');
+  if (!isDir(factoryDir) || !isFile(journal) || !isFile(logCli)) return false;
+  const r = spawnSync(
+    process.execPath,
+    [logCli, 'role', '--dir', root, '--to', toRole, '--why', why || 'armory role switch', '--initiator', initiator],
+    { encoding: 'utf8', timeout: 15000 },
+  );
+  return r.status === 0;
+}
+
+/** Парсинг флагов CLI с поддержкой повторяющихся флагов (`--scope`, `--dod`, `--file`). */
+export function parseCliArgs(argv) {
+  const out = { _: [], multi: {} };
+  const multiKeys = new Set(['scope', 'dod', 'file', 'doc', 'feature', 'slice', 'depends']);
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith('--')) {
+      const key = a.slice(2);
+      const val = (i + 1 < argv.length && !argv[i + 1].startsWith('--')) ? argv[++i] : true;
+      if (multiKeys.has(key)) (out.multi[key] ||= []).push(val);
+      else out[key] = val;
+    } else {
+      out._.push(a);
+    }
+  }
+  return out;
+}

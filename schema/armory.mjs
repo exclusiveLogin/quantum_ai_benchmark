@@ -1,0 +1,230 @@
+/**
+ * @fileoverview Схемы данных оверлея Armory Specs (Zod).
+ *
+ * Разделение уровней:
+ *   - шаримый слой проекта `armory_spec/` (canon, graph, baseline, tasks, goals, history, codemode);
+ *   - индивидуальный runtime `.armory/` (sessions, state/failures, bus, rsi, tick);
+ *   - переносимое ядро не зависит от QNC-специфики (`audit/`, `runs/`, `.factory/`).
+ */
+import { z } from 'zod';
+
+export const ARMORY_SCHEMA_VERSION = '1';
+
+export const ArmoryRole = z.enum([
+  'coordinator',
+  'explorer',
+  'proposer',
+  'dev',
+  'diffuser',
+  'architect',
+  'auditor',
+]);
+
+export const ArmoryHarness = z.enum(['cursor', 'opencode', 'claude', 'cli']);
+export const ArmoryProfile = z.enum(['strict', 'balanced', 'relaxed']);
+/** Статус жизненного цикла сессии: busy (в работе), stopped (остановлена штатно), blocked (заблокирована сверху/гейтом). */
+export const SessionStatus = z.enum(['busy', 'stopped', 'blocked']);
+export const TaskPhase = z.enum(['propose', 'implement', 'diffuse', 'baseline', 'archived']);
+export const TaskReadiness = z.enum(['cold', 'warm', 'hot']);
+export const GateMode = z.enum(['confirm', 'auto']);
+export const CoverageKind = z.enum(['full', 'partial', 'manual']);
+
+/**
+ * Правило верхнего уровня Canon (`CANON-*`).
+ * Для неизмеримых общесистемных инвариантов используется `scope: ['global']`.
+ */
+export const CanonRule = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  statement: z.string().min(1),
+  scope: z.array(z.string().min(1)).min(1),
+  docs: z.array(z.string().min(1)).default([]),
+  protected: z.literal(true).default(true),
+  probeRef: z.string().nullable().default(null),
+  hash: z.string().nullable().default(null),
+});
+
+export const CanonShardRef = z.object({
+  path: z.string().min(1),
+  hash: z.string().min(1),
+});
+
+export const CanonFile = z.object({
+  schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
+  rootHash: z.string().nullable().default(null),
+  shards: z.array(CanonShardRef).default([]),
+  rules: z.array(CanonRule).default([]),
+});
+
+/**
+ * Критерий готовности DoD, привязанный к требованию (Feature) и области кода (scope).
+ * Проба может покрывать принцип частично (`partial`) или требовать ручного согласования (`manual`).
+ */
+export const DoDCriterion = z.object({
+  id: z.string().min(1),
+  featureId: z.string().min(1),
+  statement: z.string().min(1),
+  coverage: CoverageKind.default('full'),
+  reviewScope: z.array(z.string().min(1)).default([]),
+  scope: z.array(z.string().min(1)).default([]),
+  probeRef: z.string().nullable().default(null),
+  shadowedBy: z.string().nullable().default(null),
+  // Подтверждение приёмки по критерию (для защиты от потери DoD слабыми моделями):
+  verified: z.boolean().default(false),
+  verifiedBy: z.string().nullable().default(null),
+  verifyNote: z.string().default(''),
+});
+
+/** Подзадача (блок) при нарезке таски на старте реализации — источник проекции `board`. */
+export const TaskSlice = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  scope: z.array(z.string().min(1)).default([]),
+  dodIds: z.array(z.string().min(1)).default([]),
+  parallelizable: z.boolean().default(false),
+  dependsOn: z.array(z.string().min(1)).default([]),
+  status: z.enum(['todo', 'doing', 'review', 'done', 'blocked']).default('todo'),
+  assigneeRole: ArmoryRole.default('dev'),
+});
+
+/** Решение HITL или отчёт об ослеплении пробы при диффузии. */
+export const ShadowReportEntry = z.object({
+  baselineProbe: z.string().min(1),
+  baselineDodId: z.string().min(1),
+  replacedByProbe: z.string().min(1),
+  newDodId: z.string().min(1),
+  reason: z.string().min(1),
+  approvedBy: z.enum(['auto_coexist', 'hitl']).default('auto_coexist'),
+  at: z.string().min(1),
+});
+
+/** Метаданные задачи (`armory_spec/tasks/<id>/meta.json`). */
+export const TaskMeta = z.object({
+  schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
+  id: z.string().min(1),
+  title: z.string().min(1),
+  phase: TaskPhase.default('propose'),
+  readiness: TaskReadiness.default('cold'),
+  paused: z.boolean().default(false),
+  dropped: z.boolean().default(false),
+  featureRefs: z.array(z.string().min(1)).default([]),
+  dodIds: z.array(z.string().min(1)).default([]),
+  scope: z.array(z.string().min(1)).default([]),
+  canonRefs: z.array(z.string().min(1)).default([]),
+  blastRadius: z.array(z.string().min(1)).default([]),
+  slices: z.array(TaskSlice).default([]),
+  hitlDecisions: z.array(z.object({
+    at: z.string().min(1),
+    kind: z.enum(['gate_implement', 'dod_conflict', 'shadow_approve', 'canon_escalation']),
+    decision: z.string().min(1),
+    note: z.string().default(''),
+  })).default([]),
+  shadowedReport: z.array(ShadowReportEntry).default([]),
+  updatedAt: z.string().min(1),
+});
+
+/** Активная локальная сессия окна/воркера (`.armory/sessions/<sessionId>.json`). */
+export const ArmorySession = z.object({
+  schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
+  sessionId: z.string().min(1),
+  harness: ArmoryHarness.default('cli'),
+  role: ArmoryRole.default('coordinator'),
+  status: SessionStatus.default('busy'),
+  statusReason: z.string().default(''),
+  blockedBy: z.string().nullable().default(null),
+  taskId: z.string().nullable().default(null),
+  phase: TaskPhase.nullable().default(null),
+  profile: ArmoryProfile.default('balanced'),
+  strict: z.boolean().default(false),
+  gates: GateMode.default('auto'),
+  activeSkill: z.string().nullable().default(null),
+  seq: z.number().int().min(0).default(0),
+  injectedSeq: z.number().int().min(0).default(0),
+  canonHash: z.string().nullable().default(null),
+  seenCanon: z.array(z.string()).default([]),
+  lastBusAt: z.string().nullable().default(null),
+  tickCount: z.number().int().min(0).default(0),
+  editsSinceLastRun: z.number().int().min(0).default(0),
+  startedAt: z.string().min(1),
+  lastCheckAt: z.string().nullable().default(null),
+  lastJournalAt: z.string().nullable().default(null),
+  lastCompactAt: z.string().nullable().default(null),
+});
+
+/** Узел файловой ментальной карты Триады (`armory_spec/graph/triad.json`). */
+export const TriadNode = z.object({
+  id: z.string().min(1),
+  slice: z.enum(['canon', 'features_dod', 'tasks', 'code_scope']),
+  title: z.string().min(1),
+  status: z.enum(['baseline', 'orphan', 'debt', 'void', 'active', 'archived']).default('active'),
+  scope: z.array(z.string().min(1)).default([]),
+  docs: z.array(z.string().min(1)).default([]),
+  parentId: z.string().nullable().default(null),
+});
+
+export const TriadEdge = z.object({
+  from: z.string().min(1),
+  to: z.string().min(1),
+  kind: z.enum(['scope', 'implements', 'verifies', 'depends_on', 'touches', 'grounds']),
+});
+
+export const TriadGraph = z.object({
+  schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
+  updatedAt: z.string().min(1),
+  nodes: z.array(TriadNode).default([]),
+  edges: z.array(TriadEdge).default([]),
+});
+
+/** Элемент системы боли — сигнал сбоя или конфликта (`failures.json`). */
+export const FailureItem = z.object({
+  testId: z.string().min(1),
+  probe: z.string().min(1),
+  signalKind: z.enum(['probe_fail', 'conflict']).default('probe_fail'),
+  scope: z.array(z.string().min(1)).default([]),
+  dodId: z.string().nullable().default(null),
+  featureId: z.string().nullable().default(null),
+  reviewScope: z.array(z.string().min(1)).default([]),
+  expected: z.string().default(''),
+  actual: z.string().default(''),
+});
+
+export const FailuresReport = z.object({
+  schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
+  taskId: z.string().min(1),
+  checkedAt: z.string().min(1),
+  layer: z.enum(['task', 'all']).default('task'),
+  stale: z.boolean().default(false),
+  staleReason: z.string().default(''),
+  staleAt: z.string().nullable().default(null),
+  passed: z.number().int().min(0),
+  failed: z.number().int().min(0),
+  failures: z.array(FailureItem).default([]),
+});
+
+/** Реестр инструментов RSI/codemode — минимум для проверки когеренции артефакт <-> тулинг. */
+export const ToolRegistryEntry = z.object({
+  id: z.string().min(1),
+  script: z.string().min(1),
+  artifactRef: z.string().min(1),
+  visibility: z.enum(['shared', 'local']),
+  platform: z.enum(['any', 'win32', 'linux', 'darwin']).default('any'),
+  contract: z.string().default('exit 0 = PASS, exit != 0 = FAIL'),
+  createdByRole: ArmoryRole.default('proposer'),
+  createdAt: z.string().min(1),
+});
+
+/**
+ * Проверка произвольного объекта Zod-схемой в едином формате стенда.
+ *
+ * @template T
+ * @param {z.ZodType<T>} schema
+ * @param {unknown} raw
+ * @param {string} [label]
+ * @returns {{ ok: boolean, issues: string[], data: T | null }}
+ */
+export function checkArmory(schema, raw, label = 'armory') {
+  const parsed = schema.safeParse(raw);
+  if (parsed.success) return { ok: true, issues: [], data: parsed.data };
+  const issues = parsed.error.issues.map((i) => `${label}: ${i.path.join('.') || '(root)'} — ${i.message}`);
+  return { ok: false, issues, data: null };
+}
