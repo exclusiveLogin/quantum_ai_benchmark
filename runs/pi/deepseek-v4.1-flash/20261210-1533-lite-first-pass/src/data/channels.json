@@ -1,0 +1,16 @@
+[
+  {
+    "id": "ch1",
+    "label": "CH1 импульсы",
+    "color": "#00e5ff",
+    "kind": "impulse",
+    "rateScale": 1
+  },
+  {
+    "id": "ch2",
+    "label": "CH2 энергия ядра",
+    "color": "#ff2d7a",
+    "kind": "wave",
+    "rateScale": 0.32
+  }
+]

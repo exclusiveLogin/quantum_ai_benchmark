@@ -1,0 +1,61 @@
+{
+  "project": "Quantum Neural Core",
+  "subtitle": "монитор нейро-ядра и телеметрии",
+  "scene": {
+    "particleCount": 150,
+    "particleMin": 60,
+    "particleMax": 400,
+    "particleStep": 10,
+    "morphMs": 850,
+    "perspective": 2.4,
+    "sphereRadius": 0.5,
+    "linkMaxPerNode": 5,
+    "logHistoryLimit": 240,
+    "logAnimMs": 240,
+    "logScrollMs": 180
+  },
+  "dock": {
+    "sliders": [
+      {
+        "id": "speed",
+        "label": "Скорость вращения",
+        "min": 0.2,
+        "max": 3.2,
+        "step": 0.05,
+        "unit": "x",
+        "digits": 2
+      },
+      {
+        "id": "density",
+        "label": "Плотность связей",
+        "min": 0.2,
+        "max": 1,
+        "step": 0.01,
+        "unit": "%",
+        "digits": 0
+      },
+      {
+        "id": "pulseHz",
+        "label": "Частота импульсов",
+        "min": 0.4,
+        "max": 5,
+        "step": 0.1,
+        "unit": "Hz",
+        "digits": 1
+      },
+      {
+        "id": "particleCount",
+        "label": "Число частиц",
+        "min": 60,
+        "max": 400,
+        "step": 10,
+        "unit": "",
+        "digits": 0
+      }
+    ]
+  },
+  "themes": [
+    "dark",
+    "light"
+  ]
+}
