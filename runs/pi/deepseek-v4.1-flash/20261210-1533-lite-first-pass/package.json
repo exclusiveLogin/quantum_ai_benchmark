@@ -11,7 +11,8 @@
     "lite": "npm run build && node scripts/serve.mjs",
     "verify": "node scripts/verify.mjs",
     "preview": "vite preview --port 4173 --strictPort",
-    "accept": "node scripts/accept.mjs"
+    "accept": "node scripts/accept.mjs",
+    "perf": "node scripts/perf.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

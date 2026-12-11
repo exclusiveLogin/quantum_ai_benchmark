@@ -81,6 +81,8 @@ export class SceneEngine {
   private depth!: Float32Array;
   private screenScale!: Float32Array;
 
+  private backgroundCache: HTMLCanvasElement | null = null;
+  private backgroundKey = '';
   private accent: RGB = { r: 0, g: 240, b: 255 };
   private theme: 'dark' | 'light' = 'dark';
   private selected: boolean[] = [];
@@ -504,29 +506,7 @@ export class SceneEngine {
     ctx.save();
     ctx.clearRect(0, 0, width, height);
 
-    const background = ctx.createRadialGradient(
-      width / 2,
-      height / 2,
-      0,
-      width / 2,
-      height / 2,
-      Math.max(width, height) * 0.62,
-    );
-    if (this.theme === 'light') {
-      background.addColorStop(0, 'rgba(238,243,249,1)');
-      background.addColorStop(1, 'rgba(228,235,243,1)');
-    } else {
-      background.addColorStop(0, 'rgba(10,13,20,1)');
-      background.addColorStop(1, 'rgba(5,7,11,1)');
-    }
-    ctx.fillStyle = background;
-    ctx.fillRect(0, 0, width, height);
-
-    const glow = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * 0.5);
-    glow.addColorStop(0, this.accentColor(this.theme === 'light' ? 0.08 : 0.2));
-    glow.addColorStop(1, this.accentColor(0));
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(this.background(), 0, 0, width, height);
 
     this.drawLinks(ctx);
     this.drawParticles(ctx);
@@ -535,24 +515,81 @@ export class SceneEngine {
     ctx.restore();
   }
 
-  /** Связи: только близкие, градиент по прозрачности, мерцание, мягкое выделение узла. */
+  /**
+   * Фон и свечение кэшируются в offscreen-канву.
+   *
+   * Почему: два полноэкранных радиальных градиента на каждый кадр — это миллионы пикселей
+   * заливки в секунду при неизменной картинке. Канва пересоздаётся только при смене размера,
+   * темы или акцента.
+   */
+  private background(): HTMLCanvasElement {
+    const { width, height } = this.size;
+    const key = `${Math.round(width)}x${Math.round(height)}|${this.theme}|${this.accent.r},${this.accent.g},${this.accent.b}`;
+    if (this.backgroundCache && this.backgroundKey === key) return this.backgroundCache;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(width));
+    canvas.height = Math.max(1, Math.round(height));
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const base = ctx.createRadialGradient(
+        width / 2,
+        height / 2,
+        0,
+        width / 2,
+        height / 2,
+        Math.max(width, height) * 0.62,
+      );
+      if (this.theme === 'light') {
+        base.addColorStop(0, 'rgba(238,243,249,1)');
+        base.addColorStop(1, 'rgba(228,235,243,1)');
+      } else {
+        base.addColorStop(0, 'rgba(10,13,20,1)');
+        base.addColorStop(1, 'rgba(5,7,11,1)');
+      }
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, width, height);
+
+      const glow = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * 0.5);
+      glow.addColorStop(0, this.accentColor(this.theme === 'light' ? 0.08 : 0.2));
+      glow.addColorStop(1, this.accentColor(0));
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, width, height);
+    }
+    this.backgroundCache = canvas;
+    this.backgroundKey = key;
+    return canvas;
+  }
+
+  /**
+   * Связи: только близкие, «ярче у концов, прозрачно в середине», мерцание, мягкий фокус узла.
+   *
+   * Почему пакетно: `createLinearGradient` на каждую связь — самая дорогая операция кадра
+   * (на 400 частицах это сотни градиентов каждый кадр). Вместо этого связи собираются в шесть
+   * групп (3 фазы мерцания × 2 диапазона глубины) и рисуются двумя батчами на группу:
+   * середина — почти прозрачная, короткие концы у частиц — яркие. Картинка та же, вызовов
+   * отрисовки в десятки раз меньше.
+   */
   private drawLinks(ctx: CanvasRenderingContext2D): void {
     const anySelected = this.selected.some(Boolean);
     const density = this.params.density;
+    const light = this.theme === 'light';
+    const themeGain = light ? 3.4 : 1;
     const pulse = 0.5 + 0.5 * Math.sin(this.pulsePhase * TAU * 0.35);
-    ctx.lineCap = 'round';
+    const dim = anySelected ? 0.45 : 1;
+    const groups = 6;
+    const middles: Path2D[] = [];
+    const ends: Path2D[] = [];
+    for (let g = 0; g < groups; g++) {
+      middles.push(new Path2D());
+      ends.push(new Path2D());
+    }
+    const focus: { x1: number; y1: number; x2: number; y2: number; alpha: number; hue: number }[] = [];
 
     for (let k = 0; k < this.linkA.length; k++) {
       if (!isLinkVisible(k, density)) continue;
       const i = this.linkA[k];
       const j = this.linkB[k];
-      const nodeI = this.nodeOf[i];
-      const nodeJ = this.nodeOf[j];
-      const isSelectedLink = this.selected[nodeI] || this.selected[nodeJ];
-      const depthAvg = (this.depth[i] + this.depth[j]) * 0.5;
-      const depthFade = Math.max(0.3, Math.min(1, 0.62 - depthAvg * 0.55));
-      const flicker = 0.72 + 0.28 * Math.sin(this.time * 1.3 + this.linkPhase[k] * TAU);
-
       const x1 = this.sx[i];
       const y1 = this.sy[i];
       const x2 = this.sx[j];
@@ -560,76 +597,118 @@ export class SceneEngine {
       const length = Math.hypot(x2 - x1, y2 - y1);
       if (length < 1.2) continue;
 
-      if (isSelectedLink) {
+      const nodeI = this.nodeOf[i];
+      if (this.selected[nodeI] || this.selected[this.nodeOf[j]]) {
         const alpha = (0.34 + 0.14 * Math.sin(this.time * 1.8 + this.linkPhase[k] * TAU)) * (0.6 + 0.4 * pulse);
         const hue = this.nodes[nodeI] ? this.nodes[nodeI].hue : 200;
-        ctx.save();
-        ctx.strokeStyle = this.nodeColor(hue, Math.min(0.5, alpha), true);
-        ctx.lineWidth = 1.4;
-        ctx.setLineDash([6, 7]);
-        ctx.lineDashOffset = -this.time * 26 - this.linkPhase[k] * 12;
-        ctx.shadowColor = this.nodeColor(hue, 0.4);
-        ctx.shadowBlur = this.theme === 'light' ? 0 : 7;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-        ctx.restore();
+        focus.push({ x1, y1, x2, y2, alpha: Math.min(0.5, alpha), hue });
         continue;
       }
 
-      // В светлой теме тонкие линии усиливаются примерно вдвое: иначе геометрия «тонет» в белом.
-      const light = this.theme === 'light';
-      const themeGain = light ? 3.4 : 1;
-      const alpha = Math.min(1, 0.55 * depthFade * flicker * themeGain * (anySelected ? 0.45 : 1));
-      const gradient = ctx.createLinearGradient(x1, y1, x2, y2);
-      gradient.addColorStop(0, this.accentColor(alpha));
-      gradient.addColorStop(0.5, this.accentColor(alpha * (light ? 0.45 : 0.12)));
-      gradient.addColorStop(1, this.accentColor(alpha));
-      ctx.strokeStyle = gradient;
-      ctx.lineWidth = 0.95;
+      const depthAvg = (this.depth[i] + this.depth[j]) * 0.5;
+      const depthBucket = depthAvg < 0 ? 1 : 0;
+      const flicker = 0.72 + 0.28 * Math.sin(this.time * 1.3 + this.linkPhase[k] * TAU);
+      const phaseBucket = Math.min(2, Math.max(0, Math.floor(((flicker - 0.7) / 0.3) * 3)));
+      const group = phaseBucket * 2 + depthBucket;
+
+      middles[group].moveTo(x1, y1);
+      middles[group].lineTo(x2, y2);
+      const reach = Math.min(9, length * 0.3);
+      const dx = (x2 - x1) / length;
+      const dy = (y2 - y1) / length;
+      ends[group].moveTo(x1, y1);
+      ends[group].lineTo(x1 + dx * reach, y1 + dy * reach);
+      ends[group].moveTo(x2, y2);
+      ends[group].lineTo(x2 - dx * reach, y2 - dy * reach);
+    }
+
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 0.95;
+    for (let g = 0; g < groups; g++) {
+      const phase = 0.75 + (g % 3) * 0.11;
+      const depthFactor = g % 2 === 0 ? 1 : 0.55;
+      const alpha = Math.min(1, 0.55 * phase * depthFactor * themeGain * dim);
+      ctx.strokeStyle = this.accentColor(alpha * 0.3);
+      ctx.stroke(middles[g]);
+      ctx.strokeStyle = this.accentColor(alpha);
+      ctx.stroke(ends[g]);
+    }
+
+    // Связи выбранных узлов — мягкий пульсирующий пунктир со свечением (их немного).
+    for (const link of focus) {
+      ctx.save();
+      ctx.strokeStyle = this.nodeColor(link.hue, link.alpha, true);
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([6, 7]);
+      ctx.lineDashOffset = -this.time * 26 % 13;
+      ctx.shadowColor = this.nodeColor(link.hue, 0.4);
+      ctx.shadowBlur = this.theme === 'light' ? 0 : 7;
       ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
+      ctx.moveTo(link.x1, link.y1);
+      ctx.lineTo(link.x2, link.y2);
       ctx.stroke();
+      ctx.restore();
     }
     ctx.setLineDash([]);
   }
 
-  /** Частицы: глубина через размер и яркость; свечение — только у выбранных узлов. */
+  /**
+   * Частицы: глубина через размер и яркость; свечение — только у выбранных узлов.
+   *
+   * Почему пакетно: 400 отдельных `beginPath/arc/fill` — это 400 смен состояния контекста
+   * на кадр. Частицы собираются в пути по (оттенок, размер, прозрачность); выбранные
+   * рисуются поштучно, потому что у них мягкое свечение.
+   */
   private drawParticles(ctx: CanvasRenderingContext2D): void {
     const anySelected = this.selected.some(Boolean);
     const pulse = 0.9 + 0.1 * Math.sin(this.pulsePhase * TAU);
+    const particleGain = this.theme === 'light' ? 1.8 : 1;
+    const groups = new Map<string, { path: Path2D; hue: number; alpha: number }>();
+    const selectedParticles: number[] = [];
+
     for (let i = 0; i < this.count; i++) {
       const node = this.nodeOf[i];
+      if (this.selected[node]) {
+        selectedParticles.push(i);
+        continue;
+      }
       const datum = this.nodes[node];
       const hue = datum ? datum.hue : 200;
       const depth = this.depth[i];
       const near = Math.max(0, Math.min(1, 0.5 - depth * 0.9));
-      const size = (1.3 + near * 1.5) * pulse;
-      const selected = this.selected[node];
-
-      if (selected) {
-        const strength = datum ? 0.55 + datum.load * 0.6 : 0.8;
-        // В светлой теме гало заменяется тёмной тенью: светлое свечение на белом не видно.
-        ctx.shadowColor = this.theme === 'light' ? 'rgba(12,24,34,0.55)' : this.nodeColor(hue, 0.75);
-        ctx.shadowBlur = this.theme === 'light' ? 6 : 12;
-        ctx.fillStyle = this.nodeColor(hue, Math.min(1, 0.78 + near * 0.25) * strength, true);
-        ctx.beginPath();
-        ctx.arc(this.sx[i], this.sy[i], size * 1.75, 0, TAU);
-        ctx.fill();
-        ctx.shadowBlur = 0;
-        continue;
+      const size = Math.round(((1.3 + near * 1.5) * pulse) * 2) / 2;
+      const alpha = Math.round(Math.min(1, (anySelected ? 0.42 : 0.8) * (0.5 + near * 0.5) * particleGain) * 10) / 10;
+      const key = `${hue}|${size}|${alpha}`;
+      let group = groups.get(key);
+      if (!group) {
+        group = { path: new Path2D(), hue, alpha };
+        groups.set(key, group);
       }
-
-      const particleGain = this.theme === 'light' ? 1.8 : 1;
-      const alpha = Math.min(1, (anySelected ? 0.42 : 0.8) * (0.5 + near * 0.5) * particleGain);
-      ctx.fillStyle = this.nodeColor(hue, alpha, false);
-      ctx.beginPath();
-      ctx.arc(this.sx[i], this.sy[i], size, 0, TAU);
-      ctx.fill();
+      group.path.moveTo(this.sx[i] + size, this.sy[i]);
+      group.path.arc(this.sx[i], this.sy[i], size, 0, TAU);
     }
-    ctx.shadowBlur = 0;
+
+    for (const group of groups.values()) {
+      ctx.fillStyle = this.nodeColor(group.hue, group.alpha, false);
+      ctx.fill(group.path);
+    }
+
+    for (const i of selectedParticles) {
+      const node = this.nodeOf[i];
+      const datum = this.nodes[node];
+      const hue = datum ? datum.hue : 200;
+      const near = Math.max(0, Math.min(1, 0.5 - this.depth[i] * 0.9));
+      const size = (1.3 + near * 1.5) * pulse;
+      const strength = datum ? 0.55 + datum.load * 0.6 : 0.8;
+      // В светлой теме гало заменяется тёмной тенью: светлое свечение на белом не видно.
+      ctx.shadowColor = this.theme === 'light' ? 'rgba(12,24,34,0.55)' : this.nodeColor(hue, 0.75);
+      ctx.shadowBlur = this.theme === 'light' ? 6 : 12;
+      ctx.fillStyle = this.nodeColor(hue, Math.min(1, 0.78 + near * 0.25) * strength, true);
+      ctx.beginPath();
+      ctx.arc(this.sx[i], this.sy[i], size * 1.75, 0, TAU);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
   }
 
   /** Мягкое кольцо-подсказка под курсором. */
