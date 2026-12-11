@@ -1,0 +1,18 @@
+{
+  "cards": [
+    { "id": "sphere", "label": "Fibonacci sphere", "desc": "particles on a golden-ratio spiral" },
+    { "id": "torus", "label": "Torus", "desc": "ring lying in the XZ plane" },
+    { "id": "disc", "label": "Disc", "desc": "flat disc in XZ, spiral fill" },
+    { "id": "helix", "label": "Double helix", "desc": "two strands offset by 180°" },
+    { "id": "bundle", "label": "Bundle", "desc": "dense swarm around one axis" },
+    { "id": "bundle-broken", "label": "Broken bundle", "desc": "segments with shifted axes, sparks at seams" },
+    { "id": "fractal-tree", "label": "Fractal tree", "desc": "recursive branching, 5 levels deep" },
+    { "id": "fractal-shell", "label": "Fractal shell", "desc": "nested spheres of shrinking radius" },
+    { "id": "fractal-snowflake", "label": "Fractal snowflake", "desc": "recursive 6-arm star, rotating in 3D" },
+    { "id": "fractal-tetra", "label": "Sierpinski tetra", "desc": "recursively divided tetrahedron" },
+    { "id": "shard-field", "label": "Shard field", "desc": "dense clusters with sharp edges" },
+    { "id": "vortex", "label": "Vortex", "desc": "funnel spiralling to a throat" },
+    { "id": "lattice-cube", "label": "Cube lattice", "desc": "3D grid, links along axes" },
+    { "id": "nebula", "label": "Nebula", "desc": "dense core, sparse ragged halo" }
+  ]
+}
