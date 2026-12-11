@@ -348,14 +348,24 @@ export class SceneEngine {
     }
   }
 
-  /** Отталкивание курсором, пружина возврата и ударные волны. */
+  /**
+   * Отталкивание курсором, пружина возврата и ударные волны.
+   *
+   * Сила курсора считается в пикселях кадра по канону `(1-d/R)²·F/d` и переводится в мировые
+   * единицы. Два ограничителя обязательны: у самого курсора `F/d` уходит в бесконечность
+   * (курсор «сдувал» частицы из кадра), а накопленное смещение ограничено, чтобы фигура
+   * оставалась читаемой при любом движении мыши.
+   */
   private applyForces(dt: number): void {
     const stiffness = 3.4;
     const damping = 2 * Math.sqrt(stiffness) * 0.92;
-    const radius = Math.min(this.size.width, this.size.height) * 0.34;
+    const minSide = Math.min(this.size.width, this.size.height);
+    const radius = Math.min(160, minSide * 0.34);
     const worldPerPixel = 1 / this.sceneScale();
     const cx = this.size.width / 2;
     const cy = this.size.height / 2;
+    const pointerMin = Math.max(26, radius * 0.3);
+    const maxDisp = 0.16;
 
     for (let i = 0; i < this.count; i++) {
       let fx = 0;
@@ -365,22 +375,25 @@ export class SceneEngine {
         const dx = this.sx[i] - this.pointer.x;
         const dy = this.sy[i] - this.pointer.y;
         const d = Math.hypot(dx, dy);
-        if (d < radius && d > 0.5) {
-          // Монотонно: сила растёт к курсору и плавно падает до нуля на границе радиуса.
+        if (d < radius) {
+          // Монотонно: сила растёт к курсору и плавно падает до нуля на границе радиуса,
+          // но не выше предела у самого курсора.
           const falloff = (1 - d / radius) * (1 - d / radius);
-          const f = (falloff * 5200) / d;
-          fx += dx * f * worldPerPixel;
-          fy += dy * f * worldPerPixel;
+          const f = (falloff * 5200 * 0.5) / Math.max(d, pointerMin);
+          const nx = d > 0.0001 ? dx / d : 0;
+          const ny = d > 0.0001 ? dy / d : 0;
+          fx += nx * f * worldPerPixel;
+          fy += ny * f * worldPerPixel;
         }
       }
 
       for (const wave of this.waves) {
-        const dx = (this.sx[i] - cx) / (Math.min(this.size.width, this.size.height) / 2) - wave.x;
-        const dy = (this.sy[i] - cy) / (Math.min(this.size.width, this.size.height) / 2) - wave.y;
+        const dx = (this.sx[i] - cx) / (minSide / 2) - wave.x;
+        const dy = (this.sy[i] - cy) / (minSide / 2) - wave.y;
         const d = Math.hypot(dx, dy);
         const r = wave.age * 0.95;
-        if (Math.abs(d - r) < 0.07 && d > 0.001) {
-          const f = (1 - wave.age) * 2.6 / d;
+        if (Math.abs(d - r) < 0.09 && d > 0.001) {
+          const f = ((1 - wave.age) * 2.2) / d;
           fx += dx * f;
           fy += dy * f;
         }
@@ -394,8 +407,8 @@ export class SceneEngine {
       vy += (-stiffness * py - damping * vy + fy) * dt;
       this.vel[i * 3] = vx;
       this.vel[i * 3 + 1] = vy;
-      this.disp[i * 3] = px + vx * dt;
-      this.disp[i * 3 + 1] = py + vy * dt;
+      this.disp[i * 3] = Math.max(-maxDisp, Math.min(maxDisp, px + vx * dt));
+      this.disp[i * 3 + 1] = Math.max(-maxDisp, Math.min(maxDisp, py + vy * dt));
     }
   }
 
@@ -632,18 +645,30 @@ export class SceneEngine {
     ctx.fill();
   }
 
-  /** Ударные волны: расходящиеся кольца с затуханием. */
+  /** Ударные волны: расходящиеся кольца; за фронтом — мягкий второй контур. */
   private drawWaves(ctx: CanvasRenderingContext2D): void {
     const minSide = Math.min(this.size.width, this.size.height);
     for (const wave of this.waves) {
       const cx = this.size.width / 2 + wave.x * (minSide / 2);
       const cy = this.size.height / 2 + wave.y * (minSide / 2);
-      const radius = wave.age * minSide * 0.48;
-      const alpha = (1 - wave.age) * 0.5;
+      const radius = wave.age * minSide * 0.5;
+      const alpha = (1 - wave.age) * 0.85;
+      ctx.save();
+      if (this.theme === 'dark') {
+        ctx.shadowColor = this.accentColor(0.7);
+        ctx.shadowBlur = 10;
+      }
       ctx.strokeStyle = this.accentColor(alpha);
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = this.accentColor(alpha * 0.35);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 0.82, 0, TAU);
       ctx.stroke();
     }
   }

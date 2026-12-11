@@ -423,11 +423,24 @@ await wait(900);
 
 const sceneBox = await page.locator('[data-testid="scene"]').boundingBox();
 const beforePointer = await sig('[data-testid="scene"]');
+const sceneBeforeHover = await measure('[data-testid="scene"]');
 await page.mouse.move(sceneBox.x + sceneBox.width * 0.45, sceneBox.y + sceneBox.height * 0.45);
 await wait(300);
 const afterPointer = await sig('[data-testid="scene"]');
 await shot('16-cursor');
 check('курсор над сценой: реакция видна', afterPointer !== beforePointer, `${beforePointer} -> ${afterPointer}`);
+
+// Удержание курсора не должно «сдувать» фигуру: сила ограничена, смещение — тоже.
+await wait(900);
+const sceneHoverHold = await measure('[data-testid="scene"]');
+const coverageRatio = sceneHoverHold.inkPixels / Math.max(1, sceneBeforeHover.inkPixels);
+await shot('16b-cursor-hold');
+check(
+  'курсор не «сдувает» фигуру: покрытие и силуэт сохраняются',
+  coverageRatio >= 0.6 && coverageRatio <= 1.5 && sceneHoverHold.longRuns === 0,
+  `чернила ${sceneBeforeHover.inkPixels} -> ${sceneHoverHold.inkPixels} (x${coverageRatio.toFixed(2)}), `
+    + `пробегов >55 % ширины: ${sceneHoverHold.longRuns}`,
+);
 
 await page.mouse.click(sceneBox.x + sceneBox.width * 0.5, sceneBox.y + sceneBox.height * 0.5);
 await wait(180);
