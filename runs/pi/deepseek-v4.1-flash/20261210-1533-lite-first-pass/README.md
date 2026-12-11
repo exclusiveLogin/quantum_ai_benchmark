@@ -29,11 +29,11 @@ npm run verify # каскад самопроверки: форма, данные
 ## Приёмка
 
 ```bash
-npm run accept  # playwright-core + системный Chrome, окно 1280×900 (48 проверок, кадры в acceptance/)
+npm run accept  # playwright-core + системный Chrome, окно 1280×900 (66 проверок, кадры в acceptance/)
 ```
 
 Кадры — `acceptance/*.png`, отчёт — `acceptance/report.md` и `acceptance/report.json`
-(48 проверок по `CLICK-MAP.md`/`ACCEPTANCE.md`, каждая — числа или кадр).
+(66 проверок по `CLICK-MAP.md`/`ACCEPTANCE.md`, каждая — числа или кадр).
 Дополнительно: `node scripts/gallery.mjs` — галерея всех 14 топологий,
 `node scripts/shots.mjs` — кадры темы и фокуса узлов.
 

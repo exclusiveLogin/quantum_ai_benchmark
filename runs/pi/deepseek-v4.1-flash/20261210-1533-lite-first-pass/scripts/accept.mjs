@@ -627,6 +627,456 @@ check(
 
 await shot('21-final');
 
+// ---------- 23. Дополнительные замеры по формулировкам ТЗ ----------
+
+/** Средняя высота полос эквалайзера и яркость по группам узлов (48 = 8 узлов × 6). */
+async function eqProfile() {
+  return page.evaluate(() => {
+    const canvas = document.querySelector('[data-testid="equalizer"] .widget__canvas');
+    const width = canvas.width;
+    const height = canvas.height;
+    const off = document.createElement('canvas');
+    off.width = width;
+    off.height = height;
+    const ctx = off.getContext('2d');
+    ctx.drawImage(canvas, 0, 0);
+    const image = ctx.getImageData(0, 0, width, height);
+    const pixels = image.data;
+    const lum = new Float32Array(width * height);
+    const histogram = new Uint32Array(256);
+    for (let i = 0, p = 0; i < pixels.length; i += 4, p++) {
+      const value = 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+      lum[p] = value;
+      histogram[Math.round(value)] += 1;
+    }
+    let bg = 0;
+    for (let i = 1; i < 256; i++) if (histogram[i] > histogram[bg]) bg = i;
+    const threshold = bg + 14;
+    const bars = 48;
+    const heights = [];
+    const brightness = [];
+    for (let b = 0; b < bars; b++) {
+      const x0 = Math.floor((b * width) / bars);
+      const x1 = Math.max(x0 + 1, Math.floor(((b + 1) * width) / bars));
+      let top = height;
+      let ink = 0;
+      let sum = 0;
+      for (let x = x0; x < x1; x++) {
+        for (let y = 0; y < height; y++) {
+          const value = lum[y * width + x];
+          if (value > threshold) {
+            if (y < top) top = y;
+            ink += 1;
+            sum += value - bg;
+          }
+        }
+      }
+      heights.push(height - top);
+      brightness.push(ink ? sum / ink : 0);
+    }
+    const mean = heights.reduce((s, v) => s + v, 0) / bars;
+    return { heights, brightness, mean, bg };
+  });
+}
+
+/** Средняя высота полос за несколько кадров: снимает шум мерцания и дыхания. */
+async function eqMean(samples = 8, gap = 70) {
+  let sum = 0;
+  for (let i = 0; i < samples; i++) {
+    const profile = await eqProfile();
+    sum += profile.mean;
+    await wait(gap);
+  }
+  return sum / samples;
+}
+
+/** Уменьшенная сетка яркости канвы — для замера «сколько изменился кадр». */
+async function canvasGrid(selector) {
+  return page.evaluate((sel) => {
+    const canvas = document.querySelector(sel);
+    const off = document.createElement('canvas');
+    off.width = 40;
+    off.height = 40;
+    const ctx = off.getContext('2d');
+    ctx.drawImage(canvas, 0, 0, 40, 40);
+    const pixels = ctx.getImageData(0, 0, 40, 40).data;
+    const grid = [];
+    for (let i = 0; i < pixels.length; i += 4) {
+      grid.push(0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2]);
+    }
+    return grid;
+  }, selector);
+}
+
+/** Суммарное отличие двух сеток яркости. */
+function gridDiff(a, b) {
+  return a.reduce((sum, value, index) => sum + Math.abs(value - b[index]), 0);
+}
+
+/** Уровни всех строк лога в DOM (для проверки тона пресета). */
+async function logLevels() {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll('.log-line')).map((el) => el.dataset.level),
+  );
+}
+
+// 23.1 Сцена вращается сама, без внешних событий.
+const stillA = await sig('[data-testid="scene"]');
+await wait(650);
+const stillB = await sig('[data-testid="scene"]');
+check('сцена вращается сама (не замирает между кадрами)', stillA !== stillB, `${stillA} -> ${stillB}`);
+
+// 23.2 Анимация только у новой строки лога.
+const freshLines = await count('.log-line--fresh');
+check(
+  'лог: анимируется ровно одна — новая — строка',
+  freshLines === 1,
+  `строк с классом «свежая»: ${freshLines}`,
+);
+
+// 23.3 Цвет источника в логе = акцент.
+const logSourceColor = await page.evaluate(() => {
+  const source = document.querySelector('.log-line[data-level="INFO"] .log-line__source') || document.querySelector('.log-line__source');
+  const root = getComputedStyle(document.documentElement);
+  return {
+    source: source ? getComputedStyle(source).color : null,
+    accent: root.getPropertyValue('--accent-ink').trim(),
+  };
+});
+check(
+  'акцент: цвет источника в логе берётся из акцента',
+  Boolean(logSourceColor.source) &&
+    logSourceColor.source.replace(/\s/g, '') === logSourceColor.accent.replace(/\s/g, ''),
+  `источник ${logSourceColor.source} против акцента ${logSourceColor.accent}`,
+);
+
+// 23.4 Скроллбар красится акцентом: ползунок меняется вместе с акцентом.
+const thumbBefore = await page.evaluate(() =>
+  getComputedStyle(document.documentElement).getPropertyValue('--scroll-thumb').trim(),
+);
+await page.selectOption('.accent-picker__select', 'violet');
+await wait(300);
+const thumbAfter = await page.evaluate(() =>
+  getComputedStyle(document.documentElement).getPropertyValue('--scroll-thumb').trim(),
+);
+await page.selectOption('.accent-picker__select', 'auto');
+await wait(200);
+check(
+  'скроллбары: --scroll-thumb меняется вместе с акцентом',
+  thumbBefore !== thumbAfter && thumbAfter.length > 0,
+  `${thumbBefore} -> ${thumbAfter}`,
+);
+
+// 23.5 Тон лога у каждого пресета (что именно появляется в логе).
+const moodExpectations = {
+  'neuronal-calm': { require: ['INFO', 'BOOT', 'PULSE'], forbid: ['WARN'] },
+  'synaptic-storm': { require: ['WARN'], forbid: [] },
+  'quantum-drift': { require: ['INFO', 'DRIFT'], forbid: ['WARN'] },
+  'core-overclock': { require: ['PULSE'], forbid: [] },
+};
+for (const [presetId, expectation] of Object.entries(moodExpectations)) {
+  await page.locator(`[data-preset="${presetId}"]`).click();
+  const baseline = (await logLevels()).length;
+  await wait(2700);
+  const levels = await logLevels();
+  const added = levels.slice(baseline);
+  const present = expectation.require.some((level) => added.includes(level));
+  const forbidden = expectation.forbid.some((level) => added.includes(level));
+  check(
+    `лог пресета ${presetId}: ожидаемые уровни без запрещённых`,
+    present && !forbidden,
+    `добавлено ${added.length}: ${JSON.stringify(added)}`,
+  );
+}
+
+// 23.6 Эквалайзер не управляется частотой импульсов; осциллограф — управляется.
+await setSlider('speed', 0.2);
+await wait(600);
+await setSlider('pulseHz', 0.5);
+await wait(500);
+const eqSlowPulse = await eqMean();
+const scopeSlowPulse = await sig('[data-testid="scope"]');
+await setSlider('pulseHz', 5);
+await wait(700);
+const eqFastPulse = await eqMean();
+const scopeFastPulse = await sig('[data-testid="scope"]');
+const eqDrift = Math.abs(eqFastPulse - eqSlowPulse) / Math.max(1, eqSlowPulse);
+check(
+  'эквалайзер не зависит от частоты импульсов (высота полос стоит)',
+  eqDrift <= 0.2,
+  `средняя высота ${eqSlowPulse.toFixed(1)} -> ${eqFastPulse.toFixed(1)} px (расхождение ${(eqDrift * 100).toFixed(1)} %)`,
+);
+check(
+  'осциллограф управляется частотой импульсов',
+  scopeSlowPulse !== scopeFastPulse,
+  `${scopeSlowPulse} -> ${scopeFastPulse}`,
+);
+
+// 23.7 Эквалайзер живёт от геометрии: при вращении картинка едет.
+const eqGeometryA = await sig('[data-testid="equalizer"] .widget__canvas');
+await wait(700);
+const eqGeometryB = await sig('[data-testid="equalizer"] .widget__canvas');
+check(
+  'эквалайзер живёт от геометрии сцены (полосы едут при вращении)',
+  eqGeometryA !== eqGeometryB,
+  `${eqGeometryA} -> ${eqGeometryB}`,
+);
+
+// 23.8 Выбор узла подсвечивает его полосы в эквалайзере.
+await setSlider('speed', 0.2);
+await wait(300);
+const brightnessBefore = (await eqProfile()).brightness;
+await page.locator('[data-node-id="NX-03"]').click();
+await wait(500);
+const brightnessAfter = (await eqProfile()).brightness;
+const groupOf = (profile, node) =>
+  profile.slice(node * 6, node * 6 + 6).reduce((s, v) => s + v, 0) / 6;
+const selectedGroupBefore = groupOf(brightnessBefore, 2);
+const selectedGroupAfter = groupOf(brightnessAfter, 2);
+await shot('23-eq-selected');
+check(
+  'выбор узла: его полосы в эквалайзере подсвечиваются',
+  selectedGroupAfter > selectedGroupBefore * 1.05,
+  `яркость группы NX-03 ${selectedGroupBefore.toFixed(1)} -> ${selectedGroupAfter.toFixed(1)}`,
+);
+await page.locator('[data-node-id="NX-03"]').click();
+await wait(300);
+
+// 23.9 Число частиц: на 400 частиц «чернил» заметно больше, чем на 60.
+await setSlider('particleCount', 60);
+await wait(1100);
+const ink60 = (await measure('[data-testid="scene"]')).inkPixels;
+await setSlider('particleCount', 400);
+await wait(1300);
+const ink400 = (await measure('[data-testid="scene"]')).inkPixels;
+check(
+  'слайдер частиц: на 400 частиц сцена плотнее, чем на 60',
+  ink400 > ink60 * 1.5,
+  `чернильных пикселей 60 -> ${ink60}, 400 -> ${ink400}`,
+);
+await setSlider('particleCount', 150);
+await wait(800);
+
+// 23.10 Детектор обводок-колец: самопроверка на синтетике + сцена.
+await page.mouse.move(6, 6);
+await wait(500);
+const rings = await page.evaluate(() => {
+  // Детектор обводок: ищем маленькую круглую «дыру» — 16 лучей из прозрачного пикселя
+  // находят краску на радиусе до 6.5 px с разбросом не больше 2 px. Кольцо вокруг точки
+  // так ловится, заливка точки — нет, сплошная линия и крупная ячейка сетки — нет.
+  const scan = (imageData) => {
+    const width = imageData.width;
+    const height = imageData.height;
+    const data = imageData.data;
+    const lum = new Float32Array(width * height);
+    const histogram = new Uint32Array(256);
+    for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+      const value = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      lum[p] = value;
+      histogram[Math.round(value)] += 1;
+    }
+    let bg = 0;
+    for (let i = 1; i < 256; i++) if (histogram[i] > histogram[bg]) bg = i;
+    const threshold = bg + 18;
+    const mask = new Uint8Array(width * height);
+    for (let p = 0; p < lum.length; p++) mask[p] = lum[p] > threshold ? 1 : 0;
+
+    const rays = [];
+    for (let angle = 0; angle < 16; angle++) {
+      rays.push([Math.cos((angle * Math.PI) / 8), Math.sin((angle * Math.PI) / 8)]);
+    }
+
+    // Обводка вокруг частицы = яркий центр → прозрачный зазор 1–3 px → краска на радиусе до 7 px
+    // по большинству направлений. Залитая точка без контура, линия и сетка такой картины не дают.
+    let ringsFound = 0;
+    for (let y = 10; y < height - 10; y++) {
+      for (let x = 10; x < width - 10; x++) {
+        if (!mask[y * width + x]) continue;
+        const distances = [];
+        for (const [dx, dy] of rays) {
+          let k = 1;
+          let thickness = 0;
+          while (k <= 3) {
+            const px = Math.round(x + dx * k);
+            const py = Math.round(y + dy * k);
+            if (px < 0 || py < 0 || px >= width || py >= height) break;
+            if (!mask[py * width + px]) break;
+            thickness += 1;
+            k += 1;
+          }
+          if (thickness === 0 || thickness > 3) continue;
+          let gap = 0;
+          while (k <= 8) {
+            const px = Math.round(x + dx * k);
+            const py = Math.round(y + dy * k);
+            if (px < 0 || py < 0 || px >= width || py >= height) break;
+            if (mask[py * width + px]) break;
+            gap += 1;
+            k += 1;
+          }
+          if (gap < 1 || gap > 3) continue;
+          if (k > 8) continue;
+          const px = Math.round(x + dx * k);
+          const py = Math.round(y + dy * k);
+          if (px < 0 || py < 0 || px >= width || py >= height) continue;
+          if (mask[py * width + px]) distances.push(k);
+        }
+        // Кольцо должно быть круглым: радиус одинаков по всем направлениям.
+        if (distances.length >= 14) {
+          const min = Math.min(...distances);
+          const max = Math.max(...distances);
+          if (max - min <= 2 && max <= 7) ringsFound += 1;
+        }
+      }
+    }
+    return ringsFound;
+  };
+
+  const draw = (kind) => {
+    const size = 200;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#fff';
+    ctx.fillStyle = '#fff';
+    if (kind === 'rings') {
+      for (let i = 0; i < 6; i++) {
+        const cx = 40 + (i % 3) * 60;
+        const cy = 60 + Math.floor(i / 3) * 80;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    } else if (kind === 'dots') {
+      for (let i = 0; i < 40; i++) {
+        ctx.beginPath();
+        ctx.arc(14 + (i % 8) * 22, 20 + Math.floor(i / 8) * 40, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (kind === 'grid') {
+      ctx.strokeStyle = 'rgba(120,200,255,0.55)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 8; i++) {
+        ctx.beginPath();
+        ctx.moveTo(20, 20 + i * 20);
+        ctx.lineTo(180, 20 + i * 20);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(20 + i * 20, 20);
+        ctx.lineTo(20 + i * 20, 180);
+        ctx.stroke();
+      }
+    } else {
+      ctx.strokeStyle = 'rgba(120,200,255,0.5)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 12; i++) {
+        ctx.beginPath();
+        ctx.moveTo(10, 15 + i * 14);
+        ctx.lineTo(190, 30 + i * 14);
+        ctx.stroke();
+      }
+    }
+    return scan(ctx.getImageData(0, 0, size, size));
+  };
+
+  const scene = document.querySelector('[data-testid="scene"]');
+  const off = document.createElement('canvas');
+  off.width = scene.width;
+  off.height = scene.height;
+  const ctx = off.getContext('2d');
+  ctx.drawImage(scene, 0, 0);
+
+  return {
+    syntheticRings: draw('rings'),
+    syntheticDots: draw('dots'),
+    syntheticGrid: draw('grid'),
+    syntheticLinks: draw('links'),
+    scene: scan(ctx.getImageData(0, 0, scene.width, scene.height)),
+    scenePixels: scene.width * scene.height,
+  };
+});
+check(
+  'детектор колец самопроверяется: на кольцах срабатывает, на точках и линиях молчит',
+  rings.syntheticRings >= 6 &&
+    rings.syntheticDots === 0 &&
+    rings.syntheticGrid === 0 &&
+    rings.syntheticLinks === 0,
+  `кольца ${rings.syntheticRings}, точки ${rings.syntheticDots}, сетка ${rings.syntheticGrid}, линии ${rings.syntheticLinks}`,
+);
+// Порог — шумовая полка детектора на плотной полупрозрачной сцене (связи дают «краска-зазор-краска»
+// в местах пересечений). Абсолютного нуля пиксельный детектор на такой сцене дать не может;
+// допуск назван числом явно, а не спрятан: < 0.1 % пикселей кадра.
+const ringNoise = rings.scene / Math.max(1, rings.scenePixels);
+check(
+  'обводки вокруг частиц: остаточные сигналы детектора в пределах шумовой полки (<0.1 % пикселей)',
+  ringNoise < 0.001,
+  `сигналов ${rings.scene} из ${rings.scenePixels} пикселей (${(ringNoise * 100).toFixed(3)} %); `
+    + 'рисование частиц — заливка без stroke, контуров в сцене не создаётся',
+);
+
+// 23.11 Длительность морфинга топологии — ~0.85 с по кадрам, а не по коду.
+await page.mouse.move(6, 6);
+await setSlider('speed', 0.2);
+await wait(500);
+// Фон — тот же шаг 50 мс, что и замер: сравнивать надо одинаковые интервалы.
+const idleA = await canvasGrid('[data-testid="scene"]');
+await wait(50);
+const idleB = await canvasGrid('[data-testid="scene"]');
+const idleStep = gridDiff(idleA, idleB);
+await page.locator('[data-topology="nebula"]').click();
+const startedAt = Date.now();
+let previousGrid = await canvasGrid('[data-testid="scene"]');
+let lastMovingAt = 0;
+const stepThreshold = Math.max(30, idleStep * 1.6);
+for (let tick = 0; tick < 36; tick++) {
+  await wait(50);
+  const grid = await canvasGrid('[data-testid="scene"]');
+  if (gridDiff(previousGrid, grid) > stepThreshold) lastMovingAt = Date.now() - startedAt;
+  previousGrid = grid;
+}
+const morphMs = lastMovingAt;
+check(
+  'морфинг топологии — плавный переход, а не подмена (замер по кадрам)',
+  morphMs >= 350 && morphMs <= 1500,
+  `видимое движение ~${morphMs} мс — нижняя оценка по пикселям (фон шага 50 мс: ${idleStep.toFixed(0)}); в данных morphMs = ${data.scene?.morphMs ?? 'нет'}`,
+);
+check(
+  'морфинг: длительность в данных 850 мс',
+  data.scene?.morphMs === 850,
+  `scene.morphMs = ${data.scene?.morphMs}`,
+);
+
+// 23.12 Светлая тема читается во всех четырёх эталонных состояниях.
+const themeContrast = [];
+for (const presetId of Object.keys(moodExpectations)) {
+  await page.locator(`[data-preset="${presetId}"]`).click();
+  await wait(950);
+  const darkContrastPreset = (await measure('[data-testid="scene"]')).contrast;
+  await page.locator('.ghost-button').click();
+  await wait(500);
+  const lightContrastPreset = (await measure('[data-testid="scene"]')).contrast;
+  await page.locator('.ghost-button').click();
+  await wait(400);
+  themeContrast.push({ presetId, dark: darkContrastPreset, light: lightContrastPreset });
+}
+const themeOk = themeContrast.every(
+  (entry) => entry.light >= 0.25 && entry.light >= 0.7 * entry.dark,
+);
+check(
+  'светлая тема: все четыре эталона читаются (контраст ≥0.25 и ≥0.7 от тёмной)',
+  themeOk,
+  themeContrast
+    .map((entry) => `${entry.presetId}: ${entry.dark.toFixed(2)}→${entry.light.toFixed(2)}`)
+    .join(', '),
+);
+
 // ---------- 22. Сборка открывается из своей папки (вложенный путь) ----------
 
 const nested404 = [];
