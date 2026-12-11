@@ -364,8 +364,10 @@ export class SceneEngine {
     const worldPerPixel = 1 / this.sceneScale();
     const cx = this.size.width / 2;
     const cy = this.size.height / 2;
-    const pointerMin = Math.max(26, radius * 0.3);
-    const maxDisp = 0.16;
+    // Нижний предел расстояния: у самого курсора сила не растёт безгранично, но остаётся
+    // заметной — касание мышью должно ощутимо раздвигать частицы (revision #4).
+    const pointerMin = Math.max(26, radius * 0.32);
+    const maxDisp = 0.26;
 
     for (let i = 0; i < this.count; i++) {
       let fx = 0;
@@ -379,7 +381,7 @@ export class SceneEngine {
           // Монотонно: сила растёт к курсору и плавно падает до нуля на границе радиуса,
           // но не выше предела у самого курсора.
           const falloff = (1 - d / radius) * (1 - d / radius);
-          const f = (falloff * 5200 * 0.5) / Math.max(d, pointerMin);
+          const f = (falloff * 5200 * 5) / Math.max(d, pointerMin);
           const nx = d > 0.0001 ? dx / d : 0;
           const ny = d > 0.0001 ? dy / d : 0;
           fx += nx * f * worldPerPixel;
@@ -633,9 +635,9 @@ export class SceneEngine {
   /** Мягкое кольцо-подсказка под курсором. */
   private drawCursor(ctx: CanvasRenderingContext2D): void {
     if (!this.pointer.active) return;
-    const r = 22 + 3 * Math.sin(this.time * 2.2);
-    ctx.strokeStyle = this.accentColor(this.theme === 'light' ? 0.5 : 0.38);
-    ctx.lineWidth = 1;
+    const r = 30 + 4 * Math.sin(this.time * 2.2);
+    ctx.strokeStyle = this.accentColor(this.theme === 'light' ? 0.6 : 0.5);
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.arc(this.pointer.x, this.pointer.y, r, 0, TAU);
     ctx.stroke();
