@@ -44,6 +44,14 @@ node $LOG start --agent opencode --model qwen3.8-flash-next --brief spec/PROMPT.
 node $LOG plan --task "T1|Каркас приложения|package.json, src/|npm run build -> 0" \
                --task "T2|Домен: математика|src/domain|npm run build -> 0"
 
+# 1б. Инженерный план лида для fresh-исполнителя / субагента (обновляет карточку .factory/tasks/T2-*.md)
+node $LOG brief --id T2 --goal "Чистый модуль без побочных эффектов" \
+                --anchor "spec/MATH.md#законы" --anchor "src/domain/engine.ts" \
+                --contract "Реактивный пересчёт без reset()" --pitfall "Не мутировать data.json" \
+                --step "src/domain/types.ts|Добавить particleCount в SimParams|npx tsc --noEmit" \
+                --verify "npm run build"
+node $LOG brief --id T2 --show   # вывести готовую карточку-бриф для субагента
+
 # 2. Работа: двигаем задачи и микротаски, фиксируем роли
 node $LOG task --id T1 --status doing --role developer
 node $LOG task --id T1.1 --parent T1 --micro --status doing --role developer
@@ -69,6 +77,7 @@ node $LOG check     # целостность журнала (rc=1, если це
 |---|---|---|
 | `run.start` | начало прогона | agent, model, brief, brief_sha256 |
 | `plan.cut` | нарезка ТЗ (первое действие) | tasks[{id,title,scope,dod}] |
+| `plan.brief` | инженерный план лида для `dev`/субагента | id, goal, anchors, contracts, pitfalls, steps[{order,target,action,check}], verify |
 | `task.status` | движение задачи | id, from, to, why |
 | `microtask.status` | движение микротаска | id, parent, from, to |
 | `role.switch` | смена роли, в т.ч. по своему решению | from, to, why, initiator (`self`/`prompt`) |
