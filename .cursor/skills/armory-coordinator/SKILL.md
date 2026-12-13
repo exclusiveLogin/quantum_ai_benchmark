@@ -9,10 +9,10 @@ description: Activates and orchestrates the Armory Specs overlay (coordinator ro
 
 ## Что делать на старте и на выходе
 
-1. Убедись, что сессия запущена: `node tools/armory.mjs status` (если нет — `node tools/armory.mjs session start --role coordinator`). По умолчанию стартует профиль `balanced`; для слабой модели или критичного модуля переключи в `strict`: `node tools/armory.mjs session profile --to strict`.
+1. Убедись, что сессия запущена: `node tools/armory.mjs status` (если нет — `node tools/armory.mjs session start --role coordinator`). Профиль и дефолтные ворота берутся из `armory_spec/config.json` (перебивая дефолты хуков); если в конфиге `"override": false`, явная просьба пользователя или `node tools/armory.mjs session profile --to <strict|balanced|relaxed>` может переключить профиль. Если в конфиге `"override": true` — переключение и правка `config.json` из активной сессии жёстко заблокированы.
 2. Проверь карту и долги: `node tools/armory.mjs discover` (или подключи `armory-explorer` / `armory-discover`).
-3. Выбери или создай одну активную задачу (`armory-task-create`), нарежь `slices` с явной картой параллельности (`parallel|seq` + `dependsOn` — на `board` подсветится, какие блоки можно отдать субагентам) и проверь `impact` (`node tools/armory.mjs impact --task <id>`).
-4. После готовности критериев (`readiness: hot`) передай управление в `dev`:
+3. Выбери или создай одну активную задачу (`armory-task-create`), нарежь `slices` с картой параллельности (`parallel|seq` + `dependsOn`) и **обязательно распиши для `dev` пошаговый инженерный план (`slice plan`)** — цель, якоря кода, принятые контракты, чего НЕ делать (`pitfalls`) и пронумерованные шаги. Без готового плана (`план: READY`) слайс нельзя отдавать fresh субагенту (`субагент: НЕТ`), а в `strict` (или `requireDevPlan=always`) не пройдут ворота `ready`.
+4. После готовности критериев (`readiness: hot`) проверь `board`, сними бриф для fresh-исполнителя (`slice brief --task <id> --slice <S1> --for-subagent`) и передай управление в `dev`:
    - `node tools/armory.mjs handoff --task <id> --to dev --done "..." --need "..."`
    - `node tools/armory.mjs session role --to dev --task <id>`
 5. После того как `dev` перевёл слайсы в `review`, организуй приёмку (`armory-diffuse` в роли `diffuser` или сам как `coordinator`):

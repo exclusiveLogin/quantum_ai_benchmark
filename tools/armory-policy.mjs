@@ -16,6 +16,7 @@ import {
   matchScope,
   normPath,
   parseCliArgs,
+  readArmoryConfig,
   readCanon,
   readSession,
   readTaskMeta,
@@ -24,6 +25,7 @@ import {
 } from './armory-core.mjs';
 
 const isCanonPath = (rel) => normPath(rel).startsWith('armory_spec/canon/');
+const isConfigPath = (rel) => normPath(rel) === 'armory_spec/config.json';
 const isArmoryMetaPath = (rel) => {
   const n = normPath(rel);
   return n.startsWith('armory_spec/') || n.startsWith('.armory/');
@@ -123,6 +125,31 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
   // Без активной сессии Armory — остальной workspace полностью свободен (чистый QNC / обычный режим).
   if (!session) {
     return { decision: 'allow', reason: 'no active armory session', canonHints: [] };
+  }
+
+  // Защита проектного конфига от ослабления слабыми/рабочими ролями (особенно при override=true).
+  if (action.kind === 'edit' && isConfigPath(rel)) {
+    const cfg = readArmoryConfig(root);
+    if (cfg.override || session.role !== 'architect') {
+      return {
+        decision: 'deny',
+        reason: `Fail-closed: изменение armory_spec/config.json из активной сессии (role=${session.role}, override=${cfg.override}) запрещено — профиль и флаг override настраиваются владельцем проекта или из роли architect без override.`,
+        canonHints,
+      };
+    }
+  }
+  if (action.kind === 'shell' && /armory_spec\/config\.json|armory_spec\\config\.json/i.test(targetRaw)) {
+    const looksLikeWrite = /(?:>|>>|Set-Content|Out-File|Add-Content|sed\s+-i|tee\b|rm\b|del\b|mv\b|config\s+set)/i.test(targetRaw);
+    if (looksLikeWrite) {
+      const cfg = readArmoryConfig(root);
+      if (cfg.override || session.role !== 'architect') {
+        return {
+          decision: 'deny',
+          reason: `Fail-closed: shell-изменение armory_spec/config.json (role=${session.role}, override=${cfg.override}) запрещено.`,
+          canonHints,
+        };
+      }
+    }
   }
 
   const role = session.role;

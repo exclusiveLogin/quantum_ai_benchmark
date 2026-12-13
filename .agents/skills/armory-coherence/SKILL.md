@@ -6,8 +6,8 @@ disable-model-invocation: true
 
 # Утилита: Coherence (целостность артефактов)
 
-- Проверка локального контура Armory (включая каскадные хэши Merkle-оглавления Canon): `node tools/armory.mjs coherence`
-- Автопересчёт оглавления Canon после легитимной правки `.md`-страниц в `armory_spec/canon/`: `node tools/armory.mjs coherence --heal` (или `canon rehash`)
+- Проверка локального контура Armory (каскадные хэши `Canon`, доменные шарды `armory_spec/graph/domains/*.json`, целостность ссылок `@dod` и дерево Триады): `node tools/armory.mjs coherence`
+- Автолечение `heal` (пересчёт каскада `Canon` + сшивка переименованных/перенесённых кодовых якорей `S(u,v)` с `HITL STOP` при неоднозначности): `node tools/armory.mjs coherence --heal`
 - Проверка реестра тулинга RSI/codemode: `node tools/armory.mjs tool check`
 - Пересборка Триады: `node tools/armory.mjs graph init`
 При провале исправь битые ссылки на пробы, висячие `dodIds`, дрейф хэшей канона или отсутствующие скрипты тулинга до перехода к `archive`.

@@ -16,12 +16,15 @@
 - **Статусы сессий (`busy` | `stopped` | `blocked`):**
   - `busy` — идёт работа; `stopped` — штатная остановка (`session stop` или чистый `stop`); `blocked` — принудительный стоп-кран сверху (`session block` / `msg --block` / `canon_lock`).
   - Вход в `architect` и правка `armory_spec/canon/**` запрещены, пока есть чужие `busy`-сессии; при осознанном переключении `--lock-sessions` ставит их в `blocked`, а выход `--unlock-sessions` или `session unblock --canon-lock` возвращает в работу.
-- **Профили строгости (`--profile balanced|strict|relaxed`, по умолчанию `balanced`):**
+- **Профили строгости и проектный конфиг (`armory_spec/config.json`):**
   > Регламент ведения задачи **единый для всех моделей** (`new → propose → slice → ready → implement → diffuse → archive`). Профили не отменяют этапы (нарезку `slices`, `DoD` и вычитку перед `archive`), а определяют шлагбаумы на `Edit` и возможность пакетного прохождения этапов:
+  - **Приоритет выбора профиля:**
+    1. Если в `armory_spec/config.json` выставлено `"override": true` — активна жёсткая блокировка (`defaultProfile` и `defaultGates` из конфига нельзя перекрыть ни просьбой в чате, ни `--profile`, ни `session profile --to ...`, а правка `armory_spec/config.json` и `armory config set` из активной сессии запрещены). Предназначено для слабых моделей.
+    2. Если `"override": false` (по умолчанию) — конфиг `armory_spec/config.json` **перебивает дефолты хуков**, но **явная просьба пользователя** (при старте по триггеру, командой «переключи режим на …» или через `session profile --to ...`) **перебивает конфиг**.
   - **`balanced` (дефолт — для умных моделей):** единый регламент, но без «тыканья» по мелким шлагбаумам — допускает параллельную пакетную постановку (`new ... --scope ... --dod ... --slice ... --impact --ready --go`), при смене роли или касании смежного файла вне `scope` выдаёт `warn`, а перед `archive` всё так же требует зелёные пробы, подтверждённые `DoD` и закрытые в `done` слайсы.
   - **`strict` (предохранитель от катастрофы для слабых/длинных задач):** тот же регламент, но с жёстким `deny` до `hot`, строгим `scope guard`, запретом `dev` править `probes/tests` и запретом `diffuser` править `src/` в обход `armory reject`.
   - **`relaxed` (быстрый эксперимент):** только защита `Canon`, `failures.json` (`pain`) и пробы Такта 1 перед `archive`.
-  - Переключить в любой момент: `node tools/armory.mjs session profile --to <strict|balanced|relaxed>`.
+  - Управление: `node tools/armory.mjs config show`, `node tools/armory.mjs config set --profile strict --override true` (до старта или из роли `architect` при `override=false`), переключение при `override=false`: `node tools/armory.mjs session profile --to <strict|balanced|relaxed>`.
 
 ## 3-уровневая сетка скиллов (JIT)
 
@@ -48,9 +51,9 @@
 
 > Внутри Armory роль — это «шапка» (один контур переключения через `session role` + `handoff`). Не путать внутреннего приёмщика `diffuser` с внешним `bench-auditor` из `doc/roles.md`, который проверяет уже сданный прогон QNC целиком.
 
-1. **`coordinator`** — разведка (`discover`), создание задачи (`new`), оценка `impact`, нарезка на слайсы с картой делегируемости субагентам (`slice`: `parallel`/`seq` + `dependsOn` → на `board` видно `субагент: ДА/НЕТ`) и проверка ворот `ready`.
+1. **`coordinator`** — разведка (`discover`), создание задачи (`new`), оценка `impact`, нарезка на слайсы с картой делегируемости субагентам (`slice`: `parallel`/`seq` + `dependsOn`) и **инженерная разлиновка для `dev` (`slice plan`)**, чтобы fresh/слабый исполнитель не переизобретал архитектуру с нуля и имел явные контракты + точные якоря (`goal`, `anchors`, `contracts`, `pitfalls`, `steps` → `armory_spec/tasks/<id>/slices/<S1>.md`, видно на `board`), затем проверка ворот `ready`.
 2. **`proposer`** (или `coordinator` через `armory-task-create`) — фиксация контракта `DoD`, связка с `global` Canon и автопроб (`propose`).
-3. **`dev`** — реализация `hot`-задачи строго внутри `scope`. Независимые слайсы (`субагент: ДА`) можно отдать субагентам; по завершении каждого слайса статус переводится в `review` (`slice status --status review`) и гоняются пробы (`run`, при падении — только `pain`).
+3. **`dev`** — реализация `hot`-задачи строго внутри `scope` по готовому самодостаточному брифу (`slice brief --task <id> --slice <S1>`). Независимые слайсы (`субагент: ДА`, где есть и `parallel`, и готовый план лида) можно отдавать fresh субагентам; по завершении каждого слайса статус переводится в `review` (`slice status --status review`) и гоняются пробы (`run`, при падении — только `pain`).
 4. **`diffuser` / `coordinator`** — приёмка по всем `DoD` в два такта (`diffuse`):
    - **Такт 1:** автопробы (`task` + `baseline`). `coverage=full` при `PASS` отмечаются `verified: true (probe)`.
    - **Такт 2:** обязательная вычитка по **всем** `DoD` (особенно `partial/manual`), `Canon` и слайсам. Если всё сошлось — подтверждение (`diffuse --confirm-review` или `--verify-dod`) переводит слайсы в `done` и открывает `archive`. Если найдено расхождение — `armory reject --task <id> --reason "..."` возвращает слайс `review -> doing` (в `failures.json` и в `.factory/` как `rework`) и отдаёт шапку обратно `dev`.

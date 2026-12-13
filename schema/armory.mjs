@@ -73,6 +73,16 @@ export const DoDCriterion = z.object({
   verified: z.boolean().default(false),
   verifiedBy: z.string().nullable().default(null),
   verifyNote: z.string().default(''),
+  // Происхождение при SLAM-усыновлении Orphans (planned | investigated | wild):
+  origin: z.enum(['planned', 'investigated', 'wild']).default('planned'),
+});
+
+/** Пошаговая инструкция лида для fresh-исполнителя внутри слайса. */
+export const SliceStep = z.object({
+  order: z.number().int().min(1),
+  target: z.string().min(1),
+  action: z.string().min(1),
+  check: z.string().default(''),
 });
 
 /** Подзадача (блок) при нарезке таски на старте реализации — источник проекции `board`. */
@@ -85,6 +95,14 @@ export const TaskSlice = z.object({
   dependsOn: z.array(z.string().min(1)).default([]),
   status: z.enum(['todo', 'doing', 'review', 'done', 'blocked']).default('todo'),
   assigneeRole: ArmoryRole.default('dev'),
+  // Инженерный бриф лида для fresh/слабого исполнителя (Deep Lead Plans -> Cheap Dev Executes):
+  goal: z.string().default(''),
+  anchors: z.array(z.string().min(1)).default([]),
+  contracts: z.array(z.string().min(1)).default([]),
+  pitfalls: z.array(z.string().min(1)).default([]),
+  steps: z.array(SliceStep).default([]),
+  verifyCmd: z.string().default(''),
+  briefFile: z.string().nullable().default(null),
 });
 
 /** Решение HITL или отчёт об ослеплении пробы при диффузии. */
@@ -151,7 +169,23 @@ export const ArmorySession = z.object({
   lastCompactAt: z.string().nullable().default(null),
 });
 
-/** Узел файловой ментальной карты Триады (`armory_spec/graph/triad.json`). */
+/** Каскадный кодовый якорь `idom entry` (без дублирования словаря по всему поддереву). */
+export const CodeAnchorRef = z.object({
+  id: z.string().min(1),
+  file: z.string().min(1),
+  line: z.number().int().min(1).default(1),
+  level: z.enum(['module', 'class', 'function']).default('module'),
+  symbol: z.string().min(1),
+  scope: z.string().nullable().default(null),
+  feature: z.string().nullable().default(null),
+  dod: z.array(z.string().min(1)).default([]),
+  extern: z.array(z.string().min(1)).default([]),
+  parentAnchor: z.string().nullable().default(null),
+  sigHash: z.string().default(''),
+  ctxHash: z.string().default(''),
+});
+
+/** Узел файловой ментальной карты Триады (`armory_spec/graph/triad.json` и `domains/<domain>.json`). */
 export const TriadNode = z.object({
   id: z.string().min(1),
   slice: z.enum(['canon', 'features_dod', 'tasks', 'code_scope']),
@@ -160,17 +194,37 @@ export const TriadNode = z.object({
   scope: z.array(z.string().min(1)).default([]),
   docs: z.array(z.string().min(1)).default([]),
   parentId: z.string().nullable().default(null),
+  domain: z.string().nullable().default(null),
+  anchor: CodeAnchorRef.nullable().default(null),
 });
 
 export const TriadEdge = z.object({
   from: z.string().min(1),
   to: z.string().min(1),
-  kind: z.enum(['scope', 'implements', 'verifies', 'depends_on', 'touches', 'grounds']),
+  kind: z.enum(['scope', 'implements', 'verifies', 'depends_on', 'touches', 'grounds', 'idom', 'extern']),
+});
+
+export const TriadDomainRef = z.object({
+  file: z.string().min(1),
+  hash: z.string().min(1),
+  nodeCount: z.number().int().min(0).default(0),
+  edgeCount: z.number().int().min(0).default(0),
+});
+
+export const TriadDomainShard = z.object({
+  schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
+  domain: z.string().min(1),
+  updatedAt: z.string().min(1),
+  hash: z.string().min(1),
+  nodes: z.array(TriadNode).default([]),
+  edges: z.array(TriadEdge).default([]),
 });
 
 export const TriadGraph = z.object({
   schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
   updatedAt: z.string().min(1),
+  rootHash: z.string().nullable().default(null),
+  domains: z.record(z.string(), TriadDomainRef).default({}),
   nodes: z.array(TriadNode).default([]),
   edges: z.array(TriadEdge).default([]),
 });
@@ -199,6 +253,22 @@ export const FailuresReport = z.object({
   passed: z.number().int().min(0),
   failed: z.number().int().min(0),
   failures: z.array(FailureItem).default([]),
+});
+
+/** Проектный конфиг оверлея (`armory_spec/config.json`). */
+export const ArmoryConfig = z.object({
+  schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
+  defaultProfile: ArmoryProfile.default('balanced'),
+  defaultGates: GateMode.nullable().default(null),
+  /**
+   * При `override: true` конфиг жёстко блокирует переключение профиля из промпта/CLI
+   * (предохранитель для слабых моделей); при `false` конфиг перебивает только дефолт хуков,
+   * но уступает явной просьбе переключить режим.
+   */
+  override: z.boolean().default(false),
+  /** Требование детального пошагового плана для dev (`steps` + `goal`) на гейте `ready`: strict | always | off. */
+  requireDevPlan: z.enum(['strict', 'always', 'off']).default('strict'),
+  slamDefault: z.enum(['ask', 'investigate', 'wild']).default('ask'),
 });
 
 /** Реестр инструментов RSI/codemode — минимум для проверки когеренции артефакт <-> тулинг. */

@@ -28,17 +28,39 @@ import {
   normPath,
   nowIso,
   parseCliArgs,
+  readArmoryConfig,
   readCanon,
   readFailures,
   readSession,
   readTaskMeta,
   readUnreadBus,
   resolveArmoryRoot,
+  resolveEffectiveProfile,
   resolveSessionId,
   syncCanonHashes,
   writeSession,
 } from './armory-core.mjs';
 import { evaluatePolicy } from './armory-policy.mjs';
+
+function parseRequestedProfile(text) {
+  const s = String(text || '');
+  if (/\bstrict\b|строг(?:ий|о|ом)\s*(?:режим|профил)/i.test(s)) return 'strict';
+  if (/\brelaxed\b|мягк(?:ий|о|ом)\s*(?:режим|профил)/i.test(s)) return 'relaxed';
+  if (/\bbalanced\b|сбалансированн(?:ый|о|ом)/i.test(s)) return 'balanced';
+  return null;
+}
+
+function parseSwitchProfileIntent(text) {
+  const s = String(text || '');
+  const m = s.match(/(?:переключ[а-яёa-z]*|смени[а-яёa-z]*|постав[а-яёa-z]*|включ[а-яёa-z]*|измени[а-яёa-z]*|switch|change|set)\s+(?:(?:армори|armory)\s+)?(?:режим|профиль|mode|profile)(?:\s+(?:армори|armory))?\s*(?:на|в|to|=|:)?\s*(strict|balanced|relaxed|строг[а-яё]*|мягк[а-яё]*|сбалансирован[а-яё]*)(?=$|[\s.,!?;:)"'])/i)
+    || s.match(/(?:переключ[а-яёa-z]*|смени[а-яёa-z]*|switch)\s+(?:на|в|to)\s+(strict|balanced|relaxed|строг[а-яё]*|мягк[а-яё]*|сбалансирован[а-яё]*)(?:\s+(?:режим|профиль|mode|profile))?(?=$|[\s.,!?;:)"'])/i);
+  if (!m) return null;
+  const tok = m[1].toLowerCase();
+  if (tok.startsWith('strict') || tok.startsWith('строг')) return 'strict';
+  if (tok.startsWith('relaxed') || tok.startsWith('мягк')) return 'relaxed';
+  if (tok.startsWith('balanced') || tok.startsWith('сбалансирован')) return 'balanced';
+  return null;
+}
 
 function roleCommandsBrief(role) {
   switch (role) {
@@ -153,11 +175,12 @@ if (event === 'prompt-submit') {
 
   if (!session) {
     ensureArmoryLayout(root);
-    const profile = /\bstrict\b|строг(?:ий|о)\s+режим/i.test(promptText)
-      ? 'strict'
-      : (/\brelaxed\b|мягк(?:ий|о)\s+режим/i.test(promptText) ? 'relaxed' : 'balanced');
-    const strict = profile === 'strict';
-    const gates = /\bauto\b|автоворота/i.test(promptText) ? 'auto' : (strict ? 'confirm' : 'auto');
+    const requestedProfile = parseRequestedProfile(promptText);
+    const requestedGates = /\bauto\b|автоворота/i.test(promptText)
+      ? 'auto'
+      : (/\bconfirm\b|подтверждени/i.test(promptText) ? 'confirm' : null);
+    const profRes = resolveEffectiveProfile(root, { requestedProfile, requestedGates });
+    const { profile, strict, gates } = profRes;
     const canon = readCanon(root);
     session = writeSession(root, {
       schemaVersion: ARMORY_SCHEMA_VERSION,
@@ -185,13 +208,14 @@ if (event === 'prompt-submit') {
       lastJournalAt: nowIso(),
       lastCompactAt: null,
     });
-    logTick(root, sid, 'autostart', { harness, profile, strict, gates });
-    const bootXml = formatArmoryXml('bootstrap', { role: 'coordinator', profile, strict, gates, seq: 1, session: sid, look: 'ARMORY.md' },
+    logTick(root, sid, 'autostart', { harness, profile, strict, gates, locked: profRes.locked });
+    const bootXml = formatArmoryXml('bootstrap', { role: 'coordinator', profile, strict, gates, override: profRes.locked ? 'true' : '', seq: 1, session: sid, look: 'ARMORY.md' },
       [
-        `Armory Specs активирован по триггеру (profile=${profile}, gates=${gates}).`,
+        `Armory Specs активирован по триггеру (profile=${profile}, gates=${gates}${profRes.locked ? ', override=true' : ''}).`,
+        !profRes.ok ? `config_override: ${profRes.reason}` : null,
         'Стартовая роль: coordinator. Прочитай `ARMORY.md` (роутер и правила работы с тегами `<armory>`).',
         `Команды роли: ${roleCommandsBrief('coordinator')}.`,
-      ].join('\n'));
+      ].filter(Boolean).join('\n'));
     emitHarnessResponse(harness, { allow: true, context: bootXml });
     process.exit(0);
   }
@@ -205,6 +229,40 @@ if (event === 'prompt-submit') {
     logTick(root, sid, 'blocked-prompt', { by, why });
     emitHarnessResponse(harness, { allow: false, context: blockedXml, message: msg });
     process.exit(2);
+  }
+
+  // Применяем конфиг: если в config.json включён override=true, не даём переключить профиль и выравниваем текущую сессию.
+  const cfg = readArmoryConfig(root);
+  const switchReq = parseSwitchProfileIntent(promptText);
+  let configNote = null;
+  let profileBumped = false;
+
+  if (cfg.override && session.profile !== cfg.defaultProfile) {
+    const g = cfg.defaultGates || (cfg.defaultProfile === 'strict' ? 'confirm' : 'auto');
+    session = writeSession(root, {
+      ...session,
+      profile: cfg.defaultProfile,
+      strict: cfg.defaultProfile === 'strict',
+      gates: g,
+      seq: (session.seq || 0) + 1,
+    });
+    profileBumped = true;
+    configNote = `config_override: профиль выровнен по armory_spec/config.json -> ${cfg.defaultProfile} (override=true).`;
+  } else if (switchReq) {
+    const swRes = resolveEffectiveProfile(root, { requestedProfile: switchReq });
+    if (!swRes.ok) {
+      configNote = swRes.reason;
+    } else if (swRes.profile !== session.profile) {
+      session = writeSession(root, {
+        ...session,
+        profile: swRes.profile,
+        strict: swRes.strict,
+        gates: swRes.gates,
+        seq: (session.seq || 0) + 1,
+      });
+      profileBumped = true;
+      configNote = `profile_switched: ${swRes.profile} (gates=${swRes.gates})`;
+    }
   }
 
   // Возобновление из штатной остановки (`stopped` -> `busy`) при новом промпте пользователя.
@@ -232,7 +290,7 @@ if (event === 'prompt-submit') {
   session = writeSession(root, { ...session, ...patch });
 
   // В штатном ходе без событий — полная тишина (не тратим контекст).
-  const hasEvent = needBrief || canonChanged || hasUnreadBus;
+  const hasEvent = needBrief || canonChanged || hasUnreadBus || Boolean(configNote) || profileBumped;
   logTick(root, sid, 'prompt-tick', { ticks, seq: curSeq, delta: hasEvent, needBrief, canonChanged, unreadBus: bus.messages.length });
   if (!hasEvent) {
     emitHarnessResponse(harness, { allow: true });
@@ -244,8 +302,12 @@ if (event === 'prompt-submit') {
   let look = session.taskId ? `armory_spec/tasks/${session.taskId}/meta.json` : 'ARMORY.md';
   let kind = 'tick';
 
+  if (configNote) {
+    look = 'armory_spec/config.json';
+    lines.push(configNote);
+  }
   if (needBrief) {
-    lines.push(`role=${session.role} task=${session.taskId || '—'} phase=${session.phase || '—'} seq=${curSeq}`);
+    lines.push(`role=${session.role} profile=${session.profile} task=${session.taskId || '—'} phase=${session.phase || '—'} seq=${curSeq}`);
     lines.push(`cmds(${session.role}): ${roleCommandsBrief(session.role)}`);
     if (meta) lines.push(`scope=${meta.scope.join(', ') || '—'} | readiness=${meta.readiness}`);
   }

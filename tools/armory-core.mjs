@@ -15,6 +15,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
   ARMORY_SCHEMA_VERSION,
+  ArmoryConfig,
   ArmorySession,
   CanonFile,
   FailuresReport,
@@ -88,6 +89,7 @@ export function armoryPaths(root, sessionId = resolveSessionId()) {
   return {
     root,
     spec,
+    configFile: path.join(spec, 'config.json'),
     canonDir: path.join(spec, 'canon'),
     canonRules: path.join(spec, 'canon', 'rules.json'),
     graphDir: path.join(spec, 'graph'),
@@ -153,6 +155,16 @@ export function ensureArmoryLayout(root) {
   ];
   for (const d of dirs) fs.mkdirSync(d, { recursive: true });
 
+  if (!isFile(p.configFile)) {
+    writeJson(p.configFile, {
+      schemaVersion: ARMORY_SCHEMA_VERSION,
+      defaultProfile: 'balanced',
+      defaultGates: null,
+      override: false,
+      requireDevPlan: 'strict',
+      slamDefault: 'ask',
+    });
+  }
   if (!isFile(p.canonRules)) {
     writeJson(p.canonRules, { schemaVersion: ARMORY_SCHEMA_VERSION, rules: [] });
   }
@@ -169,6 +181,85 @@ export function ensureArmoryLayout(root) {
     writeJson(p.rsiRegistry, { schemaVersion: ARMORY_SCHEMA_VERSION, tools: [] });
   }
   return p;
+}
+
+/** Чтение проектного конфига `armory_spec/config.json` (если файла нет — возвращает безопасные дефолты). */
+export function readArmoryConfig(root) {
+  const p = armoryPaths(root);
+  const exists = isFile(p.configFile);
+  const raw = exists ? readJson(p.configFile, null) : null;
+  if (!raw) {
+    return {
+      exists: false,
+      schemaVersion: ARMORY_SCHEMA_VERSION,
+      defaultProfile: 'balanced',
+      defaultGates: null,
+      override: false,
+      requireDevPlan: 'strict',
+      slamDefault: 'ask',
+    };
+  }
+  const v = checkArmory(ArmoryConfig, raw, 'armory_spec/config.json');
+  const data = v.ok ? v.data : {
+    schemaVersion: ARMORY_SCHEMA_VERSION,
+    defaultProfile: 'balanced',
+    defaultGates: null,
+    override: false,
+    requireDevPlan: 'strict',
+    slamDefault: 'ask',
+  };
+  return { exists: true, ...data };
+}
+
+/** Сохранение проектного конфига `armory_spec/config.json`. */
+export function writeArmoryConfig(root, cfg) {
+  const v = checkArmory(ArmoryConfig, cfg, 'armory_spec/config.json');
+  if (!v.ok) throw new Error(v.issues.join('; '));
+  const p = armoryPaths(root);
+  writeJson(p.configFile, v.data);
+  return v.data;
+}
+
+/**
+ * Разрешение итогового профиля с учётом `armory_spec/config.json` и флага `override`:
+ *   - при `override: true` конфиг блокирует смену профиля из промпта/CLI;
+ *   - при `override: false` конфиг перебивает дефолты хуков, но уступает явному запросу.
+ */
+export function resolveEffectiveProfile(root, {
+  requestedProfile = null,
+  requestedGates = null,
+  fallbackProfile = 'balanced',
+} = {}) {
+  const cfg = readArmoryConfig(root);
+  const reqProf = requestedProfile && ['strict', 'balanced', 'relaxed'].includes(String(requestedProfile).toLowerCase())
+    ? String(requestedProfile).toLowerCase()
+    : null;
+  const reqGates = requestedGates && ['confirm', 'auto'].includes(String(requestedGates).toLowerCase())
+    ? String(requestedGates).toLowerCase()
+    : null;
+
+  if (cfg.override) {
+    const profile = cfg.defaultProfile;
+    const strict = profile === 'strict';
+    const gates = cfg.defaultGates || (strict ? 'confirm' : 'auto');
+    if (reqProf && reqProf !== profile) {
+      return {
+        ok: false,
+        locked: true,
+        profile,
+        strict,
+        gates,
+        config: cfg,
+        reason: `Профиль зафиксирован в armory_spec/config.json (defaultProfile=${profile}, override=true): переключение на ${reqProf} заблокировано.`,
+      };
+    }
+    return { ok: true, locked: true, profile, strict, gates, config: cfg, reason: '' };
+  }
+
+  const profile = reqProf || (cfg.exists ? cfg.defaultProfile : fallbackProfile);
+  const strict = profile === 'strict';
+  const gates = reqGates || (!reqProf && cfg.exists && cfg.defaultGates) || (strict ? 'confirm' : 'auto');
+  return { ok: true, locked: false, profile, strict, gates, config: cfg, reason: '' };
 }
 
 /** Чтение активной сессии с валидацией схемой. */
@@ -590,10 +681,72 @@ export function syncFactoryRole(root, toRole, why = '', initiator = 'self') {
   return r.status === 0;
 }
 
+/** Проверка, расписан ли у слайса детальный план лида для fresh-исполнителя. */
+export function isSlicePlanReady(slice) {
+  return Boolean(slice && String(slice.goal || '').trim() && Array.isArray(slice.steps) && slice.steps.length > 0);
+}
+
+/** Сборка и сохранение самодостаточного брифа слайса (`armory_spec/tasks/<id>/slices/<S1>.md`). */
+export function writeSliceBriefFile(root, meta, slice) {
+  const p = armoryPaths(root);
+  const dodDoc = readJson(path.join(p.tasksDir, meta.id, 'dod.json'), { criteria: [] });
+  const canon = readCanon(root);
+  const sliceScope = slice.scope.length ? slice.scope : meta.scope;
+  const dodSet = new Set(slice.dodIds || []);
+  const dodItems = (dodDoc.criteria || []).filter((c) => dodSet.has(c.id));
+  const touchedCanon = canon.rules.filter((r) => r.scope.includes('global')
+    || sliceScope.some((f) => matchScope(f, r.scope))
+    || (meta.canonRefs || []).includes(r.id));
+
+  const lines = [
+    `# [${meta.id}/${slice.id}] ${slice.title}`,
+    '',
+    `- **Статус:** \`${slice.status}\` | **Роль:** \`${slice.assigneeRole || 'dev'}\` | **Делегирование:** ${slice.parallelizable ? 'параллельно' : 'последовательно'}${slice.dependsOn?.length ? ` (ждёт: ${slice.dependsOn.join(', ')})` : ''}`,
+    `- **Разрешённый scope:** ${sliceScope.map((s) => `\`${s}\``).join(', ') || '—'}`,
+    '',
+    '## 1. Архитектурная цель лида',
+    slice.goal ? slice.goal : '_(не заполнено — дополни через `armory slice plan`)_',
+    '',
+    '## 2. Критерии готовности (DoD) этого слайса',
+    ...(dodItems.length
+      ? dodItems.map((c) => `- **${c.id}** (\`${c.coverage}\`, verified=${Boolean(c.verified)}): ${c.statement}${c.probeRef ? ` (проба: \`${c.probeRef}\`)` : ''}`)
+      : ['- _(DoD не привязаны)_']),
+    '',
+    '## 3. Затронутый Canon (не нарушать)',
+    ...(touchedCanon.length
+      ? touchedCanon.map((r) => `- **${r.id}** (${r.title}): ${r.statement}`)
+      : ['- _(нет затронутых правил Canon)_']),
+    '',
+    '## 4. Прочитать сначала (якоря кода)',
+    ...(slice.anchors?.length ? slice.anchors.map((a) => `- \`${a}\``) : ['- _(не заданы)_']),
+    '',
+    '## 5. Принятые контракты и ограничения',
+    ...(slice.contracts?.length ? slice.contracts.map((c) => `- **Контракт:** ${c}`) : ['- **Контракт:** _(не задан)_']),
+    ...(slice.pitfalls?.length ? slice.pitfalls.map((x) => `- **НЕ делать:** ${x}`) : []),
+    '',
+    '## 6. Пошаговый план для dev (выполнять строго по пунктам)',
+    ...(slice.steps?.length
+      ? slice.steps.map((st) => `${st.order}. **[${st.target}]** ${st.action}${st.check ? `\n   - *Проверка шага:* \`${st.check}\`` : ''}`)
+      : ['1. _(шаги не расписаны — сначала выполни `armory slice plan`)_']),
+    '',
+    '## 7. Завершение и приёмка слайса',
+    ...(slice.verifyCmd ? [`- Локальная проверка: \`${slice.verifyCmd}\``] : []),
+    `- Прогон проб задачи: \`node tools/armory.mjs run --task ${meta.id}\``,
+    `- Перевод в ревью: \`node tools/armory.mjs slice status --task ${meta.id} --slice ${slice.id} --status review\``,
+    '',
+  ];
+
+  const relBrief = normPath(path.join('armory_spec', 'tasks', meta.id, 'slices', `${slice.id}.md`));
+  const absBrief = path.join(root, relBrief);
+  fs.mkdirSync(path.dirname(absBrief), { recursive: true });
+  fs.writeFileSync(absBrief, lines.join('\n'), 'utf8');
+  return relBrief;
+}
+
 /** Парсинг флагов CLI с поддержкой повторяющихся флагов (`--scope`, `--dod`, `--file`). */
 export function parseCliArgs(argv) {
   const out = { _: [], multi: {} };
-  const multiKeys = new Set(['scope', 'dod', 'file', 'doc', 'feature', 'slice', 'depends']);
+  const multiKeys = new Set(['scope', 'dod', 'file', 'doc', 'feature', 'slice', 'depends', 'anchor', 'contract', 'pitfall', 'step']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith('--')) {

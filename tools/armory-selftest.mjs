@@ -218,7 +218,13 @@ try {
     assert.match(prop.stdout, /<armory kind="global"/, 'propose должен подтягивать global Canon');
 
     assert.equal(runNode(ARMORY, ['slice', '--task', 'T1', '--slice', 'S1|Поправить x|src/app.mjs|DOD-1|parallel|'], { cwd: tmp }).status, 0);
-    assert.equal(runNode(ARMORY, ['board'], { cwd: tmp }).status, 0);
+    const boardEmpty = runNode(ARMORY, ['board'], { cwd: tmp });
+    assert.equal(boardEmpty.status, 0);
+    assert.match(boardEmpty.stdout, /план: ПУСТО/, 'слайс без шагов лида должен помечаться ПУСТО');
+    assert.match(boardEmpty.stdout, /субагент: НЕТ \(нет плана лида\)/, 'нельзя отдавать субагенту слайс без плана лида');
+
+    // В режиме strict нельзя перевести в hot задачу, пока лид не расписал шаги для dev (`slice plan`)!
+    assert.notEqual(runNode(ARMORY, ['ready', '--task', 'T1', '--session', 'worker-A'], { cwd: tmp }).status, 0, 'strict должен требовать детальный план для dev до hot');
 
     // В режиме gates=confirm без ready role=dev НЕ может править даже свой scope!
     assert.equal(runNode(ARMORY, ['session', 'role', '--to', 'dev', '--task', 'T1', '--session', 'worker-A'], { cwd: tmp }).status, 0);
@@ -229,7 +235,29 @@ try {
     });
     assert.equal(blockedGate.status, 2, 'dev должен быть заблокирован до ready (hot)');
 
-    assert.equal(runNode(ARMORY, ['ready', '--task', 'T1'], { cwd: tmp }).status, 0);
+    // Лид расписывает архитектурный контракт, якоря, pitfalls и пошаговые инструкции для fresh dev:
+    const planRes = runNode(ARMORY, [
+      'slice', 'plan',
+      '--task', 'T1',
+      '--slice', 'S1',
+      '--goal', 'Обновить экспорт x=2 без побочных эффектов (чистый модуль)',
+      '--anchor', 'src/app.mjs#x',
+      '--contract', 'Экспорт const x должен быть числом 2 без side-effects при импорте',
+      '--pitfall', 'Не добавлять I/O или глобальное состояние в src/app.mjs',
+      '--step', 'src/app.mjs|Изменить export const x = 1 на export const x = 2|node armory_spec/tasks/T1/probes/p1.mjs',
+      '--verify', 'node armory_spec/tasks/T1/probes/p1.mjs',
+      '--session', 'worker-A',
+    ], { cwd: tmp });
+    assert.equal(planRes.status, 0, planRes.stderr + planRes.stdout);
+    assert.ok(fs.existsSync(path.join(tmp, 'armory_spec', 'tasks', 'T1', 'slices', 'S1.md')), 'должен создаться self-contained бриф слайса');
+
+    const briefRes = runNode(ARMORY, ['slice', 'brief', '--task', 'T1', '--slice', 'S1', '--for-subagent', '--session', 'worker-A'], { cwd: tmp });
+    assert.equal(briefRes.status, 0, briefRes.stderr + briefRes.stdout);
+    assert.match(briefRes.stdout, /<armory kind="slice_brief"/);
+    assert.match(briefRes.stdout, /CANON-G1/);
+    assert.match(briefRes.stdout, /Изменить export const x = 1 на export const x = 2/);
+
+    assert.equal(runNode(ARMORY, ['ready', '--task', 'T1', '--session', 'worker-A'], { cwd: tmp }).status, 0);
     const allowedInScope = runNode(HOOK, ['before-edit', '--harness', 'cursor'], {
       cwd: tmp,
       env: { ARMORY_SESSION_ID: 'worker-A' },
@@ -545,7 +573,213 @@ try {
     assert.match(JSON.parse(warnOrphan.stdout.trim()).additional_context, /<armory kind="coherence_warn" active="false"/);
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge)');
+  // 11. Проектный конфиг armory_spec/config.json: перебивает дефолт хука, уступает явной просьбе при override=false и жёстко блокирует при override=true:
+  {
+    // 11.1 Конфиг (strict, override=false) перебивает дефолтный balanced в автостарте хука.
+    assert.equal(runNode(ARMORY, ['config', 'set', '--profile', 'strict', '--override', 'false'], { cwd: tmp }).status, 0);
+    const bootCfg = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
+      cwd: tmp,
+      env: { ARMORY_SESSION_ID: 'worker-CFG' },
+      stdin: { prompt: 'включи армори и начни задачу', workspace_roots: [tmp] },
+    });
+    assert.equal(bootCfg.status, 0);
+    assert.match(JSON.parse(bootCfg.stdout.trim()).additional_context, /profile="strict"/, 'config.json должен перебивать дефолт хука');
+
+    // 11.2 При override=false явная просьба переключить профиль в чате работает.
+    const swRelaxed = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
+      cwd: tmp,
+      env: { ARMORY_SESSION_ID: 'worker-CFG' },
+      stdin: { prompt: 'переключи режим на relaxed', workspace_roots: [tmp] },
+    });
+    assert.equal(swRelaxed.status, 0);
+    assert.match(JSON.parse(swRelaxed.stdout.trim()).additional_context, /profile_switched: relaxed/);
+    const sessCfg1 = JSON.parse(fs.readFileSync(path.join(tmp, '.armory', 'sessions', 'worker-CFG.json'), 'utf8'));
+    assert.equal(sessCfg1.profile, 'relaxed');
+
+    // Ложное срабатывание ("поставь strict: true в tsconfig") не должно переключать профиль!
+    const noFalseSwitch = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
+      cwd: tmp,
+      env: { ARMORY_SESSION_ID: 'worker-CFG' },
+      stdin: { prompt: 'поставь strict: true в tsconfig', workspace_roots: [tmp] },
+    });
+    assert.equal(noFalseSwitch.status, 0);
+    const sessCfgFalse = JSON.parse(fs.readFileSync(path.join(tmp, '.armory', 'sessions', 'worker-CFG.json'), 'utf8'));
+    assert.equal(sessCfgFalse.profile, 'relaxed', 'упоминание strict в коде не должно переключать профиль');
+
+    // 11.3 При override=false явный запрос при автостарте тоже перебивает config.json:
+    assert.equal(runNode(ARMORY, ['session', 'end', '--session', 'worker-CFG'], { cwd: tmp }).status, 0);
+    const bootExplicit = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
+      cwd: tmp,
+      env: { ARMORY_SESSION_ID: 'worker-CFG' },
+      stdin: { prompt: 'используй armory в relaxed режиме', workspace_roots: [tmp] },
+    });
+    assert.equal(bootExplicit.status, 0);
+    assert.match(JSON.parse(bootExplicit.stdout.trim()).additional_context, /profile="relaxed"/);
+    assert.equal(runNode(ARMORY, ['session', 'end', '--session', 'worker-CFG'], { cwd: tmp }).status, 0);
+
+    // 11.4 При override=true (strict) блокируется и стартовая просьба relaxed, и переключение в чате, и CLI, и правка config.json!
+    assert.equal(runNode(ARMORY, ['config', 'set', '--profile', 'strict', '--override', 'true'], { cwd: tmp }).status, 0);
+    const bootLocked = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
+      cwd: tmp,
+      env: { ARMORY_SESSION_ID: 'worker-CFG' },
+      stdin: { prompt: 'включи армори в relaxed режиме', workspace_roots: [tmp] },
+    });
+    assert.equal(bootLocked.status, 0);
+    const bootLockedCtx = JSON.parse(bootLocked.stdout.trim()).additional_context;
+    assert.match(bootLockedCtx, /profile="strict"/, 'override=true должен блокировать стартовый запрос relaxed');
+    assert.match(bootLockedCtx, /config_override:/);
+
+    const swLocked = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
+      cwd: tmp,
+      env: { ARMORY_SESSION_ID: 'worker-CFG' },
+      stdin: { prompt: 'переключи режим на relaxed', workspace_roots: [tmp] },
+    });
+    assert.equal(swLocked.status, 0);
+    assert.match(JSON.parse(swLocked.stdout.trim()).additional_context, /override=true/);
+    const sessLocked = JSON.parse(fs.readFileSync(path.join(tmp, '.armory', 'sessions', 'worker-CFG.json'), 'utf8'));
+    assert.equal(sessLocked.profile, 'strict');
+
+    assert.notEqual(runNode(ARMORY, ['session', 'profile', '--to', 'relaxed', '--session', 'worker-CFG'], { cwd: tmp }).status, 0);
+    assert.notEqual(runNode(ARMORY, ['config', 'set', '--override', 'false', '--session', 'worker-CFG'], { cwd: tmp }).status, 0);
+    const editCfgBlocked = runNode(HOOK, ['before-edit', '--harness', 'cursor'], {
+      cwd: tmp,
+      env: { ARMORY_SESSION_ID: 'worker-CFG' },
+      stdin: { file_path: 'armory_spec/config.json', workspace_roots: [tmp] },
+    });
+    assert.equal(editCfgBlocked.status, 2, 'правка armory_spec/config.json из активной сессии при override=true должна блокироваться');
+    assert.equal(runNode(ARMORY, ['session', 'end', '--session', 'worker-CFG'], { cwd: tmp }).status, 0);
+
+    // 11.5 Проверка requireDevPlan=always даже в balanced:
+    assert.equal(runNode(ARMORY, ['config', 'set', '--profile', 'balanced', '--override', 'false', '--require-dev-plan', 'always'], { cwd: tmp }).status, 0);
+    assert.equal(runNode(ARMORY, ['session', 'start', '--role', 'coordinator', '--session', 'worker-CFG'], { cwd: tmp }).status, 0);
+    assert.notEqual(runNode(ARMORY, [
+      'new', 'T_NOPLAN',
+      '--title', 'Task without dev plan',
+      '--scope', 'src/orphan.mjs',
+      '--dod', 'DOD-NP|F-CORE|orphan ok|partial|src/orphan.mjs|',
+      '--slice', 'SNP1|Голый заголовок|src/orphan.mjs|DOD-NP|parallel|',
+      '--ready',
+      '--session', 'worker-CFG',
+    ], { cwd: tmp }).status, 0, 'при requireDevPlan=always даже balanced должен блокировать ready без slice plan');
+    assert.equal(runNode(ARMORY, ['session', 'end', '--session', 'worker-CFG'], { cwd: tmp }).status, 0);
+    fs.rmSync(path.join(tmp, 'armory_spec', 'tasks', 'T_NOPLAN'), { recursive: true, force: true });
+  }
+
+  // 12. Каскадные якоря `idom entry`, доменные шарды `domains/<domain>.json`, дерево `heal` по S(u,v) и HITL STOP при неоднозначности:
+  {
+    fs.mkdirSync(path.join(tmp, 'src', 'auth'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'src', 'auth', 'index.mjs'), [
+      '// @scope auth',
+      '// @feature F-AUTH',
+      "export * from './oauth.mjs';",
+      '',
+    ].join('\n'), 'utf8');
+    fs.writeFileSync(path.join(tmp, 'src', 'auth', 'oauth.mjs'), [
+      '// @feature F-AUTH-OAUTH',
+      '// @extern billing',
+      'export class OAuthProvider {',
+      '  // @dod DOD-1',
+      '  verifyOAuthToken(tok) {',
+      '    return Boolean(tok);',
+      '  }',
+      '}',
+      '',
+    ].join('\n'), 'utf8');
+
+    assert.equal(runNode(ARMORY, ['graph', 'init'], { cwd: tmp }).status, 0);
+    const authShardFile = path.join(tmp, 'armory_spec', 'graph', 'domains', 'auth.json');
+    assert.ok(fs.existsSync(authShardFile), 'должен появиться доменный шард auth.json');
+    const authShard = JSON.parse(fs.readFileSync(authShardFile, 'utf8'));
+    const methodNode = authShard.nodes.find((n) => n.id === 'ANCHOR:src/auth/oauth.mjs#OAuthProvider.verifyOAuthToken');
+    assert.ok(methodNode, 'метод verifyOAuthToken должен быть извлечён в шард домена');
+    assert.equal(methodNode.anchor.scope, 'auth', 'метод должен наследовать @scope auth от index.mjs (idom entry)');
+    assert.equal(methodNode.anchor.feature, 'F-AUTH-OAUTH', 'метод должен наследовать @feature класса без дублирования');
+    assert.deepEqual(methodNode.anchor.dod, ['DOD-1']);
+    assert.equal(methodNode.anchor.parentAnchor, 'ANCHOR:src/auth/oauth.mjs#OAuthProvider');
+
+    // Переименовываем oauth.mjs -> oauth_v2.mjs: coherence ловит разрыв, а coherence --heal лечит через auto_reattach (S >= 0.80):
+    fs.renameSync(path.join(tmp, 'src', 'auth', 'oauth.mjs'), path.join(tmp, 'src', 'auth', 'oauth_v2.mjs'));
+    fs.writeFileSync(path.join(tmp, 'src', 'auth', 'index.mjs'), [
+      '// @scope auth',
+      '// @feature F-AUTH',
+      "export * from './oauth_v2.mjs';",
+      '',
+    ].join('\n'), 'utf8');
+    const cohDetached = runNode(ARMORY, ['coherence'], { cwd: tmp });
+    assert.notEqual(cohDetached.status, 0, 'coherence должен ловить оторванный узел при переименовании файла');
+    assert.match(cohDetached.stdout, /auto_reattach ready/);
+
+    const cohHeal = runNode(ARMORY, ['coherence', '--heal'], { cwd: tmp });
+    assert.equal(cohHeal.status, 0, cohHeal.stdout + cohHeal.stderr);
+    assert.match(cohHeal.stdout, /heal\(auto_reattach/);
+
+    // Имитируем неоднозначность (два близких кандидата без DoD-якоря) -> HITL STOP (exit 3)!
+    fs.writeFileSync(path.join(tmp, 'src', 'auth', 'oauth_v2.mjs'), [
+      '// @feature F-AUTH-OAUTH',
+      '// @extern billing',
+      'export class OAuthProvider {',
+      '  verifyOAuthTokenPrimary(tok) { return Boolean(tok); }',
+      '  verifyOAuthTokenBackup(tok) { return Boolean(tok); }',
+      '}',
+      '',
+    ].join('\n'), 'utf8');
+    const cohHitl = runNode(ARMORY, ['coherence', '--heal'], { cwd: tmp });
+    assert.equal(cohHitl.status, 3, 'неоднозначная привязка при heal должна давать HITL STOP (код 3)');
+    assert.match(cohHitl.stdout, /<armory kind="heal_hitl" status="ambiguous"/);
+
+    // Возвращаем чистый метод с DoD-1 для следующего шага:
+    fs.writeFileSync(path.join(tmp, 'src', 'auth', 'oauth_v2.mjs'), [
+      '// @feature F-AUTH-OAUTH',
+      '// @extern billing',
+      'export class OAuthProvider {',
+      '  // @dod DOD-1',
+      '  verifyOAuthToken(tok) {',
+      '    return Boolean(tok);',
+      '  }',
+      '}',
+      '',
+    ].join('\n'), 'utf8');
+    assert.equal(runNode(ARMORY, ['graph', 'init'], { cwd: tmp }).status, 0);
+  }
+
+  // 13. Поэтапное SLAM-усыновление Orphans (discover --investigate + ground --investigate/--wild + гейт Canon/@extern):
+  {
+    fs.mkdirSync(path.join(tmp, 'src', 'legacy'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'src', 'legacy', 'util.mjs'), [
+      "import { OAuthProvider } from '../auth/oauth_v2.mjs';",
+      'export function runLegacyAuth() { return new OAuthProvider().verifyOAuthToken("1"); }',
+      '',
+    ].join('\n'), 'utf8');
+    fs.writeFileSync(path.join(tmp, 'src', 'pure_orphan.mjs'), 'export const pure = 42;\n', 'utf8');
+
+    const discInv = runNode(ARMORY, ['discover', '--file', 'src/legacy/util.mjs', '--investigate'], { cwd: tmp });
+    assert.equal(discInv.status, 0);
+    assert.match(discInv.stdout, /src\/auth\/oauth_v2\.mjs/);
+    assert.match(discInv.stdout, /extern=\[billing\]/);
+
+    // В strict wild-усыновление файла рядом с @extern без --hitl-approve блокируется:
+    assert.equal(runNode(ARMORY, ['config', 'set', '--profile', 'strict', '--override', 'false'], { cwd: tmp }).status, 0);
+    assert.equal(runNode(ARMORY, ['session', 'start', '--role', 'explorer', '--profile', 'strict', '--session', 'worker-SLAM'], { cwd: tmp }).status, 0);
+    assert.notEqual(runNode(ARMORY, [
+      'ground', '--file', 'src/legacy/util.mjs', '--dod', 'DOD-LEG-1', '--feature', 'F-LEG', '--wild', '--session', 'worker-SLAM',
+    ], { cwd: tmp }).status, 0, 'strict должен блокировать --wild рядом с @extern без HITL');
+
+    // Через --investigate (и для pure_orphan через --wild) проходит и пишет origin в baseline/index.json:
+    assert.equal(runNode(ARMORY, [
+      'ground', '--file', 'src/legacy/util.mjs', '--dod', 'DOD-LEG-1', '--feature', 'F-LEG', '--investigate', '--session', 'worker-SLAM',
+    ], { cwd: tmp }).status, 0);
+    assert.equal(runNode(ARMORY, [
+      'ground', '--file', 'src/pure_orphan.mjs', '--dod', 'DOD-PURE-1', '--feature', 'F-PURE', '--wild', '--session', 'worker-SLAM',
+    ], { cwd: tmp }).status, 0);
+
+    const baseDoc = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'baseline', 'index.json'), 'utf8'));
+    assert.equal(baseDoc.criteria.find((c) => c.id === 'DOD-LEG-1')?.origin, 'investigated');
+    assert.equal(baseDoc.criteria.find((c) => c.id === 'DOD-PURE-1')?.origin, 'wild');
+    assert.equal(runNode(ARMORY, ['session', 'end', '--session', 'worker-SLAM'], { cwd: tmp }).status, 0);
+    assert.equal(runNode(ARMORY, ['coherence'], { cwd: tmp }).status, 0);
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

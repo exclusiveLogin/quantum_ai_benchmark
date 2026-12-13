@@ -29,11 +29,13 @@ import {
   hasOrphanedSessionMarker,
   hasTaskProbeFiles,
   isFile,
+  isSlicePlanReady,
   listActiveTasks,
   listSessions,
   normPath,
   nowIso,
   parseCliArgs,
+  readArmoryConfig,
   readCanon,
   readFailures,
   readJson,
@@ -42,12 +44,15 @@ import {
   readTaskMeta,
   readTriad,
   resolveArmoryRoot,
+  resolveEffectiveProfile,
   resolveSessionId,
   syncFactoryEvent,
   syncFactoryRole,
   syncFactoryTask,
+  writeArmoryConfig,
   writeJson,
   writeSession,
+  writeSliceBriefFile,
   writeTaskMeta,
 } from './armory-core.mjs';
 import { computeImpact } from './armory-graph.mjs';
@@ -57,17 +62,18 @@ function die(msg, code = 2) {
   process.exit(code);
 }
 
-function resolveProfileConfig(args, fallbackProfile = 'balanced') {
+function resolveProfileConfig(root, args, fallbackProfile = 'balanced') {
   const raw = args.profile && args.profile !== true ? String(args.profile).toLowerCase() : null;
-  const profile = raw && ['strict', 'balanced', 'relaxed'].includes(raw)
+  const requestedProfile = raw && ['strict', 'balanced', 'relaxed'].includes(raw)
     ? raw
-    : (args.strict ? 'strict' : (args.relaxed ? 'relaxed' : fallbackProfile));
-  const strict = profile === 'strict';
-  const defaultGate = strict ? 'confirm' : 'auto';
-  const gates = args.auto
+    : (args.strict ? 'strict' : (args.relaxed ? 'relaxed' : null));
+  const requestedGates = args.auto
     ? 'auto'
-    : (args.gates && args.gates !== true ? String(args.gates) : defaultGate);
-  return { profile, strict, gates };
+    : (args.gates && args.gates !== true ? String(args.gates).toLowerCase() : null);
+
+  const res = resolveEffectiveProfile(root, { requestedProfile, requestedGates, fallbackProfile });
+  if (!res.ok) die(res.reason);
+  return res;
 }
 
 /** Сборка компактного JIT-контекста для роли/фазы в формате `<armory>`. */
@@ -86,6 +92,12 @@ function buildJitBrief(root, session, meta) {
   }
   if (meta) {
     lines.push(`readiness=${meta.readiness} | paused=${meta.paused} | scope=${meta.scope.join(', ') || '—'}`);
+    if (session.role === 'dev' && meta.slices?.length) {
+      const briefs = meta.slices
+        .filter((s) => s.status !== 'done')
+        .map((s) => `${s.id}:${isSlicePlanReady(s) ? `READY(${s.steps.length}ш->${s.briefFile})` : 'NO_PLAN'}`);
+      if (briefs.length) lines.push(`dev_briefs: ${briefs.join(' | ')}`);
+    }
   }
   if (globalRules.length && ['propose', 'diffuse', 'baseline'].includes(session.phase || '')) {
     lines.push(`global_canon: ${globalRules.join(' ; ')}`);
@@ -212,7 +224,7 @@ function cmdSession(args) {
     const taskId = args.task && args.task !== true ? String(args.task) : (cur?.taskId || null);
     const meta = taskId ? readTaskMeta(root, taskId) : null;
     const role = String(args.role && args.role !== true ? args.role : 'coordinator');
-    const { profile, strict, gates } = resolveProfileConfig(args, cur?.profile || 'balanced');
+    const { profile, strict, gates } = resolveProfileConfig(root, args, cur?.profile || 'balanced');
     if (role === 'architect') {
       const busy = findOtherBusySessions(root, sid);
       if (busy.length > 0 && !args['lock-sessions']) {
@@ -396,7 +408,7 @@ function cmdSession(args) {
   if (sub === 'profile') {
     const to = args.to && args.to !== true ? String(args.to).toLowerCase() : (args.profile && args.profile !== true ? String(args.profile).toLowerCase() : null);
     if (!to || !['strict', 'balanced', 'relaxed'].includes(to)) die('session profile: нужен --to <strict|balanced|relaxed>');
-    const { profile, strict, gates } = resolveProfileConfig({ ...args, profile: to }, to);
+    const { profile, strict, gates } = resolveProfileConfig(root, { ...args, profile: to }, to);
     const next = writeSession(root, { ...cur, profile, strict, gates, seq: (cur.seq || 0) + 1 });
     syncFactoryEvent(root, 'armory.phase', next.role, next.taskId, { profile, summary: `profile=${profile} gates=${gates}` });
     console.log(buildJitBrief(root, next, next.taskId ? readTaskMeta(root, next.taskId) : null));
@@ -503,7 +515,7 @@ function mergeSlices(meta, rawSlices) {
   return slices;
 }
 
-function assertReadyGate(root, meta, cmdName) {
+function assertReadyGate(root, meta, cmdName, profile = 'balanced') {
   if (!meta.dodIds.length) die(`${cmdName}: у задачи ${meta.id} нет DoD — сначала \`armory propose\``);
   if (!meta.slices.length) {
     die(`${cmdName}: у задачи ${meta.id} 0 слайсов. Слайсы — это атомарные шаги для выполнения DoD; нарежь хотя бы один (\`--slice "S1|...|..."\`).`);
@@ -520,6 +532,30 @@ function assertReadyGate(root, meta, cmdName) {
   if (probeInfo.needProbeForFull && probeInfo.existing.length === 0) {
     die(`${cmdName}: в ${meta.id} есть DoD с coverage=full, но нет ни одного скрипта пробы в armory_spec/tasks/${meta.id}/probes/*.mjs.`);
   }
+
+  // Гейт инженерного плана для dev ("Deep Lead Plans -> Cheap Fresh Dev Executes"):
+  const cfg = readArmoryConfig(root);
+  const reqPlan = cfg.requireDevPlan || 'strict';
+  const unreadyPlans = meta.slices.filter((s) => !isSlicePlanReady(s));
+  if (unreadyPlans.length && reqPlan !== 'off' && profile !== 'relaxed') {
+    const ids = unreadyPlans.map((s) => s.id).join(', ');
+    const example = `node tools/armory.mjs slice plan --task ${meta.id} --slice ${unreadyPlans[0].id} --goal "архитектурная цель" --anchor "src/file.ts#fn" --contract "инвариант" --step "src/file.ts|что сделать|проверка"`;
+    if (reqPlan === 'always' || (reqPlan === 'strict' && profile === 'strict')) {
+      die(`${cmdName}: слайсы [${ids}] не имеют детального плана для dev (нужны goal + steps, чтобы fresh/слабая модель не изобретала велосипед). Расширь через: ${example}`);
+    }
+    console.error(`WARN (${cmdName}): слайсы [${ids}] без пошагового плана для fresh dev — для делегирования субагенту дополни через \`slice plan\`.`);
+  }
+
+  // Синхронизируем сгенерированные брифы на диске для всех слайсов с планом.
+  let changed = false;
+  const nextSlices = meta.slices.map((s) => {
+    if (!isSlicePlanReady(s)) return s;
+    const relBrief = writeSliceBriefFile(root, meta, s);
+    if (s.briefFile !== relBrief) changed = true;
+    return { ...s, briefFile: relBrief };
+  });
+  if (changed) return writeTaskMeta(root, { ...meta, slices: nextSlices });
+  return meta;
 }
 
 function cmdPropose(args) {
@@ -576,7 +612,9 @@ function cmdPropose(args) {
     meta = { ...meta, slices: mergeSlices(meta, args.multi.slice) };
   }
   if (args.ready || goDev) {
-    assertReadyGate(root, meta, 'propose');
+    const sid = resolveSessionId(args.session);
+    const curProf = readSession(root, sid)?.profile || resolveProfileConfig(root, args).profile;
+    meta = assertReadyGate(root, meta, 'propose', curProf);
   }
 
   // Опциональный встроенный расчёт impact в том же вызове (`--impact` или `--go`)
@@ -640,9 +678,11 @@ function cmdReady(args) {
   const id = String(args.task && args.task !== true ? args.task : (args._[0] || '')).trim();
   const meta = readTaskMeta(root, id);
   if (!meta) die(`ready: задача ${id} не найдена`);
-  assertReadyGate(root, meta, 'ready');
-  const next = writeTaskMeta(root, { ...meta, readiness: 'hot', paused: false });
-  bumpSessionSeq(root, resolveSessionId(args.session), { taskId: id });
+  const sid = resolveSessionId(args.session);
+  const curProf = readSession(root, sid)?.profile || resolveProfileConfig(root, args).profile;
+  const gated = assertReadyGate(root, meta, 'ready', curProf);
+  const next = writeTaskMeta(root, { ...gated, readiness: 'hot', paused: false });
+  bumpSessionSeq(root, sid, { taskId: id });
   syncFactoryEvent(root, 'armory.phase', 'proposer', id, { readiness: 'hot', summary: `task ${id} -> hot` });
   console.log(`ready: ${id} -> hot`);
   return next;
@@ -712,6 +752,99 @@ function cmdSlice(args) {
     return;
   }
 
+  // Подкоманда `slice plan --task <id> --slice <S1> --goal "..." [--anchor ...] [--contract ...] [--pitfall ...] [--step "target|action|check"] [--verify "..."]`
+  if (sub === 'plan') {
+    const id = String(args.task && args.task !== true ? args.task : (cur?.taskId || '')).trim();
+    const sliceId = String((args.slice && args.slice !== true ? args.slice : '') || (args.multi.slice?.[0] || '') || (args._[1] || '')).trim();
+    if (!id || !sliceId) die('slice plan: нужны --task <id> и --slice <S1>');
+    const meta = readTaskMeta(root, id);
+    if (!meta) die(`slice plan: задача ${id} не найдена`);
+    const slices = [...meta.slices];
+    const idx = slices.findIndex((s) => s.id === sliceId);
+    if (idx < 0) die(`slice plan: слайс ${sliceId} не найден в ${id}`);
+    const curSlice = slices[idx];
+
+    const goal = args.goal && args.goal !== true ? String(args.goal).trim() : curSlice.goal;
+    const anchors = (args.multi.anchor && args.multi.anchor.length)
+      ? args.multi.anchor.map((x) => String(x).trim()).filter(Boolean)
+      : curSlice.anchors;
+    const contracts = (args.multi.contract && args.multi.contract.length)
+      ? args.multi.contract.map((x) => String(x).trim()).filter(Boolean)
+      : curSlice.contracts;
+    const pitfalls = (args.multi.pitfall && args.multi.pitfall.length)
+      ? args.multi.pitfall.map((x) => String(x).trim()).filter(Boolean)
+      : curSlice.pitfalls;
+    const verifyCmd = args.verify && args.verify !== true ? String(args.verify).trim() : curSlice.verifyCmd;
+
+    let steps = curSlice.steps || [];
+    if (args.multi.step && args.multi.step.length) {
+      steps = args.multi.step.map((raw, i) => {
+        const [target = '', action = '', check = ''] = String(raw).split('|').map((x) => x.trim());
+        if (!target || !action) die(`slice plan: плохой --step "${raw}" (ожидается "file_or_symbol|что сделать|[как проверить]")`);
+        return { order: i + 1, target, action, check };
+      });
+    }
+
+    const updatedSlice = {
+      ...curSlice,
+      goal,
+      anchors,
+      contracts,
+      pitfalls,
+      steps,
+      verifyCmd,
+    };
+    const relBrief = writeSliceBriefFile(root, meta, updatedSlice);
+    updatedSlice.briefFile = relBrief;
+    const parsed = checkArmory(TaskSlice, updatedSlice, `slice:${sliceId}`);
+    if (!parsed.ok) die(parsed.issues.join('; '));
+    slices[idx] = parsed.data;
+    writeTaskMeta(root, { ...meta, slices });
+    syncFactoryEvent(root, 'armory.slice_plan', cur?.role || 'coordinator', id, {
+      sliceId,
+      steps: parsed.data.steps.length,
+      contracts: parsed.data.contracts.length,
+      anchors: parsed.data.anchors.length,
+      briefFile: relBrief,
+      summary: `${id}/${sliceId}: план для dev (${parsed.data.steps.length} шагов)`,
+    });
+    console.log(formatArmoryXml('slice_plan', {
+      task: id,
+      slice: sliceId,
+      steps: parsed.data.steps.length,
+      ready: isSlicePlanReady(parsed.data),
+      look: relBrief,
+    }, `Сохранён детальный план для dev (${parsed.data.steps.length} шагов, контрактов=${parsed.data.contracts.length}, якорей=${parsed.data.anchors.length}) -> ${relBrief}`));
+    return;
+  }
+
+  // Подкоманда `slice brief --task <id> --slice <S1> [--for-subagent]` — self-contained бриф для fresh dev / субагента.
+  if (sub === 'brief') {
+    const id = String(args.task && args.task !== true ? args.task : (cur?.taskId || '')).trim();
+    const sliceId = String((args.slice && args.slice !== true ? args.slice : '') || (args.multi.slice?.[0] || '') || (args._[1] || '')).trim();
+    if (!id || !sliceId) die('slice brief: нужны --task <id> и --slice <S1>');
+    const meta = readTaskMeta(root, id);
+    if (!meta) die(`slice brief: задача ${id} не найдена`);
+    const slice = meta.slices.find((s) => s.id === sliceId);
+    if (!slice) die(`slice brief: слайс ${sliceId} не найден в ${id}`);
+    if ((args['for-subagent'] || cur?.profile === 'strict') && !isSlicePlanReady(slice)) {
+      die(`slice brief: нельзя отдавать fresh-исполнителю слайс ${id}/${sliceId} без детального плана лида (\`armory slice plan --task ${id} --slice ${sliceId} --goal "..." --step "..."\`)`);
+    }
+    const relBrief = writeSliceBriefFile(root, meta, slice);
+    if (slice.briefFile !== relBrief) {
+      const nextSlices = meta.slices.map((s) => (s.id === sliceId ? { ...s, briefFile: relBrief } : s));
+      writeTaskMeta(root, { ...meta, slices: nextSlices });
+    }
+    const briefBody = fs.readFileSync(path.join(root, relBrief), 'utf8');
+    console.log(formatArmoryXml('slice_brief', {
+      task: id,
+      slice: sliceId,
+      plan_ready: isSlicePlanReady(slice),
+      look: relBrief,
+    }, briefBody));
+    return;
+  }
+
   const id = String(args.task && args.task !== true ? args.task : (args._[0] || '')).trim();
   const meta = readTaskMeta(root, id);
   if (!meta) die(`slice: задача ${id} не найдена`);
@@ -736,14 +869,18 @@ function cmdBoard(args) {
     const doneDod = (dodDoc.criteria || []).filter((c) => c.verified).length;
     lines.push(`- **${t.id}** [${mark} | ${t.readiness}] ${t.title} (scope: ${t.scope.join(', ') || '—'}, DoD: ${doneDod}/${t.dodIds.length} verified)`);
     for (const s of t.slices) {
-      // Карта делегируемости субагенту: можно отдавать на сторону, если parallelizable и нет незакрытых зависимостей.
+      // Карта делегируемости субагенту: можно отдавать на сторону, если parallelizable, нет зависимостей И расписан план для fresh dev.
       const unresolvedDeps = s.dependsOn.filter((dep) => {
         const d = t.slices.find((x) => x.id === dep);
         return !d || d.status !== 'done';
       });
-      const canDelegate = s.parallelizable && unresolvedDeps.length === 0;
-      const subTag = canDelegate ? 'субагент: ДА' : `субагент: НЕТ (${!s.parallelizable ? 'seq' : `ждёт ${unresolvedDeps.join(',')}`})`;
-      lines.push(`    - [${s.status}] ${s.id}: ${s.title} (${subTag}, scope: ${s.scope.join(',') || '—'}, DoD: ${s.dodIds.join(',') || '—'})`);
+      const planOk = isSlicePlanReady(s);
+      const canDelegate = s.parallelizable && unresolvedDeps.length === 0 && planOk;
+      const subTag = canDelegate
+        ? 'субагент: ДА'
+        : `субагент: НЕТ (${!s.parallelizable ? 'seq' : (unresolvedDeps.length ? `ждёт ${unresolvedDeps.join(',')}` : 'нет плана лида')})`;
+      const planTag = planOk ? `план: READY (${s.steps.length}ш -> ${s.briefFile || 'slice brief'})` : 'план: ПУСТО';
+      lines.push(`    - [${s.status}] ${s.id}: ${s.title} (${subTag}, ${planTag}, scope: ${s.scope.join(',') || '—'}, DoD: ${s.dodIds.join(',') || '—'})`);
     }
   }
   console.log(lines.join('\n'));
@@ -834,6 +971,64 @@ function cmdInbox(args) {
     msgs.slice(-10).map((m) => `- [${m.ts}] ${m.fromRole}(${m.fromWorker}) -> ${m.toSession || m.toRole}: ${m.text}`).join('\n')));
 }
 
+// ---------- config (armory_spec/config.json) ----------
+
+function cmdConfig(args) {
+  const sub = args._[0] || 'show';
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  ensureArmoryLayout(root);
+  const cfg = readArmoryConfig(root);
+
+  if (sub === 'show') {
+    console.log(formatArmoryXml('config', {
+      profile: cfg.defaultProfile,
+      override: cfg.override,
+      gates: cfg.defaultGates || 'auto-by-profile',
+      requireDevPlan: cfg.requireDevPlan || 'strict',
+      slam: cfg.slamDefault,
+      look: 'armory_spec/config.json',
+    }, [
+      `defaultProfile=${cfg.defaultProfile}`,
+      `override=${cfg.override} (${cfg.override ? 'жёсткая блокировка переключения для моделей' : 'разрешено явное переключение по просьбе'})`,
+      `defaultGates=${cfg.defaultGates || 'auto-by-profile'}`,
+      `requireDevPlan=${cfg.requireDevPlan || 'strict'}`,
+      `slamDefault=${cfg.slamDefault}`,
+    ].join('\n')));
+    return;
+  }
+
+  if (sub === 'set') {
+    const sid = resolveSessionId(args.session);
+    const cur = readSession(root, sid);
+    if (cur && (cfg.override || cur.role !== 'architect')) {
+      die(`config set: запрещено менять armory_spec/config.json из активной сессии (role=${cur.role}, override=${cfg.override}). Отредактируй файл вручную вне сессии или сними override вне агента.`);
+    }
+    const nextProfile = args.profile && args.profile !== true ? String(args.profile).toLowerCase() : cfg.defaultProfile;
+    const nextOverride = args.override !== undefined
+      ? (args.override === true || String(args.override).toLowerCase() === 'true')
+      : cfg.override;
+    const nextGates = args.gates === 'null' || args.gates === 'auto-by-profile'
+      ? null
+      : (args.gates && args.gates !== true ? String(args.gates).toLowerCase() : cfg.defaultGates);
+    const nextReqPlan = args['require-dev-plan'] && args['require-dev-plan'] !== true
+      ? String(args['require-dev-plan']).toLowerCase()
+      : (cfg.requireDevPlan || 'strict');
+    const nextSlam = args.slam && args.slam !== true ? String(args.slam).toLowerCase() : cfg.slamDefault;
+    const saved = writeArmoryConfig(root, {
+      schemaVersion: ARMORY_SCHEMA_VERSION,
+      defaultProfile: nextProfile,
+      defaultGates: nextGates,
+      override: nextOverride,
+      requireDevPlan: nextReqPlan,
+      slamDefault: nextSlam,
+    });
+    console.log(`config set: defaultProfile=${saved.defaultProfile} override=${saved.override} defaultGates=${saved.defaultGates || 'auto-by-profile'} requireDevPlan=${saved.requireDevPlan} slam=${saved.slamDefault}`);
+    return;
+  }
+
+  die(`config: неизвестная подкоманда ${sub}`);
+}
+
 // ---------- заглушки маршрутизации к модулям Этапов 2, 2.5, 3 (динамический импорт) ----------
 
 async function delegate(modName, fnName, args) {
@@ -861,6 +1056,7 @@ const args = parseCliArgs(argv.slice(1));
 
 const handlers = {
   init: cmdInit,
+  config: cmdConfig,
   status: cmdStatus,
   session: cmdSession,
   task: cmdTaskFacade,
