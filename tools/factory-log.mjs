@@ -17,6 +17,8 @@
 //   node tools/factory-log.mjs start --agent opencode --model qwen3.8-flash-next [--brief spec/PROMPT.md]
 //   node tools/factory-log.mjs plan --task "T1|каркас 5 зон|src/|пять зон на месте, тема переключается" [--task ...]
 //   DoD — свои слова. Нарезка по существу закрывает объём ТЗ (слайс-копия, без потерь и выдумки).
+//   node tools/factory-log.mjs brief --id T1 --goal "..." --anchor "src/a.ts#fn" --contract "..." --pitfall "..." --step "src/a.ts|что сделать|проверка" [--verify "npm run build"]
+//   node tools/factory-log.mjs brief --id T1 --show   # вывести self-contained карточку задачи для свежего исполнителя / субагента
 //   node tools/factory-log.mjs task --id T1 --status doing --role developer [--parent T1] [--micro] [--why "..."]
 //   node tools/factory-log.mjs role --to developer --why "нужен код" [--initiator self|prompt]
 //   node tools/factory-log.mjs note --role lead --text "..."
@@ -48,12 +50,13 @@ function die(msg) {
 
 function parseArgs(argv) {
   const out = { _: [], multi: {} };
+  const multiKeys = new Set(['task', 'dod', 'anchor', 'contract', 'pitfall', 'step']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith('--')) {
       const key = a.slice(2);
       const val = (i + 1 < argv.length && !argv[i + 1].startsWith('--')) ? argv[++i] : true;
-      if (key === 'task' || key === 'dod') {
+      if (multiKeys.has(key)) {
         (out.multi[key] ||= []).push(val);
       } else {
         out[key] = val;
@@ -214,7 +217,61 @@ function cmdPlan(args) {
   console.log(`plan: ${tasks.length} задач (seq ${e.seq})`);
 }
 
+// ---------- brief: инженерный план лида для fresh-исполнителя / субагента ----------
+
+function cmdBrief(args) {
+  const dir = findRunDir(args);
+  const p = factoryPaths(dir);
+  const id = String(args.id && args.id !== true ? args.id : (args._[0] || '')).trim();
+  if (!id) die('brief: нужен --id <taskId>');
+
+  if (args.show) {
+    renderBoard(dir, readJournal(p.journal));
+    const files = fs.existsSync(p.tasks) ? fs.readdirSync(p.tasks).filter(f => f.startsWith(`${id}-`) || f === `${id}.md`) : [];
+    if (!files.length) die(`brief: карточка задачи ${id} не найдена в .factory/tasks/`);
+    process.stdout.write(fs.readFileSync(path.join(p.tasks, files[0]), 'utf8'));
+    return;
+  }
+
+  const goal = args.goal && args.goal !== true ? String(args.goal).trim() : '';
+  const anchors = (args.multi.anchor || []).map(x => String(x).trim()).filter(Boolean);
+  const contracts = (args.multi.contract || []).map(x => String(x).trim()).filter(Boolean);
+  const pitfalls = (args.multi.pitfall || []).map(x => String(x).trim()).filter(Boolean);
+  const verify = args.verify && args.verify !== true ? String(args.verify).trim() : '';
+  const steps = (args.multi.step || []).map((raw, i) => {
+    const [target = '', action = '', check = ''] = String(raw).split('|').map(s => s.trim());
+    if (!target || !action) die(`brief: плохой --step "${raw}" (ожидается "target|действие|[проверка]")`);
+    return { order: i + 1, target, action, check };
+  });
+
+  if (!goal && !steps.length && !contracts.length && !anchors.length && !pitfalls.length) {
+    die('brief: укажи --goal, --anchor, --contract, --pitfall или --step "target|действие|проверка" (или --show)');
+  }
+
+  const e = appendEvent(dir, 'plan.brief', { role: args.role || 'lead' }, {
+    id, goal, anchors, contracts, pitfalls, steps, verify,
+  });
+  console.log(`brief ${id}: шагов ${steps.length}, контрактов ${contracts.length} (seq ${e.seq})`);
+}
+
 // ---------- task / microtask ----------
+
+function hasTaskBrief(dir, id) {
+  const ev = readJournal(factoryPaths(dir).journal);
+  const [taskPart, slicePart] = String(id).includes(':') ? String(id).split(':', 2) : [String(id), null];
+  let has = false;
+  for (const e of ev) {
+    if (e.type === 'plan.brief' && (e.data?.id === id || e.data?.id === taskPart)) {
+      if ((e.data.steps || []).length > 0 || String(e.data.goal || '').trim()) has = true;
+    }
+    if (e.type === 'armory.slice_plan' && (e.data?.task === taskPart || e.data?.task === id)) {
+      if (!slicePart || e.data?.sliceId === slicePart) {
+        if ((e.data.steps || 0) > 0) has = true;
+      }
+    }
+  }
+  return has;
+}
 
 function cmdTask(args) {
   const dir = findRunDir(args);
@@ -222,6 +279,7 @@ function cmdTask(args) {
   const st = String(args.status);
   if (!TASK_STATES.includes(st)) die(`task: статус "${st}" не из ${TASK_STATES.join('|')}`);
   const prev = lastTaskState(dir, args.id);
+  const missingBrief = !args.micro && st === 'doing' && !hasTaskBrief(dir, args.id);
   const e = appendEvent(dir, args.micro ? 'microtask.status' : 'task.status',
     { role: args.role || 'lead' }, {
       id: args.id,
@@ -230,6 +288,9 @@ function cmdTask(args) {
       why: args.why && args.why !== true ? args.why : null,
     });
   console.log(`${args.micro ? 'microtask' : 'task'} ${args.id}: ${prev ?? '—'} -> ${st} (seq ${e.seq})`);
+  if (missingBrief) {
+    console.error(`factory-log: ПРЕДУПРЕЖДЕНИЕ — задача ${args.id} переведена в doing без плана (план: ПУСТО). Заполни карточку через \`factory-log brief --id ${args.id} --goal "..." --anchor "..." --contract "..." --step "..."\`, не переноси детали в plan.md.`);
+  }
 }
 
 function lastTaskState(dir, id) {
@@ -378,6 +439,43 @@ function cmdArmoryEvent(args) {
 
 // ---------- рендеры ----------
 
+function renderTaskCards(p, tasks) {
+  for (const t of tasks.values()) {
+    if (!t.fromPlan) continue;
+    const b = t.brief;
+    const hasPlan = Boolean(b && ((b.steps && b.steps.length) || b.goal));
+    const lines = [
+      `# ${t.id} — ${t.title}`,
+      '',
+      `- статус: ${t.status || 'todo'}`,
+      `- роль: ${t.role || 'lead'}`,
+      `- план: ${hasPlan ? `READY (${(b.steps || []).length} шагов)` : 'ПУСТО (дополни через `factory-log brief --id ' + t.id + ' ...`)'}`,
+      `- scope: ${t.scope || '—'}`,
+      `- DoD: ${t.dod || '—'}`,
+    ];
+    if (b) {
+      lines.push('', '## Цель лида', b.goal || '—');
+      if (b.anchors?.length) {
+        lines.push('', '## Якоря (прочитать сначала)', ...b.anchors.map(a => `- \`${a}\``));
+      }
+      if (b.contracts?.length || b.pitfalls?.length) {
+        lines.push('', '## Контракты и ограничения (чего НЕ делать)');
+        for (const c of b.contracts || []) lines.push(`- **Контракт:** ${c}`);
+        for (const x of b.pitfalls || []) lines.push(`- **НЕ делать:** ${x}`);
+      }
+      if (b.steps?.length) {
+        lines.push('', '## Пошаговый план для dev');
+        for (const s of b.steps) {
+          lines.push(`${s.order}. **[${s.target}]** ${s.action}${s.check ? `\n   - *Проверка:* \`${s.check}\`` : ''}`);
+        }
+      }
+      if (b.verify) lines.push('', '## Проверка', `- \`${b.verify}\``);
+      lines.push('', '> *Примечание для исполнителя:* соблюдай контракты и ограничения лида; если в шагах не хватает мелких деталей (формул, порогов, текстов UI) — сверься с первоисточником в `spec/`.');
+    }
+    fs.writeFileSync(path.join(p.tasks, `${t.id}-${slug(t.title)}.md`), lines.join('\n') + '\n', 'utf8');
+  }
+}
+
 function renderBoard(dir, events) {
   const p = factoryPaths(dir);
   const tasks = new Map();
@@ -388,14 +486,27 @@ function renderBoard(dir, events) {
     if (e.type === 'run.start') { model = `${d.agent}/${d.model}`; started = e.ts; }
     if (e.type === 'run.end') ended = `${d.status} @ ${e.ts}`;
     if (e.actor && e.actor.role) role = e.actor.role;
-    if (e.type === 'plan.cut') for (const t of d.tasks || []) tasks.set(t.id, { ...t, status: 'todo', micro: [] });
+    if (e.type === 'plan.cut') for (const t of d.tasks || []) tasks.set(t.id, { ...t, status: 'todo', role: e.actor?.role || 'lead', micro: [], brief: null, fromPlan: true });
+    if (e.type === 'plan.brief') {
+      const t = tasks.get(d.id) || { id: d.id, title: d.id, scope: '', dod: '', status: 'todo', role: e.actor?.role || 'lead', micro: [], fromPlan: false };
+      const prevB = t.brief || { goal: '', anchors: [], contracts: [], pitfalls: [], steps: [], verify: '' };
+      t.brief = {
+        goal: d.goal || prevB.goal,
+        anchors: d.anchors?.length ? d.anchors : prevB.anchors,
+        contracts: d.contracts?.length ? d.contracts : prevB.contracts,
+        pitfalls: d.pitfalls?.length ? d.pitfalls : prevB.pitfalls,
+        steps: d.steps?.length ? d.steps : prevB.steps,
+        verify: d.verify || prevB.verify,
+      };
+      tasks.set(d.id, t);
+    }
     if (e.type === 'task.status') {
-      const t = tasks.get(d.id) || { id: d.id, title: d.id, scope: '', dod: '' };
+      const t = tasks.get(d.id) || { id: d.id, title: d.id, scope: '', dod: '', brief: null, fromPlan: false };
       t.status = d.to; t.role = e.actor.role; tasks.set(d.id, t);
     }
     if (e.type === 'microtask.status') {
       const parent = d.parent || d.id;
-      const t = tasks.get(parent) || { id: parent, title: parent, micro: new Map(), status: 'todo' };
+      const t = tasks.get(parent) || { id: parent, title: parent, micro: new Map(), status: 'todo', brief: null, fromPlan: false };
       if (!(t.micro instanceof Map)) t.micro = new Map();
       t.micro.set(d.id, d.to);
       tasks.set(parent, t);
@@ -422,11 +533,14 @@ function renderBoard(dir, events) {
   lines.push('');
   if (!tasks.size) lines.push('_(нарезки ещё нет: `factory-log plan --task "id|заголовок|scope|DoD"`)_');
   else {
-    lines.push('| | id | заголовок | роль | статус | микро |');
-    lines.push('|---|---|---|---|---|---|');
+    lines.push('| | id | заголовок | роль | статус | план | микро |');
+    lines.push('|---|---|---|---|---|---|---|');
     for (const t of tasks.values()) {
       const micro = t.micro instanceof Map ? t.micro.size : (t.micro || []).length;
-      lines.push(`| ${icon(t.status)} | ${t.id} | ${t.title} | ${t.role || '—'} | ${t.status} | ${micro} |`);
+      const planTag = t.brief && ((t.brief.steps || []).length || t.brief.goal)
+        ? `READY (${(t.brief.steps || []).length}ш)`
+        : 'ПУСТО';
+      lines.push(`| ${icon(t.status)} | ${t.id} | ${t.title} | ${t.role || '—'} | ${t.status} | ${planTag} | ${micro} |`);
     }
   }
   lines.push('');
@@ -450,6 +564,7 @@ function renderBoard(dir, events) {
     for (const s of errors.slice(-8)) lines.push(`- ${s.kind}: ${String(s.text || '').slice(0, 160)}`);
   }
   fs.writeFileSync(p.board, lines.join('\n') + '\n', 'utf8');
+  renderTaskCards(p, tasks);
 }
 
 function renderChat(dir, events) {
@@ -463,6 +578,7 @@ function renderChat(dir, events) {
     switch (e.type) {
       case 'run.start': body = `прогон ${d.agent}/${d.model}${d.brief ? `, ТЗ ${d.brief}` : ''}`; break;
       case 'plan.cut': body = `нарезка: ${(d.tasks || []).map(x => x.id).join(', ')}`; break;
+      case 'plan.brief': body = `бриф ${d.id}: ${(d.goal || '').slice(0, 80)} (шагов: ${(d.steps || []).length})`; break;
       case 'task.status': body = `задача ${d.id}: ${d.from ?? '—'} -> ${d.to}${d.why ? ` (${d.why})` : ''}`; break;
       case 'microtask.status': body = `микротаск ${d.id}${d.parent ? ` [${d.parent}]` : ''}: ${d.from ?? '—'} -> ${d.to}${d.why ? ` (${d.why})` : ''}`; break;
       case 'role.switch': body = `роль: ${d.from ?? '—'} -> ${d.to}, инициатор ${d.initiator}${d.why ? ` (${d.why})` : ''}`; break;
@@ -509,7 +625,7 @@ const argv = process.argv.slice(2);
 const cmd = argv[0];
 const args = parseArgs(argv.slice(1));
 const table = {
-  init: cmdInit, start: cmdStart, end: cmdEnd, plan: cmdPlan, task: cmdTask,
+  init: cmdInit, start: cmdStart, end: cmdEnd, plan: cmdPlan, brief: cmdBrief, 'plan-brief': cmdBrief, task: cmdTask,
   role: cmdRole, note: cmdNote, verify: cmdVerify, verdict: cmdVerdict,
   error: cmdError, escalation: cmdEscalation, escalations: cmdEscalations, context: cmdContext,
   'armory-event': cmdArmoryEvent, check: cmdCheck,

@@ -1,0 +1,506 @@
+{
+  "project": "Quantum Neural Core",
+  "subtitle": "монитор нейро-ядра и телеметрии",
+  "nodes": [
+    {
+      "id": "NX-01",
+      "name": "Cortex Alpha",
+      "channel": "QCH-01",
+      "voltage": 0.84,
+      "load": 0.41,
+      "hue": 196
+    },
+    {
+      "id": "NX-02",
+      "name": "Cortex Beta",
+      "channel": "QCH-02",
+      "voltage": 0.77,
+      "load": 0.35,
+      "hue": 220
+    },
+    {
+      "id": "NX-03",
+      "name": "Synapse Ring",
+      "channel": "QCH-03",
+      "voltage": 1.12,
+      "load": 0.72,
+      "hue": 244
+    },
+    {
+      "id": "NX-04",
+      "name": "Axon Bridge",
+      "channel": "QCH-04",
+      "voltage": 0.65,
+      "load": 0.28,
+      "hue": 268
+    },
+    {
+      "id": "NX-05",
+      "name": "Dendrite Halo",
+      "channel": "QCH-05",
+      "voltage": 0.93,
+      "load": 0.55,
+      "hue": 292
+    },
+    {
+      "id": "NX-06",
+      "name": "Myelin Lattice",
+      "channel": "QCH-06",
+      "voltage": 0.58,
+      "load": 0.22,
+      "hue": 316
+    },
+    {
+      "id": "NX-07",
+      "name": "Quantum Gate",
+      "channel": "QCH-07",
+      "voltage": 1.26,
+      "load": 0.88,
+      "hue": 340
+    },
+    {
+      "id": "NX-08",
+      "name": "Coherence Pool",
+      "channel": "QCH-08",
+      "voltage": 0.71,
+      "load": 0.33,
+      "hue": 4
+    }
+  ],
+  "accents": [
+    {
+      "id": "auto",
+      "label": "Авто (по пресету)",
+      "hex": ""
+    },
+    {
+      "id": "cyan",
+      "label": "Циан",
+      "hex": "#00f0ff"
+    },
+    {
+      "id": "magenta",
+      "label": "Магента",
+      "hex": "#ff0055"
+    },
+    {
+      "id": "blue",
+      "label": "Синий",
+      "hex": "#0066ff"
+    },
+    {
+      "id": "amber",
+      "label": "Янтарь",
+      "hex": "#ff8a00"
+    },
+    {
+      "id": "green",
+      "label": "Зелень",
+      "hex": "#3ddc84"
+    },
+    {
+      "id": "violet",
+      "label": "Фиолет",
+      "hex": "#a06cff"
+    }
+  ],
+  "presets": [
+    {
+      "id": "neuronal-calm",
+      "label": "Neuronal Calm",
+      "accent": "#00f0ff",
+      "topology": "sphere",
+      "speed": 1.0,
+      "linkDensity": 0.55,
+      "pulseHz": 1.2,
+      "logMood": "calm"
+    },
+    {
+      "id": "synaptic-storm",
+      "label": "Synaptic Storm",
+      "accent": "#ff0055",
+      "topology": "bundle",
+      "speed": 2.4,
+      "linkDensity": 0.85,
+      "pulseHz": 3.2,
+      "logMood": "warn"
+    },
+    {
+      "id": "quantum-drift",
+      "label": "Quantum Drift",
+      "accent": "#0066ff",
+      "topology": "helix",
+      "speed": 1.8,
+      "linkDensity": 0.7,
+      "pulseHz": 2.2,
+      "logMood": "info"
+    },
+    {
+      "id": "core-overclock",
+      "label": "Core Overclock",
+      "accent": "#ff8a00",
+      "topology": "torus",
+      "speed": 3.0,
+      "linkDensity": 1.0,
+      "pulseHz": 4.5,
+      "logMood": "pulse"
+    }
+  ],
+  "topologies": [
+    {
+      "id": "sphere",
+      "label": "Fibonacci sphere",
+      "family": "base",
+      "term": "particles on a golden-ratio spiral",
+      "description": "Равномерный шар по золотому сечению — эталон и стартовая форма.",
+      "cameraPitch": 0.18,
+      "linkCutoff": 0.3,
+      "maxLinks": 5,
+      "linkStyle": "neighbour"
+    },
+    {
+      "id": "torus",
+      "label": "Torus",
+      "family": "ring",
+      "term": "ring in the XZ plane",
+      "description": "Кольцо-бублик в плоскости XZ: при вращении читается как кольцо, а не лента.",
+      "cameraPitch": 0.78,
+      "linkCutoff": 0.24,
+      "maxLinks": 5,
+      "linkStyle": "ring"
+    },
+    {
+      "id": "disc",
+      "label": "Disc",
+      "family": "ring",
+      "term": "radial spiral in the XZ plane",
+      "description": "Плоский диск со спиральным заполнением, взгляд почти сверху.",
+      "cameraPitch": 1.32,
+      "linkCutoff": 0.2,
+      "maxLinks": 4,
+      "linkStyle": "radial"
+    },
+    {
+      "id": "helix",
+      "label": "Double helix",
+      "family": "spiral",
+      "term": "two strands, 180° apart",
+      "description": "Две нити со сдвигом на пол-оборота вокруг общей оси.",
+      "cameraPitch": 0.42,
+      "linkCutoff": 0.17,
+      "maxLinks": 3,
+      "linkStyle": "strand"
+    },
+    {
+      "id": "bundle",
+      "label": "Bundle",
+      "family": "bundle",
+      "term": "dense swarm around an axis",
+      "description": "Плотный пучок волокон вокруг общей оси — «буря».",
+      "cameraPitch": 0.5,
+      "linkCutoff": 0.2,
+      "maxLinks": 5,
+      "linkStyle": "axis"
+    },
+    {
+      "id": "bundle-broken",
+      "label": "Broken bundle",
+      "family": "bundle",
+      "term": "segmented strands with sparks",
+      "description": "Тот же пучок, разорванный на сдвинутые сегменты: на стыках вспышки.",
+      "cameraPitch": 0.16,
+      "linkCutoff": 0.14,
+      "maxLinks": 3,
+      "linkStyle": "segmented",
+      "jagged": true
+    },
+    {
+      "id": "fractal-tree",
+      "label": "Fractal tree",
+      "family": "fractal",
+      "term": "recursive branching, 5 levels",
+      "description": "Рекурсивное ветвление: ствол, ветви, веточки; яркость падает к листьям.",
+      "cameraPitch": 0.08,
+      "linkCutoff": 0.13,
+      "maxLinks": 3,
+      "linkStyle": "branch"
+    },
+    {
+      "id": "fractal-shell",
+      "label": "Fractal shell",
+      "family": "fractal",
+      "term": "nested spheres, halving radius",
+      "description": "Вложенные сферы убывающего радиуса, частицы по их поверхностям.",
+      "cameraPitch": 0.36,
+      "linkCutoff": 0.16,
+      "maxLinks": 4,
+      "linkStyle": "layer"
+    },
+    {
+      "id": "fractal-snowflake",
+      "label": "Fractal snowflake",
+      "family": "fractal",
+      "term": "recursive six-arm star",
+      "description": "Плоская шестилучевая звезда с рекурсивными ветвями, вращается как объёмная.",
+      "cameraPitch": 0.06,
+      "linkCutoff": 0.16,
+      "maxLinks": 4,
+      "linkStyle": "arm"
+    },
+    {
+      "id": "fractal-tetra",
+      "label": "Sierpinski tetra",
+      "family": "fractal",
+      "term": "recursively split tetrahedron",
+      "description": "Тетраэдр Серпинского: рекурсивно поделённые тетраэдры, вершины — частицы.",
+      "cameraPitch": 0.62,
+      "linkCutoff": 0.16,
+      "maxLinks": 4,
+      "linkStyle": "edge"
+    },
+    {
+      "id": "shard-field",
+      "label": "Shard field",
+      "family": "cluster",
+      "term": "sharp clusters, sparse links",
+      "description": "Поле осколков: плотные кластеры с резкими гранями и разреженной сетью.",
+      "cameraPitch": -0.32,
+      "linkCutoff": 0.18,
+      "maxLinks": 3,
+      "linkStyle": "shard"
+    },
+    {
+      "id": "vortex",
+      "label": "Vortex",
+      "family": "spiral",
+      "term": "spiral funnel to the throat",
+      "description": "Воронка: спираль с сужением и закруткой к горловине, взгляд внутрь.",
+      "cameraPitch": 0.95,
+      "linkCutoff": 0.17,
+      "maxLinks": 4,
+      "linkStyle": "funnel"
+    },
+    {
+      "id": "lattice-cube",
+      "label": "Cube lattice",
+      "family": "lattice",
+      "term": "3D grid, axis-aligned edges",
+      "description": "Кубическая решётка узлов: связи строго по осям, изометрия.",
+      "cameraPitch": 0.6,
+      "linkCutoff": 0.15,
+      "maxLinks": 4,
+      "linkStyle": "axis"
+    },
+    {
+      "id": "nebula",
+      "label": "Nebula",
+      "family": "cloud",
+      "term": "dense core, ragged edge",
+      "description": "Облако с плотным ядром и разрежённой рваной периферией.",
+      "cameraPitch": 0.3,
+      "linkCutoff": 0.22,
+      "maxLinks": 5,
+      "linkStyle": "cloud"
+    }
+  ],
+  "channels": [
+    {
+      "id": "ch1",
+      "label": "CH1 импульсы",
+      "color": "#00e5ff",
+      "kind": "impulse",
+      "rateScale": 1.0
+    },
+    {
+      "id": "ch2",
+      "label": "CH2 энергия ядра",
+      "color": "#ff2d7a",
+      "kind": "wave",
+      "rateScale": 0.32
+    }
+  ],
+  "logMessages": [
+    {
+      "level": "BOOT",
+      "text": "core handshake complete",
+      "moods": [
+        "calm",
+        "warn",
+        "info",
+        "pulse"
+      ]
+    },
+    {
+      "level": "INFO",
+      "text": "coherence drift within tolerance",
+      "moods": [
+        "calm",
+        "info",
+        "warn",
+        "pulse"
+      ]
+    },
+    {
+      "level": "PULSE",
+      "text": "synapse cascade burst",
+      "moods": [
+        "pulse",
+        "warn",
+        "info",
+        "calm"
+      ]
+    },
+    {
+      "level": "WARN",
+      "text": "thermal envelope exceeded",
+      "moods": [
+        "warn",
+        "pulse"
+      ]
+    },
+    {
+      "level": "DRIFT",
+      "text": "phase lattice slipping",
+      "moods": [
+        "info",
+        "calm"
+      ]
+    },
+    {
+      "level": "INFO",
+      "text": "qubit calibration settled",
+      "moods": [
+        "calm",
+        "info"
+      ]
+    },
+    {
+      "level": "PULSE",
+      "text": "axon relay dispatched",
+      "moods": [
+        "pulse",
+        "warn",
+        "info",
+        "calm"
+      ]
+    },
+    {
+      "level": "WARN",
+      "text": "packet loss on gate bus",
+      "moods": [
+        "warn",
+        "pulse"
+      ]
+    },
+    {
+      "level": "DRIFT",
+      "text": "entropy bloom detected",
+      "moods": [
+        "info",
+        "warn"
+      ]
+    },
+    {
+      "level": "INFO",
+      "text": "mesh heartbeat nominal",
+      "moods": [
+        "calm",
+        "info",
+        "pulse",
+        "warn"
+      ]
+    },
+    {
+      "level": "PULSE",
+      "text": "spike train re-armed",
+      "moods": [
+        "pulse",
+        "warn",
+        "info",
+        "calm"
+      ]
+    },
+    {
+      "level": "WARN",
+      "text": "voltage sag on QCH bus",
+      "moods": [
+        "warn",
+        "pulse"
+      ]
+    }
+  ],
+  "coreSpec": [
+    {
+      "title": "Fibonacci sphere",
+      "term": "particles on a golden-ratio spiral",
+      "note": "раскладка без полос и сгустков"
+    },
+    {
+      "title": "Canvas 2D",
+      "term": "custom X/Y/Z matrices and perspective",
+      "note": "собственная математика поворотов"
+    },
+    {
+      "title": "dual-channel scope",
+      "term": "осциллограф со шлейфом",
+      "note": "CH1 импульсы · CH2 энергия ядра"
+    }
+  ],
+  "scene": {
+    "particleCount": 150,
+    "particleMin": 60,
+    "particleMax": 400,
+    "particleStep": 10,
+    "morphMs": 850,
+    "perspective": 2.4,
+    "sphereRadius": 0.5,
+    "linkMaxPerNode": 5,
+    "logHistoryLimit": 240,
+    "logAnimMs": 240,
+    "logScrollMs": 180
+  },
+  "dock": {
+    "sliders": [
+      {
+        "id": "speed",
+        "label": "Скорость вращения",
+        "min": 0.2,
+        "max": 3.2,
+        "step": 0.05,
+        "unit": "x",
+        "digits": 2
+      },
+      {
+        "id": "density",
+        "label": "Плотность связей",
+        "min": 0.2,
+        "max": 1,
+        "step": 0.01,
+        "unit": "%",
+        "digits": 0
+      },
+      {
+        "id": "pulseHz",
+        "label": "Частота импульсов",
+        "min": 0.4,
+        "max": 5,
+        "step": 0.1,
+        "unit": "Hz",
+        "digits": 1
+      },
+      {
+        "id": "particleCount",
+        "label": "Число частиц",
+        "min": 60,
+        "max": 400,
+        "step": 10,
+        "unit": "",
+        "digits": 0
+      }
+    ]
+  },
+  "themes": [
+    "dark",
+    "light"
+  ]
+}

@@ -66,6 +66,42 @@ async function fetchCode(url) {
   step('оверлей Armory', /ARMORY:SELFTEST — PASS/.test(out) ? 'ok' : 'НЕТ', (out.match(/ARMORY:SELFTEST —.*/) || [out.slice(0, 140)])[0]);
 }
 
+// 3c. журнал прогона: plan + brief лида для исполнителя + doing guard + check
+{
+  const tmpRun = fs.mkdtempSync(path.join(os.tmpdir(), 'qnc-factory-brief-'));
+  try {
+    const runF = (extra) => node('tools/factory-log.mjs', [...extra, '--dir', tmpRun]);
+    const rInit = runF(['init']);
+    const rStart = runF(['start', '--agent', 'opencode', '--model', 'test-lead']);
+    const rPlan = runF(['plan', '--task', 'T1|Число частиц|src/domain|регулятор 60..400', '--task', 'T2|Док|src/ui|слайдеры']);
+    const rWarnDoing = runF(['task', '--id', 'T2', '--status', 'doing', '--role', 'developer']);
+    const rBrief = runF([
+      'brief', '--id', 'T1',
+      '--goal', 'Реактивное обновление буфера без reset()',
+      '--anchor', 'spec/MATH.md#законы',
+      '--contract', 'Диапазон 60..400, шаг 10',
+      '--pitfall', 'Не мутировать data.json',
+      '--step', 'src/domain/engine.ts|Пересчитать буфер|npm run build',
+      '--verify', 'npm run build',
+    ]);
+    const rCleanDoing = runF(['task', '--id', 'T1', '--status', 'doing', '--role', 'developer']);
+    const rShow = runF(['brief', '--id', 'T1', '--show']);
+    const rCheck = runF(['check']);
+    const boardTxt = fs.existsSync(path.join(tmpRun, '.factory', 'board.md'))
+      ? fs.readFileSync(path.join(tmpRun, '.factory', 'board.md'), 'utf8')
+      : '';
+    const okAll = [rInit, rStart, rPlan, rWarnDoing, rBrief, rCleanDoing, rShow, rCheck].every((x) => x.status === 0)
+      && /ПРЕДУПРЕЖДЕНИЕ/.test(rWarnDoing.stderr || '')
+      && !/ПРЕДУПРЕЖДЕНИЕ/.test(rCleanDoing.stderr || '')
+      && /READY \(1 шагов\)/.test(rShow.stdout || '')
+      && /Не мутировать data\.json/.test(rShow.stdout || '')
+      && /READY \(1ш\)/.test(boardTxt);
+    step('журнал и бриф dev', okAll ? 'ok' : 'НЕТ', okAll ? 'FACTORY:BRIEF — PASS (plan + brief + doing guard + card + check)' : 'сбой factory-log brief');
+  } finally {
+    fs.rmSync(tmpRun, { recursive: true, force: true });
+  }
+}
+
 // 4. дашборд в браузере
 const browserPath = findBrowser();
 if (!browserPath) {

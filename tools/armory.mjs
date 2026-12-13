@@ -732,10 +732,20 @@ function cmdSlice(args) {
       : rawTarget.split(',').map((x) => x.trim()).filter(Boolean);
     if (!targets.length) die(`slice status: нет подходящих слайсов в ${id}`);
     const changed = [];
+    const cfg = readArmoryConfig(root);
+    const reqPlan = cfg.requireDevPlan || 'strict';
+    const profile = cur?.profile || cfg.defaultProfile || 'balanced';
     for (const sliceId of targets) {
       const idx = slices.findIndex((s) => s.id === sliceId);
       if (idx < 0) die(`slice status: слайс ${sliceId} не найден в ${id}`);
       const target = slices[idx];
+      if (nextStatus === 'doing' && !isSlicePlanReady(target) && reqPlan !== 'off' && profile !== 'relaxed') {
+        const msg = `слайс ${id}/${sliceId} не имеет детального плана лида (нужны goal + steps через \`armory slice plan --task ${id} --slice ${sliceId} --goal "..." --step "..."\`, не переноси план в plan.md)`;
+        if (reqPlan === 'always' || (reqPlan === 'strict' && profile === 'strict')) {
+          die(`slice status: нельзя перевести в doing — ${msg}`);
+        }
+        console.error(formatArmoryXml('slice_plan_required', { task: id, slice: sliceId }, `WARN: ${msg}`));
+      }
       if (['doing', 'review', 'done'].includes(nextStatus) && target.dependsOn.length) {
         const blockedBy = target.dependsOn.filter((dep) => {
           const d = slices.find((s) => s.id === dep);

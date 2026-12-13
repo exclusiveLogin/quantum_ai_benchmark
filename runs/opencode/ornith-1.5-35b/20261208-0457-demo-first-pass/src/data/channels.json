@@ -1,0 +1,6 @@
+{
+  "channels": [
+    { "id": "CH1", "name": "импульсы", "color": "#00f0ff", "character": "pulses" },
+    { "id": "CH2", "name": "энергия ядра", "color": "#ff2d7a", "character": "slow-wave" }
+  ]
+}

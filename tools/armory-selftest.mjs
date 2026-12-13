@@ -223,8 +223,9 @@ try {
     assert.match(boardEmpty.stdout, /план: ПУСТО/, 'слайс без шагов лида должен помечаться ПУСТО');
     assert.match(boardEmpty.stdout, /субагент: НЕТ \(нет плана лида\)/, 'нельзя отдавать субагенту слайс без плана лида');
 
-    // В режиме strict нельзя перевести в hot задачу, пока лид не расписал шаги для dev (`slice plan`)!
+    // В режиме strict нельзя перевести в hot задачу и нельзя перевести слайс в doing, пока лид не расписал шаги для dev (`slice plan`)!
     assert.notEqual(runNode(ARMORY, ['ready', '--task', 'T1', '--session', 'worker-A'], { cwd: tmp }).status, 0, 'strict должен требовать детальный план для dev до hot');
+    assert.notEqual(runNode(ARMORY, ['slice', 'status', '--task', 'T1', '--slice', 'S1', '--status', 'doing', '--session', 'worker-A'], { cwd: tmp }).status, 0, 'strict должен блокировать slice status doing без slice plan');
 
     // В режиме gates=confirm без ready role=dev НЕ может править даже свой scope!
     assert.equal(runNode(ARMORY, ['session', 'role', '--to', 'dev', '--task', 'T1', '--session', 'worker-A'], { cwd: tmp }).status, 0);

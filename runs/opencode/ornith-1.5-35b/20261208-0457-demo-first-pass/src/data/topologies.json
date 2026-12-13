@@ -1,0 +1,18 @@
+{
+  "topologies": [
+    { "id": "sphere", "label": "Fibonacci sphere", "family": "base", "camera": "slight-tilt", "links": "neighbour-by-radius" },
+    { "id": "torus", "label": "Torus", "family": "ring", "plane": "XZ", "camera": "above-ring", "links": "ring-and-cross" },
+    { "id": "disc", "label": "Disc", "family": "ring", "plane": "XZ", "camera": "near-top", "links": "radial-spiral" },
+    { "id": "helix", "label": "Double helix", "family": "spiral", "camera": "along-axis", "links": "along-strands" },
+    { "id": "bundle", "label": "Bundle", "family": "bundle", "camera": "along-axis", "links": "along-axis" },
+    { "id": "bundle-broken", "label": "Broken bundle", "family": "bundle", "camera": "across-axis", "links": "segmented-with-sparks", "jagged": true },
+    { "id": "fractal-tree", "label": "Fractal tree", "family": "fractal", "recursionDepth": 5, "camera": "into-root", "links": "branches" },
+    { "id": "fractal-shell", "label": "Fractal shell", "family": "fractal", "recursionDepth": 4, "camera": "slow-orbit", "links": "layer-surfaces" },
+    { "id": "fractal-snowflake", "label": "Fractal snowflake", "family": "fractal", "recursionDepth": 4, "camera": "near-frontal", "links": "recursive-arms" },
+    { "id": "fractal-tetra", "label": "Sierpinski tetra", "family": "fractal", "recursionDepth": 4, "camera": "isometric", "links": "sub-tetra-edges" },
+    { "id": "shard-field", "label": "Shard field", "family": "cluster", "camera": "low-orbit", "links": "rare-long" },
+    { "id": "vortex", "label": "Vortex", "family": "spiral", "camera": "into-throat", "links": "spiral-funnel" },
+    { "id": "lattice-cube", "label": "Cube lattice", "family": "lattice", "camera": "isometric", "links": "axis-aligned" },
+    { "id": "nebula", "label": "Nebula", "family": "cloud", "camera": "slow-orbit", "links": "dense-core-sparse-edge" }
+  ]
+}

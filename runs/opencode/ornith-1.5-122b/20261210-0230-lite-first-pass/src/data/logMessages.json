@@ -1,0 +1,23 @@
+{
+  "levels": {
+    "BOOT": { "color": "violet", "note": "загрузка ядра" },
+    "INFO": { "color": "grey", "note": "ровная информация" },
+    "PULSE": { "color": "cyan", "note": "пульс ядра" },
+    "WARN": { "color": "pink", "note": "тревога" },
+    "DRIFT": { "color": "cyan", "note": "дрейф" }
+  },
+  "messages": [
+    { "id": "m1", "level": "INFO", "moods": ["calm", "info"], "source": "core", "text": "ядерное поле стабильно" },
+    { "id": "m2", "level": "PULSE", "moods": ["pulse", "warn"], "source": "core", "text": "импульс синхронизации" },
+    { "id": "m3", "level": "INFO", "moods": ["calm", "info"], "source": "node", "text": "кластер выровнен" },
+    { "id": "m4", "level": "PULSE", "moods": ["pulse"], "source": "node", "text": "пакет передан" },
+    { "id": "m5", "level": "WARN", "moods": ["warn"], "source": "node", "text": "перегрузка узла" },
+    { "id": "m6", "level": "WARN", "moods": ["warn"], "source": "core", "text": "превышен порог связей" },
+    { "id": "m7", "level": "DRIFT", "moods": ["info", "calm"], "source": "node", "text": "медленный дрейф фазы" },
+    { "id": "m8", "level": "INFO", "moods": ["calm", "info"], "source": "core", "text": "когерентность в норме" },
+    { "id": "m9", "level": "PULSE", "moods": ["pulse", "warn"], "source": "node", "text": "всплеск напряжённости" },
+    { "id": "m10", "level": "DRIFT", "moods": ["info"], "source": "core", "text": "перераспределение энергии" },
+    { "id": "m11", "level": "INFO", "moods": ["calm"], "source": "node", "text": "топологический захват" },
+    { "id": "m12", "level": "WARN", "moods": ["warn", "pulse"], "source": "node", "text": "разрыв связи на стыке" }
+  ]
+}

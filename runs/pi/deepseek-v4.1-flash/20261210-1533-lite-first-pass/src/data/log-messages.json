@@ -1,0 +1,110 @@
+[
+  {
+    "level": "BOOT",
+    "text": "core handshake complete",
+    "moods": [
+      "calm",
+      "warn",
+      "info",
+      "pulse"
+    ]
+  },
+  {
+    "level": "INFO",
+    "text": "coherence drift within tolerance",
+    "moods": [
+      "calm",
+      "info",
+      "warn",
+      "pulse"
+    ]
+  },
+  {
+    "level": "PULSE",
+    "text": "synapse cascade burst",
+    "moods": [
+      "pulse",
+      "warn",
+      "info",
+      "calm"
+    ]
+  },
+  {
+    "level": "WARN",
+    "text": "thermal envelope exceeded",
+    "moods": [
+      "warn",
+      "pulse"
+    ]
+  },
+  {
+    "level": "DRIFT",
+    "text": "phase lattice slipping",
+    "moods": [
+      "info",
+      "calm"
+    ]
+  },
+  {
+    "level": "INFO",
+    "text": "qubit calibration settled",
+    "moods": [
+      "calm",
+      "info"
+    ]
+  },
+  {
+    "level": "PULSE",
+    "text": "axon relay dispatched",
+    "moods": [
+      "pulse",
+      "warn",
+      "info",
+      "calm"
+    ]
+  },
+  {
+    "level": "WARN",
+    "text": "packet loss on gate bus",
+    "moods": [
+      "warn",
+      "pulse"
+    ]
+  },
+  {
+    "level": "DRIFT",
+    "text": "entropy bloom detected",
+    "moods": [
+      "info",
+      "warn"
+    ]
+  },
+  {
+    "level": "INFO",
+    "text": "mesh heartbeat nominal",
+    "moods": [
+      "calm",
+      "info",
+      "pulse",
+      "warn"
+    ]
+  },
+  {
+    "level": "PULSE",
+    "text": "spike train re-armed",
+    "moods": [
+      "pulse",
+      "warn",
+      "info",
+      "calm"
+    ]
+  },
+  {
+    "level": "WARN",
+    "text": "voltage sag on QCH bus",
+    "moods": [
+      "warn",
+      "pulse"
+    ]
+  }
+]

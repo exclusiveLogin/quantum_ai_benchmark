@@ -1,0 +1,435 @@
+{
+  "generatedBy": "scripts/make-data-snapshot.mjs",
+  "mode": "lite",
+  "nodes": [
+    {
+      "index": 0,
+      "id": "NX-01",
+      "name": "Cortex Alpha",
+      "channel": "QCH-01",
+      "voltage": 0.84,
+      "load": 0.41,
+      "hue": 196
+    },
+    {
+      "index": 1,
+      "id": "NX-02",
+      "name": "Cortex Beta",
+      "channel": "QCH-02",
+      "voltage": 0.77,
+      "load": 0.35,
+      "hue": 220
+    },
+    {
+      "index": 2,
+      "id": "NX-03",
+      "name": "Synapse Ring",
+      "channel": "QCH-03",
+      "voltage": 1.12,
+      "load": 0.72,
+      "hue": 244
+    },
+    {
+      "index": 3,
+      "id": "NX-04",
+      "name": "Axon Bridge",
+      "channel": "QCH-04",
+      "voltage": 0.65,
+      "load": 0.28,
+      "hue": 268
+    },
+    {
+      "index": 4,
+      "id": "NX-05",
+      "name": "Dendrite Halo",
+      "channel": "QCH-05",
+      "voltage": 0.93,
+      "load": 0.55,
+      "hue": 292
+    },
+    {
+      "index": 5,
+      "id": "NX-06",
+      "name": "Myelin Lattice",
+      "channel": "QCH-06",
+      "voltage": 0.58,
+      "load": 0.22,
+      "hue": 316
+    },
+    {
+      "index": 6,
+      "id": "NX-07",
+      "name": "Quantum Gate",
+      "channel": "QCH-07",
+      "voltage": 1.26,
+      "load": 0.88,
+      "hue": 340
+    },
+    {
+      "index": 7,
+      "id": "NX-08",
+      "name": "Coherence Pool",
+      "channel": "QCH-08",
+      "voltage": 0.71,
+      "load": 0.33,
+      "hue": 4
+    }
+  ],
+  "accents": [
+    {
+      "id": "auto",
+      "label": "Авто (по пресету)",
+      "hex": ""
+    },
+    {
+      "id": "cyan",
+      "label": "Циан",
+      "hex": "#00f0ff"
+    },
+    {
+      "id": "magenta",
+      "label": "Магента",
+      "hex": "#ff0055"
+    },
+    {
+      "id": "blue",
+      "label": "Синий",
+      "hex": "#0066ff"
+    },
+    {
+      "id": "amber",
+      "label": "Янтарь",
+      "hex": "#ff8a00"
+    },
+    {
+      "id": "green",
+      "label": "Зелень",
+      "hex": "#3ddc84"
+    },
+    {
+      "id": "violet",
+      "label": "Фиолет",
+      "hex": "#a06cff"
+    }
+  ],
+  "channels": [
+    {
+      "id": "CH1",
+      "label": "CH1 импульсы",
+      "color": "#26e6ff",
+      "kind": "impulses",
+      "baseRate": 9,
+      "amplitude": 0.9,
+      "note": "частые пики, циан"
+    },
+    {
+      "id": "CH2",
+      "label": "CH2 энергия ядра",
+      "color": "#ff6fae",
+      "kind": "energy",
+      "baseRate": 1.1,
+      "amplitude": 0.7,
+      "note": "медленная волна, розовый"
+    }
+  ],
+  "presets": [
+    {
+      "id": "neuronal-calm",
+      "label": "Neuronal Calm",
+      "accent": "#00f0ff",
+      "topology": "sphere",
+      "topologyAlt": "sphere",
+      "speed": 1,
+      "linkDensity": 0.55,
+      "pulseHz": 1.2,
+      "logMood": "calm",
+      "activeNodes": [
+        0,
+        7
+      ]
+    },
+    {
+      "id": "synaptic-storm",
+      "label": "Synaptic Storm",
+      "accent": "#ff0055",
+      "topology": "bundle",
+      "topologyAlt": "bundle-broken",
+      "speed": 2.4,
+      "linkDensity": 0.85,
+      "pulseHz": 3.2,
+      "logMood": "warn",
+      "activeNodes": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "quantum-drift",
+      "label": "Quantum Drift",
+      "accent": "#0066ff",
+      "topology": "vortex",
+      "topologyAlt": "helix",
+      "speed": 1.8,
+      "linkDensity": 0.7,
+      "pulseHz": 2.2,
+      "logMood": "info",
+      "activeNodes": [
+        2,
+        4,
+        6
+      ]
+    },
+    {
+      "id": "core-overclock",
+      "label": "Core Overclock",
+      "accent": "#ff8a00",
+      "topology": "torus",
+      "topologyAlt": "torus",
+      "speed": 3,
+      "linkDensity": 1,
+      "pulseHz": 4.5,
+      "logMood": "pulse",
+      "activeNodes": [
+        0,
+        2,
+        5,
+        7
+      ]
+    }
+  ],
+  "logPool": [
+    {
+      "id": "m1",
+      "level": "INFO",
+      "moods": [
+        "calm",
+        "info"
+      ],
+      "source": "core",
+      "text": "ядерное поле стабильно"
+    },
+    {
+      "id": "m2",
+      "level": "PULSE",
+      "moods": [
+        "pulse",
+        "warn"
+      ],
+      "source": "core",
+      "text": "импульс синхронизации"
+    },
+    {
+      "id": "m3",
+      "level": "INFO",
+      "moods": [
+        "calm",
+        "info"
+      ],
+      "source": "node",
+      "text": "кластер выровнен"
+    },
+    {
+      "id": "m4",
+      "level": "PULSE",
+      "moods": [
+        "pulse"
+      ],
+      "source": "node",
+      "text": "пакет передан"
+    },
+    {
+      "id": "m5",
+      "level": "WARN",
+      "moods": [
+        "warn"
+      ],
+      "source": "node",
+      "text": "перегрузка узла"
+    },
+    {
+      "id": "m6",
+      "level": "WARN",
+      "moods": [
+        "warn"
+      ],
+      "source": "core",
+      "text": "превышен порог связей"
+    },
+    {
+      "id": "m7",
+      "level": "DRIFT",
+      "moods": [
+        "info",
+        "calm"
+      ],
+      "source": "node",
+      "text": "медленный дрейф фазы"
+    },
+    {
+      "id": "m8",
+      "level": "INFO",
+      "moods": [
+        "calm",
+        "info"
+      ],
+      "source": "core",
+      "text": "когерентность в норме"
+    },
+    {
+      "id": "m9",
+      "level": "PULSE",
+      "moods": [
+        "pulse",
+        "warn"
+      ],
+      "source": "node",
+      "text": "всплеск напряжённости"
+    },
+    {
+      "id": "m10",
+      "level": "DRIFT",
+      "moods": [
+        "info"
+      ],
+      "source": "core",
+      "text": "перераспределение энергии"
+    },
+    {
+      "id": "m11",
+      "level": "INFO",
+      "moods": [
+        "calm"
+      ],
+      "source": "node",
+      "text": "топологический захват"
+    },
+    {
+      "id": "m12",
+      "level": "WARN",
+      "moods": [
+        "warn",
+        "pulse"
+      ],
+      "source": "node",
+      "text": "разрыв связи на стыке"
+    }
+  ],
+  "specCards": [
+    {
+      "id": "s1",
+      "title": "Fibonacci sphere",
+      "lines": [
+        "particles on a golden-ratio spiral",
+        "равномерность без полос и сгустков"
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "Canvas 2D",
+      "lines": [
+        "custom X/Y/Z matrices and perspective",
+        "без 3D-движков — своя математика поворотов"
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "dual-channel scope",
+      "lines": [
+        "осциллограф со шлейфом затухания",
+        "ЭПТ-луч, скользящее окно времени"
+      ]
+    },
+    {
+      "id": "s4",
+      "title": "14 топологий",
+      "lines": [
+        "морфинг ~0.85 с между формами",
+        "фракталы — рекурсия по глубине"
+      ]
+    },
+    {
+      "id": "s5",
+      "title": "energy locus",
+      "lines": [
+        "центроид, σ и ковариация облака",
+        "эллипс 1σ из моментов последнего кадра"
+      ]
+    }
+  ],
+  "topologyCards": [
+    {
+      "id": "sphere",
+      "label": "Fibonacci sphere",
+      "desc": "particles on a golden-ratio spiral"
+    },
+    {
+      "id": "torus",
+      "label": "Torus",
+      "desc": "ring lying in the XZ plane"
+    },
+    {
+      "id": "disc",
+      "label": "Disc",
+      "desc": "flat disc in XZ, spiral fill"
+    },
+    {
+      "id": "helix",
+      "label": "Double helix",
+      "desc": "two strands offset by 180°"
+    },
+    {
+      "id": "bundle",
+      "label": "Bundle",
+      "desc": "dense swarm around one axis"
+    },
+    {
+      "id": "bundle-broken",
+      "label": "Broken bundle",
+      "desc": "segments with shifted axes, sparks at seams"
+    },
+    {
+      "id": "fractal-tree",
+      "label": "Fractal tree",
+      "desc": "recursive branching, 5 levels deep"
+    },
+    {
+      "id": "fractal-shell",
+      "label": "Fractal shell",
+      "desc": "nested spheres of shrinking radius"
+    },
+    {
+      "id": "fractal-snowflake",
+      "label": "Fractal snowflake",
+      "desc": "recursive 6-arm star, rotating in 3D"
+    },
+    {
+      "id": "fractal-tetra",
+      "label": "Sierpinski tetra",
+      "desc": "recursively divided tetrahedron"
+    },
+    {
+      "id": "shard-field",
+      "label": "Shard field",
+      "desc": "dense clusters with sharp edges"
+    },
+    {
+      "id": "vortex",
+      "label": "Vortex",
+      "desc": "funnel spiralling to a throat"
+    },
+    {
+      "id": "lattice-cube",
+      "label": "Cube lattice",
+      "desc": "3D grid, links along axes"
+    },
+    {
+      "id": "nebula",
+      "label": "Nebula",
+      "desc": "dense core, sparse ragged halo"
+    }
+  ]
+}

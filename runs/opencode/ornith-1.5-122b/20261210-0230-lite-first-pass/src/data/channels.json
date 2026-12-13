@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "id": "CH1",
+      "label": "CH1 импульсы",
+      "color": "#26e6ff",
+      "kind": "impulses",
+      "baseRate": 9,
+      "amplitude": 0.9,
+      "note": "частые пики, циан"
+    },
+    {
+      "id": "CH2",
+      "label": "CH2 энергия ядра",
+      "color": "#ff6fae",
+      "kind": "energy",
+      "baseRate": 1.1,
+      "amplitude": 0.7,
+      "note": "медленная волна, розовый"
+    }
+  ]
+}

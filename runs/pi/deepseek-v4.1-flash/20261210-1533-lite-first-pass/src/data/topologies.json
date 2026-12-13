@@ -1,0 +1,157 @@
+[
+  {
+    "id": "sphere",
+    "label": "Fibonacci sphere",
+    "family": "base",
+    "term": "particles on a golden-ratio spiral",
+    "description": "Равномерный шар по золотому сечению — эталон и стартовая форма.",
+    "cameraPitch": 0.18,
+    "linkCutoff": 0.3,
+    "maxLinks": 5,
+    "linkStyle": "neighbour"
+  },
+  {
+    "id": "torus",
+    "label": "Torus",
+    "family": "ring",
+    "term": "ring in the XZ plane",
+    "description": "Кольцо-бублик в плоскости XZ: при вращении читается как кольцо, а не лента.",
+    "cameraPitch": 0.78,
+    "linkCutoff": 0.24,
+    "maxLinks": 5,
+    "linkStyle": "ring"
+  },
+  {
+    "id": "disc",
+    "label": "Disc",
+    "family": "ring",
+    "term": "radial spiral in the XZ plane",
+    "description": "Плоский диск со спиральным заполнением, взгляд почти сверху.",
+    "cameraPitch": 1.32,
+    "linkCutoff": 0.2,
+    "maxLinks": 4,
+    "linkStyle": "radial"
+  },
+  {
+    "id": "helix",
+    "label": "Double helix",
+    "family": "spiral",
+    "term": "two strands, 180° apart",
+    "description": "Две нити со сдвигом на пол-оборота вокруг общей оси.",
+    "cameraPitch": 0.42,
+    "linkCutoff": 0.17,
+    "maxLinks": 3,
+    "linkStyle": "strand"
+  },
+  {
+    "id": "bundle",
+    "label": "Bundle",
+    "family": "bundle",
+    "term": "dense swarm around an axis",
+    "description": "Плотный пучок волокон вокруг общей оси — «буря».",
+    "cameraPitch": 0.5,
+    "linkCutoff": 0.2,
+    "maxLinks": 5,
+    "linkStyle": "axis"
+  },
+  {
+    "id": "bundle-broken",
+    "label": "Broken bundle",
+    "family": "bundle",
+    "term": "segmented strands with sparks",
+    "description": "Тот же пучок, разорванный на сдвинутые сегменты: на стыках вспышки.",
+    "cameraPitch": 0.16,
+    "linkCutoff": 0.14,
+    "maxLinks": 3,
+    "linkStyle": "segmented",
+    "jagged": true
+  },
+  {
+    "id": "fractal-tree",
+    "label": "Fractal tree",
+    "family": "fractal",
+    "term": "recursive branching, 5 levels",
+    "description": "Рекурсивное ветвление: ствол, ветви, веточки; яркость падает к листьям.",
+    "cameraPitch": 0.08,
+    "linkCutoff": 0.13,
+    "maxLinks": 3,
+    "linkStyle": "branch"
+  },
+  {
+    "id": "fractal-shell",
+    "label": "Fractal shell",
+    "family": "fractal",
+    "term": "nested spheres, halving radius",
+    "description": "Вложенные сферы убывающего радиуса, частицы по их поверхностям.",
+    "cameraPitch": 0.36,
+    "linkCutoff": 0.16,
+    "maxLinks": 4,
+    "linkStyle": "layer"
+  },
+  {
+    "id": "fractal-snowflake",
+    "label": "Fractal snowflake",
+    "family": "fractal",
+    "term": "recursive six-arm star",
+    "description": "Плоская шестилучевая звезда с рекурсивными ветвями, вращается как объёмная.",
+    "cameraPitch": 0.06,
+    "linkCutoff": 0.16,
+    "maxLinks": 4,
+    "linkStyle": "arm"
+  },
+  {
+    "id": "fractal-tetra",
+    "label": "Sierpinski tetra",
+    "family": "fractal",
+    "term": "recursively split tetrahedron",
+    "description": "Тетраэдр Серпинского: рекурсивно поделённые тетраэдры, вершины — частицы.",
+    "cameraPitch": 0.62,
+    "linkCutoff": 0.16,
+    "maxLinks": 4,
+    "linkStyle": "edge"
+  },
+  {
+    "id": "shard-field",
+    "label": "Shard field",
+    "family": "cluster",
+    "term": "sharp clusters, sparse links",
+    "description": "Поле осколков: плотные кластеры с резкими гранями и разреженной сетью.",
+    "cameraPitch": -0.32,
+    "linkCutoff": 0.18,
+    "maxLinks": 3,
+    "linkStyle": "shard"
+  },
+  {
+    "id": "vortex",
+    "label": "Vortex",
+    "family": "spiral",
+    "term": "spiral funnel to the throat",
+    "description": "Воронка: спираль с сужением и закруткой к горловине, взгляд внутрь.",
+    "cameraPitch": 0.95,
+    "linkCutoff": 0.17,
+    "maxLinks": 4,
+    "linkStyle": "funnel"
+  },
+  {
+    "id": "lattice-cube",
+    "label": "Cube lattice",
+    "family": "lattice",
+    "term": "3D grid, axis-aligned edges",
+    "description": "Кубическая решётка узлов: связи строго по осям, изометрия.",
+    "cameraPitch": 0.6,
+    "linkCutoff": 0.15,
+    "maxLinks": 4,
+    "linkStyle": "axis"
+  },
+  {
+    "id": "nebula",
+    "label": "Nebula",
+    "family": "cloud",
+    "term": "dense core, ragged edge",
+    "description": "Облако с плотным ядром и разрежённой рваной периферией.",
+    "cameraPitch": 0.3,
+    "linkCutoff": 0.22,
+    "maxLinks": 5,
+    "linkStyle": "cloud"
+  }
+]

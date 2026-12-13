@@ -1,0 +1,9 @@
+{
+  "cards": [
+    { "id": "s1", "title": "Fibonacci sphere", "lines": ["particles on a golden-ratio spiral", "равномерность без полос и сгустков"] },
+    { "id": "s2", "title": "Canvas 2D", "lines": ["custom X/Y/Z matrices and perspective", "без 3D-движков — своя математика поворотов"] },
+    { "id": "s3", "title": "dual-channel scope", "lines": ["осциллограф со шлейфом затухания", "ЭПТ-луч, скользящее окно времени"] },
+    { "id": "s4", "title": "14 топологий", "lines": ["морфинг ~0.85 с между формами", "фракталы — рекурсия по глубине"] },
+    { "id": "s5", "title": "energy locus", "lines": ["центроид, σ и ковариация облака", "эллипс 1σ из моментов последнего кадра"] }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "author": "Serenity",
+  "driver": "opencode",
+  "model": "ornith-1.5-122b",
+  "provider": "lmstudio (локально)",
+  "startedAt": "2026-12-10T02:45:41+03:00",
+  "finishedAt": "2026-12-10T10:05:00+03:00",
+  "modes": ["lite"],
+  "revised": false,
+  "revisions": 0,
+  "skills": [],
+  "setup": [
+    "node 24.12, Windows 11",
+    "vite 5, react 18, typescript strict",
+    "playwright-core 1.65 + chromium headless (кэш ms-playwright)",
+    "модель ornith-1.5-122b через lmstudio, локально, один GPU-канал"
+  ],
+  "note": "Чистый прогон lite (статика + data.json, без сервера/Docker/бека) на песочнице opencode: работал напрямую как OpenCode-сессия, без subprocess. Данные — JSON в src/data, импортируются декларативно и инлайнятся vite в сборку; плюс зеркальный корневой data.json (8 узлов, 4 пресета, 14 топологий). Акцент UI живёт в CSS-переменной --accent, которую движок подставляет каждый кадр → смена «единым движением» красит и интерфейс, и сцену. Отклонение от прозы DESIGN/PROMPT зафиксировано в verdict.md: пресет выделяет свои узлы (Calm 2 / Storm 6 / Drift 3 / Overclock 4), чтобы удовлетворить измеримый критерий ACCEPTANCE.md, при этом старт остаётся без выбора. Во время приёмки поймал и поправил React #310 (useEffect rAF-цикла стоял после раннего return — разное число хуков между рендерами); это своя находка приёмки, не доработка по просьбе человека."
+}

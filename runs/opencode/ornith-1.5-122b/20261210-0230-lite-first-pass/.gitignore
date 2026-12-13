@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build.out
+accept.out
+*.log
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+**/config.local.*
+**/secrets.*

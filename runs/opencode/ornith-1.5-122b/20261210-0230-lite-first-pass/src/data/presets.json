@@ -1,0 +1,56 @@
+{
+  "presets": [
+    {
+      "id": "neuronal-calm",
+      "label": "Neuronal Calm",
+      "accent": "#00f0ff",
+      "topology": "sphere",
+      "topologyAlt": "sphere",
+      "speed": 1.0,
+      "linkDensity": 0.55,
+      "pulseHz": 1.2,
+      "logMood": "calm",
+      "activeNodes": [0, 7],
+      "note": "спокойный холодный эталон, редкие связи, ровный темп; выделяет 2 узла"
+    },
+    {
+      "id": "synaptic-storm",
+      "label": "Synaptic Storm",
+      "accent": "#ff0055",
+      "topology": "bundle",
+      "topologyAlt": "bundle-broken",
+      "speed": 2.4,
+      "linkDensity": 0.85,
+      "pulseHz": 3.2,
+      "logMood": "warn",
+      "activeNodes": [1, 2, 3, 4, 5, 6],
+      "note": "плотно, быстро, ярко, тревожный лог с WARN; выделяет 6 узлов"
+    },
+    {
+      "id": "quantum-drift",
+      "label": "Quantum Drift",
+      "accent": "#0066ff",
+      "topology": "vortex",
+      "topologyAlt": "helix",
+      "speed": 1.8,
+      "linkDensity": 0.7,
+      "pulseHz": 2.2,
+      "logMood": "info",
+      "activeNodes": [2, 4, 6],
+      "note": "ровный дрейф, средний темп, лог INFO/DRIFT; выделяет 3 узла"
+    },
+    {
+      "id": "core-overclock",
+      "label": "Core Overclock",
+      "accent": "#ff8a00",
+      "topology": "torus",
+      "topologyAlt": "torus",
+      "speed": 3.0,
+      "linkDensity": 1.0,
+      "pulseHz": 4.5,
+      "logMood": "pulse",
+      "activeNodes": [0, 2, 5, 7],
+      "note": "максимум темпа и связей, перегревной тон, лог в PULSE; выделяет 4 узла"
+    }
+  ]
+}
