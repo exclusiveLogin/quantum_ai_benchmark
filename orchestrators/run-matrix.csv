@@ -1,7 +1,7 @@
 stage,goal,runner,locality,parallel,gate,artifact,forbidden
 spec-freeze,заморозить ТЗ первого теста на раунд,human,none,n/a,—,spec/ + запись в runs/,править ТЗ внутри раунда
 sandbox-prep,изолированный каталог прогона и зависимости,terminal,cloud,yes,spec-freeze,"каталог прогона, node_modules",запускать локальные модели параллельно
-plan,лид режет ТЗ на задачи,agent,cloud,no,sandbox-prep,plan.md,подсказки по коду вместо ТЗ
+plan,"лид режет ТЗ на задачи и расписывает брифы",agent,cloud,no,sandbox-prep,.factory/tasks/*.md + journal (plan + brief),подсказки по коду вместо ТЗ; пустые карточки tasks/
 art-scaffold,каркас приложения,agent,cloud,no,plan,src/ + лог,править ТЗ
 art-data,данные и слои,agent,cloud,no,art-scaffold,src/data/*.json,моковые данные вместо файлов
 art-scene,"сцена: частицы, связи, морфинг",agent,cloud,no,art-data,src/domain/*,3D-библиотеки

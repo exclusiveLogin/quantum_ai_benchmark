@@ -44,13 +44,14 @@ node $LOG start --agent opencode --model qwen3.8-flash-next --brief spec/PROMPT.
 node $LOG plan --task "T1|Каркас приложения|package.json, src/|npm run build -> 0" \
                --task "T2|Домен: математика|src/domain|npm run build -> 0"
 
-# 1б. Инженерный план лида для fresh-исполнителя / субагента (обновляет карточку .factory/tasks/T2-*.md)
+# 1б. Инженерный план лида (ОБЯЗАТЕЛЬНО для каждой задачи до `doing` — и в одном окне, и для субагента;
+# обновляет карточку .factory/tasks/T2-*.md и переводит план в READY)
 node $LOG brief --id T2 --goal "Чистый модуль без побочных эффектов" \
                 --anchor "spec/MATH.md#законы" --anchor "src/domain/engine.ts" \
                 --contract "Реактивный пересчёт без reset()" --pitfall "Не мутировать data.json" \
                 --step "src/domain/types.ts|Добавить particleCount в SimParams|npx tsc --noEmit" \
                 --verify "npm run build"
-node $LOG brief --id T2 --show   # вывести готовую карточку-бриф для субагента
+node $LOG brief --id T2 --show   # вывести готовую карточку-бриф для исполнителя / субагента
 
 # 2. Работа: двигаем задачи и микротаски, фиксируем роли
 node $LOG task --id T1 --status doing --role developer
@@ -144,6 +145,7 @@ node $LOG check     # целостность журнала (rc=1, если це
 
 - Править `journal.jsonl` руками. Только `factory-log`.
 - Править `board.md` и `chat.md` руками — это рендер, правки затрутся.
+- Подменять карточки `.factory/tasks/*.md` отдельным `plan.md`, оставляя задачи в статусе `план: ПУСТО` при переводе в `doing`. Детальный план каждой задачи (`goal`, `anchor`, `contract`, `pitfall`, `step`) пишется через `factory-log brief` (как при работе в одном окне, так и для субагентов).
 - Удалять и «уточнять» события задним числом — цепочка порвётся, прогон пометится как правленый.
 - Оставлять прогон без журнала.
 - Считать метрики самому прогону: метрики считает наша сторона (`tools/metrics.mjs`), модель их
