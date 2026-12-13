@@ -59,6 +59,38 @@ async function fetchCode(url) {
   step('раздача и артефакт', /DASH:SELFTEST — PASS/.test(out) ? 'ok' : 'НЕТ', (out.match(/DASH:SELFTEST —.*/) || [''])[0]);
 }
 
+// 3b. журнал прогона: plan + brief лида для свежего исполнителя + check
+{
+  const tmpRun = fs.mkdtempSync(path.join(os.tmpdir(), 'qnc-factory-brief-'));
+  try {
+    const runF = (extra) => node('tools/factory-log.mjs', [...extra, '--dir', tmpRun]);
+    const rInit = runF(['init']);
+    const rStart = runF(['start', '--agent', 'opencode', '--model', 'test-lead']);
+    const rPlan = runF(['plan', '--task', 'T1|Число частиц|src/domain|регулятор 60..400']);
+    const rBrief = runF([
+      'brief', '--id', 'T1',
+      '--goal', 'Реактивное обновление буфера без reset()',
+      '--anchor', 'spec/MATH.md#законы',
+      '--contract', 'Диапазон 60..400, шаг 10',
+      '--pitfall', 'Не мутировать data.json',
+      '--step', 'src/domain/engine.ts|Пересчитать буфер|npm run build',
+      '--verify', 'npm run build',
+    ]);
+    const rShow = runF(['brief', '--id', 'T1', '--show']);
+    const rCheck = runF(['check']);
+    const boardTxt = fs.existsSync(path.join(tmpRun, '.factory', 'board.md'))
+      ? fs.readFileSync(path.join(tmpRun, '.factory', 'board.md'), 'utf8')
+      : '';
+    const okAll = [rInit, rStart, rPlan, rBrief, rShow, rCheck].every((x) => x.status === 0)
+      && /READY \(1 шагов\)/.test(rShow.stdout || '')
+      && /Не мутировать data\.json/.test(rShow.stdout || '')
+      && /READY \(1ш\)/.test(boardTxt);
+    step('журнал и бриф dev', okAll ? 'ok' : 'НЕТ', okAll ? 'FACTORY:BRIEF — PASS (plan + brief + card + check)' : 'сбой factory-log brief');
+  } finally {
+    fs.rmSync(tmpRun, { recursive: true, force: true });
+  }
+}
+
 // 4. дашборд в браузере
 const browserPath = findBrowser();
 if (!browserPath) {
