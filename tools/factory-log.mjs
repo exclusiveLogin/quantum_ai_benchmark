@@ -256,12 +256,24 @@ function cmdBrief(args) {
 
 // ---------- task / microtask ----------
 
+function hasTaskBrief(dir, id) {
+  const ev = readJournal(factoryPaths(dir).journal);
+  let has = false;
+  for (const e of ev) {
+    if (e.type === 'plan.brief' && e.data?.id === id) {
+      if ((e.data.steps || []).length > 0 || String(e.data.goal || '').trim()) has = true;
+    }
+  }
+  return has;
+}
+
 function cmdTask(args) {
   const dir = findRunDir(args);
   if (!args.id || !args.status) die('task: нужны --id и --status');
   const st = String(args.status);
   if (!TASK_STATES.includes(st)) die(`task: статус "${st}" не из ${TASK_STATES.join('|')}`);
   const prev = lastTaskState(dir, args.id);
+  const missingBrief = !args.micro && st === 'doing' && !hasTaskBrief(dir, args.id);
   const e = appendEvent(dir, args.micro ? 'microtask.status' : 'task.status',
     { role: args.role || 'lead' }, {
       id: args.id,
@@ -270,6 +282,9 @@ function cmdTask(args) {
       why: args.why && args.why !== true ? args.why : null,
     });
   console.log(`${args.micro ? 'microtask' : 'task'} ${args.id}: ${prev ?? '—'} -> ${st} (seq ${e.seq})`);
+  if (missingBrief) {
+    console.error(`factory-log: ПРЕДУПРЕЖДЕНИЕ — задача ${args.id} переведена в doing без плана (план: ПУСТО). Заполни карточку через \`factory-log brief --id ${args.id} --goal "..." --anchor "..." --contract "..." --step "..."\`, не переноси детали в plan.md.`);
+  }
 }
 
 function lastTaskState(dir, id) {

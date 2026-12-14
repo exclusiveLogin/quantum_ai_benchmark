@@ -313,8 +313,11 @@ console.log('10) эскалации: кто решает');
   else bad('нарезка не требует, чтобы план был слайс-копией ТЗ без редукции');
   if (cutDocs.every((t) => /субагент/.test(t) && /контекста оркестратора/.test(t) && /карт/.test(t))) ok('нарезка: учёт шардирования для субагента, самодостаточный контекст и карта задач');
   else bad('нарезка не учитывает шардирование под субагента, самодостаточность и карту задач');
-  if (/План лида для свежего исполнителя/.test(rules) && /spec\//.test(rules)) ok('rules.md: описан план лида для dev и право сверки с spec/ при нехватке деталей');
-  else bad('rules.md: не описан пошаговый план лида для dev или сверка с spec/');
+  if (/План лида для исполнителя/.test(rules) && /не в `plan\.md`/.test(rules) && /doing/.test(rules) && /spec\//.test(rules)) {
+    ok('rules.md: описан обязательный brief лида в .factory/tasks/ до doing (и в одном окне тоже) и сверка с spec/');
+  } else {
+    bad('rules.md: не описан обязательный brief лида в .factory/tasks/ до doing или сверка с spec/');
+  }
   if (/orchestrators\//.test(read('AGENTS.md')) && /orchestrators\//.test(read('RUN.md')) && /можешь ли[\s\S]{0,40}оркестр/i.test(read('RUN.md'))) ok('вход: сразу отсылает в orchestrators/ для проверки возможности и способа оркестрации');
   else bad('во входе нет прямой отсылки в orchestrators/ для проверки оркестрации');
   if (/escalation/.test(read(path.join('runs', 'README.md')))) ok('runs/README.md: правило про эскалации');
