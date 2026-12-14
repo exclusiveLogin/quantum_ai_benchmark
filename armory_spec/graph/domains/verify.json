@@ -1,0 +1,267 @@
+{
+  "schemaVersion": "1",
+  "domain": "verify",
+  "updatedAt": "2026-12-14T15:26:27.912Z",
+  "hash": "25a3189341efbf15",
+  "nodes": [
+    {
+      "id": "CODE:package-lock.json",
+      "slice": "code_scope",
+      "title": "package-lock.json",
+      "status": "baseline",
+      "scope": [
+        "package-lock.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "verify",
+      "anchor": null
+    },
+    {
+      "id": "CODE:package.json",
+      "slice": "code_scope",
+      "title": "package.json",
+      "status": "baseline",
+      "scope": [
+        "package.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "verify",
+      "anchor": null
+    },
+    {
+      "id": "CODE:spec-backend/settings.json",
+      "slice": "code_scope",
+      "title": "spec-backend/settings.json",
+      "status": "baseline",
+      "scope": [
+        "spec-backend/settings.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "verify",
+      "anchor": null
+    },
+    {
+      "id": "CODE:spec/settings.json",
+      "slice": "code_scope",
+      "title": "spec/settings.json",
+      "status": "baseline",
+      "scope": [
+        "spec/settings.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "verify",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/audit-layer.mjs",
+      "slice": "code_scope",
+      "title": "tools/audit-layer.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/audit-layer.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "verify",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/judge-layer.mjs",
+      "slice": "code_scope",
+      "title": "tools/judge-layer.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/judge-layer.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "verify",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/run.mjs",
+      "slice": "code_scope",
+      "title": "tools/run.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/run.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "verify",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/selftest.mjs",
+      "slice": "code_scope",
+      "title": "tools/selftest.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/selftest.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "verify",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/verify.mjs",
+      "slice": "code_scope",
+      "title": "tools/verify.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/verify.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "verify",
+      "anchor": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "CANON-CLEANUP",
+      "to": "CODE:spec-backend/settings.json",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-DOORS",
+      "to": "CODE:spec-backend/settings.json",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-DOORS",
+      "to": "CODE:spec/settings.json",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-BASE-VERIFY-RUNNER",
+      "to": "CODE:spec-backend/settings.json",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-BASE-VERIFY-RUNNER",
+      "to": "CODE:spec/settings.json",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-BASE-VERIFY-RUNNER",
+      "to": "CODE:tools/audit-layer.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-BASE-VERIFY-RUNNER",
+      "to": "CODE:tools/judge-layer.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-BASE-VERIFY-RUNNER",
+      "to": "CODE:tools/run.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-BASE-VERIFY-RUNNER",
+      "to": "CODE:tools/selftest.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-BASE-VERIFY-RUNNER",
+      "to": "CODE:tools/verify.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:package-lock.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:package.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:spec-backend/settings.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:spec/settings.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:tools/audit-layer.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:tools/judge-layer.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:tools/run.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:tools/selftest.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:tools/verify.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:package-lock.json",
+      "kind": "scope"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:package.json",
+      "kind": "scope"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:spec-backend/settings.json",
+      "kind": "scope"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:spec/settings.json",
+      "kind": "scope"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:tools/audit-layer.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:tools/judge-layer.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:tools/run.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:tools/selftest.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "F-QNC-VERIFY-RUNNER",
+      "to": "CODE:tools/verify.mjs",
+      "kind": "scope"
+    }
+  ]
+}

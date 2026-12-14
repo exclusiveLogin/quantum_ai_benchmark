@@ -1,5 +1,123 @@
 {
   "schemaVersion": "1",
-  "updatedAt": "2026-12-09T20:08:26.599Z",
-  "criteria": []
+  "updatedAt": "2026-12-14T15:00:00.000Z",
+  "criteria": [
+    {
+      "id": "DOD-BASE-SCHEMA",
+      "featureId": "F-QNC-SCHEMAS",
+      "statement": "Zod-схемы отчётов, вердиктов, верификации и Armory валидируются без расхождений",
+      "scope": [
+        "schema/reports.mjs",
+        "schema/verify.mjs",
+        "schema/armory.mjs"
+      ],
+      "probeRef": "tools/selftest.mjs",
+      "coverage": "probe",
+      "reviewScope": [
+        "schema/reports.mjs",
+        "schema/verify.mjs",
+        "schema/armory.mjs"
+      ],
+      "promotedFrom": "QNC-ADOPTION",
+      "promotedAt": "2026-12-14T15:00:00.000Z"
+    },
+    {
+      "id": "DOD-BASE-FACTORY-LOG",
+      "featureId": "F-QNC-FACTORY-LOG",
+      "statement": "Журнал прогонов (tools/factory-log.mjs) требует brief для slice/task и сохраняет целостную цепочку",
+      "scope": [
+        "tools/factory-log.mjs",
+        "tools/meta.mjs",
+        "tools/scan.mjs"
+      ],
+      "probeRef": "tools/selftest.mjs",
+      "coverage": "probe",
+      "reviewScope": [
+        "tools/factory-log.mjs",
+        "tools/meta.mjs",
+        "tools/scan.mjs"
+      ],
+      "promotedFrom": "QNC-ADOPTION",
+      "promotedAt": "2026-12-14T15:00:00.000Z"
+    },
+    {
+      "id": "DOD-BASE-REPORTS-DASH",
+      "featureId": "F-QNC-REPORTS-DASH",
+      "statement": "Каскад отчётов, метрики и дашборд собираются и отдают валидный reports/index.json",
+      "scope": [
+        "tools/reports.mjs",
+        "tools/metrics.mjs",
+        "tools/prepare.mjs",
+        "tools/dash.mjs",
+        "tools/serve.mjs",
+        "tools/site.mjs",
+        "dashboard/index.html",
+        "dashboard/app.js",
+        "dashboard/app.bundle.js",
+        "dashboard/styles.css"
+      ],
+      "probeRef": "tools/selftest.mjs",
+      "coverage": "probe",
+      "reviewScope": [
+        "tools/reports.mjs",
+        "tools/metrics.mjs",
+        "dashboard/app.js"
+      ],
+      "promotedFrom": "QNC-ADOPTION",
+      "promotedAt": "2026-12-14T15:00:00.000Z"
+    },
+    {
+      "id": "DOD-BASE-VERIFY-RUNNER",
+      "featureId": "F-QNC-VERIFY-RUNNER",
+      "statement": "Раннер прогонов и слои верификации/аудита/судьи соблюдают изоляцию ролей и двери ТЗ",
+      "scope": [
+        "tools/run.mjs",
+        "tools/verify.mjs",
+        "tools/audit-layer.mjs",
+        "tools/judge-layer.mjs",
+        "tools/selftest.mjs",
+        "spec/settings.json",
+        "spec-backend/settings.json"
+      ],
+      "probeRef": "tools/selftest.mjs",
+      "coverage": "probe",
+      "reviewScope": [
+        "tools/run.mjs",
+        "tools/verify.mjs",
+        "tools/selftest.mjs"
+      ],
+      "promotedFrom": "QNC-ADOPTION",
+      "promotedAt": "2026-12-14T15:00:00.000Z"
+    },
+    {
+      "id": "DOD-BASE-ARMORY-OVERLAY",
+      "featureId": "F-QNC-ARMORY-OVERLAY",
+      "statement": "Оверлей Armory Specs (CLI, граф, политики, хуки, адаптеры) прозрачен вне сессии и проходит armory-selftest",
+      "scope": [
+        "tools/armory.mjs",
+        "tools/armory-core.mjs",
+        "tools/armory-graph.mjs",
+        "tools/armory-diffuse.mjs",
+        "tools/armory-policy.mjs",
+        "tools/armory-hook.mjs",
+        "tools/armory-selftest.mjs",
+        "sandboxes/cursor/sandbox.json",
+        "sandboxes/claude/sandbox.json",
+        "sandboxes/codex/sandbox.json",
+        "sandboxes/hermes/sandbox.json",
+        "sandboxes/opencode/sandbox.json",
+        "sandboxes/opencode/armory-plugin.mjs",
+        "sandboxes/pi/sandbox.json",
+        "sandboxes/_template/sandbox.json"
+      ],
+      "probeRef": "tools/armory-selftest.mjs",
+      "coverage": "probe",
+      "reviewScope": [
+        "tools/armory.mjs",
+        "tools/armory-selftest.mjs"
+      ],
+      "promotedFrom": "QNC-ADOPTION",
+      "promotedAt": "2026-12-14T15:00:00.000Z"
+    }
+  ]
 }

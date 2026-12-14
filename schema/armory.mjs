@@ -201,7 +201,89 @@ export const TriadNode = z.object({
 export const TriadEdge = z.object({
   from: z.string().min(1),
   to: z.string().min(1),
-  kind: z.enum(['scope', 'implements', 'verifies', 'depends_on', 'touches', 'grounds', 'idom', 'extern']),
+  kind: z.enum([
+    'scope', 'implements', 'verifies', 'depends_on', 'touches',
+    'grounds', 'idom', 'extern', 'adopted_from', 'belongs_to',
+  ]),
+});
+
+/** Привязка Merkle-фичи к исходному файлу и его SHA-256 хешу. */
+export const FeatureCodeRef = z.object({
+  file: z.string().min(1),
+  anchorId: z.string().nullable().default(null),
+  symbol: z.string().nullable().default(null),
+  fileHash: z.string().default(''),
+});
+
+/** Отдельный Merkle-файл фичи (`armory_spec/features/<F-ID>.json`). */
+export const FeatureFile = z.object({
+  schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
+  id: z.string().min(1),
+  title: z.string().min(1),
+  domain: z.string().min(1).default('core'),
+  status: z.enum(['active', 'baseline', 'orphan', 'deprecated']).default('baseline'),
+  origin: z.enum(['planned', 'investigated', 'wild', 'adopted']).default('adopted'),
+  summary: z.string().default(''),
+  canonRefs: z.array(z.string().min(1)).default([]),
+  docs: z.array(z.string().min(1)).default([]),
+  dodIds: z.array(z.string().min(1)).default([]),
+  codeRefs: z.array(FeatureCodeRef).default([]),
+  dependsOn: z.array(z.string().min(1)).default([]),
+  hash: z.string().nullable().default(null),
+  updatedAt: z.string().min(1),
+});
+
+/** Строка журнала/списка рёбер Триады (`armory_spec/graph/edges.jsonl`). */
+export const EdgeRecord = z.object({
+  op: z.enum(['link', 'unlink']).default('link'),
+  from: z.string().min(1),
+  to: z.string().min(1),
+  kind: TriadEdge.shape.kind,
+  source: z.enum(['manual', 'triad']).default('manual'),
+  meta: z.record(z.string(), z.unknown()).default({}),
+  ts: z.string().min(1),
+});
+
+/** Карта SHA-256 хешей размеченных исходников и маркеры когеренции (`armory_spec/graph/sources.json`). */
+export const SourceHashEntry = z.object({
+  sha256: z.string().min(1),
+  kind: z.enum(['code', 'doc', 'role', 'probe']).default('code'),
+  refs: z.array(z.string().min(1)).default([]),
+});
+
+export const SourcesIndex = z.object({
+  schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
+  updatedAt: z.string().min(1),
+  coherenceState: z.enum(['clean', 'drifted', 'stale']).default('clean'),
+  sourcesRootHash: z.string().nullable().default(null),
+  featuresRootHash: z.string().nullable().default(null),
+  edgesHash: z.string().nullable().default(null),
+  roleMergeHash: z.string().nullable().default(null),
+  files: z.record(z.string(), SourceHashEntry).default({}),
+  driftedFiles: z.array(z.string().min(1)).default([]),
+});
+
+/** Запись слияния проектных ролей в роль Armory (`armory_spec/roles.json`). */
+export const RoleMergeEntry = z.object({
+  role: ArmoryRole,
+  absorbedProjectRoles: z.array(z.string().min(1)).default([]),
+  workflowFocus: z.string().default(''),
+  injectedRules: z.array(z.string().min(1)).default([]),
+});
+
+export const RoleMergeFile = z.object({
+  schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
+  updatedAt: z.string().min(1),
+  workflowOwner: z.literal('armory').default('armory'),
+  fallbackWorkflow: z.literal('project').default('project'),
+  forcePromptSwitch: z.boolean().default(true),
+  sourceDocs: z.array(z.object({
+    path: z.string().min(1),
+    sha256: z.string().min(1),
+  })).default([]),
+  externalRoles: z.array(z.string().min(1)).default([]),
+  mergedRoles: z.record(z.string(), RoleMergeEntry).default({}),
+  hash: z.string().nullable().default(null),
 });
 
 export const TriadDomainRef = z.object({
@@ -220,13 +302,31 @@ export const TriadDomainShard = z.object({
   edges: z.array(TriadEdge).default([]),
 });
 
+export const TriadStats = z.object({
+  nodes: z.number().int().min(0).default(0),
+  edges: z.number().int().min(0).default(0),
+  domains: z.number().int().min(0).default(0),
+  features: z.number().int().min(0).default(0),
+  canons: z.number().int().min(0).default(0),
+  baselineDods: z.number().int().min(0).default(0),
+  tasks: z.number().int().min(0).default(0),
+  orphans: z.number().int().min(0).default(0),
+});
+
 export const TriadGraph = z.object({
   schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
   updatedAt: z.string().min(1),
   rootHash: z.string().nullable().default(null),
+  nodesHash: z.string().nullable().default(null),
+  featuresHash: z.string().nullable().default(null),
+  edgesHash: z.string().nullable().default(null),
+  sourcesRootHash: z.string().nullable().default(null),
+  coherenceState: z.enum(['clean', 'drifted', 'stale']).default('clean'),
+  stats: TriadStats.optional(),
+  features: z.record(z.string(), z.string()).default({}),
   domains: z.record(z.string(), TriadDomainRef).default({}),
-  nodes: z.array(TriadNode).default([]),
-  edges: z.array(TriadEdge).default([]),
+  nodes: z.array(TriadNode).optional(),
+  edges: z.array(TriadEdge).optional(),
 });
 
 /** Элемент системы боли — сигнал сбоя или конфликта (`failures.json`). */

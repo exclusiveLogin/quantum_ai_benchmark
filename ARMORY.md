@@ -9,7 +9,33 @@
 - **Правило живой сессии (главный переключатель):** воркфлоу Armory действует **ТОЛЬКО пока существует активная сессия** (`.armory/sessions/<id>.json`, проверь через `node tools/armory.mjs status`). Если сессия закрыта (`<armory kind="exit" active="false">`) или отсутствует — **даже если правила Armory уже прочитаны в этом чате, НЕ следуй воркфлоу Armory** (`new/propose/slice/diffuse`), работай как обычный агент. Если сессию удалили вручную без `session end`, система выдаст `<armory kind="coherence_warn">` — обязательно предупреди пользователя о риске нарушения когеренции.
 - Триггер входа (`используй армори` / `armory`) поднимает каркас `armory_spec/` (шаримый в Git) и `.armory/` (локальный runtime) в текущем корне проекта (`ARMORY_ROOT`).
 - Триггер выхода (`выключи/отключи армори` / `выйди из армори` / `armory-exit`) вызывает `session end`, снимает сессию и отключает воркфлоу Armory для этого окна (задачи на диске сохраняются).
-- Единый CLI: `node tools/armory.mjs <команда>` (мост в `.factory/journal.jsonl` срабатывает автоматически, если прогон ведётся в QNC).
+- **Единый CLI:** `node tools/armory.mjs <команда>` (мост в `.factory/journal.jsonl` срабатывает автоматически, если прогон ведётся в QNC).
+- **Усыновление проекта (3 уровня), `Role Merge` и принудительный воркфлоу:**
+  - **L1 (Канон + `Role Merge`):** вычитка HLD/ТЗ и ролей проекта → `armory_spec/canon/rules.json` + `armory_spec/roles.json` (`node tools/armory.mjs roles merge`). Недостающие ограничения проектных ролей вливаются во внутренние роли Armory (`coordinator`, `explorer`, `proposer`, `dev`, `diffuser`, `architect`), внешние роли приёмки/суда (`auditor`, `judge`) остаются нетронутыми. Пока сессия Armory активна, **действует только воркфлоу Armory** (инжектируется в `<armory kind="bootstrap|jit|tick">`); при выходе (`<armory kind="exit">`) управление возвращается штатному воркфлоу и ролям проекта.
+  - **L2 (`Features + DoD` как Merkle-файлы + `JSONL`-рёбра + SHA-256 исходников):** каждая фича хранится отдельным Merkle-файлом `armory_spec/features/<F-ID>.json` (`node tools/armory.mjs feature add|link`), связи ведутся в append-only журнале `armory_spec/graph/edges.jsonl`, а после разметки с привязанных файлов снимаются SHA-256 хеши в `armory_spec/graph/sources.json` с маркером когеренции (`coherenceState: clean | drifted | stale`). При изменении размеченного исходника вне цикла `coherence` фиксирует дрейф до проверки и пересъёма (`--rehash-sources`).
+  - **L3 (Телеметрия и мета):** журналы/отчёты/чаты усыновляются в `armory_spec/history/adopted-runs.jsonl` (`node tools/armory.mjs adopt --level all`) с соблюдением изоляции (`CANON-AUDIT-ISOLATION` в QNC).
+
+## Карта артефактов и навигация по Триаде (что где лежит и как искать)
+
+> **Не читай весь репозиторий и весь `triad.json` целиком.** Используй короткий CLI-поиск или точечное чтение по карте ниже.
+
+| Путь | Что внутри и ключевые поля | Как искать / читать |
+|---|---|---|
+| `armory_spec/graph/triad.json` | **Лёгкий индекс Триады** (без дублей `nodes`/`edges`): `stats`, `rootHash`, `nodesHash`, `featuresHash`, `edgesHash`, `coherenceState`, `features{}`, `domains{}` | `Read` целиком (<2 КБ) или `node tools/armory.mjs query` |
+| `armory_spec/graph/nodes.jsonl` | Контент всех узлов графа (`1 строка = 1 узел`: `id`, `slice`, `status`, `domain`, `title`, `scope`) | `rg "<текст\|ID>" armory_spec/graph/nodes.jsonl` |
+| `armory_spec/graph/edges.jsonl` | Контент всех связей графа (`1 строка = 1 ребро`: `from`, `to`, `kind`, `source`) | `rg "<ID\|file>" armory_spec/graph/edges.jsonl` или `query` |
+| `armory_spec/graph/domains/<domain>.json` | Узлы и рёбра одного домена (`nodes[]`, `edges[]`, `hash`) | `node tools/armory.mjs query --domain <name>` |
+| `armory_spec/features/<F-ID>.json` | Merkle-фича: `canonRefs`, `dodIds`, `codeRefs[{file,fileHash}]`, `dependsOn`, `hash` | `node tools/armory.mjs feature show --id <F-ID>` |
+| `armory_spec/graph/sources.json` | SHA-256 снимки всех размеченных файлов (`files{sha256,kind,refs}`, `coherenceState`, `driftedFiles`) | Проверка: `coherence`; обновление: `coherence --rehash-sources` |
+| `armory_spec/canon/rules.json` | Верхние инварианты (`CANON-*`, `scope`, `docs`, `rootHash`) | `armory impact --file <path>` |
+| `armory_spec/baseline/index.json` | Принятые критерии `DoD` (`id`, `featureId`, `scope`, `probeRef`) | `armory query --file <path>` |
+| `armory_spec/roles.json` | `Role Merge`: `mergedRoles`, `externalRoles`, `workflowOwner`, `sourceDocs[{path,sha256}]` | `node tools/armory.mjs roles show` |
+| `schema/armory.mjs` | **Zod-схемы всех файлов** (`FeatureFile`, `EdgeRecord`, `SourcesIndex`, `TriadGraph`, `RoleMergeFile`) | Читай перед генерацией своих тулзов (`armory-rsi`) |
+
+**Быстрый поиск перед правкой или анализом:**
+1. По файлу: `node tools/armory.mjs query --file <path>` → сразу выдаст фичу, `DoD`, `Canon`, домен, `fileHash` и рёбра.
+2. По узлу / домену / тексту: `node tools/armory.mjs query --id <F-ID|CANON-*|DOD-*>` или `--domain <d>` или `--edge-kind depends_on --grep <text>`.
+3. Потребовался кастомный анализатор графа/логов — подключи скилл `armory-rsi` и сгенерируй скрипт в `.armory/rsi/` (или `armory_spec/codemode/`), опираясь на схемы из `schema/armory.mjs`.
 - Системные сигналы среды приходят в тегах `<armory kind="..." look="...">`:
   - **Тикер** в штатном ходе **молчит** и привлекает внимание только по реальному событию (`bootstrap`, `exit`, `coherence_warn`, рост `seq`, новый `canon.rootHash`, новые сообщения в `.armory/bus/`, `recovery` после компактизации, незакрытые хвосты на `stop`), указывая в `look` куда смотреть.
   - **Гейты (`policy`/`blocked`)** жёстко пресекают нарушения с объяснением причины и того, что нужно уточнить/разрулить.
@@ -36,7 +62,7 @@
 | **1. Роль** | `armory-explorer` | Разведка кода, поиск долгов/пустот (`discover`), привязка `Orphan -> Baseline` |
 | **1. Роль** | `armory-dev` | Реализация в `scope` горячей задачи (`readiness: hot`), пробы, `pain`, фикс |
 | **1. Роль** | `armory-architect` | Правка `armory_spec/canon/rules.json` (единственная роль с доступом к Canon) |
-| **2. Воркфлоу** | `armory-discover` | Инвентаризация Триады, `debt` и `voids` до нарезки задачи |
+| **2. Воркфлоу** | `armory-discover` | Инвентаризация Триады, `debt`, `voids` и 3-уровневое усыновление (`adopt`, `roles merge`, `feature`) |
 | **2. Воркфлоу** | `armory-task-create` | `new` → `propose` (`--scope`, `--dod`, `global` Canon) → `slice` → `ready` |
 | **2. Воркфлоу** | `armory-canon-create` | Создание/редактирование `CANON-*` (локальный `scope` или `global`) |
 | **2. Воркфлоу** | `armory-ground` | Приземление `Orphan`-узлов и пробелов в `Baseline` или задачу |

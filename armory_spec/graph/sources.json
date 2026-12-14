@@ -1,0 +1,410 @@
+{
+  "schemaVersion": "1",
+  "updatedAt": "2026-12-14T15:44:11.990Z",
+  "coherenceState": "clean",
+  "sourcesRootHash": "9446ca8bb08343ab",
+  "featuresRootHash": "d2fbd01eb0ae4cb1",
+  "edgesHash": "6d771c4573c2d0af",
+  "roleMergeHash": "168c1d18ecf43d54",
+  "files": {
+    ".agents/skills/bench-dev/SKILL.md": {
+      "sha256": "fda39dd5daaf4d8d",
+      "kind": "role",
+      "refs": [
+        "ROLE_MERGE"
+      ]
+    },
+    "AGENTS.md": {
+      "sha256": "e35ba353bae400e2",
+      "kind": "doc",
+      "refs": [
+        "CANON-BRANCH"
+      ]
+    },
+    "ARMORY.md": {
+      "sha256": "e39594bba9974621",
+      "kind": "doc",
+      "refs": [
+        "CANON-ARMORY-ISOLATION",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "dashboard/app.bundle.js": {
+      "sha256": "652055ae1f627543",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-REPORTS-DASH",
+        "F-QNC-REPORTS-DASH"
+      ]
+    },
+    "dashboard/app.js": {
+      "sha256": "6eada774df4787fe",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-REPORTS-DASH",
+        "F-QNC-REPORTS-DASH"
+      ]
+    },
+    "dashboard/index.html": {
+      "sha256": "79da34a6b8b5773a",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-REPORTS-DASH",
+        "F-QNC-REPORTS-DASH"
+      ]
+    },
+    "dashboard/styles.css": {
+      "sha256": "c9f25ccbadb7265c",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-REPORTS-DASH",
+        "F-QNC-REPORTS-DASH"
+      ]
+    },
+    "doc/armory-implementation-plan.md": {
+      "sha256": "cc022fa0319c1677",
+      "kind": "doc",
+      "refs": [
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "doc/metrics.md": {
+      "sha256": "07a424e95ef60f22",
+      "kind": "doc",
+      "refs": [
+        "F-QNC-REPORTS-DASH"
+      ]
+    },
+    "doc/roles.md": {
+      "sha256": "1759edeb18588462",
+      "kind": "doc",
+      "refs": [
+        "CANON-AUDIT-ISOLATION",
+        "F-QNC-VERIFY-RUNNER",
+        "ROLE_MERGE"
+      ]
+    },
+    "doc/run-log.md": {
+      "sha256": "d9d92d4832469b49",
+      "kind": "doc",
+      "refs": [
+        "F-QNC-FACTORY-LOG"
+      ]
+    },
+    "doc/run-meta.md": {
+      "sha256": "aa1838b5bbd210de",
+      "kind": "doc",
+      "refs": [
+        "CANON-SKILLS-META",
+        "F-QNC-SCHEMAS"
+      ]
+    },
+    "doc/target-run.md": {
+      "sha256": "3fd0a9c3e8e94ee9",
+      "kind": "doc",
+      "refs": [
+        "CANON-CLEANUP",
+        "CANON-DOORS",
+        "F-QNC-VERIFY-RUNNER"
+      ]
+    },
+    "orchestrators/rules.md": {
+      "sha256": "c0c5505d5c97290e",
+      "kind": "role",
+      "refs": [
+        "ROLE_MERGE"
+      ]
+    },
+    "package-lock.json": {
+      "sha256": "2c58801ced024a20",
+      "kind": "code",
+      "refs": [
+        "F-QNC-VERIFY-RUNNER"
+      ]
+    },
+    "package.json": {
+      "sha256": "a597710e2eaebcba",
+      "kind": "code",
+      "refs": [
+        "F-QNC-VERIFY-RUNNER"
+      ]
+    },
+    "sandboxes/_template/sandbox.json": {
+      "sha256": "f6ce95b8c01f7183",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-ARMORY-OVERLAY",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "sandboxes/claude/sandbox.json": {
+      "sha256": "86b3c86b4d15d316",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-ARMORY-OVERLAY",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "sandboxes/codex/sandbox.json": {
+      "sha256": "eb43495731b47d9f",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-ARMORY-OVERLAY",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "sandboxes/cursor/sandbox.json": {
+      "sha256": "016a74c57c419578",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-ARMORY-OVERLAY",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "sandboxes/hermes/sandbox.json": {
+      "sha256": "61aca65d05779713",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-ARMORY-OVERLAY",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "sandboxes/opencode/armory-plugin.mjs": {
+      "sha256": "ca2a0b7af99e67ea",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-ARMORY-OVERLAY",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "sandboxes/opencode/sandbox.json": {
+      "sha256": "2f6f6bf66d2e4eac",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-ARMORY-OVERLAY",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "sandboxes/pi/sandbox.json": {
+      "sha256": "4b233c4ccc0782a6",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-ARMORY-OVERLAY",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "schema/armory.mjs": {
+      "sha256": "e8d95bb1d942028d",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-SCHEMA",
+        "F-QNC-SCHEMAS"
+      ]
+    },
+    "schema/reports.mjs": {
+      "sha256": "69add060c6ce4bff",
+      "kind": "code",
+      "refs": [
+        "CANON-SKILLS-META",
+        "DOD-BASE-SCHEMA",
+        "F-QNC-SCHEMAS"
+      ]
+    },
+    "schema/verify.mjs": {
+      "sha256": "7605255ee2e75221",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-SCHEMA",
+        "F-QNC-SCHEMAS"
+      ]
+    },
+    "spec-backend/settings.json": {
+      "sha256": "8716488a4368b55d",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-VERIFY-RUNNER",
+        "F-QNC-VERIFY-RUNNER"
+      ]
+    },
+    "spec/settings.json": {
+      "sha256": "efa7df8082af31ac",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-VERIFY-RUNNER",
+        "F-QNC-VERIFY-RUNNER"
+      ]
+    },
+    "tools/armory-core.mjs": {
+      "sha256": "eed0b0ad88ad7c68",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-ARMORY-OVERLAY",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "tools/armory-diffuse.mjs": {
+      "sha256": "98106c06ac4ac1bf",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-ARMORY-OVERLAY",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "tools/armory-graph.mjs": {
+      "sha256": "9915fbdceaa25711",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-ARMORY-OVERLAY",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "tools/armory-hook.mjs": {
+      "sha256": "7d00faa07907b1e6",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-ARMORY-OVERLAY",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "tools/armory-policy.mjs": {
+      "sha256": "2a3c305534dab5ab",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-ARMORY-OVERLAY",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "tools/armory-selftest.mjs": {
+      "sha256": "93afa0249ef0eb5e",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-ARMORY-OVERLAY",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "tools/armory.mjs": {
+      "sha256": "a732024b4f156385",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-ARMORY-OVERLAY",
+        "F-QNC-ARMORY-OVERLAY"
+      ]
+    },
+    "tools/audit-layer.mjs": {
+      "sha256": "68b8f3d64092dfb9",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-VERIFY-RUNNER",
+        "F-QNC-VERIFY-RUNNER"
+      ]
+    },
+    "tools/dash.mjs": {
+      "sha256": "184e7edd8a90c054",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-REPORTS-DASH",
+        "F-QNC-REPORTS-DASH"
+      ]
+    },
+    "tools/factory-log.mjs": {
+      "sha256": "5b5c4c48d3fa1d26",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-FACTORY-LOG",
+        "F-QNC-FACTORY-LOG"
+      ]
+    },
+    "tools/judge-layer.mjs": {
+      "sha256": "51527b8a002214c0",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-VERIFY-RUNNER",
+        "F-QNC-VERIFY-RUNNER"
+      ]
+    },
+    "tools/meta.mjs": {
+      "sha256": "168332b3c1560c06",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-FACTORY-LOG",
+        "F-QNC-FACTORY-LOG"
+      ]
+    },
+    "tools/metrics.mjs": {
+      "sha256": "1507c21ef8f9ceab",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-REPORTS-DASH",
+        "F-QNC-REPORTS-DASH"
+      ]
+    },
+    "tools/prepare.mjs": {
+      "sha256": "ac0c299a9e520cc4",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-REPORTS-DASH",
+        "F-QNC-REPORTS-DASH"
+      ]
+    },
+    "tools/reports.mjs": {
+      "sha256": "11a4e0550e219636",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-REPORTS-DASH",
+        "F-QNC-REPORTS-DASH"
+      ]
+    },
+    "tools/run.mjs": {
+      "sha256": "e9b25e767b4e3385",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-VERIFY-RUNNER",
+        "F-QNC-VERIFY-RUNNER"
+      ]
+    },
+    "tools/scan.mjs": {
+      "sha256": "fc519b1d61cc4974",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-FACTORY-LOG",
+        "F-QNC-FACTORY-LOG"
+      ]
+    },
+    "tools/selftest.mjs": {
+      "sha256": "f3b7c31a3b00b674",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-FACTORY-LOG",
+        "DOD-BASE-REPORTS-DASH",
+        "DOD-BASE-SCHEMA",
+        "DOD-BASE-VERIFY-RUNNER",
+        "F-QNC-VERIFY-RUNNER"
+      ]
+    },
+    "tools/serve.mjs": {
+      "sha256": "b1f2bfe06934d972",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-REPORTS-DASH",
+        "F-QNC-REPORTS-DASH"
+      ]
+    },
+    "tools/site.mjs": {
+      "sha256": "f07ca92e0adfe3f9",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-REPORTS-DASH",
+        "F-QNC-REPORTS-DASH"
+      ]
+    },
+    "tools/verify.mjs": {
+      "sha256": "ddfbedd571fb034b",
+      "kind": "code",
+      "refs": [
+        "DOD-BASE-VERIFY-RUNNER",
+        "F-QNC-VERIFY-RUNNER"
+      ]
+    }
+  },
+  "driftedFiles": []
+}

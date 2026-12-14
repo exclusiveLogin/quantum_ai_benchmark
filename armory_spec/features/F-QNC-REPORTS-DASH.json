@@ -1,0 +1,83 @@
+{
+  "schemaVersion": "1",
+  "id": "F-QNC-REPORTS-DASH",
+  "title": "Отчёты, метрики и дашборд стенда",
+  "domain": "dashboard",
+  "status": "baseline",
+  "origin": "adopted",
+  "summary": "",
+  "canonRefs": [
+    "CANON-SKILLS-META"
+  ],
+  "docs": [
+    "doc/metrics.md"
+  ],
+  "dodIds": [
+    "DOD-BASE-REPORTS-DASH"
+  ],
+  "codeRefs": [
+    {
+      "file": "tools/reports.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "11a4e0550e219636"
+    },
+    {
+      "file": "tools/metrics.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "1507c21ef8f9ceab"
+    },
+    {
+      "file": "tools/prepare.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "ac0c299a9e520cc4"
+    },
+    {
+      "file": "tools/dash.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "184e7edd8a90c054"
+    },
+    {
+      "file": "tools/serve.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "b1f2bfe06934d972"
+    },
+    {
+      "file": "tools/site.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "f07ca92e0adfe3f9"
+    },
+    {
+      "file": "dashboard/index.html",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "79da34a6b8b5773a"
+    },
+    {
+      "file": "dashboard/app.js",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "6eada774df4787fe"
+    },
+    {
+      "file": "dashboard/app.bundle.js",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "652055ae1f627543"
+    },
+    {
+      "file": "dashboard/styles.css",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "c9f25ccbadb7265c"
+    }
+  ],
+  "dependsOn": [],
+  "hash": "4d1fa5b46a9d5527",
+  "updatedAt": "2026-12-14T14:54:32.203Z"
+}

@@ -40,7 +40,7 @@ import {
   writeSession,
   writeTaskMeta,
 } from './armory-core.mjs';
-import { computeImpact, syncTriadGraph } from './armory-graph.mjs';
+import { computeImpact, syncSourcesSnapshot, syncTriadGraph } from './armory-graph.mjs';
 
 function die(msg, code = 2) {
   console.error('armory-diffuse: ' + msg);
@@ -620,6 +620,7 @@ export function cmdArchive(args) {
   fs.rmSync(taskDir, { recursive: true, force: true });
   writeJson(path.join(archiveTarget, 'meta.json'), archivedMeta);
 
+  if (isFile(p.sourcesFile)) syncSourcesSnapshot(root, { rehash: true });
   syncTriadGraph(root);
   if (s && s.taskId === taskId) {
     writeSession(root, { ...s, role: 'coordinator', taskId: null, phase: null, activeSkill: 'armory-coordinator', editsSinceLastRun: 0, seq: (s.seq || 0) + 1, seenCanon: [] });

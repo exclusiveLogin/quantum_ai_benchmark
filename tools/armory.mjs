@@ -40,7 +40,9 @@ import {
   readFailures,
   readJson,
   readJsonl,
+  readRolesMerge,
   readSession,
+  readSourcesIndex,
   readTaskMeta,
   readTriad,
   resolveArmoryRoot,
@@ -101,6 +103,18 @@ function buildJitBrief(root, session, meta) {
   }
   if (globalRules.length && ['propose', 'diffuse', 'baseline'].includes(session.phase || '')) {
     lines.push(`global_canon: ${globalRules.join(' ; ')}`);
+  }
+  const rolesDoc = readRolesMerge(root);
+  if (rolesDoc?.mergedRoles?.[session.role]) {
+    const rm = rolesDoc.mergedRoles[session.role];
+    lines.push(`workflow=armory (Role Merge #${rolesDoc.hash || ''}; при отключении вернётся ${rolesDoc.fallbackWorkflow}; external=[${rolesDoc.externalRoles.join(',')}])`);
+    if (rm.absorbedProjectRoles?.length || rm.injectedRules?.length) {
+      lines.push(`role_merge(${session.role}): absorbed=[${rm.absorbedProjectRoles.join(',')}]${rm.injectedRules.length ? ` | rules: ${rm.injectedRules.join(' ; ')}` : ''}`);
+    }
+  }
+  const srcIdx = readSourcesIndex(root);
+  if (srcIdx && srcIdx.coherenceState === 'drifted') {
+    lines.push(`sources_drift: [${(srcIdx.driftedFiles || []).join(', ')}] — проверь размеченные фичи и обнови через \`armory coherence --rehash-sources\``);
   }
   if (fail && (fail.failed > 0 || fail.stale)) {
     lines.push(`probe_report: failed=${fail.failed} stale=${Boolean(fail.stale)} -> \`node tools/armory.mjs pain --task ${session.taskId}\``);
@@ -1080,14 +1094,18 @@ const handlers = {
   handoff: cmdHandoff,
   msg: cmdMsg,
   inbox: cmdInbox,
-  // Модули Этапа 2 / 2.5 / 3:
+  // Модули Этапа 2 / 2.5 / 3 + усыновление/Merkle-фичи/Role Merge:
   discover: (a) => delegate('armory-graph.mjs', 'cmdDiscover', a),
   ground: (a) => delegate('armory-graph.mjs', 'cmdGround', a),
   impact: (a) => delegate('armory-graph.mjs', 'cmdImpact', a),
   graph: (a) => delegate('armory-graph.mjs', 'cmdGraph', a),
+  query: (a) => delegate('armory-graph.mjs', 'cmdQuery', a),
   tool: (a) => delegate('armory-graph.mjs', 'cmdTool', a),
   coherence: (a) => delegate('armory-graph.mjs', 'cmdCoherence', a),
   canon: (a) => delegate('armory-graph.mjs', 'cmdCanon', a),
+  feature: (a) => delegate('armory-graph.mjs', 'cmdFeature', a),
+  roles: (a) => delegate('armory-graph.mjs', 'cmdRoles', a),
+  adopt: (a) => delegate('armory-graph.mjs', 'cmdAdopt', a),
   run: (a) => delegate('armory-diffuse.mjs', 'cmdRun', a),
   pain: (a) => delegate('armory-diffuse.mjs', 'cmdPain', a),
   diffuse: (a) => delegate('armory-diffuse.mjs', 'cmdDiffuse', a),

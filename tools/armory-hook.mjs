@@ -31,7 +31,9 @@ import {
   readArmoryConfig,
   readCanon,
   readFailures,
+  readRolesMerge,
   readSession,
+  readSourcesIndex,
   readTaskMeta,
   readUnreadBus,
   resolveArmoryRoot,
@@ -64,11 +66,12 @@ function parseSwitchProfileIntent(text) {
 
 function roleCommandsBrief(role) {
   switch (role) {
-    case 'coordinator': return 'discover | new ... --dod ... --slice ... --impact --ready --go | board | session list|role|block|unblock';
+    case 'coordinator': return 'adopt | roles merge | discover | query | feature add|link | new ... --dod ... --slice ... --impact --ready --go | board | session list|role|block|unblock';
+    case 'explorer': return 'adopt | discover | query | feature add|link | ground | impact';
     case 'proposer': return 'propose --task <id> --dod ... --slice ... | impact | ready';
     case 'dev': return 'slice status --slice <S1|all> --status doing|review | run | pain | diffuse';
     case 'diffuser': return 'diffuse --confirm-review | reject --reason "..." | archive';
-    case 'architect': return 'canon add | canon rehash | coherence --heal | session unblock --canon-lock';
+    case 'architect': return 'canon add | canon rehash | roles merge | coherence --rehash-sources --heal | session unblock --canon-lock';
     default: return 'status | board';
   }
 }
@@ -146,9 +149,11 @@ if (event === 'prompt-submit') {
     const prevTask = session?.taskId || null;
     endSessionCleanly(root, sid);
     logTick(root, sid, 'exit', { harness, prevTask });
+    const rolesDoc = readRolesMerge(root);
     const exitXml = formatArmoryXml('exit', { active: 'false', session: sid }, [
       'Режим Armory Specs ОТКЛЮЧЁН для этой сессии.',
       'Сессии больше нет — НЕ следуй воркфлоу Armory (не нужны `new/propose/slice/diffuse/archive`, смены ролей и `armory run`), даже если ранее в чате читались правила Armory. Работай как обычный агент.',
+      rolesDoc ? `Возвращён штатный воркфлоу проекта (${rolesDoc.fallbackWorkflow}) и исходные роли из ${rolesDoc.sourceDocs.map((d) => d.path).join(', ') || 'проекта'}.` : '',
       prevTask ? `Незавершённая задача ${prevTask} сохранена на диске в \`armory_spec/tasks/${prevTask}/\` (при необходимости поставь её на паузу: \`armory pause --task ${prevTask}\`).` : '',
       'Вернуться в Armory можно только новой командой («используй армори»).',
     ].filter(Boolean).join('\n'));
@@ -209,10 +214,14 @@ if (event === 'prompt-submit') {
       lastCompactAt: null,
     });
     logTick(root, sid, 'autostart', { harness, profile, strict, gates, locked: profRes.locked });
+    const rolesDoc = readRolesMerge(root);
     const bootXml = formatArmoryXml('bootstrap', { role: 'coordinator', profile, strict, gates, override: profRes.locked ? 'true' : '', seq: 1, session: sid, look: 'ARMORY.md' },
       [
         `Armory Specs активирован по триггеру (profile=${profile}, gates=${gates}${profRes.locked ? ', override=true' : ''}).`,
         !profRes.ok ? `config_override: ${profRes.reason}` : null,
+        rolesDoc
+          ? `ПРИНУДИТЕЛЬНЫЙ ВОРКФЛОУ: пока Armory активен, действуй строго по воркфлоу Armory и объединённым внутренним ролям из \`armory_spec/roles.json\` (#${rolesDoc.hash || ''}); проектный воркфлоу (${rolesDoc.fallbackWorkflow}) заморожен до \`exit\`. Внешние роли [${rolesDoc.externalRoles.join(', ')}] не затронуты.`
+          : null,
         'Стартовая роль: coordinator. Прочитай `ARMORY.md` (роутер и правила работы с тегами `<armory>`).',
         `Команды роли: ${roleCommandsBrief('coordinator')}.`,
       ].filter(Boolean).join('\n'));
@@ -274,6 +283,8 @@ if (event === 'prompt-submit') {
   const canonChanged = Boolean(canon.rootHash && canon.rootHash !== session.canonHash);
   const bus = readUnreadBus(root, session);
   const hasUnreadBus = bus.messages.length > 0;
+  const srcIdx = readSourcesIndex(root);
+  const hasSourceDrift = Boolean(srcIdx && srcIdx.coherenceState === 'drifted');
 
   const patch = {
     tickCount: ticks,
@@ -290,14 +301,15 @@ if (event === 'prompt-submit') {
   session = writeSession(root, { ...session, ...patch });
 
   // В штатном ходе без событий — полная тишина (не тратим контекст).
-  const hasEvent = needBrief || canonChanged || hasUnreadBus || Boolean(configNote) || profileBumped;
-  logTick(root, sid, 'prompt-tick', { ticks, seq: curSeq, delta: hasEvent, needBrief, canonChanged, unreadBus: bus.messages.length });
+  const hasEvent = needBrief || canonChanged || hasUnreadBus || Boolean(configNote) || profileBumped || hasSourceDrift;
+  logTick(root, sid, 'prompt-tick', { ticks, seq: curSeq, delta: hasEvent, needBrief, canonChanged, unreadBus: bus.messages.length, sourceDrift: hasSourceDrift });
   if (!hasEvent) {
     emitHarnessResponse(harness, { allow: true });
     process.exit(0);
   }
 
   const meta = session.taskId ? readTaskMeta(root, session.taskId) : null;
+  const rolesDoc = readRolesMerge(root);
   const lines = [];
   let look = session.taskId ? `armory_spec/tasks/${session.taskId}/meta.json` : 'ARMORY.md';
   let kind = 'tick';
@@ -309,7 +321,15 @@ if (event === 'prompt-submit') {
   if (needBrief) {
     lines.push(`role=${session.role} profile=${session.profile} task=${session.taskId || '—'} phase=${session.phase || '—'} seq=${curSeq}`);
     lines.push(`cmds(${session.role}): ${roleCommandsBrief(session.role)}`);
+    if (rolesDoc?.mergedRoles?.[session.role]) {
+      const rm = rolesDoc.mergedRoles[session.role];
+      lines.push(`workflow=armory | absorbed=[${rm.absorbedProjectRoles.join(',')}]${rm.injectedRules.length ? ` | rules=${rm.injectedRules.join(' ; ')}` : ''}`);
+    }
     if (meta) lines.push(`scope=${meta.scope.join(', ') || '—'} | readiness=${meta.readiness}`);
+  }
+  if (hasSourceDrift) {
+    look = 'armory_spec/graph/sources.json';
+    lines.push(`sources_drift(${srcIdx.coherenceState}): [${(srcIdx.driftedFiles || []).join(', ')}] — проверь разметку и обнови хеши \`armory coherence --rehash-sources\`.`);
   }
   if (canonChanged) {
     look = 'armory_spec/canon/rules.json';

@@ -457,7 +457,8 @@ try {
     assert.equal(sessAfter.taskId, null);
 
     // Проверка когеренции и QNC-журнала!
-    assert.equal(runNode(ARMORY, ['coherence'], { cwd: tmp }).status, 0);
+    const cohAfterArch = runNode(ARMORY, ['coherence'], { cwd: tmp });
+    assert.equal(cohAfterArch.status, 0, cohAfterArch.stdout + cohAfterArch.stderr);
     const fCheck = runNode(FACTORY, ['check', '--dir', tmp], { cwd: tmp });
     assert.equal(fCheck.status, 0, fCheck.stdout + fCheck.stderr);
     assert.match(fCheck.stdout, /проблем 0/);
@@ -780,7 +781,90 @@ try {
     assert.equal(runNode(ARMORY, ['coherence'], { cwd: tmp }).status, 0);
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam)');
+  // 14. 3-уровневое усыновление: Role Merge, принудительный воркфлоу в bootstrap/exit, Merkle-фичи, JSONL-рёбра и SHA-256 маркер когеренции:
+  {
+    fs.mkdirSync(path.join(tmp, 'doc'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'doc', 'roles.md'), '# Проектные роли\n- lead / developer / tester\n- auditor (внешний)\n', 'utf8');
+    fs.mkdirSync(path.join(tmp, '.factory'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, '.factory', 'journal.jsonl'), JSON.stringify({ event: 'task', id: 'T1' }) + '\n', 'utf8');
+
+    assert.equal(runNode(ARMORY, ['roles', 'merge', '--doc', 'doc/roles.md', '--absorb', 'dev=developer,designer', '--rule', 'dev=Соблюдать токены проекта'], { cwd: tmp }).status, 0);
+    const rolesDoc = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'roles.json'), 'utf8'));
+    assert.equal(rolesDoc.workflowOwner, 'armory');
+    assert.deepEqual(rolesDoc.externalRoles, ['auditor', 'judge']);
+    assert.ok(rolesDoc.mergedRoles.dev.absorbedProjectRoles.includes('designer'));
+    assert.ok(rolesDoc.mergedRoles.dev.injectedRules.includes('Соблюдать токены проекта'));
+
+    assert.equal(runNode(ARMORY, [
+      'feature', 'add', '--id', 'F-ADOPT-1', '--title', 'Модуль усыновления', '--domain', 'legacy',
+      '--dod', 'DOD-LEG-1', '--doc', 'doc/roles.md', '--file', 'src/legacy/util.mjs',
+    ], { cwd: tmp }).status, 0);
+    assert.equal(runNode(ARMORY, ['feature', 'link', '--from', 'F-ADOPT-1', '--to', 'F-PURE', '--kind', 'depends_on'], { cwd: tmp }).status, 0);
+
+    const featFile = path.join(tmp, 'armory_spec', 'features', 'F-ADOPT-1.json');
+    assert.ok(fs.existsSync(featFile), 'должен появиться Merkle-файл фичи F-ADOPT-1.json');
+    const featData = JSON.parse(fs.readFileSync(featFile, 'utf8'));
+    assert.ok(featData.hash && featData.codeRefs[0].fileHash, 'фича должна иметь Merkle-хеш и fileHash исходника');
+
+    const edgesText = fs.readFileSync(path.join(tmp, 'armory_spec', 'graph', 'edges.jsonl'), 'utf8');
+    assert.match(edgesText, /"from":"F-ADOPT-1","to":"F-PURE","kind":"depends_on"/);
+
+    assert.equal(runNode(ARMORY, ['adopt', '--level', 'all', '--rehash'], { cwd: tmp }).status, 0);
+    assert.ok(fs.existsSync(path.join(tmp, 'armory_spec', 'history', 'adopted-runs.jsonl')), 'L3 должен записать телеметрию в adopted-runs.jsonl');
+
+    // Проверяем принудительный переключатель воркфлоу в prompt-submit bootstrap и возврат проектного воркфлоу при exit:
+    const bootRes = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
+      cwd: tmp,
+      stdin: { prompt: 'используй армори', session_id: 'adopt-s1', workspace_roots: [tmp] },
+    });
+    assert.equal(bootRes.status, 0);
+    assert.match(bootRes.stdout, /ПРИНУДИТЕЛЬНЫЙ ВОРКФЛОУ.*roles\.json/);
+
+    // Изменение размеченного исходника без обновления хешей вызывает дрейф маркера когеренции (`drifted`):
+    fs.appendFileSync(path.join(tmp, 'src', 'legacy', 'util.mjs'), '// edit outside cycle\n', 'utf8');
+    const driftCoh = runNode(ARMORY, ['coherence'], { cwd: tmp });
+    assert.notEqual(driftCoh.status, 0, 'coherence должен ловить дрейф SHA-256 хеша исходника');
+    assert.match(driftCoh.stdout, /drifted|fileHash drift/);
+
+    const srcIdxDrift = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'graph', 'sources.json'), 'utf8'));
+    assert.equal(srcIdxDrift.coherenceState, 'drifted');
+
+    // Пересъём хешей восстанавливает маркер `clean`:
+    assert.equal(runNode(ARMORY, ['coherence', '--rehash-sources'], { cwd: tmp }).status, 0);
+    const srcIdxClean = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'graph', 'sources.json'), 'utf8'));
+    assert.equal(srcIdxClean.coherenceState, 'clean');
+
+    const exitRes = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
+      cwd: tmp,
+      stdin: { prompt: 'отключи армори', session_id: 'adopt-s1', workspace_roots: [tmp] },
+    });
+    assert.equal(exitRes.status, 0);
+    assert.match(exitRes.stdout, /Возвращён штатный воркфлоу проекта/);
+
+    // Проверка CLI-поиска `query` по файлу, ID фичи и домену:
+    const qFile = runNode(ARMORY, ['query', '--file', 'src/legacy/util.mjs'], { cwd: tmp });
+    assert.equal(qFile.status, 0);
+    assert.match(qFile.stdout, /F-ADOPT-1/);
+    assert.match(qFile.stdout, /DOD-LEG-1/);
+    assert.match(qFile.stdout, /marker=clean/);
+
+    const qId = runNode(ARMORY, ['query', '--id', 'F-ADOPT-1'], { cwd: tmp });
+    assert.equal(qId.status, 0);
+    assert.match(qId.stdout, /depends_on.*F-PURE/);
+
+    const qDom = runNode(ARMORY, ['query', '--domain', 'legacy'], { cwd: tmp });
+    assert.equal(qDom.status, 0);
+    assert.match(qDom.stdout, /CODE:src\/legacy\/util\.mjs/);
+
+    // Проверяем, что triad.json — лёгкий индекс без массивов nodes/edges, а контент лежит в nodes.jsonl и edges.jsonl:
+    const triadRaw = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'graph', 'triad.json'), 'utf8'));
+    assert.equal(triadRaw.nodes, undefined, 'triad.json не должен дублировать массив nodes');
+    assert.equal(triadRaw.edges, undefined, 'triad.json не должен дублировать массив edges');
+    assert.ok(triadRaw.stats && triadRaw.stats.nodes > 0, 'triad.json должен хранить stats');
+    assert.ok(fs.existsSync(path.join(tmp, 'armory_spec', 'graph', 'nodes.jsonl')), 'должен существовать nodes.jsonl');
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

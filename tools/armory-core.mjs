@@ -18,7 +18,11 @@ import {
   ArmoryConfig,
   ArmorySession,
   CanonFile,
+  EdgeRecord,
   FailuresReport,
+  FeatureFile,
+  RoleMergeFile,
+  SourcesIndex,
   TaskMeta,
   TriadGraph,
   checkArmory,
@@ -92,8 +96,13 @@ export function armoryPaths(root, sessionId = resolveSessionId()) {
     configFile: path.join(spec, 'config.json'),
     canonDir: path.join(spec, 'canon'),
     canonRules: path.join(spec, 'canon', 'rules.json'),
+    rolesFile: path.join(spec, 'roles.json'),
+    featuresDir: path.join(spec, 'features'),
     graphDir: path.join(spec, 'graph'),
     triadFile: path.join(spec, 'graph', 'triad.json'),
+    nodesFile: path.join(spec, 'graph', 'nodes.jsonl'),
+    edgesFile: path.join(spec, 'graph', 'edges.jsonl'),
+    sourcesFile: path.join(spec, 'graph', 'sources.json'),
     baselineDir: path.join(spec, 'baseline'),
     baselineIndex: path.join(spec, 'baseline', 'index.json'),
     baselineProbes: path.join(spec, 'baseline', 'probes'),
@@ -101,6 +110,7 @@ export function armoryPaths(root, sessionId = resolveSessionId()) {
     archiveDir: path.join(spec, 'tasks', 'archive'),
     goalsDir: path.join(spec, 'goals'),
     historyDir: path.join(spec, 'history'),
+    adoptedRunsFile: path.join(spec, 'history', 'adopted-runs.jsonl'),
     codemodeDir: path.join(spec, 'codemode'),
     codemodeRegistry: path.join(spec, 'codemode', 'registry.json'),
     runtime,
@@ -149,7 +159,7 @@ export function appendJsonl(file, obj) {
 export function ensureArmoryLayout(root) {
   const p = armoryPaths(root);
   const dirs = [
-    p.canonDir, p.graphDir, p.baselineDir, p.baselineProbes,
+    p.canonDir, p.featuresDir, p.graphDir, p.baselineDir, p.baselineProbes,
     p.tasksDir, p.archiveDir, p.goalsDir, p.historyDir, p.codemodeDir,
     p.sessionsDir, p.stateDir, p.busDir, p.rsiDir, p.tickDir,
   ];
@@ -529,12 +539,144 @@ export function bumpSessionSeq(root, sessionId = resolveSessionId(), patch = {})
   return writeSession(root, { ...cur, ...patch, seq: (cur.seq || 0) + 1 });
 }
 
-/** Загрузка TriadGraph с нормализацией. */
+/** Загрузка TriadGraph: лёгкий индекс из `triad.json` + подгрузка контента из `nodes.jsonl` и `edges.jsonl`. */
 export function readTriad(root) {
   const p = armoryPaths(root);
-  const raw = readJson(p.triadFile, { schemaVersion: ARMORY_SCHEMA_VERSION, updatedAt: nowIso(), nodes: [], edges: [] });
+  const raw = readJson(p.triadFile, { schemaVersion: ARMORY_SCHEMA_VERSION, updatedAt: nowIso(), features: {}, domains: {} });
   const v = checkArmory(TriadGraph, raw, 'graph/triad.json');
-  return v.ok ? v.data : { schemaVersion: ARMORY_SCHEMA_VERSION, updatedAt: nowIso(), nodes: [], edges: [] };
+  const base = v.ok ? v.data : { schemaVersion: ARMORY_SCHEMA_VERSION, updatedAt: nowIso(), features: {}, domains: {} };
+  const jsonlNodes = isFile(p.nodesFile) ? readJsonl(p.nodesFile) : [];
+  const nodes = jsonlNodes.length ? jsonlNodes : (base.nodes || []);
+  const { edges: activeEdges } = readActiveEdges(root);
+  const edges = activeEdges.length ? activeEdges : (base.edges || []);
+  return { ...base, nodes, edges };
+}
+
+/** Вычисление Merkle-хеша отдельной фичи (`armory_spec/features/<F-ID>.json`). */
+export function computeFeatureHash(feat) {
+  return sha256Text(JSON.stringify({
+    id: feat.id,
+    title: feat.title,
+    domain: feat.domain,
+    status: feat.status,
+    origin: feat.origin,
+    summary: feat.summary || '',
+    canonRefs: [...(feat.canonRefs || [])].sort(),
+    docs: [...(feat.docs || [])].map(normPath).sort(),
+    dodIds: [...(feat.dodIds || [])].sort(),
+    dependsOn: [...(feat.dependsOn || [])].sort(),
+    codeRefs: [...(feat.codeRefs || [])]
+      .map((c) => ({ file: normPath(c.file), anchorId: c.anchorId || null, symbol: c.symbol || null, fileHash: c.fileHash || '' }))
+      .sort((a, b) => a.file.localeCompare(b.file)),
+  }));
+}
+
+/** Загрузка Merkle-файла фичи. */
+export function readFeature(root, id) {
+  const p = armoryPaths(root);
+  const raw = readJson(path.join(p.featuresDir, `${id}.json`), null);
+  if (!raw) return null;
+  const v = checkArmory(FeatureFile, raw, `features/${id}.json`);
+  return v.ok ? v.data : null;
+}
+
+/** Сохранение Merkle-файла фичи с автоматическим пересчётом `hash`. */
+export function writeFeature(root, feat) {
+  const p = armoryPaths(root);
+  const base = { ...feat, schemaVersion: ARMORY_SCHEMA_VERSION, updatedAt: nowIso(), hash: null };
+  const v = checkArmory(FeatureFile, base, `features/${feat.id}.json`);
+  if (!v.ok) throw new Error(v.issues.join('; '));
+  const finalDoc = { ...v.data, hash: computeFeatureHash(v.data) };
+  writeJson(path.join(p.featuresDir, `${finalDoc.id}.json`), finalDoc);
+  return finalDoc;
+}
+
+/** Список всех Merkle-фич в `armory_spec/features/*.json`. */
+export function listFeatures(root) {
+  const p = armoryPaths(root);
+  if (!isDir(p.featuresDir)) return [];
+  return fs.readdirSync(p.featuresDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()
+    .map((f) => readFeature(root, f.replace(/\.json$/, '')))
+    .filter(Boolean);
+}
+
+/** Перезапись JSONL-файла компактными строками (по 1 JSON-объекту на строку). */
+export function writeJsonl(filePath, items) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const body = (items || []).map((it) => JSON.stringify(it)).join('\n');
+  fs.writeFileSync(filePath, body ? `${body}\n` : '', 'utf8');
+}
+
+/** Чтение активных рёбер из `armory_spec/graph/edges.jsonl` (сворачивает `link`/`unlink`). */
+export function readActiveEdges(root) {
+  const p = armoryPaths(root);
+  const map = new Map();
+  for (const raw of readJsonl(p.edgesFile)) {
+    const v = checkArmory(EdgeRecord, raw, 'graph/edges.jsonl');
+    if (!v.ok) continue;
+    const key = `${v.data.from}|${v.data.kind}|${v.data.to}`;
+    if (v.data.op === 'unlink') map.delete(key);
+    else {
+      const prev = map.get(key);
+      map.set(key, {
+        from: v.data.from,
+        to: v.data.to,
+        kind: v.data.kind,
+        source: prev?.source === 'manual' || v.data.source === 'manual' ? 'manual' : 'triad',
+      });
+    }
+  }
+  const edges = [...map.values()].sort((a, b) =>
+    `${a.from}|${a.kind}|${a.to}`.localeCompare(`${b.from}|${b.kind}|${b.to}`),
+  );
+  const manualEdges = edges.filter((e) => e.source === 'manual');
+  const edgesHash = sha256Text(JSON.stringify(edges.map(({ from, to, kind }) => ({ from, to, kind }))));
+  return { edges, manualEdges, edgesHash };
+}
+
+/** Дозапись ребра в `armory_spec/graph/edges.jsonl`. */
+export function appendEdgeRecord(root, { op = 'link', from, to, kind, source = 'manual', meta = {} }) {
+  const p = armoryPaths(root);
+  const v = checkArmory(EdgeRecord, { op, from, to, kind, source, meta, ts: nowIso() }, 'edges.jsonl');
+  if (!v.ok) throw new Error(v.issues.join('; '));
+  appendJsonl(p.edgesFile, v.data);
+  return v.data;
+}
+
+/** Загрузка Role Merge конфига (`armory_spec/roles.json`). */
+export function readRolesMerge(root) {
+  const p = armoryPaths(root);
+  const raw = readJson(p.rolesFile, null);
+  if (!raw) return null;
+  const v = checkArmory(RoleMergeFile, raw, 'roles.json');
+  return v.ok ? v.data : null;
+}
+
+/** Сохранение Role Merge конфига (`armory_spec/roles.json`) с пересчётом `hash`. */
+export function writeRolesMerge(root, doc) {
+  const p = armoryPaths(root);
+  const v = checkArmory(RoleMergeFile, { ...doc, schemaVersion: ARMORY_SCHEMA_VERSION, updatedAt: nowIso(), hash: null }, 'roles.json');
+  if (!v.ok) throw new Error(v.issues.join('; '));
+  const hash = sha256Text(JSON.stringify({
+    workflowOwner: v.data.workflowOwner,
+    sourceDocs: v.data.sourceDocs,
+    externalRoles: v.data.externalRoles,
+    mergedRoles: v.data.mergedRoles,
+  }));
+  const finalDoc = { ...v.data, hash };
+  writeJson(p.rolesFile, finalDoc);
+  return finalDoc;
+}
+
+/** Загрузка индекса хешей исходников и маркера когеренции (`armory_spec/graph/sources.json`). */
+export function readSourcesIndex(root) {
+  const p = armoryPaths(root);
+  const raw = readJson(p.sourcesFile, null);
+  if (!raw) return null;
+  const v = checkArmory(SourcesIndex, raw, 'graph/sources.json');
+  return v.ok ? v.data : null;
 }
 
 /** Загрузка отчёта боли (`failures.json`) для таски. */
@@ -746,7 +888,10 @@ export function writeSliceBriefFile(root, meta, slice) {
 /** Парсинг флагов CLI с поддержкой повторяющихся флагов (`--scope`, `--dod`, `--file`). */
 export function parseCliArgs(argv) {
   const out = { _: [], multi: {} };
-  const multiKeys = new Set(['scope', 'dod', 'file', 'doc', 'feature', 'slice', 'depends', 'anchor', 'contract', 'pitfall', 'step']);
+  const multiKeys = new Set([
+    'scope', 'dod', 'file', 'doc', 'feature', 'slice', 'depends',
+    'anchor', 'contract', 'pitfall', 'step', 'absorb', 'rule', 'external',
+  ]);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith('--')) {

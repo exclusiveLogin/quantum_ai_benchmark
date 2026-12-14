@@ -46,10 +46,18 @@ scope: "doc/, schema/, tools/, .agents/skills/, .cursor/, .claude/, sandboxes/"
 
 ```text
 armory_spec/
+├── config.json                 # defaultProfile, defaultGates, override, requireDevPlan, slamDefault
+├── roles.json                  # Role Merge: слияние проектных ролей в роли Armory + externalRoles
 ├── canon/
 │   └── rules.json              # Инварианты CANON-* со scope (<globs> | "global") и ссылками на docs
+├── features/
+│   └── <F-ID>.json             # Merkle-файлы фич (canonRefs, dodIds, codeRefs[].fileHash, hash)
 ├── graph/
-│   └── triad.json              # Файловый граф Триады: Фичи/DoD <-> Таски <-> Код(scope), Baseline vs Orphan, debt vs voids
+│   ├── triad.json              # Лёгкий индекс Триады (без массивов nodes/edges): hashes, stats, features{}, domains{}
+│   ├── nodes.jsonl             # Плоский JSONL-список всех узлов графа для rg/Grep
+│   ├── edges.jsonl             # Плоский JSONL-список всех активных рёбер графа (source: triad|manual) для rg/Grep
+│   ├── sources.json            # SHA-256 снимки размеченных исходников/доков/ролей + маркер coherenceState
+│   └── domains/<domain>.json   # Доменные шарды (nodes[], edges[], hash)
 ├── baseline/
 │   ├── index.json              # Живой реестр принятых Feature + DoD (coverage: full|partial|manual, reviewScope)
 │   └── probes/                 # Автономные пробы принятых DoD
@@ -63,7 +71,7 @@ armory_spec/
 │   └── archive/                # Архив завершённых карточек задач
 ├── goals/
 │   └── <taskId>.md             # Сжатый HLD-итог после promote (вместо таскания сырого чата дальше)
-├── history/                    # Вытесненные/затенённые пробы и DoD после диффузии (аудит и откат)
+├── history/                    # Вытесненные/затенённые пробы + adopted-runs.jsonl (телеметрия L3)
 └── codemode/                   # Шаримый RSI-тулинг для шаримых артефактов (с кроссплатформенной дописью рядом)
 ```
 
@@ -116,7 +124,8 @@ armory_spec/
   - `harness`: `"cursor" | "opencode" | "claude" | "cli"`;
   - `role`: `"coordinator" | "explorer" | "proposer" | "dev" | "diffuser" | "architect" | "auditor"`;
   - `taskId`, `phase`, `strict: boolean`, `gates: "confirm" | "auto"`, `activeSkill`, `tickCount`, `editsSinceLastRun`, `lastCheckAt`, `lastJournalAt`.
-- **`TriadGraph` (`armory_spec/graph/triad.json`):**
+- **`TriadGraph` (`armory_spec/graph/triad.json` + `nodes.jsonl` + `edges.jsonl`):**
+  - `triad.json` хранит только лёгкий индекс (`rootHash`, `nodesHash`, `featuresHash`, `edgesHash`, `sourcesRootHash`, `coherenceState`, `stats{}`, `features{}`, `domains{}`), а контент узлов и рёбер вынесен в `nodes.jsonl` и `edges.jsonl` (для `rg`/`armory query`);
   - три ациклических среза (`features_dod`, `tasks`, `code_scope`) + перекрёстные двусторонние рёбра с `Canon`;
   - явный статус узлов: `baseline` | `orphan` | `debt` (`specs > code`) | `void` (`specs < code`).
 - **`FailuresReport` (`failures.json`):**
@@ -237,3 +246,8 @@ armory_spec/
 7. **[x] Этап 5:** изолированный `ARMORY.md`, 3 уровня скиллов (13 скиллов в `.agents/skills/armory-*` и `.cursor/skills/armory-*`), обновление `doc/run-meta.md` (`"skills": ["armory"]` vs `[]`).
 8. **[x] Этап 6:** сквозной `strict`-пилот `tools/armory-selftest.mjs`, интеграция в `tools/selftest.mjs`, проверка `npm run verify:fast` и `node tools/selftest.mjs` (`SELFTEST — PASS: 5 проверок`).
 9. **[x] Этап 7:** отдельное обновление документации (`README.md`, `docs/{ARCHITECTURE,WORKFLOW,SKILLS,CONTEXT-AND-TOKENS}.md`) и 3 новых SVG-слайда в `../armory_specs/docs/assets/`.
+10. **[x] Этап 8 (3-уровневое усыновление, Role Merge и маркеры когеренции):**
+    - `Role Merge` (`armory_spec/roles.json`, `armory roles merge`) — вливание недостающих ограничений проектных ролей во внутренние роли Armory с принудительным переключателем воркфлоу на Armory в `<armory kind="bootstrap|jit|tick">` до `exit` и сохранением внешних ролей (`auditor`, `judge`);
+    - **Merkle-фичи и JSONL-рёбра:** `armory_spec/features/<F-ID>.json` (`armory feature add|show|list`) + append-only журнал связей `armory_spec/graph/edges.jsonl` (`armory feature link`);
+    - **Маркеры когеренции и хеши исходников:** `armory_spec/graph/sources.json` (SHA-256 всех размеченных файлов/доков/ролей, `coherenceState: clean|drifted|stale`, автопроверка в `coherence` и пересъём `--rehash-sources`);
+    - **3-уровневое усыновление (`armory adopt --level 1|2|3|all`):** L1 (Canon + Role Merge), L2 (Features + DoD + Edges + SourcesHash), L3 (Telemetry -> `armory_spec/history/adopted-runs.jsonl` с соблюдением `CANON-AUDIT-ISOLATION`). QNC усыновлён в 5 Merkle-фич (`F-QNC-*`), `voids_orphan_files=0`, `sources=clean`.
