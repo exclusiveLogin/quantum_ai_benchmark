@@ -1,27 +1,48 @@
 ---
 name: armory-task-create
-description: Workflow skill for creating and proposing an Armory task with scope, DoD criteria, global Canon check, slices, and readiness gate.
+description: Workflow skill for creating an Armory task (from a draft or from a human description) into cold backlog, its task overlay layout, and the optional batch path straight to hot.
 disable-model-invocation: true
 ---
 
-# Воркфлоу: Создание и постановка задачи (`new -> propose -> slice -> ready`)
+# Трасса: заведение задачи (`new` -> `cold`) и оверлей задачи
 
-> Регламент единый для всех: этапы можно проходить **пошагово** (в `strict`) или **пакетно за 1 вызов** (`new <id> --title "..." --scope ... --dod ... --slice ... --impact --ready --go`).
+> Заведение и прогрев — разные трассы. Здесь задача рождается и ложится в бэклог (`cold`). Довести до `hot` — `armory-task-warm`. Переходы охраняет FSM: `node tools/armory.mjs task fsm`.
 
-1. Создай задачу:
-   `node tools/armory.mjs new <id> --title "..." --scope "src/..."`
-2. Зафиксируй DoD и подтяни `global` инварианты Canon (можно сразу передать `--slice`, `--impact`, `--ready`, `--go`):
-   `node tools/armory.mjs propose --task <id> --dod "DOD-1|F-1|описание|full|reviewScope|probe.mjs"`
-3. Оцени blast radius до кода:
-   `node tools/armory.mjs impact --task <id>`
-4. Нарежь на подзадачи (источник `board`) с картой делегируемости субагентам (`parallel|seq` и `dependsOn`):
-   `node tools/armory.mjs slice --task <id> --slice "S1|блок А|src/a|DOD-1|parallel|" --slice "S2|блок Б|src/b|DOD-2|seq|S1"`
-5. **Разлинуй шаги для `dev` (`slice plan`) до старта реализации** — обязательно и для субагентов, и при линейной работе в одном окне (защита от компакции): перенеси архитектурные решения лида, контракты и точные ссылки (`--anchor`) в self-contained план, не уноси детали в сторонний `plan.md`, оставляя слайсы или `.factory/tasks/` с `план: ПУСТО`:
-   `node tools/armory.mjs slice plan --task <id> --slice S1 --goal "архитектурная цель и подход" --anchor "src/a.ts#fn" --contract "инвариант/интерфейс" --pitfall "чего НЕ делать" --step "src/a.ts|конкретное изменение|проверка" --verify "..."`
-6. Переведи в `hot` (гейт `ready` проверит: есть >0 слайсов, каждый `DoD` привязан к слайсу, существуют скрипты проб для `full`/`probeRef`, а в `strict` или `requireDevPlan=always` у всех слайсов заполнен `slice plan`; при `gates=confirm` подтверди с человеком):
-   `node tools/armory.mjs ready --task <id>`
-7. Посмотри доску (покажет `субагент: ДА/НЕТ`, статус плана `план: READY/ПУСТО` и прогресс DoD): `node tools/armory.mjs board`.
-   Для запуска fresh субагента забери готовый бриф: `node tools/armory.mjs slice brief --task <id> --slice S1 --for-subagent`.
-8. Зафиксируй handoff и смени шапку на исполнителя:
-   `node tools/armory.mjs handoff --task <id> --to dev --done "propose+slice" --need "реализовать S1, S2"`
-   `node tools/armory.mjs session role --to dev --task <id>`
+## Два входа
+
+0. **Правила команды.** `node tools/armory.mjs trace show armory-task-create`: есть оверрайды — иди по итоговой трассе. <!-- step: overrides locked -->
+1. <!-- step: from-draft --> **Из драфта** (после `armory-init` или задачи из описания, поставленной в `drafts/tasks.jsonl`):
+   `node tools/armory.mjs new --from-draft T-<ID> [--scope "src/..."] [--feature F-ID]`
+   Title и файл берутся из драфта, в мету пишется `sourceDraft`, драфт закрывается (`done`). Повтор отбивается; переобработка закрытого драфта — `--force` (prune мог унести закрытый драфт в `history/drafts.jsonl` — он ищется и там).
+2. <!-- step: from-human --> **Из описания человека** напрямую:
+   `node tools/armory.mjs new <id> --title "..." --scope "src/..." [--feature F-ID]`
+
+Результат обоих: `phase=propose`, `readiness=cold`, строка `next:` с первым ходом прогрева.
+
+## Оверлей задачи (рабочее пространство)
+
+`new` создаёт оверлей; всё о задаче живёт только здесь, до `archive`:
+
+| Где | Что | Кто пишет |
+|---|---|---|
+| `armory_spec/tasks/<id>/meta.json` | фаза, readiness, scope, слайсы, `parentTask`, `sourceDraft` | CLI (`new/propose/slice/ready/...`) |
+| `armory_spec/tasks/<id>/dod.json` | критерии DoD, `verified` | `propose`, `run`, `diffuse` |
+| `armory_spec/tasks/<id>/probes/*.mjs` | пробы задачи | coordinator/proposer (dev в `strict` не правит) |
+| `armory_spec/tasks/<id>/slices/<S>.md` | бриф слайса для dev | `slice plan` / `slice brief` |
+| `armory_spec/tasks/<id>/decisions.md` | живые договорённости | любая роль, руками |
+| `armory_spec/tasks/<id>/handoffs.jsonl` | эстафета ролей | `handoff`, `reject` |
+| `.armory/state/<id>/failures.json` | боль проб (runtime) | `run`, `diffuse`, `reject` |
+| `armory_spec/tasks/<id>/overrides/**` | правила команды только для этой задачи (`workflow.md`, `roles/`, `traces/`) | architect |
+
+На `archive` оверлей уезжает в `tasks/archive/<id>/`, DoD — в baseline, итог — в `goals/<id>.md`.
+
+## Пакетный путь сразу в `hot`
+
+Только когда DoD, слайсы и планы уже известны (мелкая задача, понятная с первого взгляда):
+`node tools/armory.mjs new <id> --title "..." --scope ... --dod "DOD-1|F-1|...|full|...|probe.mjs" --slice "S1|...|...|DOD-1|parallel|" --impact --ready [--go]`
+Ворота `ready` те же, что в пошаговом прогреве (слайсы покрывают DoD, пробы на диске, `slice plan` по профилю).
+
+## Дальше
+
+- Задача в `cold` — бэклог. Взять в работу: `armory-task-warm` (`warm <id>`).
+- Доска со строкой `next:` по каждой задаче: `node tools/armory.mjs board`.

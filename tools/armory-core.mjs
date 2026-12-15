@@ -100,6 +100,7 @@ export function armoryPaths(root, sessionId = resolveSessionId()) {
     featuresDir: path.join(spec, 'features'),
     graphDir: path.join(spec, 'graph'),
     triadFile: path.join(spec, 'graph', 'triad.json'),
+    draftsDir: path.join(spec, 'drafts'),
     nodesFile: path.join(spec, 'graph', 'nodes.jsonl'),
     edgesFile: path.join(spec, 'graph', 'edges.jsonl'),
     sourcesFile: path.join(spec, 'graph', 'sources.json'),
@@ -159,7 +160,7 @@ export function appendJsonl(file, obj) {
 export function ensureArmoryLayout(root) {
   const p = armoryPaths(root);
   const dirs = [
-    p.canonDir, p.featuresDir, p.graphDir, p.baselineDir, p.baselineProbes,
+    p.canonDir, p.featuresDir, p.graphDir, p.draftsDir, p.baselineDir, p.baselineProbes,
     p.tasksDir, p.archiveDir, p.goalsDir, p.historyDir, p.codemodeDir,
     p.sessionsDir, p.stateDir, p.busDir, p.rsiDir, p.tickDir,
   ];
@@ -191,6 +192,204 @@ export function ensureArmoryLayout(root) {
     writeJson(p.rsiRegistry, { schemaVersion: ARMORY_SCHEMA_VERSION, tools: [] });
   }
   return p;
+}
+
+function draftSliceForPath(rel) {
+  const norm = normPath(rel || '');
+  if (/\.(md|markdown)$/i.test(norm) || /(^|\/)(doc|docs|adr)\//i.test(norm)) return 'features';
+  return 'design';
+}
+
+/**
+ * Расхождения хешей для очереди модели. Скрипт не решает, фича это или задача:
+ * доку кладёт в срез `features`, файл кода — в срез `design`.
+ *
+ * @param {string} root
+ * @returns {{ key: string, slice: string, path: string|null, kind: string, reason: string, sha256: string|null, title: string }[]}
+ */
+export function auditInitHashes(root) {
+  const p = armoryPaths(root);
+  const items = [];
+  const canon = computeCanonCascade(root);
+  const seenRules = new Set();
+  for (const stored of canon.storedRules) {
+    if (seenRules.has(stored.id)) {
+      items.push({ key: `dup:${stored.id}`, slice: 'design', path: 'armory_spec/canon/rules.json', kind: 'duplicate', reason: 'повтор правила Canon', sha256: stored.hash || null, title: stored.id });
+    }
+    seenRules.add(stored.id);
+    const actual = canon.rootRules.find((r) => r.id === stored.id);
+    if (stored.hash && actual && stored.hash !== actual.hash) {
+      items.push({
+        key: stored.id,
+        slice: 'features',
+        path: 'armory_spec/canon/rules.json',
+        kind: 'doc',
+        reason: 'хеш правила Canon разошёлся, модель перечитывает доку',
+        sha256: actual.hash,
+        title: stored.title || stored.id,
+      });
+    }
+  }
+
+  const features = listFeatures(root);
+  const featIds = new Set();
+  for (const f of features) {
+    if (featIds.has(f.id)) {
+      items.push({ key: `dup:${f.id}`, slice: 'features', path: `armory_spec/features/${f.id}.json`, kind: 'duplicate', reason: 'повтор фичи', sha256: f.hash || null, title: f.id });
+    }
+    featIds.add(f.id);
+    const actual = computeFeatureHash(f);
+    if (f.hash && f.hash !== actual) {
+      items.push({
+        key: f.id,
+        slice: 'features',
+        path: `armory_spec/features/${f.id}.json`,
+        kind: 'feature',
+        reason: 'хеш фичи разошёлся',
+        sha256: actual,
+        title: f.title || f.id,
+      });
+    }
+  }
+
+  if (isFile(p.nodesFile)) {
+    const ids = new Set();
+    for (const n of readJsonl(p.nodesFile)) {
+      if (!n || !n.id) continue;
+      if (ids.has(n.id)) {
+        items.push({ key: `dup-node:${n.id}`, slice: 'design', path: n.title || null, kind: 'duplicate', reason: 'повтор узла', sha256: null, title: n.id });
+      }
+      ids.add(n.id);
+    }
+  }
+  if (isFile(p.edgesFile)) {
+    const keys = new Set();
+    for (const e of readJsonl(p.edgesFile)) {
+      if (!e || e.op === 'unlink') continue;
+      const key = `${e.from}|${e.kind}|${e.to}`;
+      if (keys.has(key)) {
+        items.push({ key: `dup-edge:${key}`, slice: 'design', path: null, kind: 'duplicate', reason: 'повтор ребра', sha256: null, title: key });
+      }
+      keys.add(key);
+    }
+  }
+
+  if (isFile(p.sourcesFile)) {
+    const src = readSourcesIndex(root);
+    for (const [rel, entry] of Object.entries(src?.files || {})) {
+      const cur = sha256File(path.join(root, rel));
+      if (cur && cur === entry.sha256) continue;
+      const slice = draftSliceForPath(rel);
+      items.push({
+        key: rel,
+        slice,
+        path: rel,
+        kind: slice === 'features' ? 'doc' : 'file',
+        reason: cur ? 'хеш файла разошёлся' : 'файл из снимка отсутствует',
+        sha256: cur,
+        title: rel,
+      });
+    }
+  }
+  return items.map((it) => ({ ...it, origin: 'init' }));
+}
+
+/** Причины, которые ставит только init: по ним узнаются его строки, записанные до поля `origin`. */
+const INIT_DRAFT_REASONS = new Set([
+  'повтор правила Canon',
+  'хеш правила Canon разошёлся, модель перечитывает доку',
+  'повтор фичи',
+  'хеш фичи разошёлся',
+  'повтор узла',
+  'повтор ребра',
+  'хеш файла разошёлся',
+  'файл из снимка отсутствует',
+]);
+
+/**
+ * Prune очереди init: открытая строка init, которой нет в свежей сверке, закрывается как `done`.
+ * Расхождение ушло (rehash, файл выпал из codeRefs, правило Canon удалено, сменился конфиг).
+ * Строки модели не трогаются, ничего не удаляется. `sha256` обнуляется, чтобы новый дрейф снова открыл строку.
+ *
+ * @param {string} root
+ * @param {{ key: string, slice: string }[]} currentItems свежая выдача `auditInitHashes`
+ * @returns {string[]} закрытые ключи
+ */
+export function pruneInitDrafts(root, currentItems) {
+  const p = armoryPaths(root);
+  const live = new Set(currentItems.map((it) => `${it.slice}|${it.key}`));
+  const pruned = [];
+  for (const slice of ['design', 'features']) {
+    const file = path.join(p.draftsDir, `${slice}.jsonl`);
+    if (!isFile(file)) continue;
+    const rows = readJsonl(file);
+    let dirty = false;
+    const next = rows.map((row) => {
+      if (!row || row.status !== 'pending') return row;
+      const fromInit = row.origin === 'init' || (!row.origin && INIT_DRAFT_REASONS.has(row.reason));
+      if (!fromInit || live.has(`${slice}|${row.key}`)) return row;
+      dirty = true;
+      pruned.push(row.key);
+      return { ...row, origin: 'init', status: 'done', reason: `prune: расхождение ушло (было: ${row.reason})`, sha256: null, at: nowIso() };
+    });
+    if (dirty) writeJsonl(file, next);
+  }
+  return pruned;
+}
+
+/**
+ * Сериализация драфта в срез. Уже закрытая запись с тем же хешем пропускается.
+ * `--force` открывает её снова. Повтор того же ключа не добавляет вторую строку.
+ *
+ * @param {string} root
+ * @param {{ key: string, slice?: string, path?: string|null, kind?: string, reason?: string, sha256?: string|null, title?: string, status?: string }[]} items
+ * @param {{ force?: boolean }} [opts]
+ */
+export function upsertDrafts(root, items, { force = false } = {}) {
+  const p = armoryPaths(root);
+  fs.mkdirSync(p.draftsDir, { recursive: true });
+  const slices = ['design', 'features', 'tasks'];
+  const files = Object.fromEntries(slices.map((s) => [s, path.join(p.draftsDir, `${s}.jsonl`)]));
+  const maps = Object.fromEntries(slices.map((s) => [s, new Map()]));
+  for (const slice of slices) {
+    if (!isFile(files[slice])) fs.writeFileSync(files[slice], '', 'utf8');
+    for (const row of readJsonl(files[slice])) {
+      if (row && row.key) maps[slice].set(row.key, row);
+    }
+  }
+
+  const added = [];
+  const skipped = [];
+  const dirty = new Set();
+  for (const item of items) {
+    const slice = slices.includes(item.slice) ? item.slice : 'design';
+    const prev = maps[slice].get(item.key);
+    const sameHash = prev && prev.sha256 === (item.sha256 || null);
+    if (prev && !force && prev.status === 'done' && sameHash) {
+      skipped.push(item.key);
+      continue;
+    }
+    if (prev && !force && prev.status === 'pending' && sameHash && prev.reason === (item.reason || '')) {
+      skipped.push(item.key);
+      continue;
+    }
+    maps[slice].set(item.key, {
+      key: item.key,
+      slice,
+      path: item.path || null,
+      kind: item.kind || 'file',
+      status: item.status || 'pending',
+      reason: item.reason || '',
+      sha256: item.sha256 || null,
+      title: item.title || item.key,
+      origin: item.origin || prev?.origin || 'model',
+      at: nowIso(),
+    });
+    dirty.add(slice);
+    added.push(item.key);
+  }
+  for (const slice of dirty) writeJsonl(files[slice], [...maps[slice].values()]);
+  return { added, skipped };
 }
 
 /** Чтение проектного конфига `armory_spec/config.json` (если файла нет — возвращает безопасные дефолты). */
@@ -620,18 +819,20 @@ export function readActiveEdges(root) {
     if (v.data.op === 'unlink') map.delete(key);
     else {
       const prev = map.get(key);
+      const manual = prev?.source === 'manual' || v.data.source === 'manual';
       map.set(key, {
         from: v.data.from,
         to: v.data.to,
         kind: v.data.kind,
-        source: prev?.source === 'manual' || v.data.source === 'manual' ? 'manual' : 'triad',
+        source: manual ? 'manual' : 'triad',
+        ...(manual ? { ts: (v.data.source === 'manual' ? v.data.ts : prev?.ts) || v.data.ts } : {}),
       });
     }
   }
   const edges = [...map.values()].sort((a, b) =>
     `${a.from}|${a.kind}|${a.to}`.localeCompare(`${b.from}|${b.kind}|${b.to}`),
   );
-  const manualEdges = edges.filter((e) => e.source === 'manual');
+  const manualEdges = edges.filter((e) => e.source === 'manual').sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
   const edgesHash = sha256Text(JSON.stringify(edges.map(({ from, to, kind }) => ({ from, to, kind }))));
   return { edges, manualEdges, edgesHash };
 }
@@ -747,9 +948,11 @@ export function matchScope(relFile, patterns = []) {
     if (!pat.includes('*') && (target === pat || target.startsWith(pat + '/'))) return true;
     const escaped = pat
       .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-      .replace(/\*\*\//g, '(?:.+/)?')
-      .replace(/\*\*/g, '.*')
-      .replace(/\*/g, '[^/]*');
+      .replace(/\*\*\//g, '\u0001')
+      .replace(/\*\*/g, '\u0002')
+      .replace(/\*/g, '[^/]*')
+      .replace(/\u0001/g, '(?:.+/)?')
+      .replace(/\u0002/g, '.*');
     if (new RegExp(`^${escaped}$`).test(target)) return true;
   }
   return false;

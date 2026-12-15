@@ -4,7 +4,8 @@
  *
  * Поддерживает OpenSpec-подобный фасад и детальные команды:
  *   - каркас и сессии: `init`, `status`, `session start|role|task|phase|end`
- *   - цикл тасок: `new`, `propose`, `ready`, `pause`, `drop`, `run`, `slice`, `board`
+ *   - цикл тасок: `new [--from-draft]`, `propose`, `warm`, `ready`, `pause`, `drop`, `reopen`, `run`, `slice`, `board`, `task fsm`
+ *     (все переходы phase/readiness проходят через таблицу `tools/armory-fsm.mjs`)
  *   - коммуникация: `handoff`, `msg`, `inbox`
  *   - ментальная карта и RSI (Этап 2 / 2.5): `discover`, `ground`, `impact`, `graph`, `tool`, `coherence`
  *   - внимание и диффузия (Этап 3): `pain`, `diffuse`, `archive`
@@ -21,7 +22,11 @@ import {
 import {
   appendJsonl,
   armoryPaths,
+  auditInitHashes,
+  pruneInitDrafts,
+  upsertDrafts,
   bumpSessionSeq,
+  computeFeatureHash,
   endSessionCleanly,
   ensureArmoryLayout,
   findOtherBusySessions,
@@ -31,7 +36,9 @@ import {
   isFile,
   isSlicePlanReady,
   listActiveTasks,
+  listFeatures,
   listSessions,
+  matchScope,
   normPath,
   nowIso,
   parseCliArgs,
@@ -57,11 +64,25 @@ import {
   writeSliceBriefFile,
   writeTaskMeta,
 } from './armory-core.mjs';
-import { computeImpact } from './armory-graph.mjs';
+import { computeImpact, formatPruneLine, rebuildGraph } from './armory-graph.mjs';
+import {
+  checkOverrides,
+  formatTrace,
+  listOverrideFiles,
+  readTraversal,
+  resolveTrace,
+} from './armory-overrides.mjs';
+import { checkTransition, formatFsmTable, formatNextStep, nextStep } from './armory-fsm.mjs';
 
 function die(msg, code = 2) {
   console.error('armory: ' + msg);
   process.exit(code);
+}
+
+/** Гейт FSM: нелегальный переход завершает команду с подсказкой скилла. */
+function guardTransition(meta, event, opts) {
+  const err = checkTransition(meta, event, opts);
+  if (err) die(err);
 }
 
 function resolveProfileConfig(root, args, fallbackProfile = 'balanced') {
@@ -131,9 +152,74 @@ function buildJitBrief(root, session, meta) {
 // ---------- init / status ----------
 
 function cmdInit(args) {
+  const startedAt = nowIso();
   const root = resolveArmoryRoot(process.cwd(), args.dir);
   const p = ensureArmoryLayout(root);
-  console.log(`armory init: ${p.spec} (shared) + ${p.runtime} (local)`);
+  const audit = auditInitHashes(root);
+  const pruned = pruneInitDrafts(root, audit);
+  const queued = upsertDrafts(root, audit, { force: Boolean(args.force) });
+  const rebuilt = rebuildGraph(root, { since: startedAt });
+  const optics = readTraversal(root);
+  console.log(formatArmoryXml('init', {
+    status: 'pass',
+    queued: queued.added.length,
+    skipped: queued.skipped.length,
+    pruned: pruned.length,
+    prune_removed: rebuilt.removed.length,
+    prune_drafted: rebuilt.drafted.length,
+    look: 'armory_spec/drafts/',
+  },
+    [
+      formatPruneLine(rebuilt),
+      `Оптика: ${optics.file || 'встроенный дефолт'}${optics.exclude.length ? ` exclude=[${optics.exclude.join(', ')}]` : ''}${optics.include.length ? ` include=[${optics.include.join(', ')}]` : ''}.`,
+      'Каркас готов. Повтор не плодит вторые строки.',
+      'Скрипт не решает, что является фичей, задачей или сиротой. Это делает модель.',
+      `В проверку добавлено: ${queued.added.join(', ') || 'ничего'}.`,
+      `Пропущено как уже стоящее в очереди или закрытое: ${queued.skipped.length}.`,
+      `Prune (расхождение ушло, строка закрыта): ${pruned.join(', ') || 'ничего'}.`,
+      'Новые файлы init не видит: сирот вне codeRefs ищет модель (query --grep / discover).',
+      'Срезы: drafts/design.jsonl (файлы), drafts/features.jsonl (дока и фичи), drafts/tasks.jsonl (задачи).',
+    ].join('\n')));
+}
+
+function cmdDraft(args) {
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  ensureArmoryLayout(root);
+  const sub = args._[0] || 'list';
+  const sliceRaw = (args.multi.slice && args.multi.slice[0]) || (args.slice && args.slice !== true ? args.slice : 'features');
+  const slice = String(sliceRaw);
+  if (sub === 'list') {
+    const rows = readJsonl(pathJoinDraft(root, slice));
+    console.log(formatArmoryXml('draft', { slice, count: rows.length, look: `armory_spec/drafts/${slice}.jsonl` },
+      rows.map((r) => `- ${r.status} ${r.key} [${r.kind}] ${r.reason || ''}`).join('\n') || '(пусто)'));
+    return;
+  }
+  if (sub === 'add' || sub === 'done') {
+    const key = String(args.key && args.key !== true ? args.key : '').trim();
+    if (!key) die('draft: нужен --key');
+    const fileRaw = args.multi.file?.[0] ?? args.file;
+    const file = fileRaw && fileRaw !== true ? normPath(String(fileRaw)) : null;
+    const res = upsertDrafts(root, [{
+      key,
+      slice,
+      path: file,
+      kind: args.kind && args.kind !== true ? String(args.kind) : (slice === 'tasks' ? 'task' : 'feature'),
+      title: args.title && args.title !== true ? String(args.title) : key,
+      reason: args.reason && args.reason !== true ? String(args.reason) : (sub === 'done' ? 'модель закрыла драфт' : 'модель поставила драфт'),
+      sha256: null,
+      status: sub === 'done' ? 'done' : 'pending',
+      origin: 'model',
+    }], { force: Boolean(args.force) || sub === 'done' });
+    console.log(formatArmoryXml('draft', { slice, key, status: sub === 'done' ? 'done' : 'pending' },
+      `записано=${res.added.length} пропущено=${res.skipped.length}`));
+    return;
+  }
+  die(`draft: неизвестная подкоманда ${sub}`);
+}
+
+function pathJoinDraft(root, slice) {
+  const name = ['design', 'features', 'tasks'].includes(slice) ? slice : 'features';
+  return path.join(armoryPaths(root).draftsDir, `${name}.jsonl`);
 }
 
 function cmdStatus(args) {
@@ -460,12 +546,24 @@ function parseScopeList(args) {
 function cmdNew(args) {
   const root = resolveArmoryRoot(process.cwd(), args.dir);
   const p = ensureArmoryLayout(root);
-  const id = String(args.id && args.id !== true ? args.id : (args._[0] || '')).trim();
-  if (!id) die('new: укажи id задачи (`armory new T1 --title "..."`)');
-  if (readTaskMeta(root, id)) die(`задача ${id} уже существует`);
+  // Вход из драфта: `new --from-draft <key>` берёт title/file из drafts/tasks.jsonl.
+  const draftKey = args['from-draft'] && args['from-draft'] !== true ? String(args['from-draft']).trim() : null;
+  const draft = draftKey
+    ? (readJsonl(pathJoinDraft(root, 'tasks')).find((r) => r.key === draftKey)
+      || readJsonl(path.join(p.historyDir, 'drafts.jsonl')).filter((r) => r.slice === 'tasks' && r.key === draftKey).pop()
+      || null)
+    : null;
+  if (draftKey && !draft) die(`new --from-draft: драфт ${draftKey} не найден в armory_spec/drafts/tasks.jsonl (поставь через \`draft add --slice tasks --key ${draftKey}\`)`);
+  if (draft && draft.status === 'done' && !args.force) die(`new --from-draft: драфт ${draftKey} уже разобран (status=done); переобработка — \`--force\``);
 
-  const title = args.title && args.title !== true ? String(args.title) : id;
-  const scope = parseScopeList(args);
+  const id = String(args.id && args.id !== true ? args.id : (args._[0] || draftKey || '')).trim();
+  if (!id) die('new: укажи id задачи (`armory new T1 --title "..."`)');
+  const existing = readTaskMeta(root, id);
+  if (existing) die(`задача ${id} уже существует (phase=${existing.phase}); дальше: ${formatNextStep(nextStep(existing))}`);
+  guardTransition(null, 'new');
+
+  const title = args.title && args.title !== true ? String(args.title) : (draft?.title || id);
+  const scope = [...new Set([...parseScopeList(args), ...(draft?.path ? [normPath(draft.path)] : [])])];
   const features = (args.multi.feature || []).map(String);
   const meta = writeTaskMeta(root, {
     schemaVersion: ARMORY_SCHEMA_VERSION,
@@ -483,8 +581,13 @@ function cmdNew(args) {
     slices: [],
     hitlDecisions: [],
     shadowedReport: [],
+    parentTask: null,
+    sourceDraft: draftKey,
     updatedAt: nowIso(),
   });
+  if (draft) {
+    upsertDrafts(root, [{ ...draft, status: 'done', reason: `заведена задача ${id}` }], { force: true });
+  }
 
   const tDir = path.join(p.tasksDir, id);
   fs.mkdirSync(path.join(tDir, 'probes'), { recursive: true });
@@ -497,7 +600,8 @@ function cmdNew(args) {
   const cur = readSession(root, sid);
   if (cur) writeSession(root, { ...cur, taskId: id, phase: 'propose', seq: (cur.seq || 0) + 1, seenCanon: [] });
   syncFactoryEvent(root, 'armory.phase', cur?.role || 'coordinator', id, { phase: 'propose', readiness: 'cold', summary: `new ${id}: ${title}` });
-  console.log(`new: ${id} (phase=${meta.phase}, readiness=${meta.readiness})`);
+  console.log(`new: ${id} (phase=${meta.phase}, readiness=${meta.readiness}${draftKey ? `, из драфта ${draftKey} -> done` : ''})`);
+  console.log(`next: ${formatNextStep(nextStep(meta))}`);
 
   // Пакетный режим: если вместе с `new` сразу переданы --dod / --slice / --ready / --impact / --go,
   // выполняем постановку без лишних последовательных CLI-ходов (единый регламент, но в параллель).
@@ -579,6 +683,7 @@ function cmdPropose(args) {
   if (!id) die('propose: нужен id задачи');
   let meta = readTaskMeta(root, id);
   if (!meta) die(`задача ${id} не найдена; сначала \`armory new ${id}\``);
+  guardTransition(meta, (args.go || args['to-dev']) ? 'go' : (args.ready ? 'ready' : 'propose'));
 
   const scopeAdd = parseScopeList(args);
   const scope = [...new Set([...meta.scope, ...scopeAdd])];
@@ -615,7 +720,8 @@ function cmdPropose(args) {
 
   meta = {
     ...meta,
-    phase: goDev ? 'implement' : 'propose',
+    // Расширение scope/DoD во время implement фазу не откатывает.
+    phase: goDev || meta.phase === 'implement' ? 'implement' : 'propose',
     readiness,
     paused: false,
     scope,
@@ -692,6 +798,7 @@ function cmdReady(args) {
   const id = String(args.task && args.task !== true ? args.task : (args._[0] || '')).trim();
   const meta = readTaskMeta(root, id);
   if (!meta) die(`ready: задача ${id} не найдена`);
+  guardTransition(meta, 'ready');
   const sid = resolveSessionId(args.session);
   const curProf = readSession(root, sid)?.profile || resolveProfileConfig(root, args).profile;
   const gated = assertReadyGate(root, meta, 'ready', curProf);
@@ -708,6 +815,7 @@ function cmdPauseOrDrop(kind, args) {
   if (!id) die(`${kind}: нужен id задачи`);
   const meta = readTaskMeta(root, id);
   if (!meta) die(`${kind}: задача ${id} не найдена`);
+  guardTransition(meta, kind);
 
   const next = writeTaskMeta(root, {
     ...meta,
@@ -724,6 +832,124 @@ function cmdPauseOrDrop(kind, args) {
   }
   syncFactoryEvent(root, 'armory.phase', cur?.role || 'coordinator', id, { [kind]: true, summary: `${kind} ${id}` });
   console.log(`${kind}: ${next.id} (paused=${next.paused}, dropped=${next.dropped}); сессия сброшена в coordinator`);
+}
+
+/**
+ * Бриф прогрева: всё, что модели нужно дочитать перед доработкой задачи, одним блоком.
+ * Источники — только уже существующие артефакты оверлея задачи и Триады.
+ */
+function buildWarmBrief(root, meta) {
+  const p = armoryPaths(root);
+  const taskDir = path.join(meta.phase === 'archived' ? p.archiveDir : p.tasksDir, meta.id);
+  const lines = [`phase=${meta.phase} | readiness=${meta.readiness} | paused=${meta.paused} | scope=${meta.scope.join(', ') || '—'} | features=[${meta.featureRefs.join(', ')}]${meta.parentTask ? ` | parent=${meta.parentTask} (armory_spec/goals/${meta.parentTask}.md)` : ''}`];
+
+  const decisionsFile = path.join(taskDir, 'decisions.md');
+  if (isFile(decisionsFile)) {
+    const tail = fs.readFileSync(decisionsFile, 'utf8').split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).slice(-8);
+    lines.push(`decisions(${tail.length}): ${tail.join(' | ') || 'пусто'}`);
+  }
+  const handoffs = readJsonl(path.join(taskDir, 'handoffs.jsonl')).slice(-3);
+  if (handoffs.length) lines.push(`handoffs: ${handoffs.map((h) => `${h.fromRole}->${h.toRole}: ${h.done}${h.need ? ` / нужно: ${h.need}` : ''}`).join(' | ')}`);
+
+  const fail = readFailures(root, meta.id);
+  if (fail) lines.push(`pain: failed=${fail.failed} stale=${Boolean(fail.stale)}${fail.stale ? ` (${fail.staleReason})` : ''}${fail.failed ? ` -> \`armory pain --task ${meta.id}\`` : ''}`);
+
+  if (meta.slices.length) {
+    lines.push(`slices: ${meta.slices.map((s) => `${s.id}[${s.status}|${isSlicePlanReady(s) ? 'plan' : 'NO_PLAN'}]`).join(' ')}`);
+  }
+
+  const feats = listFeatures(root).filter((f) => meta.featureRefs.includes(f.id)
+    || (f.codeRefs || []).some((c) => meta.scope.some((g) => matchScope(normPath(c.file), [g]))));
+  const driftedFeats = feats.filter((f) => f.hash && computeFeatureHash(f) !== f.hash);
+  lines.push(`triad: features(${feats.length})=[${feats.map((f) => f.id).join(', ') || '—'}]${driftedFeats.length ? ` | feature_hash_drift=[${driftedFeats.map((f) => f.id).join(', ')}]` : ''}`);
+  const srcIdx = readSourcesIndex(root);
+  const driftedFiles = (srcIdx?.driftedFiles || []).filter((f) => matchScope(f, meta.scope));
+  if (driftedFiles.length) lines.push(`sources_drift_in_scope: [${driftedFiles.join(', ')}] — сверь разметку до правок`);
+  if (meta.scope.length && meta.phase !== 'archived') {
+    const impact = computeImpact(root, { taskId: meta.id });
+    lines.push(`impact: canon=[${impact.touchedCanon.map((r) => r.id).join(', ') || '—'}] | baseline_dod=[${impact.touchedBaseline.map((c) => c.id).join(', ') || '—'}]`);
+  }
+  lines.push(`next: ${formatNextStep(nextStep(meta))}`);
+  return lines.join('\n');
+}
+
+/** `warm <id>`: снять с паузы, пересчитать readiness и выдать бриф прогрева. */
+function cmdWarm(args) {
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const id = String(args.task && args.task !== true ? args.task : (args._[0] || '')).trim();
+  if (!id) die('warm: нужен id задачи');
+  const meta = readTaskMeta(root, id);
+  if (!meta) die(`warm: задача ${id} не найдена`);
+  guardTransition(meta, 'warm');
+
+  const readiness = meta.readiness === 'hot' ? 'hot' : (meta.dodIds.length && meta.scope.length ? 'warm' : 'cold');
+  const next = writeTaskMeta(root, { ...meta, paused: false, readiness });
+  const sid = resolveSessionId(args.session);
+  const cur = readSession(root, sid);
+  if (cur) writeSession(root, { ...cur, taskId: id, phase: next.phase, seq: (cur.seq || 0) + 1, seenCanon: [] });
+  syncFactoryEvent(root, 'armory.phase', cur?.role || 'coordinator', id, { readiness, warm: true, summary: `warm ${id} -> ${readiness}` });
+  console.log(formatArmoryXml('warm', { task: id, readiness, look: `armory_spec/tasks/${id}/meta.json` }, buildWarmBrief(root, next)));
+}
+
+/** `reopen <id>`: новая итерация `<id>.rN` поверх принятого baseline; архив исходной задачи не трогается. */
+function cmdReopen(args) {
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const p = ensureArmoryLayout(root);
+  const id = String(args.task && args.task !== true ? args.task : (args._[0] || '')).trim();
+  if (!id) die('reopen: нужен id задачи');
+  const parent = readTaskMeta(root, id);
+  if (!parent) die(`reopen: задача ${id} не найдена`);
+  guardTransition(parent, 'reopen');
+
+  const base = id.replace(/\.r\d+$/, '');
+  const taken = new Set([
+    ...(fs.existsSync(p.tasksDir) ? fs.readdirSync(p.tasksDir) : []),
+    ...(fs.existsSync(p.archiveDir) ? fs.readdirSync(p.archiveDir) : []),
+  ]);
+  let n = 2;
+  while (taken.has(`${base}.r${n}`)) n += 1;
+  const newId = `${base}.r${n}`;
+  const title = args.title && args.title !== true ? String(args.title) : `${parent.title} (итерация ${n})`;
+
+  const meta = writeTaskMeta(root, {
+    schemaVersion: ARMORY_SCHEMA_VERSION,
+    id: newId,
+    title,
+    phase: 'propose',
+    readiness: 'cold',
+    paused: false,
+    dropped: false,
+    featureRefs: [...parent.featureRefs],
+    dodIds: [],
+    scope: [...new Set([...parent.scope, ...parseScopeList(args)])],
+    canonRefs: [...parent.canonRefs],
+    blastRadius: parent.dropped ? [...parent.blastRadius] : [...new Set([...parent.dodIds, ...parent.blastRadius])],
+    slices: [],
+    hitlDecisions: [],
+    shadowedReport: [],
+    parentTask: id,
+    sourceDraft: null,
+    updatedAt: nowIso(),
+  });
+  const tDir = path.join(p.tasksDir, newId);
+  fs.mkdirSync(path.join(tDir, 'probes'), { recursive: true });
+  writeJson(path.join(tDir, 'dod.json'), { schemaVersion: ARMORY_SCHEMA_VERSION, taskId: newId, criteria: [] });
+  const why = args.reason && args.reason !== true ? String(args.reason) : 'доработка принятой задачи';
+  fs.writeFileSync(path.join(tDir, 'decisions.md'), [
+    `# ${newId} — ${title}`,
+    '',
+    '## Договорённости (живой контекст до archive)',
+    '',
+    `- Итерация поверх ${id}${parent.dropped ? ' (отменённой)' : `: итог в armory_spec/goals/${id}.md, принятые DoD [${parent.dodIds.join(', ')}] в baseline`}.`,
+    `- Причина: ${why}`,
+    '',
+  ].join('\n'), 'utf8');
+
+  const sid = resolveSessionId(args.session);
+  const cur = readSession(root, sid);
+  if (cur) writeSession(root, { ...cur, taskId: newId, phase: 'propose', seq: (cur.seq || 0) + 1, seenCanon: [] });
+  syncFactoryEvent(root, 'armory.phase', cur?.role || 'coordinator', newId, { phase: 'propose', readiness: 'cold', parentTask: id, summary: `reopen ${id} -> ${newId}` });
+  console.log(formatArmoryXml('reopen', { task: newId, parent: id, readiness: 'cold', look: `armory_spec/tasks/${newId}/meta.json` }, buildWarmBrief(root, meta)));
 }
 
 function cmdSlice(args) {
@@ -891,7 +1117,8 @@ function cmdBoard(args) {
     const mark = t.paused ? 'PAUSED' : t.phase;
     const dodDoc = readJson(path.join(p.tasksDir, t.id, 'dod.json'), { criteria: [] });
     const doneDod = (dodDoc.criteria || []).filter((c) => c.verified).length;
-    lines.push(`- **${t.id}** [${mark} | ${t.readiness}] ${t.title} (scope: ${t.scope.join(', ') || '—'}, DoD: ${doneDod}/${t.dodIds.length} verified)`);
+    lines.push(`- **${t.id}** [${mark} | ${t.readiness}] ${t.title} (scope: ${t.scope.join(', ') || '—'}, DoD: ${doneDod}/${t.dodIds.length} verified${t.parentTask ? `, parent: ${t.parentTask}` : ''})`);
+    lines.push(`    next: ${formatNextStep(nextStep(t, { dodVerified: doneDod }))}`);
     for (const s of t.slices) {
       // Карта делегируемости субагенту: можно отдавать на сторону, если parallelizable, нет зависимостей И расписан план для fresh dev.
       const unresolvedDeps = s.dependsOn.filter((dep) => {
@@ -1068,8 +1295,91 @@ async function cmdTaskFacade(args) {
   if (sub === 'pause') return cmdPauseOrDrop('pause', { ...args, _: args._.slice(1) });
   if (sub === 'drop') return cmdPauseOrDrop('drop', { ...args, _: args._.slice(1) });
   if (sub === 'slice') return cmdSlice({ ...args, _: args._.slice(1) });
+  if (sub === 'warm') return cmdWarm({ ...args, _: args._.slice(1) });
+  if (sub === 'reopen') return cmdReopen({ ...args, _: args._.slice(1) });
   if (sub === 'status') return cmdBoard(args);
+  if (sub === 'fsm') {
+    console.log(formatArmoryXml('fsm', { look: 'tools/armory-fsm.mjs' }, formatFsmTable()));
+    return;
+  }
   die(`task: неизвестная подкоманда ${sub}`);
+}
+
+// ---------- trace / prune ----------
+
+/** Роль по умолчанию для скилла: какие `roles/<role>.md` подмешиваются в его трассу. */
+const SKILL_ROLE = {
+  'armory-dev': 'dev',
+  'armory-pain': 'dev',
+  'armory-diffuse': 'diffuser',
+  'armory-coordinator': 'coordinator',
+  'armory-task-create': 'coordinator',
+  'armory-task-warm': 'coordinator',
+  'armory-tick': 'coordinator',
+  'armory-explorer': 'explorer',
+  'armory-init': 'explorer',
+  'armory-discover': 'explorer',
+  'armory-ground': 'explorer',
+  'armory-coherence': 'architect',
+  'armory-architect': 'architect',
+  'armory-canon-create': 'architect',
+  'armory-rsi': 'architect',
+};
+
+/** Итоговая трасса скилла с учётом командных оверрайдов (`trace show|list|check`). */
+function cmdTrace(args) {
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const sub = args._[0] || 'list';
+  if (sub === 'list') {
+    const files = listOverrideFiles(root);
+    const optics = readTraversal(root);
+    console.log(formatArmoryXml('trace', { kind: 'list', count: files.length, look: 'armory_spec/overrides/' },
+      [
+        files.length ? files.map((f) => `- ${f}`).join('\n') : 'Оверрайдов нет: скиллы выполняют встроенные трассы.',
+        `оптика: ${optics.file || 'встроенный дефолт'} exclude=[${optics.exclude.join(', ')}] include=[${optics.include.join(', ')}]`,
+      ].join('\n')));
+    return;
+  }
+  if (sub === 'check') {
+    const errors = checkOverrides(root);
+    console.log(formatArmoryXml('trace', { kind: 'check', status: errors.length ? 'fail' : 'pass', count: errors.length },
+      errors.length ? errors.join('\n') : 'Оверрайды сливаются со встроенными трассами без ошибок.'));
+    if (errors.length) process.exit(1);
+    return;
+  }
+  if (sub === 'show') {
+    const skill = String(args._[1] || args.skill || '').trim();
+    if (!skill) die('trace show: укажи скилл (`armory trace show armory-dev`)');
+    const sid = resolveSessionId(args.session);
+    const s = readSession(root, sid);
+    const taskId = args.task && args.task !== true ? String(args.task) : (s?.taskId || null);
+    const role = args.role && args.role !== true ? String(args.role) : (SKILL_ROLE[skill] || s?.role || null);
+    const domain = args.domain && args.domain !== true ? String(args.domain) : null;
+    const res = resolveTrace(root, { skill, role, domain, taskId });
+    console.log(formatArmoryXml('trace', {
+      skill,
+      role: role || '',
+      task: taskId || '',
+      domain: domain || '',
+      layers: res.layers.length,
+      status: res.errors.length ? 'fail' : 'pass',
+      look: res.layers[0]?.file || res.skillFile || '',
+    }, [
+      res.layers.length ? `слои: ${res.layers.map((l) => `${l.level}/${l.type}`).join(' -> ')}` : 'слоёв нет: выполняй встроенную трассу',
+      formatTrace(res),
+    ].join('\n')));
+    if (res.errors.length) process.exit(1);
+    return;
+  }
+  die(`trace: неизвестная подкоманда ${sub} (show|list|check)`);
+}
+
+/** Ручной prune карты (`armory prune [--dry-run]`); в штатном ходе он идёт сам в конце пересборки. */
+function cmdPrune(args) {
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  ensureArmoryLayout(root);
+  const res = rebuildGraph(root, { dryRun: Boolean(args['dry-run']), since: nowIso() });
+  console.log(formatArmoryXml('prune', { removed: res.removed.length, drafted: res.drafted.length, dry_run: res.dryRun, look: 'armory_spec/history/prune.jsonl' }, formatPruneLine(res)));
 }
 
 // ---------- main ----------
@@ -1080,6 +1390,7 @@ const args = parseCliArgs(argv.slice(1));
 
 const handlers = {
   init: cmdInit,
+  draft: cmdDraft,
   config: cmdConfig,
   status: cmdStatus,
   session: cmdSession,
@@ -1087,6 +1398,8 @@ const handlers = {
   new: cmdNew,
   propose: cmdPropose,
   ready: cmdReady,
+  warm: cmdWarm,
+  reopen: cmdReopen,
   pause: (a) => cmdPauseOrDrop('pause', a),
   drop: (a) => cmdPauseOrDrop('drop', a),
   slice: cmdSlice,
@@ -1094,6 +1407,8 @@ const handlers = {
   handoff: cmdHandoff,
   msg: cmdMsg,
   inbox: cmdInbox,
+  trace: cmdTrace,
+  prune: cmdPrune,
   // Модули Этапа 2 / 2.5 / 3 + усыновление/Merkle-фичи/Role Merge:
   discover: (a) => delegate('armory-graph.mjs', 'cmdDiscover', a),
   ground: (a) => delegate('armory-graph.mjs', 'cmdGround', a),

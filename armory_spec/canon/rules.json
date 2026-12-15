@@ -28,6 +28,7 @@
       "docs": [
         "doc/roles.md"
       ],
+      "domain": "acceptance",
       "protected": true,
       "probeRef": null,
       "hash": "58bcb01862ca70ab"
@@ -43,6 +44,7 @@
       "docs": [
         "doc/target-run.md"
       ],
+      "domain": "qnc-task",
       "protected": true,
       "probeRef": null,
       "hash": "39db6bbe4e98e7cc"
@@ -58,6 +60,7 @@
       "docs": [
         "doc/target-run.md"
       ],
+      "domain": "qnc-task",
       "protected": true,
       "probeRef": null,
       "hash": "340dcea5479d2e43"
@@ -73,6 +76,7 @@
       "docs": [
         "doc/run-meta.md"
       ],
+      "domain": "run",
       "protected": true,
       "probeRef": null,
       "hash": "08bea586ae644939"

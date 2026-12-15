@@ -829,10 +829,25 @@ try {
     const srcIdxDrift = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'graph', 'sources.json'), 'utf8'));
     assert.equal(srcIdxDrift.coherenceState, 'drifted');
 
+    // init ставит дрейф в очередь; строка модели рядом prune не трогается:
+    const designDrafts = () => fs.readFileSync(path.join(tmp, 'armory_spec', 'drafts', 'design.jsonl'), 'utf8')
+      .trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    assert.match(runNode(ARMORY, ['init'], { cwd: tmp }).stdout, /src\/legacy\/util\.mjs/);
+    assert.equal(runNode(ARMORY, ['draft', 'add', '--slice', 'design', '--key', 'model-note', '--file', 'src/legacy/util.mjs'], { cwd: tmp }).status, 0);
+    assert.equal(designDrafts().find((r) => r.key === 'src/legacy/util.mjs')?.status, 'pending');
+
     // Пересъём хешей восстанавливает маркер `clean`:
     assert.equal(runNode(ARMORY, ['coherence', '--rehash-sources'], { cwd: tmp }).status, 0);
     const srcIdxClean = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'graph', 'sources.json'), 'utf8'));
     assert.equal(srcIdxClean.coherenceState, 'clean');
+
+    // Повторный init закрывает ушедшее расхождение (prune), строку модели оставляет открытой:
+    assert.match(runNode(ARMORY, ['init'], { cwd: tmp }).stdout, /pruned="1"/);
+    const prunedRow = designDrafts().find((r) => r.key === 'src/legacy/util.mjs');
+    assert.equal(prunedRow.status, 'done');
+    assert.match(prunedRow.reason, /^prune:/);
+    assert.equal(designDrafts().find((r) => r.key === 'model-note')?.status, 'pending');
+    assert.match(runNode(ARMORY, ['init'], { cwd: tmp }).stdout, /pruned="0"/);
 
     const exitRes = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
       cwd: tmp,
@@ -864,7 +879,243 @@ try {
     assert.ok(fs.existsSync(path.join(tmp, 'armory_spec', 'graph', 'nodes.jsonl')), 'должен существовать nodes.jsonl');
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption)');
+  // 15. Полный цикл производства: FSM переходов, драфт -> cold, пауза -> warm, archive -> reopen, подсказка next на доске:
+  {
+    const S = ['--session', 'worker-FSM'];
+    assert.equal(runNode(ARMORY, ['config', 'set', '--profile', 'balanced', '--override', 'false', '--require-dev-plan', 'off'], { cwd: tmp }).status, 0);
+    assert.equal(runNode(ARMORY, ['session', 'start', '--role', 'coordinator', ...S], { cwd: tmp }).status, 0);
+
+    const fsmTable = runNode(ARMORY, ['task', 'fsm'], { cwd: tmp });
+    assert.equal(fsmTable.status, 0);
+    assert.match(fsmTable.stdout, /\| reopen \| archived \|/);
+
+    // Нелегальные переходы: archive и run из propose/cold.
+    assert.equal(runNode(ARMORY, ['new', 'T_FSM', '--title', 'FSM cycle', '--scope', 'src/fsm.mjs', ...S], { cwd: tmp }).status, 0);
+    const archCold = runNode(ARMORY, ['archive', '--task', 'T_FSM', ...S], { cwd: tmp });
+    assert.notEqual(archCold.status, 0, 'archive из cold должен запрещаться FSM');
+    assert.match(archCold.stderr, /FSM: переход archive из phase=propose запрещён/);
+    const runCold = runNode(ARMORY, ['run', '--task', 'T_FSM', ...S], { cwd: tmp });
+    assert.notEqual(runCold.status, 0, 'run из propose/cold должен запрещаться FSM');
+    assert.match(runCold.stderr, /ворота ready/);
+
+    // Драфт задачи -> new --from-draft: задача в cold, драфт закрыт, повтор не плодит дубль.
+    assert.equal(runNode(ARMORY, ['draft', 'add', '--slice', 'tasks', '--key', 'T_DRAFT', '--file', 'src/drafted.mjs', '--title', 'Задача из описания'], { cwd: tmp }).status, 0);
+    const fromDraft = runNode(ARMORY, ['new', '--from-draft', 'T_DRAFT', ...S], { cwd: tmp });
+    assert.equal(fromDraft.status, 0, fromDraft.stderr + fromDraft.stdout);
+    assert.match(fromDraft.stdout, /next: armory-task-warm/);
+    const draftMeta = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'tasks', 'T_DRAFT', 'meta.json'), 'utf8'));
+    assert.equal(draftMeta.readiness, 'cold');
+    assert.equal(draftMeta.sourceDraft, 'T_DRAFT');
+    assert.equal(draftMeta.title, 'Задача из описания');
+    assert.ok(draftMeta.scope.includes('src/drafted.mjs'));
+    const draftRows = fs.readFileSync(path.join(tmp, 'armory_spec', 'drafts', 'tasks.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.equal(draftRows.filter((r) => r.key === 'T_DRAFT').length, 1);
+    assert.equal(draftRows.find((r) => r.key === 'T_DRAFT').status, 'done');
+    assert.notEqual(runNode(ARMORY, ['new', '--from-draft', 'T_DRAFT', ...S], { cwd: tmp }).status, 0, 'повторный from-draft не должен заводить дубль');
+
+    // Пауза -> run запрещён -> warm снимает паузу и выдаёт бриф прогрева.
+    assert.equal(runNode(ARMORY, ['pause', 'T_DRAFT', ...S], { cwd: tmp }).status, 0);
+    assert.notEqual(runNode(ARMORY, ['diffuse', '--task', 'T_DRAFT', ...S], { cwd: tmp }).status, 0);
+    const warmRes = runNode(ARMORY, ['warm', 'T_DRAFT', ...S], { cwd: tmp });
+    assert.equal(warmRes.status, 0, warmRes.stderr + warmRes.stdout);
+    assert.match(warmRes.stdout, /<armory kind="warm"/);
+    assert.match(warmRes.stdout, /next: armory-task-warm/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'tasks', 'T_DRAFT', 'meta.json'), 'utf8')).paused, false);
+
+    // Полный проход T_FSM до archive, доска показывает next.
+    const goRes = runNode(ARMORY, [
+      'propose', '--task', 'T_FSM',
+      '--dod', 'DOD-F1|F-FSM|цикл пройден|partial|src/fsm.mjs|',
+      '--slice', 'SF1|Шаг цикла|src/fsm.mjs|DOD-F1|parallel|',
+      '--ready', '--go', ...S,
+    ], { cwd: tmp });
+    assert.equal(goRes.status, 0, goRes.stderr + goRes.stdout);
+    const boardFsm = runNode(ARMORY, ['board'], { cwd: tmp });
+    assert.match(boardFsm.stdout, /T_FSM[\s\S]*?next: armory-dev/);
+    assert.equal(runNode(ARMORY, ['slice', 'status', '--task', 'T_FSM', '--slice', 'all', '--status', 'review', ...S], { cwd: tmp }).status, 0);
+    const diffFsm = runNode(ARMORY, ['diffuse', '--task', 'T_FSM', '--confirm-review', ...S], { cwd: tmp });
+    assert.equal(diffFsm.status, 0, diffFsm.stderr + diffFsm.stdout);
+    assert.equal(runNode(ARMORY, ['archive', '--task', 'T_FSM', ...S], { cwd: tmp }).status, 0);
+
+    // Архивная задача не греется, а переоткрывается новой итерацией .r2 с parentTask.
+    const warmArchived = runNode(ARMORY, ['warm', 'T_FSM', ...S], { cwd: tmp });
+    assert.notEqual(warmArchived.status, 0);
+    assert.match(warmArchived.stderr, /reopen T_FSM/);
+    assert.notEqual(runNode(ARMORY, ['reopen', 'T_DRAFT', ...S], { cwd: tmp }).status, 0, 'reopen активной задачи запрещён');
+    const reopenRes = runNode(ARMORY, ['reopen', 'T_FSM', '--reason', 'нужна доработка', ...S], { cwd: tmp });
+    assert.equal(reopenRes.status, 0, reopenRes.stderr + reopenRes.stdout);
+    assert.match(reopenRes.stdout, /<armory kind="reopen" task="T_FSM\.r2"/);
+    const r2 = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'tasks', 'T_FSM.r2', 'meta.json'), 'utf8'));
+    assert.equal(r2.parentTask, 'T_FSM');
+    assert.equal(r2.readiness, 'cold');
+    assert.ok(r2.blastRadius.includes('DOD-F1'), 'принятые DoD родителя должны попасть в blastRadius');
+    assert.ok(fs.existsSync(path.join(tmp, 'armory_spec', 'tasks', 'archive', 'T_FSM', 'meta.json')), 'архив родителя не трогается');
+
+    assert.equal(runNode(ARMORY, ['session', 'end', ...S], { cwd: tmp }).status, 0);
+  }
+
+  // 16. Оверрайды трасс, оптика траверса, детерминизм графа, prune и API визуализатора (отдельный проект):
+  {
+    const t16 = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-selftest16-'));
+    const w = (rel, body) => {
+      fs.mkdirSync(path.dirname(path.join(t16, rel)), { recursive: true });
+      fs.writeFileSync(path.join(t16, rel), body, 'utf8');
+    };
+    const readLines = (rel) => {
+      const abs = path.join(t16, rel);
+      return fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+    };
+    const graphSnapshot = () => {
+      const dir = path.join(t16, 'armory_spec', 'graph');
+      const out = {};
+      const walk = (d) => {
+        for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+          const abs = path.join(d, e.name);
+          if (e.isDirectory()) walk(abs); else out[path.relative(dir, abs)] = fs.readFileSync(abs, 'utf8');
+        }
+      };
+      walk(dir);
+      return out;
+    };
+    try {
+      w('src/app.mjs', 'export const app = 1;\n');
+      w('src/old.mjs', 'export const old = 1;\n');
+      w('src/gen/out.mjs', 'export const gen = 1;\n');
+      w('.hidden/secret.mjs', 'export const hidden = 1;\n');
+      w('node_modules/pkg/index.mjs', 'export default 1;\n');
+      w('tools/armory-fake.mjs', 'export const engine = 1;\n');
+      assert.equal(runNode(ARMORY, ['init'], { cwd: t16 }).status, 0);
+
+      // Мерж: проект (workflow) -> роль -> трасса скилла; вставки встают рядом с locked-шагами.
+      w('armory_spec/overrides/workflow.md', 'Каждый шаг пиши в журнал команды.\n');
+      w('armory_spec/overrides/roles/dev.md', '---\nmode: merge\n---\n## after: probes\nОтправь метрику прогона в Prometheus pushgateway.\n');
+      w('armory_spec/overrides/traces/armory-dev.md', '## before: review\nПриложи ссылку на дашборд.\n');
+      const show = runNode(ARMORY, ['trace', 'show', 'armory-dev'], { cwd: t16 });
+      assert.equal(show.status, 0, show.stderr + show.stdout);
+      assert.match(show.stdout, /слои: project\/workflow -> project\/role:dev -> project\/trace:armory-dev/);
+      assert.match(show.stdout, /Каждый шаг пиши в журнал команды/);
+      assert.match(show.stdout, /- probes \[locked\]\r?\n- \+ probes:after .*Prometheus/);
+      assert.match(show.stdout, /\+ review:before .*дашборд[\s\S]*- review \[locked\]/);
+      assert.match(runNode(ARMORY, ['trace', 'list'], { cwd: t16 }).stdout, /armory_spec\/overrides\/roles\/dev\.md/);
+
+      // Каскад задачи: replace на уровне задачи отбрасывает проектный слой той же роли.
+      const S16 = ['--session', 'w16'];
+      assert.equal(runNode(ARMORY, ['session', 'start', '--role', 'coordinator', ...S16], { cwd: t16 }).status, 0);
+      assert.equal(runNode(ARMORY, ['new', 'T16', '--title', 'Каскад', '--scope', 'src/app.mjs', ...S16], { cwd: t16 }).status, 0);
+      w('armory_spec/tasks/T16/overrides/roles/dev.md', '---\nmode: replace\n---\n## after: probes\nДля T16 метрики пишем в decisions.md.\n');
+      const showTask = runNode(ARMORY, ['trace', 'show', 'armory-dev', '--task', 'T16'], { cwd: t16 });
+      assert.equal(showTask.status, 0, showTask.stderr + showTask.stdout);
+      assert.match(showTask.stdout, /task:T16\/role:dev/);
+      assert.match(showTask.stdout, /decisions\.md/);
+      assert.doesNotMatch(showTask.stdout, /Prometheus/, 'replace задачи должен отбросить проектный roles/dev.md');
+
+      // Locked-шаг: remove запрещён и в trace check, и в coherence.
+      w('armory_spec/overrides/traces/armory-diffuse.md', '## remove: archive\n');
+      const badCheck = runNode(ARMORY, ['trace', 'check'], { cwd: t16 });
+      assert.notEqual(badCheck.status, 0);
+      assert.match(badCheck.stdout, /«archive» locked — remove запрещён/);
+      const badCoh = runNode(ARMORY, ['coherence'], { cwd: t16 });
+      assert.match(badCoh.stdout + badCoh.stderr, /overrides: .*locked/);
+      fs.rmSync(path.join(t16, 'armory_spec', 'overrides', 'traces', 'armory-diffuse.md'));
+      assert.equal(runNode(ARMORY, ['trace', 'check'], { cwd: t16 }).status, 0);
+
+      // Хук: строка overrides в брифе, один overrides_updated после правки, дальше тишина.
+      const tick = () => {
+        const r = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
+          cwd: t16,
+          env: { ARMORY_SESSION_ID: 'w16' },
+          stdin: { prompt: 'продолжай', workspace_roots: [t16] },
+        });
+        assert.equal(r.status, 0, r.stderr);
+        return JSON.parse(r.stdout.trim()).additional_context || '';
+      };
+      assert.match(tick(), /overrides: .*журнал команды/);
+      w('armory_spec/overrides/workflow.md', 'Каждый шаг пиши в журнал команды и в Loki.\n');
+      assert.match(tick(), /overrides_updated: .*Loki/);
+      assert.doesNotMatch(tick(), /overrides_updated/);
+
+      // Политика: dev не правит оверрайды из сессии, architect — правит.
+      assert.equal(runNode(ARMORY, ['session', 'start', '--role', 'dev', '--session', 'd16'], { cwd: t16 }).status, 0);
+      const devDeny = runNode(POLICY, ['--file', 'armory_spec/overrides/workflow.md', '--session', 'd16'], { cwd: t16 });
+      assert.notEqual(devDeny.status, 0, 'dev не должен править оверрайды');
+      assert.match(devDeny.stdout + devDeny.stderr, /оверрайд трасс/);
+      assert.notEqual(runNode(POLICY, ['--file', 'armory_spec/tasks/T16/overrides/roles/dev.md', '--session', 'd16'], { cwd: t16 }).status, 0);
+      assert.equal(runNode(ARMORY, ['session', 'end', '--session', 'd16'], { cwd: t16 }).status, 0);
+      assert.equal(runNode(ARMORY, ['session', 'role', '--to', 'architect', ...S16], { cwd: t16 }).status, 0);
+      assert.equal(runNode(POLICY, ['--file', 'armory_spec/overrides/workflow.md', ...S16], { cwd: t16 }).status, 0, 'architect правит оверрайды');
+      assert.equal(runNode(ARMORY, ['session', 'end', ...S16], { cwd: t16 }).status, 0);
+
+      // Оптика: встроенный дефолт + traversal.md (exclude прячет, include возвращает скрытое).
+      w('armory_spec/overrides/traversal.md', '---\nexclude:\n  - src/gen/**\ninclude:\n  - .hidden/secret.mjs\n---\nДомен — смысловая область проекта.\n');
+      assert.equal(runNode(ARMORY, ['graph', 'init'], { cwd: t16 }).status, 0);
+      const codeIds = readLines('armory_spec/graph/nodes.jsonl').filter((n) => n.slice === 'code_scope').map((n) => n.id);
+      assert.ok(codeIds.includes('CODE:src/app.mjs'));
+      assert.ok(codeIds.includes('CODE:.hidden/secret.mjs'), 'include возвращает файл из скрытой папки');
+      for (const gone of ['CODE:src/gen/out.mjs', 'CODE:node_modules/pkg/index.mjs', 'CODE:tools/armory-fake.mjs']) {
+        assert.ok(!codeIds.includes(gone), `${gone} должен быть вне оптики`);
+      }
+      const engineAdd = runNode(ARMORY, ['feature', 'add', '--id', 'F-ENG', '--file', 'tools/armory-fake.mjs'], { cwd: t16 });
+      assert.notEqual(engineAdd.status, 0, 'файл движка не размечается');
+      assert.match(engineAdd.stderr, /вне оптики траверса/);
+      w('armory_spec/overrides/traversal.md', '---\nexclude:\n  - src/gen/**\ninclude:\n  - .hidden/secret.mjs\n  - tools/armory-fake.mjs\n---\n');
+      assert.equal(runNode(ARMORY, ['feature', 'add', '--id', 'F-ENG', '--file', 'tools/armory-fake.mjs'], { cwd: t16 }).status, 0, 'include возвращает файл движка осознанно');
+      assert.equal(runNode(ARMORY, ['feature', 'remove', '--id', 'F-ENG'], { cwd: t16 }).status, 0);
+
+      // Детерминизм: повторная пересборка не меняет ни байта, у triad-рёбер нет ts.
+      assert.equal(runNode(ARMORY, ['feature', 'add', '--id', 'F-P', '--title', 'Prune', '--file', 'src/app.mjs', '--file', 'src/old.mjs'], { cwd: t16 }).status, 0);
+      assert.equal(runNode(ARMORY, ['graph', 'init'], { cwd: t16 }).status, 0);
+      const snap1 = graphSnapshot();
+      assert.equal(runNode(ARMORY, ['graph', 'init'], { cwd: t16 }).status, 0);
+      assert.equal(runNode(ARMORY, ['coherence', '--rehash-sources'], { cwd: t16 }).status, 0);
+      assert.equal(runNode(ARMORY, ['graph', 'init'], { cwd: t16 }).status, 0);
+      assert.deepEqual(graphSnapshot(), snap1, 'повторная пересборка графа должна давать нулевой diff');
+      const triadEdges = readLines('armory_spec/graph/edges.jsonl').filter((e) => e.source === 'triad');
+      assert.ok(triadEdges.length > 0 && triadEdges.every((e) => e.ts === undefined), 'у рёбер source=triad нет ts');
+      const scopeImpl = triadEdges.filter((e) => e.from === 'F-P' && e.to === 'CODE:src/app.mjs');
+      assert.deepEqual(scopeImpl.map((e) => e.kind), ['implements'], 'нет дубля scope + implements');
+
+      // Prune: codeRef на файл вне оптики уходит (dry-run ничего не трогает), DoD без фичи встаёт драфтом.
+      w('armory_spec/overrides/traversal.md', '---\nexclude:\n  - src/gen/**\n  - src/old.mjs\ninclude:\n  - .hidden/secret.mjs\n---\n');
+      const dry = runNode(ARMORY, ['prune', '--dry-run'], { cwd: t16 });
+      assert.equal(dry.status, 0, dry.stderr);
+      assert.match(dry.stdout, /coderef_excluded: F-P -> src\/old\.mjs/);
+      const featP = () => JSON.parse(fs.readFileSync(path.join(t16, 'armory_spec', 'features', 'F-P.json'), 'utf8'));
+      assert.ok(featP().codeRefs.some((c) => c.file === 'src/old.mjs'), 'dry-run не меняет фичу');
+      assert.equal(runNode(ARMORY, ['prune'], { cwd: t16 }).status, 0);
+      assert.ok(!featP().codeRefs.some((c) => c.file === 'src/old.mjs'));
+      assert.ok(readLines('armory_spec/history/prune.jsonl').some((r) => r.kind === 'coderef_excluded' && String(r.target).includes('src/old.mjs')), 'след prune в history/prune.jsonl');
+      assert.equal(runNode(ARMORY, ['ground', '--dod', 'DOD-GHOST', '--feature', 'F-GHOST', '--file', 'src/app.mjs', '--investigate'], { cwd: t16 }).status, 0);
+      const ghost = readLines('armory_spec/drafts/features.jsonl').find((r) => r.key === 'dod:DOD-GHOST');
+      assert.ok(ghost && ghost.origin === 'prune' && ghost.status === 'pending', 'DoD без фичи — драфт origin=prune');
+
+      // API визуализатора: граф, карточка, 404, read-only, SSE hello.
+      const { createVizServer } = await import(new URL('./armory-viz.mjs', import.meta.url));
+      const server = createVizServer(t16, { pollMs: 50 });
+      await new Promise((r) => server.listen(0, '127.0.0.1', r));
+      const base = `http://127.0.0.1:${server.address().port}`;
+      try {
+        const g = await (await fetch(`${base}/api/graph`)).json();
+        assert.ok(g.rootHash && g.nodes.some((n) => n.id === 'F-P'));
+        const card = await (await fetch(`${base}/api/node/F-P`)).json();
+        assert.ok(card.outgoing.some((e) => e.to === 'CODE:src/app.mjs' && e.kind === 'implements'));
+        assert.equal(card.artifact.id, 'F-P');
+        assert.equal((await fetch(`${base}/api/node/NOPE`)).status, 404);
+        assert.equal((await fetch(`${base}/api/graph`, { method: 'POST' })).status, 405);
+        assert.match(await (await fetch(`${base}/`)).text(), /cytoscape/);
+        const ctrl = new AbortController();
+        const sse = await fetch(`${base}/api/events`, { signal: ctrl.signal });
+        const first = await sse.body.getReader().read();
+        assert.match(Buffer.from(first.value).toString('utf8'), /event: hello/);
+        ctrl.abort();
+      } finally {
+        await new Promise((r) => server.close(r));
+      }
+    } finally {
+      fs.rmSync(t16, { recursive: true, force: true });
+    }
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

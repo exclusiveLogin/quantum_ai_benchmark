@@ -10,14 +10,16 @@ disable-model-invocation: true
 
 ## Контракты и схемы для самогенерации тулзов
 
-Перед написанием скрипта сверь точные Zod-схемы и хелперы:
+<!-- step: overrides locked --> Правила команды: `node tools/armory.mjs trace show armory-rsi` — вставки оверрайдов обязательны наравне с шагами ниже.
+
+<!-- step: contracts --> Перед написанием скрипта сверь точные Zod-схемы и хелперы:
 - **Схемы (`schema/armory.mjs`):** `FeatureFile`, `EdgeRecord`, `SourcesIndex`, `TriadGraph`, `TriadDomainShard`, `RoleMergeFile`, `CanonIndex`, `BaselineIndex`, `TaskMeta`, `DoDCriterion`.
 - **Хелперы (`tools/armory-core.mjs`):** `readFeature`, `listFeatures`, `readActiveEdges`, `readSourcesIndex`, `readRolesMerge`, `readCanon`, `readTriad`.
 
 Краткая карта артефактов для скриптов:
 - `armory_spec/graph/triad.json` → лёгкий индекс (БЕЗ массивов `nodes`/`edges`): `{ rootHash, nodesHash, featuresHash, edgesHash, sourcesRootHash, coherenceState, stats{}, features{}, domains{} }`
 - `armory_spec/graph/nodes.jsonl` → плоский JSONL-список всех узлов (`{ id, slice, status, domain, title, scope[], parentId }`) для `rg`/стриминга
-- `armory_spec/graph/edges.jsonl` → плоский JSONL-список всех связей (`{ op, from, to, kind, source, ts }`) (`kind`: `scope | verifies | implements | depends_on | grounds | touches | adopted_from | belongs_to`)
+- `armory_spec/graph/edges.jsonl` → плоский JSONL-список всех связей (`{ op, from, to, kind, source, ts? }`; у `source: triad` поля `ts` нет — граф детерминирован) (`kind`: `scope | verifies | implements | depends_on | grounds | touches | adopted_from | belongs_to`)
 - `armory_spec/features/<F-ID>.json` → `{ id, title, domain, status, canonRefs[], docs[], dodIds[], codeRefs[{file, anchorId, symbol, fileHash}], dependsOn[], hash }`
 - `armory_spec/graph/sources.json` → `{ coherenceState: "clean"|"drifted"|"stale", sourcesRootHash, files: { "<path>": { sha256, kind, refs[] } }, driftedFiles[] }`
 - `armory_spec/graph/domains/<domain>.json` → `{ domain, hash, nodes[], edges[] }`
@@ -35,9 +37,9 @@ const sources = readSourcesIndex(root);
 
 ## Команды регистрации и промоута
 
-- Зарегистрировать локальный скрипт:
+- <!-- step: register --> Зарегистрировать локальный скрипт:
   `node tools/armory.mjs tool register --id <id> --script .armory/rsi/<name>.mjs --artifact <DOD|CANON|F-ID> --platform win32`
-- Промоутнуть проверенный тул в шаримый слой `armory_spec/codemode/`:
+- <!-- step: promote --> Промоутнуть проверенный тул в шаримый слой `armory_spec/codemode/`:
   `node tools/armory.mjs tool promote --id <id>`
 - Правило кроссплатформенности: для адаптации под другую ОС создавай `<name>.<platform>.mjs` и передавай `--platform`, не перезаписывая чужой рабочий скрипт.
-- Проверка всех скриптов: `node tools/armory.mjs tool check`.
+- <!-- step: check locked --> Проверка всех скриптов: `node tools/armory.mjs tool check`.

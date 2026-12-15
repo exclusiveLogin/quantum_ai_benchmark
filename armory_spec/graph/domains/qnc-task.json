@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "1",
+  "domain": "qnc-task",
+  "updatedAt": "2026-12-15T15:55:58.827Z",
+  "hash": "a8577e581bbe5bb6",
+  "nodes": [
+    {
+      "id": "CODE:spec-backend/settings.json",
+      "slice": "code_scope",
+      "title": "spec-backend/settings.json",
+      "status": "baseline",
+      "scope": [
+        "spec-backend/settings.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "qnc-task",
+      "anchor": null
+    },
+    {
+      "id": "CODE:spec/settings.json",
+      "slice": "code_scope",
+      "title": "spec/settings.json",
+      "status": "baseline",
+      "scope": [
+        "spec/settings.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "qnc-task",
+      "anchor": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "CANON-CLEANUP",
+      "to": "CODE:spec-backend/settings.json",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-DOORS",
+      "to": "CODE:spec-backend/settings.json",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-DOORS",
+      "to": "CODE:spec/settings.json",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-QNC-TASK",
+      "to": "CODE:spec/settings.json",
+      "kind": "scope"
+    },
+    {
+      "from": "F-QNC-TASK",
+      "to": "CODE:spec-backend/settings.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-TASK",
+      "to": "CODE:spec/settings.json",
+      "kind": "implements"
+    }
+  ]
+}

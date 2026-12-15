@@ -1,19 +1,20 @@
 {
   "schemaVersion": "1",
-  "id": "F-QNC-REPORTS-DASH",
-  "title": "Отчёты, метрики и дашборд стенда",
-  "domain": "dashboard",
+  "id": "F-QNC-REPORTING",
+  "title": "Отчёты: метрики, дашборд и публикация",
+  "domain": "reporting",
   "status": "baseline",
   "origin": "adopted",
-  "summary": "",
-  "canonRefs": [
-    "CANON-SKILLS-META"
-  ],
+  "summary": "Что видит человек: reports/index.json, метрики, дашборд, раздача и Pages",
+  "canonRefs": [],
   "docs": [
-    "doc/metrics.md"
+    "doc/metrics.md",
+    "dashboard/README.md",
+    "doc/adr/0009-otchety-kaskadom-i-dashboard-v-rantayme.md",
+    "doc/adr/0005-publikaciya-statyki-cherez-actions.md"
   ],
   "dodIds": [
-    "DOD-BASE-REPORTS-DASH"
+    "DOD-QNC-REPORTING"
   ],
   "codeRefs": [
     {
@@ -53,31 +54,37 @@
       "fileHash": "f07ca92e0adfe3f9"
     },
     {
-      "file": "dashboard/index.html",
-      "anchorId": null,
-      "symbol": null,
-      "fileHash": "79da34a6b8b5773a"
-    },
-    {
       "file": "dashboard/app.js",
       "anchorId": null,
       "symbol": null,
       "fileHash": "6eada774df4787fe"
     },
     {
-      "file": "dashboard/app.bundle.js",
+      "file": "dashboard/index.html",
       "anchorId": null,
       "symbol": null,
-      "fileHash": "652055ae1f627543"
+      "fileHash": "79da34a6b8b5773a"
     },
     {
       "file": "dashboard/styles.css",
       "anchorId": null,
       "symbol": null,
       "fileHash": "c9f25ccbadb7265c"
+    },
+    {
+      "file": "schema/reports.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "69add060c6ce4bff"
+    },
+    {
+      "file": ".github/workflows/pages.yml",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "4456b6bfc6df6282"
     }
   ],
   "dependsOn": [],
-  "hash": "4d1fa5b46a9d5527",
-  "updatedAt": "2026-12-14T14:54:32.203Z"
+  "hash": "2bbd994eb11aed35",
+  "updatedAt": "2026-12-15T15:57:54.778Z"
 }

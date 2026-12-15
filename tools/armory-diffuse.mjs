@@ -40,11 +40,18 @@ import {
   writeSession,
   writeTaskMeta,
 } from './armory-core.mjs';
-import { computeImpact, syncSourcesSnapshot, syncTriadGraph } from './armory-graph.mjs';
+import { computeImpact, formatPruneLine, rebuildGraph, syncSourcesSnapshot, syncTriadGraph } from './armory-graph.mjs';
+import { checkTransition } from './armory-fsm.mjs';
 
 function die(msg, code = 2) {
   console.error('armory-diffuse: ' + msg);
   process.exit(code);
+}
+
+/** Гейт FSM для run / diffuse / reject / archive. */
+function guardTransition(meta, event, opts) {
+  const err = checkTransition(meta, event, opts);
+  if (err) die(err);
 }
 
 /** Запуск одной пробы по её пути относительно `root`. */
@@ -227,6 +234,7 @@ export function cmdRun(args) {
 
   const meta = readTaskMeta(root, taskId);
   if (!meta) die(`run: задача ${taskId} не найдена`);
+  guardTransition(meta, 'run');
   if (meta.phase === 'propose') {
     writeTaskMeta(root, { ...meta, phase: 'implement' });
   }
@@ -289,6 +297,7 @@ export function cmdDiffuse(args) {
 
   const meta = readTaskMeta(root, taskId);
   if (!meta) die(`diffuse: задача ${taskId} не найдена`);
+  guardTransition(meta, 'diffuse');
 
   // Такт 1: прогон тасковых проб + всех активных проб baseline/
   const rep = runTaskProbes(root, taskId, { includeBaseline: true });
@@ -428,6 +437,7 @@ export function cmdReject(args) {
 
   const meta = readTaskMeta(root, taskId);
   if (!meta) die(`reject: задача ${taskId} не найдена`);
+  guardTransition(meta, 'reject');
 
   const targetSlice = args.slice && args.slice !== true ? String(args.slice) : null;
   const targetDod = args.dod && args.dod !== true ? String(args.dod) : null;
@@ -535,6 +545,8 @@ export function cmdArchive(args) {
 
   const meta = readTaskMeta(root, taskId);
   if (!meta) die(`archive: задача ${taskId} не найдена`);
+  const archiveProfile = s?.profile || (s ? (s.strict ? 'strict' : 'balanced') : 'balanced');
+  guardTransition(meta, 'archive', { relaxed: archiveProfile === 'relaxed' || Boolean(args.force) });
   const rep = readFailures(root, taskId);
   if (rep && rep.failed > 0) die(`archive: у задачи ${taskId} есть ${rep.failed} непройденных проб/отклонений в failures.json`);
   if (rep && rep.stale) die(`archive: отчёт проб ${taskId} устарел (${rep.staleReason}) — перепрогони \`node tools/armory.mjs diffuse --task ${taskId}\``);
@@ -621,7 +633,8 @@ export function cmdArchive(args) {
   writeJson(path.join(archiveTarget, 'meta.json'), archivedMeta);
 
   if (isFile(p.sourcesFile)) syncSourcesSnapshot(root, { rehash: true });
-  syncTriadGraph(root);
+  const pruneRes = rebuildGraph(root);
+  if (pruneRes.removed.length || pruneRes.drafted.length) console.log(formatPruneLine(pruneRes));
   if (s && s.taskId === taskId) {
     writeSession(root, { ...s, role: 'coordinator', taskId: null, phase: null, activeSkill: 'armory-coordinator', editsSinceLastRun: 0, seq: (s.seq || 0) + 1, seenCanon: [] });
   }

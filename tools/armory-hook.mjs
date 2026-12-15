@@ -43,6 +43,8 @@ import {
   writeSession,
 } from './armory-core.mjs';
 import { evaluatePolicy } from './armory-policy.mjs';
+import { overridesBrief, overridesHash } from './armory-overrides.mjs';
+import { formatNextStep, nextStep } from './armory-fsm.mjs';
 
 function parseRequestedProfile(text) {
   const s = String(text || '');
@@ -66,9 +68,9 @@ function parseSwitchProfileIntent(text) {
 
 function roleCommandsBrief(role) {
   switch (role) {
-    case 'coordinator': return 'adopt | roles merge | discover | query | feature add|link | new ... --dod ... --slice ... --impact --ready --go | board | session list|role|block|unblock';
-    case 'explorer': return 'adopt | discover | query | feature add|link | ground | impact';
-    case 'proposer': return 'propose --task <id> --dod ... --slice ... | impact | ready';
+    case 'coordinator': return 'init | draft list|add|done | new [--from-draft <key>] | warm | reopen | task fsm | board | adopt | roles merge | discover | query | feature add|link | session list|role|block|unblock';
+    case 'explorer': return 'init | draft add --slice design|features|tasks | adopt | discover | query | feature add|link | ground | impact';
+    case 'proposer': return 'warm | propose --task <id> --dod ... | impact | slice | slice plan | ready';
     case 'dev': return 'slice status --slice <S1|all> --status doing|review | run | pain | diffuse';
     case 'diffuser': return 'diffuse --confirm-review | reject --reason "..." | archive';
     case 'architect': return 'canon add | canon rehash | roles merge | coherence --rehash-sources --heal | session unblock --canon-lock';
@@ -285,9 +287,12 @@ if (event === 'prompt-submit') {
   const hasUnreadBus = bus.messages.length > 0;
   const srcIdx = readSourcesIndex(root);
   const hasSourceDrift = Boolean(srcIdx && srcIdx.coherenceState === 'drifted');
+  const ovHash = overridesHash(root);
+  const overridesChanged = (ovHash || null) !== (session.overridesHash || null);
 
   const patch = {
     tickCount: ticks,
+    overridesHash: ovHash,
     ...(wasStopped ? { status: 'busy', statusReason: '' } : {}),
   };
   if (needBrief || canonChanged) {
@@ -301,7 +306,7 @@ if (event === 'prompt-submit') {
   session = writeSession(root, { ...session, ...patch });
 
   // В штатном ходе без событий — полная тишина (не тратим контекст).
-  const hasEvent = needBrief || canonChanged || hasUnreadBus || Boolean(configNote) || profileBumped || hasSourceDrift;
+  const hasEvent = needBrief || canonChanged || hasUnreadBus || Boolean(configNote) || profileBumped || hasSourceDrift || overridesChanged;
   logTick(root, sid, 'prompt-tick', { ticks, seq: curSeq, delta: hasEvent, needBrief, canonChanged, unreadBus: bus.messages.length, sourceDrift: hasSourceDrift });
   if (!hasEvent) {
     emitHarnessResponse(harness, { allow: true });
@@ -325,7 +330,19 @@ if (event === 'prompt-submit') {
       const rm = rolesDoc.mergedRoles[session.role];
       lines.push(`workflow=armory | absorbed=[${rm.absorbedProjectRoles.join(',')}]${rm.injectedRules.length ? ` | rules=${rm.injectedRules.join(' ; ')}` : ''}`);
     }
-    if (meta) lines.push(`scope=${meta.scope.join(', ') || '—'} | readiness=${meta.readiness}`);
+    if (meta) {
+      lines.push(`scope=${meta.scope.join(', ') || '—'} | readiness=${meta.readiness}`);
+      lines.push(`next: ${formatNextStep(nextStep(meta))}`);
+    }
+  }
+  if (needBrief || overridesChanged) {
+    const brief = overridesBrief(root, { skill: session.activeSkill, role: session.role, taskId: session.taskId });
+    if (overridesChanged && !needBrief) {
+      look = 'armory_spec/overrides/';
+      lines.push(`overrides_updated: правила команды изменились${brief ? ` — ${brief}` : ' (оверрайдов больше нет: работай по встроенной трассе)'}`);
+    } else if (brief) {
+      lines.push(`overrides: ${brief}`);
+    }
   }
   if (hasSourceDrift) {
     look = 'armory_spec/graph/sources.json';

@@ -39,6 +39,8 @@ export const CanonRule = z.object({
   statement: z.string().min(1),
   scope: z.array(z.string().min(1)).min(1),
   docs: z.array(z.string().min(1)).default([]),
+  /** Явный домен правила; без него домен берётся из ссылающихся фич, иначе `global`. */
+  domain: z.string().min(1).optional(),
   protected: z.literal(true).default(true),
   probeRef: z.string().nullable().default(null),
   hash: z.string().nullable().default(null),
@@ -138,6 +140,10 @@ export const TaskMeta = z.object({
     note: z.string().default(''),
   })).default([]),
   shadowedReport: z.array(ShadowReportEntry).default([]),
+  /** Родительская задача для итерации `reopen` (`T1.r2` -> `T1`). */
+  parentTask: z.string().min(1).nullable().default(null),
+  /** Ключ драфта из `drafts/tasks.jsonl`, из которого заведена задача. */
+  sourceDraft: z.string().min(1).nullable().default(null),
   updatedAt: z.string().min(1),
 });
 
@@ -160,6 +166,7 @@ export const ArmorySession = z.object({
   injectedSeq: z.number().int().min(0).default(0),
   canonHash: z.string().nullable().default(null),
   seenCanon: z.array(z.string()).default([]),
+  overridesHash: z.string().nullable().default(null),
   lastBusAt: z.string().nullable().default(null),
   tickCount: z.number().int().min(0).default(0),
   editsSinceLastRun: z.number().int().min(0).default(0),
@@ -241,13 +248,14 @@ export const EdgeRecord = z.object({
   kind: TriadEdge.shape.kind,
   source: z.enum(['manual', 'triad']).default('manual'),
   meta: z.record(z.string(), z.unknown()).default({}),
-  ts: z.string().min(1),
+  /** Время есть только у ручных рёбер: производные (`source: triad`) пересобираются детерминированно. */
+  ts: z.string().min(1).optional(),
 });
 
 /** Карта SHA-256 хешей размеченных исходников и маркеры когеренции (`armory_spec/graph/sources.json`). */
 export const SourceHashEntry = z.object({
   sha256: z.string().min(1),
-  kind: z.enum(['code', 'doc', 'role', 'probe']).default('code'),
+  kind: z.enum(['code', 'doc', 'role', 'probe', 'override']).default('code'),
   refs: z.array(z.string().min(1)).default([]),
 });
 
@@ -262,6 +270,17 @@ export const SourcesIndex = z.object({
   files: z.record(z.string(), SourceHashEntry).default({}),
   driftedFiles: z.array(z.string().min(1)).default([]),
 });
+
+/**
+ * Frontmatter командного оверрайда (`armory_spec/overrides/**.md`, `tasks/<id>/overrides/**.md`).
+ * `mode: replace` отбрасывает слои того же типа с уровней каскада ниже; `exclude`/`include` — globs оптики
+ * (читаются только из `traversal.md`).
+ */
+export const OverrideFront = z.object({
+  mode: z.enum(['merge', 'replace']).default('merge'),
+  exclude: z.array(z.string().min(1)).default([]),
+  include: z.array(z.string().min(1)).default([]),
+}).passthrough();
 
 /** Запись слияния проектных ролей в роль Armory (`armory_spec/roles.json`). */
 export const RoleMergeEntry = z.object({

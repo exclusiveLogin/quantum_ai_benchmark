@@ -8,11 +8,12 @@
 
 - **Правило живой сессии (главный переключатель):** воркфлоу Armory действует **ТОЛЬКО пока существует активная сессия** (`.armory/sessions/<id>.json`, проверь через `node tools/armory.mjs status`). Если сессия закрыта (`<armory kind="exit" active="false">`) или отсутствует — **даже если правила Armory уже прочитаны в этом чате, НЕ следуй воркфлоу Armory** (`new/propose/slice/diffuse`), работай как обычный агент. Если сессию удалили вручную без `session end`, система выдаст `<armory kind="coherence_warn">` — обязательно предупреди пользователя о риске нарушения когеренции.
 - Триггер входа (`используй армори` / `armory`) поднимает каркас `armory_spec/` (шаримый в Git) и `.armory/` (локальный runtime) в текущем корне проекта (`ARMORY_ROOT`).
+- **`init` — сериализатор, не классификатор.** Повтор не создаёт вторые копии. Разошедшийся хеш не останавливает команду: файл доки попадает драфтом в `armory_spec/drafts/features.jsonl`, файл кода — в `drafts/design.jsonl`. Что из этого фича, задача или сирота, решает модель. Уже закрытый драфт с тем же хешем пропускается; заново — `draft add --force`. **Prune:** открытая строка init, расхождения которой нет в свежей сверке, закрывается как `done` с причиной `prune: …`. Так бывает после rehash, когда файл выпал из `codeRefs`, удалено правило Canon или сменился конфиг. Строки модели init не трогает. Новые файлы вне `codeRefs` init не видит: сирот ищет модель.
 - Триггер выхода (`выключи/отключи армори` / `выйди из армори` / `armory-exit`) вызывает `session end`, снимает сессию и отключает воркфлоу Armory для этого окна (задачи на диске сохраняются).
 - **Единый CLI:** `node tools/armory.mjs <команда>` (мост в `.factory/journal.jsonl` срабатывает автоматически, если прогон ведётся в QNC).
 - **Усыновление проекта (3 уровня), `Role Merge` и принудительный воркфлоу:**
   - **L1 (Канон + `Role Merge`):** вычитка HLD/ТЗ и ролей проекта → `armory_spec/canon/rules.json` + `armory_spec/roles.json` (`node tools/armory.mjs roles merge`). Недостающие ограничения проектных ролей вливаются во внутренние роли Armory (`coordinator`, `explorer`, `proposer`, `dev`, `diffuser`, `architect`), внешние роли приёмки/суда (`auditor`, `judge`) остаются нетронутыми. Пока сессия Armory активна, **действует только воркфлоу Armory** (инжектируется в `<armory kind="bootstrap|jit|tick">`); при выходе (`<armory kind="exit">`) управление возвращается штатному воркфлоу и ролям проекта.
-  - **L2 (`Features + DoD` как Merkle-файлы + `JSONL`-рёбра + SHA-256 исходников):** каждая фича хранится отдельным Merkle-файлом `armory_spec/features/<F-ID>.json` (`node tools/armory.mjs feature add|link`), связи ведутся в append-only журнале `armory_spec/graph/edges.jsonl`, а после разметки с привязанных файлов снимаются SHA-256 хеши в `armory_spec/graph/sources.json` с маркером когеренции (`coherenceState: clean | drifted | stale`). При изменении размеченного исходника вне цикла `coherence` фиксирует дрейф до проверки и пересъёма (`--rehash-sources`).
+  - **L2 (`Features + DoD`):** какая фича существует и какие файлы к ней относятся по доке и ADR, решает модель. Скрипт этого не выводит. После решения модели `feature add|link` пишет Merkle-файл `armory_spec/features/<F-ID>.json` и рёбра в `armory_spec/graph/edges.jsonl`, затем с привязанных файлов снимаются SHA-256 в `armory_spec/graph/sources.json` (`coherenceState: clean | drifted | stale`). Дрейф ловит `coherence`, пересъём — `--rehash-sources`.
   - **L3 (Телеметрия и мета):** журналы/отчёты/чаты усыновляются в `armory_spec/history/adopted-runs.jsonl` (`node tools/armory.mjs adopt --level all`) с соблюдением изоляции (`CANON-AUDIT-ISOLATION` в QNC).
 
 ## Карта артефактов и навигация по Триаде (что где лежит и как искать)
@@ -31,6 +32,8 @@
 | `armory_spec/baseline/index.json` | Принятые критерии `DoD` (`id`, `featureId`, `scope`, `probeRef`) | `armory query --file <path>` |
 | `armory_spec/roles.json` | `Role Merge`: `mergedRoles`, `externalRoles`, `workflowOwner`, `sourceDocs[{path,sha256}]` | `node tools/armory.mjs roles show` |
 | `schema/armory.mjs` | **Zod-схемы всех файлов** (`FeatureFile`, `EdgeRecord`, `SourcesIndex`, `TriadGraph`, `RoleMergeFile`) | Читай перед генерацией своих тулзов (`armory-rsi`) |
+| `armory_spec/overrides/` | Правила команды: `workflow.md`, `roles/<role>.md`, `traces/<skill>.md`, `traversal.md` (оптика); уровни ниже — `overrides/domains/<d>/`, `tasks/<id>/overrides/` | `node tools/armory.mjs trace show <skill>`, `trace list`, `trace check` |
+| `armory_spec/history/prune.jsonl` | След prune: что убрано из карты и почему (`kind`, `target`, `reason`, `data`) | `rg "<ID\|file>" armory_spec/history/prune.jsonl` |
 
 **Быстрый поиск перед правкой или анализом:**
 1. По файлу: `node tools/armory.mjs query --file <path>` → сразу выдаст фичу, `DoD`, `Canon`, домен, `fileHash` и рёбра.
@@ -52,6 +55,24 @@
   - **`relaxed` (быстрый эксперимент):** только защита `Canon`, `failures.json` (`pain`) и пробы Такта 1 перед `archive`.
   - Управление: `node tools/armory.mjs config show`, `node tools/armory.mjs config set --profile strict --override true` (до старта или из роли `architect` при `override=false`), переключение при `override=false`: `node tools/armory.mjs session profile --to <strict|balanced|relaxed>`.
 
+## Правила команды, оптика, prune и визуализатор
+
+- **Оверрайды трасс (merge по умолчанию).** Команда дописывает md-файлы, а каждый скилл на шаге 0 (`trace show <skill>`) получает итоговую трассу: встроенные шаги из маркеров `<!-- step: <id> [locked] -->` плюс вставки команды. Хук кладёт короткую выжимку в бриф строкой `overrides: …`, а после правки файлов один раз сигналит `overrides_updated`.
+  - **Каскад:** проект (`armory_spec/overrides/`) → домен (`overrides/domains/<d>/`) → задача (`armory_spec/tasks/<id>/overrides/`). Внутри уровня порядок такой: `workflow.md` → `roles/<role>.md` → `traces/<skill>.md`.
+  - **Формат:** текст без заголовка — общее правило. Блок `## after|before|replace|remove: <step>` встаёт рядом с шагом. `mode: replace` во frontmatter отбрасывает слои того же типа уровнем выше.
+  - **Locked-шаги** (ворота FSM, пробы, review, архив, Canon) `replace`/`remove` не принимают: ошибку покажут `trace check` и `coherence`.
+  - Из живой сессии `armory_spec/overrides/**` и `tasks/*/overrides/**` правит только `architect`.
+- **Оптика траверса.** Карта строится только по файлам, прошедшим оптику.
+  - **Встроенный дефолт:** скрытые сегменты пути, `node_modules`/`dist`/`build`/`coverage`/`vendor`, `.gitignore` (через `git ls-files`), сам движок Armory (`tools/armory*.mjs`, `schema/armory.mjs`, `armory_spec/**`, `ARMORY.md`).
+  - **Команда задаёт оптику в `armory_spec/overrides/traversal.md`:** `exclude`/`include` (глобы, `include` сильнее всего) и текст — что в проекте домен и что генерируется.
+  - **Где действует:** в Триаде, `sources.json` и `discover`. `feature add --file` на файл вне оптики отбивается.
+- **Детерминированный граф.** У рёбер `source: triad` нет `ts`, сортировка стабильная, `updatedAt` и шарды меняются только при смене хеша. Повторная пересборка даёт нулевой diff. `ts` хранят только ручные рёбра (`graph link`).
+- **Prune в конце каждой пересборки.** Запускается в `init`, `coherence --rehash-sources`, `graph init`, `feature add|remove`, `canon add`, `ground`, `archive`; вручную — `prune [--dry-run]`.
+  - **Механический мусор уходит с записью в `armory_spec/history/prune.jsonl`:** `codeRefs` на файлы вне оптики, ручные рёбра с мёртвым концом, закрытые драфты (в `history/drafts.jsonl`), runtime-состояние закрытых задач.
+  - **Смысловые хвосты встают драфтами `origin: prune`:** DoD без фичи, проба без DoD, Canon без файлов, фича без кода и доки.
+  - **Ошибочно нарезанная фича:** `feature remove --id <F-ID>` снимает её вместе с DoD и ручными рёбрами.
+- **Визуализатор:** `node tools/armory.mjs graph serve [--port 7420] [--open]`. Read-only сервер на `127.0.0.1` (cytoscape + fcose с CDN): фильтры по срезу и домену, поиск, карточка узла (рёбра, артефакт, драфты, prune), подсветка соседей на 1 шаг (Shift — на 2). Перерисовывается сам при смене `rootHash`.
+
 ## 3-уровневая сетка скиллов (JIT)
 
 Подгружай скиллы строго по текущей фазе и роли (`.agents/skills/armory-*/SKILL.md`, зеркало `.cursor/skills/`):
@@ -62,8 +83,10 @@
 | **1. Роль** | `armory-explorer` | Разведка кода, поиск долгов/пустот (`discover`), привязка `Orphan -> Baseline` |
 | **1. Роль** | `armory-dev` | Реализация в `scope` горячей задачи (`readiness: hot`), пробы, `pain`, фикс |
 | **1. Роль** | `armory-architect` | Правка `armory_spec/canon/rules.json` (единственная роль с доступом к Canon) |
+| **2. Воркфлоу** | `armory-init` | `init` → ландшафт глазами модели → драфты `design|features|tasks` → разбор → `coherence --rehash-sources` |
 | **2. Воркфлоу** | `armory-discover` | Инвентаризация Триады, `debt`, `voids` и 3-уровневое усыновление (`adopt`, `roles merge`, `feature`) |
-| **2. Воркфлоу** | `armory-task-create` | `new` → `propose` (`--scope`, `--dod`, `global` Canon) → `slice` → `ready` |
+| **2. Воркфлоу** | `armory-task-create` | `new [--from-draft]` → задача в `cold`, оверлей задачи; пакетно сразу в `hot` |
+| **2. Воркфлоу** | `armory-task-warm` | `warm` → `propose` → `impact` → `slice` → `slice plan` → `ready`; `reopen` архивной задачи |
 | **2. Воркфлоу** | `armory-canon-create` | Создание/редактирование `CANON-*` (локальный `scope` или `global`) |
 | **2. Воркфлоу** | `armory-ground` | Приземление `Orphan`-узлов и пробелов в `Baseline` или задачу |
 | **2. Воркфлоу** | `armory-diffuse` | Двухтактная `diffuse` (пробы baseline → Canon/reviewScope) → `archive` в `goals/` |
@@ -72,6 +95,46 @@
 | **3. Утилита** | `armory-rsi` | Регистрация/промоут кроссплатформенного тулинга (`tool register|promote|check`) |
 | **3. Утилита** | `armory-tick` | Мониторинг пульса, шины `.armory/bus/` и якоря после компактизации |
 | **3. Утилита** | `armory-exit` | Штатный выход из режима Armory в рамках одной сессии (`pause` + `session end`) |
+
+## Полный цикл производства (трассы скиллов + FSM задачи)
+
+![Полный цикл производства](https://raw.githubusercontent.com/exclusiveLogin/armory_specs/main/docs/assets/production-cycle-traces.svg)
+
+**Трасса = регламент скилла.** Каждое атомарное действие идёт по трассе своего скилла: порядок шагов и формат артефактов модель не придумывает. Решения (что фича, что задача, где якорь) принимает модель; CLI только сериализует и охраняет переходы.
+
+```mermaid
+flowchart LR
+  init["armory-init: init + ландшафт"] --> drafts["drafts: design, features, tasks"]
+  drafts -->|design| ground["armory-ground"]
+  drafts -->|features| feat["feature add"]
+  drafts -->|tasks| create["armory-task-create: new --from-draft"]
+  create --> cold[cold]
+  cold -->|"armory-task-warm: warm"| warm[warm]
+  warm -->|"ready (гейт)"| hot[hot]
+  hot -->|handoff| impl["armory-dev: implement"]
+  impl -->|"слайсы review"| diff["armory-diffuse"]
+  diff -->|reject| impl
+  diff -->|archive| arch["archived: baseline + goals"]
+  arch -->|reopen| cold
+  impl -->|"pause / warm"| impl
+```
+
+| Шаг | Трасса | CLI | Артефакт |
+|---|---|---|---|
+| Каркас и сверка хешей | `armory-init` | `init [--force]`, `coherence` | `armory_spec/`, `drafts/*.jsonl` |
+| Ландшафт | `armory-init` (+ `armory-rsi`) | `query`, `discover`, свой codemode в `.armory/tools/` | — (чтение) |
+| Драфты по срезам | `armory-init` | `draft add --slice design|features|tasks`, `draft list|done` | `drafts/{design,features,tasks}.jsonl` |
+| Разбор | `armory-ground`, `feature add`, `armory-task-create` | `ground`, `feature add|link`, `new --from-draft` | `features/*.json`, `edges.jsonl`, `tasks/<id>/` |
+| Бэклог | `armory-task-create` | `new` | задача `propose/cold` |
+| Прогрев | `armory-task-warm` | `warm`, `propose`, `impact`, `slice`, `slice plan`, `ready` | `dod.json`, `slices/*.md`, `probes/` |
+| Реализация | `armory-dev` (+ `armory-pain`) | `slice status`, `run`, `pain` | код в `scope`, `failures.json` |
+| Диффузия | `armory-diffuse` | `diffuse [--confirm-review]`, `reject` | `dod.json` verified |
+| Архив | `armory-diffuse` | `archive` | `baseline/`, `goals/<id>.md`, `tasks/archive/<id>/` |
+| Доработка | `armory-task-warm` | `reopen <id>` | `<id>.rN` (`parentTask`) |
+
+**FSM задачи.** Все смены `phase`/`readiness` проходят через таблицу [`tools/armory-fsm.mjs`](tools/armory-fsm.mjs); нелегальный переход CLI отбивает с подсказкой скилла. Таблица: `node tools/armory.mjs task fsm`. Следующий ход по каждой задаче — строка `next:` в `board`, в `warm` и в тике хука.
+
+**Оверлей задачи** — её рабочее пространство до `archive`: `armory_spec/tasks/<id>/` (`meta.json`, `dod.json`, `probes/`, `slices/<S>.md`, `decisions.md`, `handoffs.jsonl`) + runtime `.armory/state/<id>/failures.json`. Раскладка и кто что пишет — в `armory-task-create`.
 
 ## Эстафета ролей и цикл задачи
 
@@ -91,3 +154,5 @@
 3. **Пробы и сброс отчёта:** `task probes` (`coverage=full` / `probeRef`) проверяются на диске перед `hot`; любая правка кода сбрасывает отчёт (`stale: true`) — перед `diffuse` и `archive` нужен свежий зелёный прогон обоих слоёв (`task` + `baseline`). При падении читать `armory pain --task <id>`.
 4. **Двухтактная диффузия и вычитка по всем DoD:** `diffuse` сначала гоняет все пробы `baseline/` (Такт 1), затем проверяет полный чеклист `DoD`, `Canon (global + touched)` и `reviewScope` (Такт 2). Закрытие в `done` и `archive` защищены барьерными гейтами: слайсов не может быть 0, все `DoD` при `ready` должны быть распределены по слайсам, перед `--confirm-review` слайсы должны дойти до `review` (`slice status --slice all --status review`), а в `archive` пускаются только задачи, где **каждый** слайс дошёл до `done` и каждый `DoD` подтверждён.
 5. **Чистое сжатие:** `archive` переносит принятые `DoD` в `baseline/`, сжимает итог в `armory_spec/goals/<task>.md` и убирает сырую таску в `tasks/archive/`.
+6. **Armory не размечает сам себя:** файлы движка, скрытое и генерируемое вне карты; вернуть файл можно только явным `include` в `traversal.md`.
+7. **Prune не теряет следов:** всё, что убрано из карты, лежит в `armory_spec/history/prune.jsonl` (или `history/drafts.jsonl`), смысловое — в драфтах.

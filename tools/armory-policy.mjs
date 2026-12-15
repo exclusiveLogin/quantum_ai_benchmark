@@ -26,6 +26,7 @@ import {
 
 const isCanonPath = (rel) => normPath(rel).startsWith('armory_spec/canon/');
 const isConfigPath = (rel) => normPath(rel) === 'armory_spec/config.json';
+const isOverridePath = (rel) => /^armory_spec\/(?:overrides\/|tasks\/[^/]+\/overrides\/)/.test(normPath(rel));
 const isArmoryMetaPath = (rel) => {
   const n = normPath(rel);
   return n.startsWith('armory_spec/') || n.startsWith('.armory/');
@@ -149,6 +150,24 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
           canonHints,
         };
       }
+    }
+  }
+
+  // Командные оверрайды трасс — правила команды: из живой сессии их правит только architect.
+  if (action.kind === 'edit' && isOverridePath(rel) && session.role !== 'architect') {
+    return {
+      decision: 'deny',
+      reason: `Fail-closed: правка ${rel} (оверрайд трасс) из сессии разрешена только роли architect (текущая роль: ${session.role}). Вне сессии файл правится как обычный.`,
+      canonHints,
+    };
+  }
+  if (action.kind === 'shell' && session.role !== 'architect' && /armory_spec[\\/](?:overrides|tasks[\\/][^\\/\s]+[\\/]overrides)/i.test(targetRaw)) {
+    if (/(?:>|>>|Set-Content|Out-File|Add-Content|sed\s+-i|tee\b|rm\b|del\b|mv\b)/i.test(targetRaw)) {
+      return {
+        decision: 'deny',
+        reason: `Fail-closed: shell-правка оверрайдов трасс запрещена для роли ${session.role}. Переключись в architect.`,
+        canonHints,
+      };
     }
   }
 
@@ -296,7 +315,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
   const sid = resolveSessionId(args.session);
   const session = readSession(root, sid);
   const kind = args.shell ? 'shell' : 'edit';
-  const target = String(args.shell && args.shell !== true ? args.shell : (args.file && args.file !== true ? args.file : (args._[0] || '')));
+  const fileArg = args.multi?.file?.[0] || (args.file && args.file !== true ? args.file : null);
+  const target = String(args.shell && args.shell !== true ? args.shell : (fileArg || args._[0] || ''));
   if (!target) {
     console.error('armory-policy: укажи --file <path> или --shell "<cmd>"');
     process.exit(2);

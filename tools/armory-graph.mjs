@@ -55,30 +55,24 @@ import {
   writeRolesMerge,
   writeTaskMeta,
 } from './armory-core.mjs';
+import {
+  checkOverrides,
+  isTraversable,
+  listAllProjectFiles,
+  listOverrideFiles,
+  listProjectFiles,
+  makeTraversalFilter,
+} from './armory-overrides.mjs';
+import { appendPruneLog, pruneArmory } from './armory-prune.mjs';
 
 function die(msg, code = 2) {
   console.error('armory-graph: ' + msg);
   process.exit(code);
 }
 
-/** Сбор реальных файлов кода в проекте (с исключением служебных и чужих директорий). */
-function walkCodeFiles(root, rel = '', depth = 0) {
-  if (depth > 6) return [];
-  const abs = path.join(root, rel);
-  let entries = [];
-  try { entries = fs.readdirSync(abs, { withFileTypes: true }); } catch { return []; }
-  const skip = new Set([
-    'node_modules', '.git', '.armory', 'armory_spec', 'dist', 'build',
-    '.verify', '.factory', 'reports', 'runs', 'audit', '.cursor', '.agents', '.claude',
-  ]);
-  let out = [];
-  for (const e of entries) {
-    if (skip.has(e.name) || e.name.startsWith('.')) continue;
-    const childRel = rel ? `${rel}/${e.name}` : e.name;
-    if (e.isDirectory()) out = out.concat(walkCodeFiles(root, childRel, depth + 1));
-    else if (/\.(m?js|cjs|ts|tsx|jsx|py|go|rs|css|html|json)$/i.test(e.name)) out.push(normPath(childRel));
-  }
-  return out;
+/** Файлы кода проекта через оптику траверса (встроенный дефолт + `overrides/traversal.md`). */
+function walkCodeFiles(root) {
+  return listProjectFiles(root).filter((rel) => /\.(m?js|cjs|ts|tsx|jsx|py|go|rs|css|html|json|ya?ml)$/i.test(rel));
 }
 
 /** Парсинг локальных импортов файла для SLAM-исследования окружения orphan-модуля. */
@@ -360,6 +354,7 @@ export function syncTriadGraph(root) {
   const { manualEdges } = readActiveEdges(root);
   const tasks = listActiveTasks(root);
   const codeFiles = walkCodeFiles(root);
+  const codeSet = new Set(codeFiles);
   const { anchors } = extractCodeAnchors(root, codeFiles);
 
   const anchorsByFile = new Map();
@@ -379,6 +374,7 @@ export function syncTriadGraph(root) {
   };
 
   for (const r of canon.rules) {
+    const refDomains = [...new Set(features.filter((f) => (f.canonRefs || []).includes(r.id)).map((f) => f.domain))].sort();
     pushNode({
       id: r.id,
       slice: 'canon',
@@ -387,7 +383,7 @@ export function syncTriadGraph(root) {
       scope: r.scope,
       docs: r.docs,
       parentId: null,
-      domain: r.scope.includes('global') ? 'global' : (r.scope[0]?.split('/')[1] || 'core'),
+      domain: r.domain || (r.scope.includes('global') ? 'global' : (refDomains[0] || 'global')),
       anchor: null,
     });
   }
@@ -412,13 +408,14 @@ export function syncTriadGraph(root) {
       edges.push({ from: f.id, to: dId, kind: 'verifies' });
     }
     for (const cr of f.codeRefs || []) {
-      edges.push({ from: f.id, to: `CODE:${normPath(cr.file)}`, kind: 'implements' });
+      if (codeSet.has(normPath(cr.file))) edges.push({ from: f.id, to: `CODE:${normPath(cr.file)}`, kind: 'implements' });
     }
     for (const dep of f.dependsOn || []) {
       edges.push({ from: f.id, to: dep, kind: 'depends_on' });
     }
   }
 
+  const featureDomain = new Map(features.map((f) => [f.id, f.domain || 'core']));
   for (const c of baseline.criteria || []) {
     pushNode({
       id: c.id,
@@ -428,7 +425,7 @@ export function syncTriadGraph(root) {
       scope: c.scope || [],
       docs: c.reviewScope || [],
       parentId: c.featureId || null,
-      domain: c.domain || c.featureId || 'core',
+      domain: c.domain || featureDomain.get(c.featureId) || 'core',
       anchor: null,
     });
   }
@@ -452,7 +449,7 @@ export function syncTriadGraph(root) {
 
   const allScopes = [
     ...canon.rules.filter((r) => !r.scope.includes('global')).map((r) => ({ id: r.id, scope: r.scope, domain: null })),
-    ...features.map((f) => ({ id: f.id, scope: (f.codeRefs || []).map((c) => normPath(c.file)).filter(Boolean), domain: f.domain || 'core' })),
+    ...features.map((f) => ({ id: f.id, scope: (f.codeRefs || []).map((c) => normPath(c.file)).filter(Boolean), domain: f.domain || 'core', viaImplements: true })),
     ...(baseline.criteria || []).map((c) => ({ id: c.id, scope: c.scope || [], domain: null })),
     ...tasks.map((t) => ({ id: `TASK:${t.id}`, scope: t.scope, domain: null })),
   ];
@@ -474,7 +471,7 @@ export function syncTriadGraph(root) {
       anchor: null,
     });
     for (const o of owners) {
-      edges.push({ from: o.id, to: nodeId, kind: 'scope' });
+      if (!o.viaImplements) edges.push({ from: o.id, to: nodeId, kind: 'scope' });
     }
   }
 
@@ -503,7 +500,7 @@ export function syncTriadGraph(root) {
     }
   }
 
-  // Сохраняем ручные рёбра из `edges.jsonl` (source='manual') и дедуплицируем все рёбра в единый плоский список.
+  // Ручные рёбра (`source: manual`) сохраняют своё `ts` — это история решений; производные пишутся без времени.
   const now = nowIso();
   const edgeMap = new Map();
   for (const e of edges) {
@@ -512,18 +509,30 @@ export function syncTriadGraph(root) {
   }
   for (const e of manualEdges) {
     const key = `${e.from}|${e.kind}|${e.to}`;
-    edgeMap.set(key, { from: e.from, to: e.to, kind: e.kind, source: 'manual' });
+    edgeMap.set(key, { from: e.from, to: e.to, kind: e.kind, source: 'manual', ts: e.ts });
   }
-  const activeEdgesList = [...edgeMap.values()].sort((a, b) =>
-    `${a.from}|${a.kind}|${a.to}`.localeCompare(`${b.from}|${b.kind}|${b.to}`),
-  );
+  const byKey = (a, b) => `${a.from}|${a.kind}|${a.to}`.localeCompare(`${b.from}|${b.kind}|${b.to}`);
+  const activeEdgesList = [...edgeMap.values()].sort(byKey);
   const plainEdges = activeEdgesList.map(({ from, to, kind }) => ({ from, to, kind }));
   const edgesHash = sha256Text(JSON.stringify(plainEdges));
 
-  // Пишем контентную часть графа в плоские JSONL-файлы (`nodes.jsonl` и `edges.jsonl`) для мгновенного grep/rg.
+  // Компакция журнала рёбер: снятые ручные связи (`unlink`) уходят в history/prune.jsonl, а не теряются.
+  const rawRecords = readJsonl(p.edgesFile);
+  for (const r of rawRecords) {
+    if (r?.source !== 'manual' || r.op !== 'link') continue;
+    const key = `${r.from}|${r.kind}|${r.to}`;
+    if (!edgeMap.has(key) || edgeMap.get(key).source !== 'manual') {
+      appendPruneLog(root, { kind: 'edge_unlinked', target: key, reason: 'ручное ребро снято unlink, журнал рёбер схлопнут', data: { ts: r.ts || null } });
+    }
+  }
+
   const sortedNodes = [...nodes].sort((a, b) => `${a.slice}|${a.id}`.localeCompare(`${b.slice}|${b.id}`));
   writeJsonl(p.nodesFile, sortedNodes);
-  writeJsonl(p.edgesFile, activeEdgesList.map((e) => ({ op: 'link', ...e, ts: now })));
+  const triadLines = activeEdgesList.filter((e) => e.source === 'triad').map((e) => ({ op: 'link', from: e.from, to: e.to, kind: e.kind, source: 'triad' }));
+  const manualLines = activeEdgesList.filter((e) => e.source === 'manual')
+    .sort((a, b) => String(a.ts).localeCompare(String(b.ts)) || byKey(a, b))
+    .map((e) => ({ op: 'link', from: e.from, to: e.to, kind: e.kind, source: 'manual', ts: e.ts || now }));
+  writeJsonl(p.edgesFile, [...triadLines, ...manualLines]);
   const nodesHash = sha256Text(JSON.stringify(sortedNodes.map((n) => ({ id: n.id, slice: n.slice, status: n.status, domain: n.domain }))));
 
   // Шардирование по `@scope`-доменам (`armory_spec/graph/domains/<domain>.json`) + каскадный Merkle rootHash.
@@ -537,9 +546,10 @@ export function syncTriadGraph(root) {
     g.nodes.push(n);
     domainGroups.set(dom, g);
   }
+  const nodeById = new Map(sortedNodes.map((n) => [n.id, n]));
   for (const e of plainEdges) {
-    const fromNode = sortedNodes.find((n) => n.id === e.from);
-    const toNode = sortedNodes.find((n) => n.id === e.to);
+    const fromNode = nodeById.get(e.from);
+    const toNode = nodeById.get(e.to);
     const domRaw = (toNode?.domain && toNode.slice === 'code_scope' ? toNode.domain : null)
       || (fromNode?.domain && fromNode.slice === 'code_scope' ? fromNode.domain : null);
     if (!domRaw) continue;
@@ -553,7 +563,10 @@ export function syncTriadGraph(root) {
   for (const oldFile of existingShardFiles) {
     const domName = oldFile.replace(/\.json$/i, '');
     if (!domainGroups.has(domName)) {
-      try { fs.unlinkSync(path.join(domainsDir, oldFile)); } catch {}
+      const abs = path.join(domainsDir, oldFile);
+      const old = readJson(abs, null);
+      try { fs.unlinkSync(abs); } catch {}
+      appendPruneLog(root, { kind: 'shard_removed', target: normPath(path.relative(root, abs)), reason: 'в домене не осталось узлов кода', hash: old?.hash || null });
     }
   }
 
@@ -564,17 +577,20 @@ export function syncTriadGraph(root) {
       nodes: g.nodes.map((n) => ({ id: n.id, status: n.status, parentId: n.parentId, anchor: n.anchor })),
       edges: g.edges,
     }));
-    const shardDoc = {
-      schemaVersion: ARMORY_SCHEMA_VERSION,
-      domain: dom,
-      updatedAt: now,
-      hash,
-      nodes: g.nodes,
-      edges: g.edges,
-    };
-    const sv = checkArmory(TriadDomainShard, shardDoc, shardRel);
-    if (!sv.ok) die(sv.issues.join('; '));
-    writeJson(path.join(root, shardRel), sv.data);
+    const prevShard = readJson(path.join(root, shardRel), null);
+    if (prevShard?.hash !== hash) {
+      const shardDoc = {
+        schemaVersion: ARMORY_SCHEMA_VERSION,
+        domain: dom,
+        updatedAt: now,
+        hash,
+        nodes: g.nodes,
+        edges: g.edges,
+      };
+      const sv = checkArmory(TriadDomainShard, shardDoc, shardRel);
+      if (!sv.ok) die(sv.issues.join('; '));
+      writeJson(path.join(root, shardRel), sv.data);
+    }
     domainsIndex[dom] = {
       file: shardRel,
       hash,
@@ -615,7 +631,7 @@ export function syncTriadGraph(root) {
   // `triad.json` — строго лёгкий индекс без дублирования массивов nodes/edges (контент в nodes.jsonl и edges.jsonl).
   const triadIndex = {
     schemaVersion: ARMORY_SCHEMA_VERSION,
-    updatedAt: now,
+    updatedAt: prev?.rootHash === rootHash && prev?.coherenceState === coherenceState && prev?.updatedAt ? prev.updatedAt : now,
     rootHash,
     nodesHash,
     featuresHash,
@@ -628,8 +644,34 @@ export function syncTriadGraph(root) {
   };
   const v = checkArmory(TriadGraph, triadIndex, 'triad.json');
   if (!v.ok) die(v.issues.join('; '));
-  writeJson(p.triadFile, v.data);
+  if (JSON.stringify(readJson(p.triadFile, null)) !== JSON.stringify(v.data)) writeJson(p.triadFile, v.data);
   return { ...v.data, nodes: sortedNodes, edges: plainEdges };
+}
+
+/**
+ * Пересборка с prune: Триада → prune (механика с журналом, смысловое в драфты) →
+ * повторная Триада, если prune поменял фичи или рёбра.
+ *
+ * @param {string} root
+ * @param {{ dryRun?: boolean, since?: string }} [opts] `since` — закрытые драфты новее этой отметки остаются в очереди
+ */
+export function rebuildGraph(root, { dryRun = false, since = null } = {}) {
+  const graph = syncTriadGraph(root);
+  const res = pruneArmory(root, { dryRun, since });
+  const finalGraph = res.graphChanged && !dryRun ? syncTriadGraph(root) : graph;
+  // Рёбра производные: чистый снимок источников подтягивает их хеш, иначе следующий rehash даст лишний diff.
+  const src = dryRun ? null : readSourcesIndex(root);
+  if (src && src.coherenceState === 'clean' && src.edgesHash !== finalGraph.edgesHash) {
+    writeJson(armoryPaths(root).sourcesFile, { ...src, edgesHash: finalGraph.edgesHash, updatedAt: nowIso() });
+  }
+  return { ...res, graph: finalGraph };
+}
+
+/** Строка отчёта prune для CLI. */
+export function formatPruneLine(res) {
+  const head = `prune${res.dryRun ? ' (dry-run)' : ''}: removed=${res.removed.length} drafted=${res.drafted.length} -> armory_spec/history/prune.jsonl`;
+  const items = [...res.removed.map((r) => `  - ${r.kind}: ${r.target}`), ...res.drafted.map((d) => `  + draft ${d.slice}/${d.key}: ${d.reason}`)];
+  return [head, ...items.slice(0, 20)].join('\n');
 }
 
 // ---------- canon ----------
@@ -674,6 +716,7 @@ export function cmdCanon(args) {
       docs: (args.multi.doc || []).map(normPath),
       protected: true,
       probeRef: args.probe && args.probe !== true ? normPath(args.probe) : null,
+      ...(args.domain && args.domain !== true ? { domain: String(args.domain).trim() } : {}),
       hash: null,
     }, `canon:${id}`);
     if (!v.ok) die(v.issues.join('; '));
@@ -689,7 +732,7 @@ export function cmdCanon(args) {
     if (idx >= 0) targetDoc.rules[idx] = v.data; else targetDoc.rules.push(v.data);
     writeJson(targetFile, targetDoc);
     const hashed = syncCanonHashes(root);
-    syncTriadGraph(root);
+    rebuildGraph(root);
     syncFactoryEvent(root, 'armory.canon', 'architect', null, { id, scope: v.data.scope, rootHash: hashed.rootHash, summary: `canon ${id} updated` });
     console.log(`canon add: ${id} (scope=${v.data.scope.join(',')}, rootHash=${hashed.rootHash})`);
     return;
@@ -827,30 +870,28 @@ export function cmdGround(args) {
   if (!dodId) die('ground: укажи --task <id> или --dod <DOD-ID> [--feature <F-ID>]');
   const origin = slamMode === 'wild' ? 'wild' : 'investigated';
   const baseline = readJson(p.baselineIndex, { schemaVersion: ARMORY_SCHEMA_VERSION, updatedAt: nowIso(), criteria: [] });
+  const probeRef = args.probe && args.probe !== true ? normPath(String(args.probe)) : null;
   const idx = baseline.criteria.findIndex((c) => c.id === dodId);
   if (idx >= 0) {
     baseline.criteria[idx].scope = [...new Set([...(baseline.criteria[idx].scope || []), file])];
     baseline.criteria[idx].origin = origin;
+    if (probeRef) Object.assign(baseline.criteria[idx], { probeRef, coverage: 'full' });
   } else {
     baseline.criteria.push({
       id: dodId,
       featureId,
       statement: String(args.statement && args.statement !== true ? args.statement : `Grounded ${file} (${origin})`),
-      coverage: 'manual',
+      coverage: probeRef ? 'full' : 'manual',
       reviewScope: [file],
       scope: [file],
-      probeRef: null,
+      probeRef,
       shadowedBy: null,
       origin,
     });
   }
   baseline.updatedAt = nowIso();
   writeJson(p.baselineIndex, baseline);
-  const graph = syncTriadGraph(root);
-  if (!graph.edges.some((e) => e.from === dodId && e.to === `CODE:${file}` && e.kind === 'grounds')) {
-    graph.edges.push({ from: dodId, to: `CODE:${file}`, kind: 'grounds' });
-    writeJson(p.triadFile, graph);
-  }
+  rebuildGraph(root);
   syncFactoryEvent(root, 'armory.slam', curSess?.role || 'explorer', null, {
     file, dodId, origin, inProtectedZone: slamCtx.inProtectedZone, summary: `SLAM ground (${origin}): ${file} -> ${dodId}`,
   });
@@ -902,14 +943,21 @@ export function cmdImpact(args) {
 
 // ---------- graph ----------
 
-export function cmdGraph(args) {
+export async function cmdGraph(args) {
   const sub = args._[0] || 'init';
   const root = resolveArmoryRoot(process.cwd(), args.dir);
   const p = ensureArmoryLayout(root);
 
   if (sub === 'init') {
-    const g = syncTriadGraph(root);
-    console.log(`graph init: nodes=${g.nodes.length} edges=${g.edges.length}`);
+    const pr = rebuildGraph(root);
+    console.log(`graph init: nodes=${pr.graph.nodes.length} edges=${pr.graph.edges.length}`);
+    if (pr.removed.length || pr.drafted.length) console.log(formatPruneLine(pr));
+    return;
+  }
+
+  if (sub === 'serve') {
+    const { serveGraph } = await import('./armory-viz.mjs');
+    await serveGraph(root, { port: Number(args.port && args.port !== true ? args.port : 7420), open: Boolean(args.open) });
     return;
   }
 
@@ -1427,6 +1475,10 @@ export function cmdCoherence(args) {
   const rolesDoc = readRolesMerge(root);
   const explicitRehash = Boolean(args['rehash-sources'] || args.rehashSources);
   const rehashSources = explicitRehash || (Boolean(args.heal) && isFile(p.sourcesFile));
+  const keepFile = makeTraversalFilter(root);
+
+  // 5. Оверрайды трасс: неизвестный якорь `traces/<skill>.md` и правка locked-шага — ошибка канона команды.
+  for (const e of checkOverrides(root)) issues.push(`overrides: ${e}`);
 
   for (const f of features) {
     const expected = computeFeatureHash(f);
@@ -1442,6 +1494,7 @@ export function cmdCoherence(args) {
     }
     for (const cr of f.codeRefs || []) {
       const abs = path.join(root, normPath(cr.file));
+      if (isFile(abs) && !keepFile(normPath(cr.file))) continue;
       if (!isFile(abs)) {
         issues.push(`feature ${f.id}: отсутствует привязанный исходник ${cr.file}`);
       } else if (cr.fileHash) {
@@ -1468,6 +1521,7 @@ export function cmdCoherence(args) {
   }
 
   let sourceMarker = 'none';
+  let pruneRes = null;
   if (isFile(p.sourcesFile) || explicitRehash) {
     const snap = syncSourcesSnapshot(root, { rehash: rehashSources });
     sourceMarker = snap.coherenceState;
@@ -1476,10 +1530,13 @@ export function cmdCoherence(args) {
         issues.push(`source drift: файл ${df} изменился после снятия хешей (маркер=${snap.coherenceState}) — пересними после проверки через \`armory coherence --rehash-sources\``);
       }
     }
+    if (rehashSources) pruneRes = rebuildGraph(root);
   }
+  const pruneAttrs = pruneRes ? { prune_removed: pruneRes.removed.length, prune_drafted: pruneRes.drafted.length } : {};
 
+  const pruneNote = pruneRes ? `\n${formatPruneLine(pruneRes)}` : '';
   if (issues.length) {
-    console.log(formatArmoryXml('coherence', { status: 'fail', count: issues.length, sources: sourceMarker }, issues.join('\n')));
+    console.log(formatArmoryXml('coherence', { status: 'fail', count: issues.length, sources: sourceMarker, ...pruneAttrs }, issues.join('\n') + pruneNote));
     process.exit(1);
   }
   console.log(formatArmoryXml('coherence', {
@@ -1491,8 +1548,9 @@ export function cmdCoherence(args) {
     edgesHash,
     healed: healedCount,
     anchors: liveAnchors.length,
+    ...pruneAttrs,
   },
-    `Когеренция Armory PASS (canon=${canon.rules.length}, features=${features.length}, baseline=${(baseline.criteria || []).length}, tasks=${tasks.length}, anchors=${liveAnchors.length}, sources=${sourceMarker}${healedCount ? `, healed=${healedCount}` : ''})`));
+    `Когеренция Armory PASS (canon=${canon.rules.length}, features=${features.length}, baseline=${(baseline.criteria || []).length}, tasks=${tasks.length}, anchors=${liveAnchors.length}, sources=${sourceMarker}${healedCount ? `, healed=${healedCount}` : ''})${pruneNote}`));
 }
 
 // ---------- Хеши размеченных исходников и маркер когеренции (`graph/sources.json`) ----------
@@ -1504,11 +1562,13 @@ function collectTrackedSources(root) {
   const features = listFeatures(root);
   const rolesDoc = readRolesMerge(root);
   const filesMap = new Map();
+  const keep = makeTraversalFilter(root);
 
   const addRef = (relRaw, kind, refId) => {
     const rel = normPath(relRaw);
     if (!rel || rel.includes('*')) return;
     if (!isFile(path.join(root, rel))) return;
+    if (kind !== 'override' && kind !== 'role' && !keep(rel)) return;
     const prev = filesMap.get(rel) || { kind, refs: new Set() };
     prev.refs.add(refId);
     filesMap.set(rel, prev);
@@ -1530,6 +1590,7 @@ function collectTrackedSources(root) {
   if (rolesDoc) {
     for (const sd of rolesDoc.sourceDocs || []) addRef(sd.path, 'role', 'ROLE_MERGE');
   }
+  for (const rel of listOverrideFiles(root)) addRef(rel, 'override', 'OVERRIDES');
   return filesMap;
 }
 
@@ -1563,6 +1624,11 @@ export function syncSourcesSnapshot(root, { rehash = false } = {}) {
     }
     const featuresRootHash = sha256Text(JSON.stringify(Object.entries(nextFeatureHashes).sort((a, b) => a[0].localeCompare(b[0]))));
     const sourcesRootHash = sha256Text(JSON.stringify(Object.entries(files).map(([k, v]) => `${k}:${v.sha256}`)));
+    const unchanged = prev && prev.coherenceState === 'clean' && prev.sourcesRootHash === sourcesRootHash
+      && prev.featuresRootHash === featuresRootHash && prev.edgesHash === edgesHash
+      && (prev.roleMergeHash || null) === (rolesDoc?.hash || null)
+      && JSON.stringify(prev.files) === JSON.stringify(files);
+    if (unchanged) return { ...prev, clean: true };
     const doc = {
       schemaVersion: ARMORY_SCHEMA_VERSION,
       updatedAt: nowIso(),
@@ -1592,6 +1658,10 @@ export function syncSourcesSnapshot(root, { rehash = false } = {}) {
   }
   const uniqueDrift = [...new Set(driftedFiles)].sort();
   const clean = uniqueDrift.length === 0;
+  const nextState = clean ? 'clean' : 'drifted';
+  if (prev.coherenceState === nextState && JSON.stringify(prev.driftedFiles || []) === JSON.stringify(uniqueDrift)) {
+    return { ...prev, clean };
+  }
   const nextDoc = {
     ...prev,
     updatedAt: nowIso(),
@@ -1639,9 +1709,9 @@ export function cmdFeature(args) {
 
   if (sub === 'add') {
     const id = String(args.id && args.id !== true ? args.id : (args._[1] || '')).trim();
-    const title = String(args.title && args.title !== true ? args.title : id).trim();
     if (!id) die('feature add: нужен --id <F-ID>');
     const prev = readFeature(root, id);
+    const title = String(args.title && args.title !== true ? args.title : (prev?.title || id)).trim();
     const domain = String(args.domain && args.domain !== true ? args.domain : (prev?.domain || 'core')).trim();
     const status = String(args.status && args.status !== true ? args.status : (prev?.status || 'baseline')).trim();
     const origin = String(args.origin && args.origin !== true ? args.origin : (prev?.origin || 'adopted')).trim();
@@ -1658,6 +1728,11 @@ export function cmdFeature(args) {
 
     const files = [...(args.multi.file || [])];
     if (args.file && args.file !== true) files.push(args.file);
+    const keep = makeTraversalFilter(root);
+    const hidden = files.map(normPath).filter((rel) => !keep(rel));
+    if (hidden.length) {
+      die(`feature add: файлы вне оптики траверса [${hidden.join(', ')}] — это движок Armory, скрытое, мусор сборки или exclude из armory_spec/overrides/traversal.md. Вернуть в карту можно через include в traversal.md.`);
+    }
     const codeRefsMap = new Map((prev?.codeRefs || []).map((c) => [normPath(c.file), c]));
     for (const rawF of files) {
       const rel = normPath(rawF);
@@ -1686,9 +1761,50 @@ export function cmdFeature(args) {
     });
 
     syncSourcesSnapshot(root, { rehash: true });
-    syncTriadGraph(root);
+    const pr = rebuildGraph(root);
     syncFactoryEvent(root, 'armory.feature', 'explorer', null, { id: saved.id, hash: saved.hash, summary: `feature ${saved.id} (${saved.codeRefs.length} files, #${saved.hash})` });
     console.log(`feature ${saved.id}: hash=${saved.hash} files=${saved.codeRefs.length} dods=${saved.dodIds.length}`);
+    if (pr.removed.length || pr.drafted.length) console.log(formatPruneLine(pr));
+    return;
+  }
+
+  if (sub === 'remove') {
+    const id = String(args.id && args.id !== true ? args.id : (args._[1] || '')).trim();
+    if (!id) die('feature remove: нужен --id <F-ID>');
+    const p = armoryPaths(root);
+    const feat = readFeature(root, id);
+    if (!feat) die(`feature remove: фича ${id} не найдена`);
+    const activeTasks = listActiveTasks(root);
+    const keepDod = Boolean(args['keep-dod']);
+    const dodIds = new Set(feat.dodIds || []);
+    const baselineDoc = readJson(p.baselineIndex, { schemaVersion: ARMORY_SCHEMA_VERSION, updatedAt: nowIso(), criteria: [] });
+    const ownDods = (baselineDoc.criteria || []).filter((c) => dodIds.has(c.id) || c.featureId === id);
+    const otherFeatures = listFeatures(root).filter((f) => f.id !== id);
+    const sharedDods = ownDods.filter((c) => otherFeatures.some((f) => (f.dodIds || []).includes(c.id)));
+    const blocking = activeTasks.filter((t) => (t.blastRadius || []).some((x) => dodIds.has(x)) || (t.dodIds || []).some((x) => dodIds.has(x)));
+    if (blocking.length && !args.force) {
+      die(`feature remove: на DoD фичи ${id} ссылаются активные задачи [${blocking.map((t) => t.id).join(', ')}]; закрой их или --force`);
+    }
+    // Файл фичи и её DoD уходят в журнал prune целиком, чтобы снятие можно было восстановить.
+    appendPruneLog(root, { kind: 'feature_removed', target: id, reason: 'feature remove', hash: feat.hash || null, data: feat });
+    fs.unlinkSync(path.join(p.featuresDir, `${id}.json`));
+    if (!keepDod) {
+      const drop = ownDods.filter((c) => !sharedDods.includes(c));
+      for (const c of drop) appendPruneLog(root, { kind: 'dod_removed', target: c.id, reason: `вместе с фичей ${id}`, data: c });
+      if (drop.length) {
+        baselineDoc.criteria = baselineDoc.criteria.filter((c) => !drop.includes(c));
+        baselineDoc.updatedAt = nowIso();
+        writeJson(p.baselineIndex, baselineDoc);
+      }
+    }
+    const { manualEdges } = readActiveEdges(root);
+    for (const e of manualEdges.filter((x) => x.from === id || x.to === id)) {
+      appendEdgeRecord(root, { op: 'unlink', from: e.from, to: e.to, kind: e.kind, source: 'manual' });
+    }
+    syncSourcesSnapshot(root, { rehash: true });
+    const pr = rebuildGraph(root);
+    console.log(`feature remove: ${id} (dods=${keepDod ? 'оставлены' : ownDods.length - sharedDods.length}${sharedDods.length ? `, общие с другими фичами: ${sharedDods.map((c) => c.id).join(',')}` : ''})`);
+    if (pr.removed.length || pr.drafted.length) console.log(formatPruneLine(pr));
     return;
   }
 
