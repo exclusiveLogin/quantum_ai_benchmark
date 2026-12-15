@@ -10,7 +10,7 @@ disable-model-invocation: true
 1. Получи список неприкаянных файлов и проверь связи: `node tools/armory.mjs discover --file <path> --investigate`. <!-- step: investigate locked -->
 2. <!-- step: task --> Привяжи файл к активной задаче:
    `node tools/armory.mjs ground --task <id> --file <path>`
-3. <!-- step: baseline --> Либо приземли существующий стабильный код прямо в `Baseline` по SLAM-протоколу (`--investigate` или `--wild`); проба известна сразу — `--probe <path>` (критерий станет `coverage: probe`):
+3. <!-- step: baseline --> Либо приземли существующий стабильный код прямо в `Baseline` по SLAM-протоколу (`--investigate` или `--wild`); проба известна сразу — `--probe <path>` (критерий станет `coverage: full`):
    - **Через исследование (рекомендуется, обязательно в `strict` рядом с `Canon`/`@extern`):**
      `node tools/armory.mjs ground --dod DOD-BASE-1 --feature F-CORE --file <path> --investigate --statement "..."`
    - **Быстрое усыновление (`origin: "wild"`):**
