@@ -1,0 +1,813 @@
+/* ==========================================================================
+   Quantum Neural Core — тема.
+   Один набор переменных на тёмную и светлую: переключение = смена data-theme
+   на <html>, компоненты о теме не знают и правок разметки не требуют.
+   Акцент (--accent / --accent-rgb) прокидывается из стора приложения:
+   один цвет красит хром, приборы и сцену единым движением.
+   ========================================================================== */
+
+:root {
+  /* акцент по умолчанию — циан эталонного пресета; стор подменяет при выборе */
+  --accent: #00f0ff;
+  --accent-rgb: 0, 240, 255;
+
+  --font-mono: 'Cascadia Code', ui-monospace, 'JetBrains Mono', Consolas,
+    'Roboto Mono', Menlo, monospace;
+}
+
+/* --- тёмная база (почти чёрный фон, панели на 2–4% светлее) -------------- */
+[data-theme='dark'] {
+  --bg: #07090e;
+  --panel: #0b0f16;
+  --panel-deep: #090c11;
+  --ink: #c9d4e3;
+  --ink-dim: #71828f;
+  --hairline: rgba(151, 177, 205, 0.16);
+  --hairline-strong: rgba(151, 177, 205, 0.3);
+
+  /* сетки приборов/осциллографа — канон тёмной темы ≈0.16 */
+  --scope-grid: rgba(151, 177, 205, 0.16);
+
+  --ok: #3ddc84;
+  --warn: #ff2d7a;
+
+  --panel-glow: 0 0 14px rgba(var(--accent-rgb), 0.05);
+  --focus-ring: 0 0 0 1px rgba(var(--accent-rgb), 0.55);
+
+  /* скроллбары — явные rgba() без color-mix (в scrollbar-color смешения нет) */
+  --scroll-track: rgba(9, 12, 18, 0.65);
+  --scroll-thumb: rgba(var(--accent-rgb), 0.26);
+  --scroll-thumb-hot: rgba(var(--accent-rgb), 0.55);
+
+  --chip-bg: rgba(var(--accent-rgb), 0.08);
+}
+
+/* --- светлая тема: та же геометрия, чернила тёмные ------------------------ */
+[data-theme='light'] {
+  --bg: #e9eef4;
+  --panel: #f6f8fb;
+  --panel-deep: #ffffff;
+  --ink: #17222d;
+  --ink-dim: #5c6b7a;
+  --hairline: #b3c2d3;
+  --hairline-strong: #93a7bb;
+
+  /* сетки контрастнее, чем в тёмной (≈0.34 против ≈0.16) */
+  --scope-grid: rgba(23, 34, 45, 0.34);
+
+  --ok: #1f8f56;
+  --warn: #d81e5a;
+
+  --panel-glow: 0 1px 6px rgba(23, 34, 45, 0.08);
+  --focus-ring: 0 0 0 1px rgba(var(--accent-rgb), 0.7);
+
+  --scroll-track: rgba(179, 194, 211, 0.35);
+  --scroll-thumb: rgba(var(--accent-rgb), 0.45);
+  --scroll-thumb-hot: rgba(var(--accent-rgb), 0.75);
+
+  --chip-bg: rgba(var(--accent-rgb), 0.1);
+}
+
+/* --- база ----------------------------------------------------------------- */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow: hidden; /* каркас без прокрутки страницы — скроллятся зоны изнутри */
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* --- сетка приложения: шапка / инспектор • сцена • телеметрия / док ------- */
+.app-grid {
+  display: grid;
+  grid-template-columns: minmax(236px, 300px) minmax(360px, 1fr) minmax(280px, 340px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'header header header'
+    'inspector scene telemetry'
+    'dock dock dock';
+  gap: 10px;
+  height: 100vh;
+  height: 100dvh;
+  padding: 10px;
+}
+
+.zone-header {
+  grid-area: header;
+}
+.zone-inspector {
+  grid-area: inspector;
+}
+.zone-scene {
+  grid-area: scene;
+}
+.zone-telemetry {
+  grid-area: telemetry;
+}
+.zone-dock {
+  grid-area: dock;
+}
+
+/* --- панель зоны: рамка 1px с мягким свечением по краю -------------------- */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  box-shadow: var(--panel-glow);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* заголовок зоны: мелкий капс с разделителем • и англо-термином */
+.zone-head {
+  padding: 8px 12px 6px;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  border-bottom: 1px solid var(--hairline);
+  user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.zone-head .sep {
+  color: rgba(var(--accent-rgb), 0.75);
+  padding: 0 4px;
+}
+
+.zone-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- шапка ---------------------------------------------------------------- */
+.app-header {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 12px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-marker {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(var(--accent-rgb), 0.9);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.7);
+  flex: 0 0 auto;
+}
+
+.brand-title {
+  font-size: 13px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.brand-subtitle {
+  font-size: 11px;
+  color: var(--ink-dim);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-spacer {
+  flex: 1 1 auto;
+}
+
+.header-cluster {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+/* статусные точки и чипы */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 7px rgba(61, 220, 132, 0.55);
+  animation: dot-breathe 2.6s ease-in-out infinite;
+}
+
+.status-ok {
+  color: var(--ok);
+}
+
+.chip-offline {
+  padding: 2px 8px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--ink-dim);
+  background: var(--chip-bg);
+}
+
+@keyframes dot-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* --- кнопки --------------------------------------------------------------- */
+.btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.05s ease;
+}
+
+.btn:hover {
+  border-color: rgba(var(--accent-rgb), 0.65);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.22);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* кнопка звука во включённом состоянии — как активный пресет */
+.btn[data-sound='on'] {
+  border-color: rgba(var(--accent-rgb), 0.85);
+  background: rgba(var(--accent-rgb), 0.12);
+}
+
+/* --- скроллбары: часть дизайна --------------------------------------------
+   Грабля канона: в Chromium нельзя задавать стандартные свойства и webkit-
+   правила одновременно — движок уходит на системный рендер. Поэтому webkit-
+   правила общие, а стандартные живут только внутри @supports not selector()
+   (для Firefox). Цвета — переменными с явными rgba(). */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--scroll-track);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hot);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+  }
+}
+
+/* --- шапка: статусы и выпадашка акцента ----------------------------------- */
+.header-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.stat-label {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--ink-dim);
+}
+
+.stat-value {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums; /* UPTIME не дёргается по ширине цифр */
+  color: var(--ink);
+}
+
+/* точка-цвет: фон и свечение задаются инлайн из стора/данных */
+.swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  display: inline-block;
+}
+
+.accent-wrap {
+  position: relative;
+}
+
+.accent-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: 0.14em;
+}
+
+.accent-menu {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  z-index: 40;
+  min-width: 200px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--panel-deep);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.5),
+    var(--panel-glow);
+}
+
+.accent-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.accent-item:hover {
+  background: var(--chip-bg);
+}
+
+.accent-item.selected {
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.5);
+  background: var(--chip-bg);
+}
+
+/* --- сцена: держатель канваса --------------------------------------------- */
+.scene-holder {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 7px;
+}
+
+/* состояние загрузки данных до первого кадра движка */
+.scene-boot {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: var(--ink-dim);
+  animation: dot-breathe 1.6s ease-in-out infinite;
+}
+
+/* канвас движка сцены */
+.scene-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* --- док: полоса управления ------------------------------------------------- */
+.dock-row {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 14px;
+  min-height: 58px;
+}
+
+.dock-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.slider-label {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+
+.dock-slider input[type='range'] {
+  width: 92px;
+  accent-color: rgb(var(--accent-rgb));
+  height: 14px;
+}
+
+.slider-value {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--ink);
+  min-width: 46px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dock-sep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--hairline);
+  margin: 2px 4px;
+  flex: 0 0 auto;
+}
+
+.preset-group {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* пресет-эталон: активный подсвечен обводкой и тонированным фоном акцента */
+.preset-btn {
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink-dim);
+  padding: 7px 12px;
+  border-radius: 6px;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 160ms ease, background 160ms ease, color 160ms ease;
+}
+
+.preset-btn:hover {
+  color: var(--ink);
+  border-color: rgba(var(--accent-rgb), 0.5);
+}
+
+.preset-btn.active {
+  color: var(--ink);
+  border-color: rgba(var(--accent-rgb), 0.85);
+  background: rgba(var(--accent-rgb), 0.12);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.22);
+}
+
+/* --- инспектор: библиотека топологий (T7) ---------------------------------- */
+.zone-scroll {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.topo-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+}
+
+/* карточка топологии: активная подсвечена как пресет-эталон */
+.topo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink-dim);
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 160ms ease, background 160ms ease, color 160ms ease;
+}
+
+.topo-card:hover {
+  color: var(--ink);
+  border-color: rgba(var(--accent-rgb), 0.5);
+}
+
+.topo-card.active {
+  color: var(--ink);
+  border-color: rgba(var(--accent-rgb), 0.85);
+  background: rgba(var(--accent-rgb), 0.12);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.22);
+}
+
+.topo-label {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.topo-sub {
+  font-size: 9px;
+  opacity: 0.72;
+}
+
+/* строки узлов инспектора (T8): мультивыбор, отмеченная строка подсвечена */
+.node-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 2px;
+}
+
+.node-count {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  opacity: 0.8;
+  padding: 0 2px 2px;
+}
+
+.node-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink-dim);
+  padding: 6px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 160ms ease, background 160ms ease, color 160ms ease;
+}
+
+.node-row:hover {
+  color: var(--ink);
+  border-color: rgba(var(--accent-rgb), 0.5);
+}
+
+.node-row[data-selected="true"] {
+  color: var(--ink);
+  border-color: rgba(var(--accent-rgb), 0.85);
+  background: rgba(var(--accent-rgb), 0.12);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.22);
+}
+
+.node-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.node-id {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.node-name {
+  font-size: 10px;
+  opacity: 0.85;
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.node-meta {
+  font-size: 9px;
+  opacity: 0.6;
+  white-space: nowrap;
+}
+
+/* терминал и приборы: семантические цвета, общие для обеих тем */
+:root {
+  --c-core: #a06cff;
+  --c-cyan: #00f0ff;
+  --c-warn: #ff3864;
+  --c-drift: #5a8dd6;
+  --c-boot: #3ddc84;
+}
+
+/* --- телеметрия: колонка лог + осциллограф --------------------------------- */
+.telemetry-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  min-height: 0;
+}
+
+/* терминальный лог: моноширинный, прижат к низу, история из данных */
+.log-panel {
+  flex: 1 1 26%;
+  min-height: var(--log-min-px, 88px);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  position: relative;
+}
+
+.log-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 8px 10px;
+  font-family: var(--mono, ui-monospace, 'Cascadia Mono', Consolas, monospace);
+  font-size: 11px;
+  line-height: 1.7;
+  scrollbar-width: thin;
+}
+
+/* новая строка въезжает снизу; остальные строки анимацию не получают */
+@keyframes log-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.log-line {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+  animation: log-in var(--log-anim, 240ms) ease-out both;
+}
+
+.t-stamp {
+  color: var(--ink-dim);
+  flex: 0 0 auto;
+}
+
+.t-src {
+  flex: 0 0 auto;
+}
+
+.src-core {
+  color: var(--c-core, #a06cff);
+}
+
+.src-node {
+  color: var(--c-cyan, #00f0ff);
+}
+
+.t-sep {
+  color: var(--ink-dim);
+  opacity: 0.6;
+  flex: 0 0 auto;
+}
+
+.t-lvl {
+  flex: 0 0 auto;
+}
+
+.lv-boot {
+  color: var(--c-boot, #3ddc84);
+}
+
+.lv-info {
+  color: var(--ink-dim);
+}
+
+.lv-pulse {
+  color: var(--c-cyan, #00f0ff);
+}
+
+.lv-warn {
+  color: var(--c-warn, #ff3864);
+}
+
+.lv-drift {
+  color: var(--c-drift, #5a8dd6);
+}
+
+.t-text {
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* осциллограф: канвас во всю ширину, легенда поверх */
+.scope-wrap {
+  flex: 0 0 auto;
+  height: var(--scope-h-px, 88px);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  position: relative;
+  overflow: hidden;
+}
+
+.scope-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.scope-legend {
+  position: absolute;
+  top: 5px;
+  left: 8px;
+  display: flex;
+  gap: 12px;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.scope-ch {
+  text-shadow: 0 0 6px currentColor;
+}
+
+/* датчики от узлов (эквалайзер, локус): во всю ширину колонки, крупнее
+   осциллографа и лога — делят остаток колонки пополам */
+.sensor-wrap {
+  flex: 1 1 0;
+  min-height: var(--sensor-min-px, 84px);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  position: relative;
+  overflow: hidden;
+}
+
+.sensor-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}

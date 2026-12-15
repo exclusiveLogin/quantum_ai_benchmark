@@ -1,0 +1,21 @@
+{
+  "historyLimit": 240,
+  "animMs": 240,
+  "smoothScrollMs": 180,
+  "pool": [
+    { "level": "BOOT", "source": "core", "text": "quantum lattice bootstrap complete" },
+    { "level": "BOOT", "source": "core", "text": "neural core clock locked · drift 0.0003 ppm" },
+    { "level": "BOOT", "source": "core", "text": "telemetry channel open · 8 nodes online" },
+    { "level": "INFO", "source": "core", "text": "mesh synchronized · routing table rebuilt" },
+    { "level": "INFO", "source": "node", "text": "{nx} handshake ok · load {load}" },
+    { "level": "INFO", "source": "core", "text": "coherence pool nominal · all channels green" },
+    { "level": "PULSE", "source": "node", "text": "pulse train emitted · {v} V" },
+    { "level": "PULSE", "source": "core", "text": "core discharge · 0x{h}" },
+    { "level": "PULSE", "source": "node", "text": "resonance spike on {nx} · 0x{h}" },
+    { "level": "WARN", "source": "node", "text": "voltage drift detected · {v} V" },
+    { "level": "WARN", "source": "core", "text": "thermal envelope approaching limit" },
+    { "level": "WARN", "source": "node", "text": "{nx} packet loss · retrying route" },
+    { "level": "DRIFT", "source": "core", "text": "phase drift compensated · dPhi 0.0042" },
+    { "level": "DRIFT", "source": "node", "text": "{nx} gyro precession corrected · axis locked" }
+  ]
+}

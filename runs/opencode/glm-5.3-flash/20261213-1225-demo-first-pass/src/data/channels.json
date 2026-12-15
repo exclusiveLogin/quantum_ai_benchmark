@@ -1,0 +1,6 @@
+{
+  "items": [
+    { "id": "ch1", "label": "CH1 импульсы", "color": "#00f0ff", "character": "spiky" },
+    { "id": "ch2", "label": "CH2 энергия ядра", "color": "#ff5c8a", "character": "slow-wave" }
+  ]
+}
