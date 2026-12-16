@@ -1,9 +1,9 @@
 {
   "schemaVersion": "1",
-  "updatedAt": "2026-12-15T15:57:54.872Z",
+  "updatedAt": "2026-12-16T15:50:49.864Z",
   "coherenceState": "clean",
-  "sourcesRootHash": "4f546811586fec6f",
-  "featuresRootHash": "7577bce53df7f1c3",
+  "sourcesRootHash": "f897fd4668a22698",
+  "featuresRootHash": "92057cd92a00fe96",
   "edgesHash": "6c8b6b70155543a8",
   "roleMergeHash": "168c1d18ecf43d54",
   "files": {
@@ -15,7 +15,7 @@
       ]
     },
     ".github/workflows/pages.yml": {
-      "sha256": "4456b6bfc6df6282",
+      "sha256": "17aa2109a55ecf92",
       "kind": "code",
       "refs": [
         "F-QNC-REPORTING"
@@ -606,6 +606,27 @@
         "F-QNC-REPORTING"
       ]
     },
+    "tools/probes/dod-qnc-acceptance.mjs": {
+      "sha256": "c37cb2da0b385228",
+      "kind": "probe",
+      "refs": [
+        "DOD-QNC-ACCEPTANCE"
+      ]
+    },
+    "tools/probes/dod-qnc-reporting.mjs": {
+      "sha256": "c2fd596e5e867435",
+      "kind": "probe",
+      "refs": [
+        "DOD-QNC-REPORTING"
+      ]
+    },
+    "tools/probes/dod-qnc-run.mjs": {
+      "sha256": "1685bddcfbf00d46",
+      "kind": "probe",
+      "refs": [
+        "DOD-QNC-RUN"
+      ]
+    },
     "tools/reports.mjs": {
       "sha256": "11a4e0550e219636",
       "kind": "code",
@@ -629,12 +650,9 @@
       ]
     },
     "tools/selftest.mjs": {
-      "sha256": "f3b7c31a3b00b674",
+      "sha256": "682dfb291a1c74ae",
       "kind": "code",
       "refs": [
-        "DOD-QNC-ACCEPTANCE",
-        "DOD-QNC-REPORTING",
-        "DOD-QNC-RUN",
         "F-QNC-ACCEPTANCE"
       ]
     },

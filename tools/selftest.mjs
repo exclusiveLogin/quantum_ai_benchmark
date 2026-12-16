@@ -59,12 +59,7 @@ async function fetchCode(url) {
   step('раздача и артефакт', /DASH:SELFTEST — PASS/.test(out) ? 'ok' : 'НЕТ', (out.match(/DASH:SELFTEST —.*/) || [''])[0]);
 }
 
-// 3b. оверлей Armory Specs (strict-пилот и изоляция от чистого QNC)
-{
-  const r = node('tools/armory-selftest.mjs');
-  const out = (r.stdout || '') + (r.stderr || '');
-  step('оверлей Armory', /ARMORY:SELFTEST — PASS/.test(out) ? 'ok' : 'НЕТ', (out.match(/ARMORY:SELFTEST —.*/) || [out.slice(0, 140)])[0]);
-}
+// Движок Armory здесь не гоняется: его проверяет отдельная команда node tools/armory-selftest.mjs и шаг CI.
 
 // 3c. журнал прогона: plan + brief лида для исполнителя + doing guard + check
 {

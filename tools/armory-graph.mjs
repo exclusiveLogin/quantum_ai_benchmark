@@ -54,6 +54,7 @@ import {
   writeJsonl,
   writeRolesMerge,
   writeTaskMeta,
+  renderRefusal,
 } from './armory-core.mjs';
 import {
   checkOverrides,
@@ -63,10 +64,11 @@ import {
   listProjectFiles,
   makeTraversalFilter,
 } from './armory-overrides.mjs';
+import { refreshIndex } from './armory-index.mjs';
 import { appendPruneLog, pruneArmory } from './armory-prune.mjs';
 
 function die(msg, code = 2) {
-  console.error('armory-graph: ' + msg);
+  console.error(renderRefusal(msg));
   process.exit(code);
 }
 
@@ -802,6 +804,10 @@ export function cmdDiscover(args) {
     `debt_tasks(${coldTasks.length}): ${coldTasks.join(', ') || 'нет'}`,
     `slam_default=${cfg.slamDefault || 'ask'}`,
   ];
+  try {
+    const refreshed = refreshIndex(root);
+    if (refreshed.notice) lines.push(refreshed.notice);
+  } catch { /* нет git или замок индекса: discover остаётся полным обходом */ }
 
   // Поэтапное SLAM-исследование orphan-файлов (`--investigate` или `--file <path> --investigate`).
   const targetFile = (args.multi.file && args.multi.file[0]) || (args.file && args.file !== true ? normPath(args.file) : null);
@@ -1594,20 +1600,31 @@ function collectTrackedSources(root) {
   return filesMap;
 }
 
-export function syncSourcesSnapshot(root, { rehash = false } = {}) {
+export function syncSourcesSnapshot(root, { rehash = false, only = null } = {}) {
   const p = ensureArmoryLayout(root);
   const tracked = collectTrackedSources(root);
   const features = listFeatures(root);
   const { edgesHash } = readActiveEdges(root);
   const rolesDoc = readRolesMerge(root);
   const prev = readSourcesIndex(root);
+  const limit = Array.isArray(only) ? new Set(only.map((rel) => normPath(rel))) : null;
 
   if (rehash || !prev) {
-    const files = {};
+    const files = limit && prev?.files ? { ...prev.files } : {};
+    const hashedPaths = [];
     for (const [rel, info] of [...tracked.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+      if (limit && !limit.has(rel)) continue;
       const h = sha256File(path.join(root, rel));
       if (!h) continue;
       files[rel] = { sha256: h, kind: info.kind, refs: [...info.refs].sort() };
+      hashedPaths.push(rel);
+    }
+    for (const rel of limit || []) {
+      if (files[rel] || !isFile(path.join(root, rel))) continue;
+      const h = sha256File(path.join(root, rel));
+      if (!h) continue;
+      files[rel] = { sha256: h, kind: 'code', refs: [rel] };
+      hashedPaths.push(rel);
     }
     // Синхронизируем fileHash внутри Merkle-файлов фич.
     const nextFeatureHashes = {};
@@ -1643,7 +1660,7 @@ export function syncSourcesSnapshot(root, { rehash = false } = {}) {
     const v = checkArmory(SourcesIndex, doc, 'graph/sources.json');
     if (!v.ok) die(v.issues.join('; '));
     writeJson(p.sourcesFile, v.data);
-    return { ...v.data, clean: true };
+    return { ...v.data, clean: true, hashedPaths };
   }
 
   const driftedFiles = [];

@@ -1,6 +1,6 @@
 ---
 title: "Дорожная карта эволюции оверлея Armory"
-status: "iteration-0"
+status: "iteration-1"
 branch: "canon/armory-overlay"
 adr: "doc/adr/0011-armory-evolyuciya-overleya.md"
 spec: "armory_specs: docs/EVOLUTION.md, INDEX.md, DOSSIER.md, ADAS.md, GUARANTEES.md, ARCHITECTURE.md §9"
@@ -60,8 +60,11 @@ spec: "armory_specs: docs/EVOLUTION.md, INDEX.md, DOSSIER.md, ADAS.md, GUARANTEE
   - у каждого DoD QNC своя узкая проба; три DoD на `tools/selftest.mjs` без аргументов разнесены;
     самопроверка движка ушла из проб продукта в CI стенда;
   - `armory_spec/history/signals.jsonl` и `outcomes.jsonl` пишутся.
-- **Метрики «до / после»:** время `discover` по дельте (бюджет < 0,5 с); время проб продукта QNC (было
-  57 с, из них 43,5 с — самопроверка движка).
+- **Метрики «до / после» (факт прохода, 2026-12-16):**
+  - `discover`: 1149 мс при бюджете 500 мс. Предупреждение, не падение: обход репозитория ещё полный, дельта считается рядом. Бюджет / факт = 500 / 1149.
+  - Пробы продукта после выноса движка: `dod-qnc-run` и `dod-qnc-reporting` вместе 5,7 с, `dod-qnc-acceptance` 4,8 с. Самопроверка стенда без движка — 20,3 с. Движок отдельно `node tools/armory-selftest.mjs` — 44,6 с.
+  - Ориентир до выноса: 57 с на пробы продукта, из них 43,5 с — самопроверка движка внутри `tools/selftest.mjs`.
+- Проверка целостности канона внешним аудитом ещё впереди, после итерации 3. Этот проход её не делал.
 
 ### Итерация 2. Защита и профили
 

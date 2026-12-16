@@ -28,7 +28,7 @@
       "scope": [
         "tools/factory-log.mjs"
       ],
-      "probeRef": "tools/selftest.mjs",
+      "probeRef": "tools/probes/dod-qnc-run.mjs",
       "shadowedBy": null,
       "origin": "investigated"
     },
@@ -43,7 +43,7 @@
       "scope": [
         "tools/verify.mjs"
       ],
-      "probeRef": "tools/selftest.mjs",
+      "probeRef": "tools/probes/dod-qnc-acceptance.mjs",
       "shadowedBy": null,
       "origin": "investigated"
     },
@@ -58,7 +58,7 @@
       "scope": [
         "tools/reports.mjs"
       ],
-      "probeRef": "tools/selftest.mjs",
+      "probeRef": "tools/probes/dod-qnc-reporting.mjs",
       "shadowedBy": null,
       "origin": "investigated"
     }

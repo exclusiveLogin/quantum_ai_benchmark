@@ -112,6 +112,8 @@ export function armoryPaths(root, sessionId = resolveSessionId()) {
     goalsDir: path.join(spec, 'goals'),
     historyDir: path.join(spec, 'history'),
     adoptedRunsFile: path.join(spec, 'history', 'adopted-runs.jsonl'),
+    signalsFile: path.join(spec, 'history', 'signals.jsonl'),
+    outcomesFile: path.join(spec, 'history', 'outcomes.jsonl'),
     codemodeDir: path.join(spec, 'codemode'),
     codemodeRegistry: path.join(spec, 'codemode', 'registry.json'),
     runtime,
@@ -1107,4 +1109,34 @@ export function parseCliArgs(argv) {
     }
   }
   return out;
+}
+
+/**
+ * Каталог отказов. У каждого кода есть зачем, что делать и как продолжить.
+ * Строковый `die(msg)` тоже печатается этим форматом: текст становится «почему».
+ */
+export const REFUSALS = [
+  { code: 'archive-no-task', blocked: 'archive', why: 'не названа задача', purpose: 'нельзя закрыть неизвестную задачу', instruction: 'передай --task <id>', resume: 'повтори archive --task <id>' },
+  { code: 'archive-failed', blocked: 'archive', why: 'есть непройденные пробы', purpose: 'нельзя принять красную задачу', instruction: 'почини код или отклони приёмку', resume: 'повтори archive после зелёного прогона' },
+  { code: 'archive-stale', blocked: 'archive', why: 'отчёт проб устарел', purpose: 'вердикт должен смотреть свежий прогон', proposal: 'node tools/armory.mjs diffuse --task <id>', resume: 'затем повтори archive' },
+  { code: 'archive-unverified', blocked: 'archive', why: 'не подтверждена вычитка DoD', purpose: 'обещание без вычитки не считается принятым', proposal: 'diffuse --confirm-review', resume: 'затем повтори archive' },
+  { code: 'hook-deny', blocked: 'hook', why: 'роль или Canon не пускают запись', purpose: 'правка правил не из architect не засчитывается', instruction: 'смени роль на architect или откажись от правки', resume: 'повтори действие после исправления' },
+  { code: 'fsm-illegal', blocked: 'fsm', why: 'переход фазы запрещён', purpose: 'задача не перескакивает гейт', instruction: 'выполни команду, которую назвала FSM', resume: 'повтори переход из разрешённой фазы' },
+];
+
+/**
+ * Пять строк отказа. Объект из каталога или произвольный текст существующего die().
+ * @param {string | { code?: string, blocked?: string, reason?: string, why?: string, purpose?: string, proposal?: string, instruction?: string, resume?: string }} input
+ */
+export function renderRefusal(input) {
+  const known = typeof input === 'object' && input?.code ? REFUSALS.find((item) => item.code === input.code) : null;
+  const why = (typeof input === 'string' ? input : input?.why) || known?.why || (typeof input === 'object' ? input?.reason : '') || '';
+  const reason = typeof input === 'string' ? String(input).split('\n')[0] : (input?.reason || why.split('\n')[0]);
+  const blocked = (typeof input === 'object' && input?.blocked) || known?.blocked || 'armory';
+  const purpose = (typeof input === 'object' && input?.purpose) || known?.purpose || 'отказ без объяснения нельзя обойти молча';
+  const proposal = (typeof input === 'object' && input?.proposal) || known?.proposal || (String(why).match(/`([^`]+)`/) || [])[1] || '';
+  const instruction = (typeof input === 'object' && input?.instruction) || known?.instruction || (proposal ? '' : 'исправь причину из строки «почему»');
+  const resume = (typeof input === 'object' && input?.resume) || known?.resume || 'повтори ту же команду armory';
+  const action = proposal ? `предложение: ${proposal}` : `инструкция: ${instruction}`;
+  return [`что: ${blocked} — ${reason}`, `почему: ${why}`, `зачем: ${purpose}`, action, `продолжить: ${resume}`].join('\n');
 }

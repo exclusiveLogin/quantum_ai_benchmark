@@ -190,7 +190,7 @@
       "file": "tools/selftest.mjs",
       "anchorId": null,
       "symbol": null,
-      "fileHash": "f3b7c31a3b00b674"
+      "fileHash": "682dfb291a1c74ae"
     },
     {
       "file": "schema/verify.mjs",
@@ -200,6 +200,6 @@
     }
   ],
   "dependsOn": [],
-  "hash": "31bbb3a74696b0df",
-  "updatedAt": "2026-12-15T15:57:53.869Z"
+  "hash": "f4a495e161c8638b",
+  "updatedAt": "2026-12-16T15:50:49.862Z"
 }

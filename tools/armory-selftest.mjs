@@ -20,6 +20,16 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { ensureArmoryLayout, REFUSALS, renderRefusal, writeFeature } from './armory-core.mjs';
+import { syncSourcesSnapshot } from './armory-graph.mjs';
+import {
+  attachDeltaToFeature,
+  computeDelta,
+  fingerprintState,
+  markIndexedAtHead,
+  readIndex,
+  refreshIndex,
+} from './armory-index.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ARMORY = path.join(ROOT, 'tools', 'armory.mjs');
@@ -446,6 +456,21 @@ try {
     assert.equal(diffOk.status, 0, diffOk.stderr + diffOk.stdout);
     assert.match(diffOk.stdout, /status="ready_to_archive"/);
     assert.equal(runNode(ARMORY, ['archive', '--task', 'T1', '--session', 'worker-A'], { cwd: tmp }).status, 0);
+    const signals = fs.readFileSync(path.join(tmp, 'armory_spec', 'history', 'signals.jsonl'), 'utf8');
+    const outcomes = fs.readFileSync(path.join(tmp, 'armory_spec', 'history', 'outcomes.jsonl'), 'utf8');
+    assert.match(signals, /"taskId":"T1"/);
+    assert.match(outcomes, /"outcome":"archived"/);
+    for (const item of REFUSALS) {
+      const text = renderRefusal(item);
+      assert.match(text, /почему:/);
+      assert.match(text, /зачем:/);
+      assert.match(text, /продолжить:/);
+      assert.match(text, /предложение:|инструкция:/);
+    }
+    const bare = runNode(ARMORY, ['archive'], { cwd: tmp });
+    assert.notEqual(bare.status, 0);
+    assert.match(bare.stderr, /почему:/);
+    assert.match(bare.stderr, /продолжить:/);
 
     assert.ok(fs.existsSync(path.join(tmp, 'armory_spec', 'goals', 'T1.md')));
     assert.ok(fs.existsSync(path.join(tmp, 'armory_spec', 'tasks', 'archive', 'T1', 'meta.json')));
@@ -1115,7 +1140,82 @@ try {
     }
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API)');
+  // 16. N1: отпечаток, дельта, одно уведомление, переименование, rehash только дельты.
+  {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-n1-'));
+    const gitEnv = {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'Serenity',
+      GIT_AUTHOR_EMAIL: 'alter4444@gmail.com',
+      GIT_COMMITTER_NAME: 'Serenity',
+      GIT_COMMITTER_EMAIL: 'alter4444@gmail.com',
+    };
+    const git = (args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8', env: gitEnv });
+    try {
+      assert.equal(git(['init']).status, 0);
+      fs.writeFileSync(path.join(repo, 'kept.mjs'), 'export const kept = 1;\n', 'utf8');
+      assert.equal(git(['add', 'kept.mjs']).status, 0);
+      assert.equal(git(['commit', '-m', 'base']).status, 0, git(['commit', '-m', 'base']).stderr);
+      ensureArmoryLayout(repo);
+      writeFeature(repo, {
+        id: 'F-N1', title: 'N1', domain: 'core', status: 'baseline', origin: 'planned',
+        summary: '', canonRefs: [], docs: [], dodIds: [], codeRefs: [{ file: 'kept.mjs', anchorId: null, symbol: null, fileHash: 'stale-hash-not-recomputed' }], dependsOn: [], hash: null, updatedAt: new Date().toISOString(),
+      });
+      fs.writeFileSync(path.join(repo, 'armory_spec', 'graph', 'sources.json'), JSON.stringify({
+        schemaVersion: '1.0.0',
+        updatedAt: new Date().toISOString(),
+        coherenceState: 'clean',
+        sourcesRootHash: 'seed',
+        featuresRootHash: 'seed',
+        edgesHash: 'seed',
+        roleMergeHash: null,
+        driftedFiles: [],
+        files: { 'kept.mjs': { sha256: 'stale-hash-not-recomputed', kind: 'code', refs: ['F-N1'] } },
+      }, null, 2));
+      markIndexedAtHead(repo);
+
+      fs.writeFileSync(path.join(repo, 'added.mjs'), 'export const added = 1;\n', 'utf8');
+      const first = fingerprintState(repo);
+      fs.writeFileSync(path.join(repo, 'added.mjs'), 'export const added = 2;\n', 'utf8');
+      const second = fingerprintState(repo);
+      assert.notEqual(second.fingerprint, first.fingerprint, 'повторная правка уже грязного файла меняет отпечаток');
+
+      const tick = refreshIndex(repo);
+      assert.match(tick.notice, /без владельца/);
+      const again = refreshIndex(repo);
+      assert.equal(again.changed, false, 'тот же отпечаток — одно уведомление, без повтора');
+
+      assert.equal(git(['add', 'added.mjs']).status, 0);
+      assert.equal(git(['commit', '-m', 'add']).status, 0);
+      const delta = computeDelta(repo);
+      assert.ok(delta.entries.some((entry) => entry.path === 'added.mjs'), 'новый файл есть в дельте');
+      const snap = syncSourcesSnapshot(repo, { rehash: true, only: ['added.mjs'] });
+      assert.ok(snap.hashedPaths.includes('added.mjs'));
+      assert.ok(!snap.hashedPaths.includes('kept.mjs'), 'archive не перехеширует файл вне дельты');
+      assert.equal(snap.files['kept.mjs'].sha256, 'stale-hash-not-recomputed');
+      attachDeltaToFeature(repo, 'F-N1', ['added.mjs']);
+      const feat = JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'features', 'F-N1.json'), 'utf8'));
+      assert.ok(feat.codeRefs.some((cr) => cr.file === 'added.mjs'), 'новый файл привязан к фиче');
+
+      markIndexedAtHead(repo);
+      const idx = readIndex(repo);
+      idx.edges = [{ from: 'added.mjs', to: 'F-N1', kind: 'implements' }];
+      fs.writeFileSync(path.join(repo, '.armory', 'cache', 'index', 'state.json'), JSON.stringify(idx));
+      assert.equal(git(['mv', 'added.mjs', 'renamed.mjs']).status, 0);
+      assert.equal(git(['commit', '-m', 'rename']).status, 0);
+      const renamed = computeDelta(repo);
+      assert.ok(renamed.entries.some((entry) => entry.type === 'R' && entry.path === 'renamed.mjs'), 'переименование видно как R');
+      refreshIndex(repo);
+      const after = readIndex(repo);
+      assert.ok(after.edges.some((edge) => edge.from === 'renamed.mjs'), 'ребро переехало на новый путь');
+      const feat2 = JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'features', 'F-N1.json'), 'utf8'));
+      assert.ok(feat2.codeRefs.some((cr) => cr.file === 'renamed.mjs'), 'codeRef переехал вместе с файлом');
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

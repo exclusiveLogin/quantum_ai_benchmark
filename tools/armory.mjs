@@ -63,6 +63,7 @@ import {
   writeSession,
   writeSliceBriefFile,
   writeTaskMeta,
+  renderRefusal,
 } from './armory-core.mjs';
 import { computeImpact, formatPruneLine, rebuildGraph } from './armory-graph.mjs';
 import {
@@ -75,7 +76,7 @@ import {
 import { checkTransition, formatFsmTable, formatNextStep, nextStep } from './armory-fsm.mjs';
 
 function die(msg, code = 2) {
-  console.error('armory: ' + msg);
+  console.error(renderRefusal(msg));
   process.exit(code);
 }
 

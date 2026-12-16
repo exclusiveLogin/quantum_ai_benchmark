@@ -39,6 +39,7 @@ import {
   resolveArmoryRoot,
   resolveEffectiveProfile,
   resolveSessionId,
+  renderRefusal,
   syncCanonHashes,
   writeSession,
 } from './armory-core.mjs';
@@ -238,7 +239,7 @@ if (event === 'prompt-submit') {
     const msg = `Сессия ${sid} поставлена на паузу (${by}): ${why}. Не продолжай правки в этом окне, пока сессия не будет разблокирована (\`node tools/armory.mjs session unblock --target ${sid}\` или \`--canon-lock\`).`;
     const blockedXml = formatArmoryXml('blocked', { session: sid, by, look: `.armory/sessions/${sid}.json` }, msg);
     logTick(root, sid, 'blocked-prompt', { by, why });
-    emitHarnessResponse(harness, { allow: false, context: blockedXml, message: msg });
+    emitHarnessResponse(harness, { allow: false, context: blockedXml, message: renderRefusal({ blocked: 'hook', reason: msg, why: msg, purpose: 'заблокированная сессия не пишет в репозиторий', instruction: 'сними блок или дождись architect', resume: 'повтори действие после разблокировки' }) });
     process.exit(2);
   }
 
@@ -391,7 +392,7 @@ if (event === 'before-edit') {
         ? 'armory_spec/canon/rules.json'
         : (session?.taskId ? `armory_spec/tasks/${session.taskId}/meta.json` : 'ARMORY.md'));
     const xml = formatArmoryXml('policy', { decision: 'deny', role: session?.role || 'none', look: denyLook }, res.reason);
-    emitHarnessResponse(harness, { allow: false, context: xml, message: res.reason });
+    emitHarnessResponse(harness, { allow: false, context: xml, message: renderRefusal({ code: 'hook-deny', reason: res.reason, why: res.reason }) });
     process.exit(2);
   }
 
@@ -451,7 +452,7 @@ if (event === 'before-shell') {
   if (res.decision === 'deny') {
     const denyLook = session?.status === 'blocked' ? `.armory/sessions/${sid}.json` : 'ARMORY.md';
     const xml = formatArmoryXml('policy', { decision: 'deny', role: session?.role || 'none', look: denyLook }, res.reason);
-    emitHarnessResponse(harness, { allow: false, context: xml, message: res.reason });
+    emitHarnessResponse(harness, { allow: false, context: xml, message: renderRefusal({ code: 'hook-deny', reason: res.reason, why: res.reason }) });
     process.exit(2);
   }
   emitHarnessResponse(harness, { allow: true });

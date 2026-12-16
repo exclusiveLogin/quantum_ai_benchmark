@@ -39,12 +39,14 @@ import {
   writeJson,
   writeSession,
   writeTaskMeta,
+  renderRefusal,
 } from './armory-core.mjs';
 import { computeImpact, formatPruneLine, rebuildGraph, syncSourcesSnapshot, syncTriadGraph } from './armory-graph.mjs';
+import { attachDeltaToFeature, computeDelta, markIndexedAtHead, readIndex } from './armory-index.mjs';
 import { checkTransition } from './armory-fsm.mjs';
 
 function die(msg, code = 2) {
-  console.error('armory-diffuse: ' + msg);
+  console.error(renderRefusal(msg));
   process.exit(code);
 }
 
@@ -632,7 +634,21 @@ export function cmdArchive(args) {
   fs.rmSync(taskDir, { recursive: true, force: true });
   writeJson(path.join(archiveTarget, 'meta.json'), archivedMeta);
 
-  if (isFile(p.sourcesFile)) syncSourcesSnapshot(root, { rehash: true });
+  if (isFile(p.sourcesFile)) {
+    const delta = computeDelta(root);
+    const known = readIndex(root).indexedAt;
+    if (delta.ok && known && !delta.full) {
+      const paths = delta.entries.filter((entry) => entry.type !== 'D').map((entry) => entry.path);
+      syncSourcesSnapshot(root, { rehash: true, only: paths });
+      const featureId = (dodDoc.criteria || []).map((c) => c.featureId).find(Boolean);
+      if (featureId && paths.length) {
+        try { attachDeltaToFeature(root, featureId, paths); } catch { /* фичи нет — архив не останавливаем */ }
+      }
+    } else {
+      syncSourcesSnapshot(root, { rehash: true });
+    }
+    try { markIndexedAtHead(root); } catch { /* не git */ }
+  }
   const pruneRes = rebuildGraph(root);
   if (pruneRes.removed.length || pruneRes.drafted.length) console.log(formatPruneLine(pruneRes));
   if (s && s.taskId === taskId) {
@@ -643,5 +659,8 @@ export function cmdArchive(args) {
     goalFile: `armory_spec/goals/${taskId}.md`,
     summary: `archived ${taskId} -> baseline + goals/${taskId}.md`,
   });
+  const recordedAt = nowIso();
+  appendJsonl(p.signalsFile, { at: recordedAt, taskId, kind: 'archive', note: 'задача закрыта, обучение не запускается' });
+  appendJsonl(p.outcomesFile, { at: recordedAt, taskId, outcome: 'archived' });
   console.log(`archive: ${taskId} -> baseline (${(dodDoc.criteria || []).length} DoD), goal -> armory_spec/goals/${taskId}.md`);
 }
