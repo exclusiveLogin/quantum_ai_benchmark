@@ -75,8 +75,10 @@ spec: "armory_specs: docs/EVOLUTION.md, INDEX.md, DOSSIER.md, ADAS.md, GUARANTEE
   - в сессии `architect` запись через `Edit` обновляет снимок и не создаёт цель;
   - `balanced` и `relaxed` в конфиге и сессиях читаются как `normal` с одноразовым предупреждением;
   - MCP-запись в защищённый путь не из `architect` получает `deny` с объяснением.
-- **Метрики:** хук в сессии p95 < 150 мс полного времени (сейчас ≈ 210 мс); хук без сессии < 50 мс сверх
-  старта Node (голый старт ≈ 130 мс); в бюджете фиксируются обе цифры.
+- **Метрики:** хук в сессии p95 < 150 мс полного времени (сейчас ≈ 210 мс; замер «до» — первый шаг
+  итерации 2; при старте Node ≈ 130 мс укладывается только без спавна `git` на fast-path, иначе по
+  итогу замера — нативный/shell-враппер или фоновый процесс); хук без сессии < 50 мс сверх старта
+  Node; в бюджете фиксируются обе цифры.
 
 ### Итерация 3. Достоверность
 
@@ -176,7 +178,8 @@ spec: "armory_specs: docs/EVOLUTION.md, INDEX.md, DOSSIER.md, ADAS.md, GUARANTEE
   5. Точки вызова: тик `prompt-submit` (одно уведомление), `propose` / `ready`, `diffuse` (от `readyAt`),
      `archive` (замыкание: дельта в `sources.json`, rehash только дельты).
   6. Команды решений (`ready` / `diffuse` / `archive`) считают `git hash-object` файлов дельты.
-  7. Итерация 3: тёмная зона и усыновление по касанию (`adoption.*`, `armory_spec/adoption/declined.json`).
+  7. Итерация 3: тёмная зона и усыновление по касанию (`adoption.*`, `armory_spec/adoption/declined.jsonl`,
+     `merge=union` в `.gitattributes` для `history/*.jsonl` и `adoption/*.jsonl`).
 - **Приёмка:** N1; повторная правка M-файла в дельте; rehash по дельте.
 - **Зависит от:** ничего. От него зависят `dossier`, `recheck`, `traces`, `hooks-policy` (tamper вне сессии).
 
@@ -191,9 +194,12 @@ spec: "armory_specs: docs/EVOLUTION.md, INDEX.md, DOSSIER.md, ADAS.md, GUARANTEE
   2. `PROTECTED_SETS` в одном месте кода; все проверки «защищён ли путь» — через него.
   3. Слой намерения: пути наборов рядом с пишущими командами shell; рекурсивный поиск путей в `tool_input`
      MCP; матчеры MCP в обоих харнесах.
-  4. Снимок `.armory/state/protected.json`: снятие на `init`, жизнь между сессиями, переснятие от `HEAD`
-     после clone, обновление CLI-командами и в сессии `architect`.
-  5. Слой эффекта в `PostToolUse` (Shell, MCP, `Edit`): расхождение → цель `tamper`.
+  4. Снимок `.armory/state/protected.json`: снятие на `init`, жизнь между сессиями, при отсутствии
+     (clone / удаление `.armory/`) — восстановление от коммита последнего архива из
+     `armory_spec/history/tasks.jsonl` с немедленной сверкой (от `HEAD` — только пока `tasks.jsonl`
+     пуст), обновление CLI-командами и в сессии `architect` (включая удаления).
+  5. Слой эффекта в `PostToolUse` (Shell, MCP, `Edit`) без спавна `git status` на fast-path (пути
+     наборов через `fs` + `.git/HEAD`): расхождение → цель `tamper`.
   6. Каталог `armory_spec/process/`, схема `ProcessGoal`, команды `process take / done`, подхват ролью на
      старте трассы.
   7. Tamper вне сессии: пересечение дельты отпечатка с наборами → цель без `sourceTask`, блок `ready`.
@@ -239,11 +245,13 @@ spec: "armory_specs: docs/EVOLUTION.md, INDEX.md, DOSSIER.md, ADAS.md, GUARANTEE
   проверка проб перед `hot`, строка 696 — дефолт `coverage`), `tools/armory-diffuse.mjs`.
 - **Шаги:**
   1. Оси `kind` / `basis` / `origin` в схеме; единица пробы = `probeRef` + `args` / `select`.
-  2. Вычисление `strength` по правилам 1–6 (4a / 4b при наличии mutation score).
-  3. Вычисляемые `coverage` и статусы; старое поле `coverage` — предупреждение.
+  2. Вычисление `strength` по плоскому списку правил 1–8 (правила мутаций перед `probeShared > 1`).
+  3. Вычисляемые `coverage` и статусы; старое поле `coverage` — предупреждение (`manual` → `verbal`).
   4. Статика `probeTouchesScope` (импорты и путеподобные литералы; spawn / exec / fetch → `unknown`).
-  5. Коды выхода `0 / 1 / прочее`; `probe_error` с stderr.
-  6. `redGreen` на переходе в `hot` (`{probeHash, exitCode}`); потеря при правке пробы.
+  5. Коды выхода `0 / 1 / прочее`; `probe_error` с stderr; совместимость со старыми пробами на `exit 1`
+     (стек-трейс среды в `stderr` → `probe_error`, `redGreen` — только пробам с разделением кодов).
+  6. `redGreen` на переходе в `hot` (`{probeHash, exitCode}` в задаче `meta.json`); потеря при правке
+     пробы; перенос в Baseline DoD на `archive`.
   7. Гигиена: сравнение `git status` до и после проб.
 - **Приёмка:** S3; расчёт `strength` на фикстурах по каждому правилу.
 - **Зависит от:** `index`.
@@ -267,7 +275,8 @@ spec: "armory_specs: docs/EVOLUTION.md, INDEX.md, DOSSIER.md, ADAS.md, GUARANTEE
 - **Шаги:**
   1. `armory dossier --files | --task` с бюджетом, ближнее полностью, дальнее свёрнуто.
   2. Закрытый словарь `signals` + расширение проекта в `signals.json`; ошибка с ближайшим значением.
-  3. Ключ кеша фичи и инвалидация по `depends_on`; кеш только локальный, CI холодный.
+  3. Ключ кеша фичи (включая замыкание локальных импортов пробы, lockfile и версию рантайма) и
+     инвалидация по `depends_on`; кеш только локальный, CI холодный.
 - **Приёмка:** S1; инвалидация соседа.
 - **Зависит от:** `index`.
 
