@@ -38,6 +38,7 @@ import {
   resolveRedGreen,
   runProbeFile,
 } from './armory-honesty.mjs';
+import { buildDossier, featureKey, noteCacheMiss, selectLevel } from './armory-optics.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ARMORY = path.join(ROOT, 'tools', 'armory.mjs');
@@ -1384,7 +1385,66 @@ try {
     }
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3)');
+  // 19. S1: соседний Baseline красный, досье называет DoD и файл, кеш соседа сбрасывается, лестница поднимается.
+  {
+    const level = selectLevel({ signals: [{ name: 'drift' }, { name: 'api' }, { name: 'data' }] });
+    assert.equal(level.level, 'L2');
+    assert.equal(level.verified, false);
+    assert.equal(selectLevel({ signals: [], profile: 'strict' }).level, 'L1');
+
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-s1-'));
+    try {
+      fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const mark = "ok";\n', 'utf8');
+      fs.writeFileSync(path.join(repo, 'src', 'b.mjs'), 'export const b = 1;\n', 'utf8');
+      assert.equal(runNode(ARMORY, ['init'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['session', 'start', '--role', 'proposer', '--session', 's1'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['feature', 'add', '--id', 'F-A', '--title', 'A', '--file', 'src/a.mjs'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['feature', 'add', '--id', 'F-B', '--title', 'B', '--file', 'src/b.mjs', '--depends', 'F-A'], { cwd: repo }).status, 0);
+      fs.mkdirSync(path.join(repo, 'probes'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'probes', 'b.mjs'), "import fs from 'node:fs'; const t = fs.readFileSync('src/a.mjs','utf8'); if (t.includes('broken')) { console.error('FAIL: neighbor'); process.exit(1); } process.exit(0);\n", 'utf8');
+      assert.equal(runNode(ARMORY, ['ground', '--dod', 'DOD-B', '--feature', 'F-B', '--file', 'src/a.mjs', '--probe', 'probes/b.mjs', '--statement', 'сосед жив', '--session', 's1'], { cwd: repo }).status, 0);
+      const folded = buildDossier(repo, { files: ['src/a.mjs'], budget: 40 });
+      assert.ok(folded.hidden > 0, 'дальнее сворачивается по бюджету');
+      assert.match(folded.text, /ещё/);
+      const before = featureKey(repo, 'F-B');
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const mark = "broken";\n', 'utf8');
+      assert.notEqual(featureKey(repo, 'F-B'), before, 'правка A меняет ключ B через depends_on');
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const mark = "ok";\n', 'utf8');
+      assert.equal(runNode(ARMORY, ['new', 'TS1', '--title', 'touch A', '--scope', 'src/a.mjs', '--session', 's1'], { cwd: repo }).status, 0);
+      const badWord = runNode(ARMORY, ['propose', '--task', 'TS1', '--dod', 'DOD-T|F-A|тронуть|partial|src/a.mjs|', '--signals', 'secuirty', '--session', 's1'], { cwd: repo });
+      assert.notEqual(badWord.status, 0);
+      assert.match(badWord.stderr, /security/);
+      assert.equal(runNode(ARMORY, ['propose', '--task', 'TS1', '--dod', 'DOD-T|F-A|тронуть|partial|src/a.mjs|', '--session', 's1'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['slice', '--task', 'TS1', '--slice', 'S1|тронуть|src/a.mjs|DOD-T|parallel|'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['ready', '--task', 'TS1', '--session', 's1'], { cwd: repo }).status, 0);
+      const first = runNode(ARMORY, ['run', '--task', 'TS1', '--all', '--session', 's1'], { cwd: repo });
+      assert.equal(first.status, 0, first.stderr + first.stdout);
+      const second = runNode(ARMORY, ['run', '--task', 'TS1', '--all', '--session', 's1'], { cwd: repo });
+      assert.equal(second.status, 0, second.stderr + second.stdout);
+      assert.match(second.stdout, /из кеша F-B/);
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const mark = "broken";\n', 'utf8');
+      const third = runNode(ARMORY, ['run', '--task', 'TS1', '--all', '--session', 's1'], { cwd: repo });
+      assert.notEqual(third.status, 0);
+      assert.doesNotMatch(third.stdout, /из кеша/);
+      const diff = runNode(ARMORY, ['diffuse', '--task', 'TS1', '--session', 's1'], { cwd: repo });
+      assert.notEqual(diff.status, 0);
+      assert.match(diff.stdout + diff.stderr, /DOD-B/);
+      assert.match(diff.stdout + diff.stderr, /src\/a\.mjs/);
+      const pain = runNode(ARMORY, ['pain', '--task', 'TS1', '--session', 's1'], { cwd: repo });
+      assert.match(pain.stdout, /DOD-B/);
+      assert.match(pain.stdout, /src\/a\.mjs/);
+      const shown = runNode(ARMORY, ['dossier', '--files', 'src/a.mjs'], { cwd: repo });
+      assert.equal(shown.status, 0, shown.stderr);
+      assert.match(shown.stdout, /DOD-B/);
+      noteCacheMiss(repo, 'F-B', 'probes/b.mjs');
+      assert.ok(fs.existsSync(path.join(repo, 'armory_spec', 'drafts', 'cache-gap.jsonl')));
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

@@ -75,6 +75,7 @@ import {
   readHead,
   suggestAdoption,
 } from './armory-honesty.mjs';
+import { assertFeatureSignals, buildDossier, selectLevel, unknownSignal } from './armory-optics.mjs';
 import {
   checkOverrides,
   formatTrace,
@@ -734,6 +735,9 @@ function cmdPropose(args) {
     const idx = dodDoc.criteria.findIndex((c) => c.id === dodId);
     if (idx >= 0) dodDoc.criteria[idx] = item.data; else dodDoc.criteria.push(item.data);
   }
+  const signalWords = args.signals && args.signals !== true ? String(args.signals).split(',').map((s) => s.trim()).filter(Boolean) : [];
+  const badSignal = unknownSignal(root, signalWords);
+  if (badSignal) die(badSignal);
   writeJson(dodFile, dodDoc);
   const proposeProfile = readSession(root, resolveSessionId(args.session))?.profile || resolveProfileConfig(root, args).profile;
   const weakProbe = guardProbeTouch(root, dodDoc.criteria, proposeProfile);
@@ -1423,6 +1427,33 @@ function cmdTrace(args) {
 }
 
 /** Ручной prune карты (`armory prune [--dry-run]`); в штатном ходе он идёт сам в конце пересборки. */
+function cmdDossier(args) {
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  ensureArmoryLayout(root);
+  const budget = args.budget && args.budget !== true ? Number(args.budget) : undefined;
+  let files = [...(args.multi.file || [])];
+  if (args.files && args.files !== true) files.push(...String(args.files).split(','));
+  const taskId = args.task && args.task !== true ? String(args.task) : '';
+  if (taskId) {
+    const meta = readTaskMeta(root, taskId);
+    if (!meta) die(`dossier: задача ${taskId} не найдена`);
+    files.push(...(meta.scope || []).filter((rel) => !String(rel).includes('*')));
+  }
+  files = [...new Set(files.map((rel) => String(rel).trim()).filter(Boolean))];
+  if (!files.length) die('dossier: укажи --files <path> или --task <id>');
+  const doc = buildDossier(root, { files, budget });
+  if (args.json) console.log(JSON.stringify(doc));
+  else console.log(doc.text);
+}
+
+function cmdLevel(args) {
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const names = String(args.signals && args.signals !== true ? args.signals : '').split(',').map((s) => s.trim()).filter(Boolean);
+  const profile = args.profile && args.profile !== true ? String(args.profile) : 'normal';
+  const picked = selectLevel({ signals: names.map((name) => ({ name })), profile });
+  console.log(`level=${picked.level} sum=${picked.sum} verified=${picked.verified}`);
+}
+
 function cmdAdopt(args) {
   const root = resolveArmoryRoot(process.cwd(), args.dir);
   ensureArmoryLayout(root);
@@ -1471,6 +1502,8 @@ const handlers = {
   inbox: cmdInbox,
   trace: cmdTrace,
   adopt: cmdAdopt,
+  dossier: cmdDossier,
+  level: cmdLevel,
   prune: cmdPrune,
   // Модули Этапа 2 / 2.5 / 3 + усыновление/Merkle-фичи/Role Merge:
   discover: (a) => delegate('armory-graph.mjs', 'cmdDiscover', a),

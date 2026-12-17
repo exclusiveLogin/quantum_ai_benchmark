@@ -79,6 +79,8 @@ export const DoDCriterion = z.object({
   basis: z.enum(['promise', 'characterization']).optional(),
   /** Свидетельство «красный на hot, зелёный на приёмке». Пишется на archive, не руками. */
   redGreen: z.boolean().optional(),
+  /** Слова из закрытого словаря сигналов. Пустой список — сигнал не задан. */
+  signals: z.array(z.string().min(1)).default([]),
   // Подтверждение приёмки по критерию (для защиты от потери DoD слабыми моделями):
   verified: z.boolean().default(false),
   verifiedBy: z.string().nullable().default(null),
@@ -253,6 +255,7 @@ export const FeatureFile = z.object({
   dodIds: z.array(z.string().min(1)).default([]),
   codeRefs: z.array(FeatureCodeRef).default([]),
   dependsOn: z.array(z.string().min(1)).default([]),
+  signals: z.array(z.string().min(1)).default([]),
   hash: z.string().nullable().default(null),
   updatedAt: z.string().min(1),
 });
@@ -414,6 +417,9 @@ export const ArmoryConfig = z.object({
     reofferChurn: z.number().int().min(1).default(5),
     churnWindowDays: z.number().int().min(1).default(90),
   }).default({ maxPerTask: 2, reofferChurn: 5, churnWindowDays: 90 }),
+  dossier: z.object({
+    budget: z.number().int().min(200).default(4000),
+  }).default({ budget: 4000 }),
 });
 
 /** Реестр инструментов RSI/codemode — минимум для проверки когеренции артефакт <-> тулинг. */

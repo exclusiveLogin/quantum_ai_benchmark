@@ -66,6 +66,7 @@ import {
 } from './armory-overrides.mjs';
 import { refreshIndex } from './armory-index.mjs';
 import { guardProbeTouch } from './armory-honesty.mjs';
+import { assertFeatureSignals, unknownSignal } from './armory-optics.mjs';
 import { writeSnapshot } from './armory-protect.mjs';
 import { appendPruneLog, pruneArmory } from './armory-prune.mjs';
 
@@ -785,6 +786,8 @@ function buildOrphanSlamContext(root, relFile, codeFiles, fileImports, liveAncho
 
 export function cmdDiscover(args) {
   const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const badSignals = assertFeatureSignals(root);
+  if (badSignals) die(badSignals);
   const p = ensureArmoryLayout(root);
   const cfg = readArmoryConfig(root);
   const graph = syncTriadGraph(root);
@@ -841,6 +844,9 @@ export function cmdGround(args) {
   const fileRaw = (args.multi.file && args.multi.file[0]) || (args.file && args.file !== true ? args.file : null);
   const file = fileRaw ? normPath(fileRaw) : null;
   if (!file) die('ground: нужен --file <path>');
+  const signalWords = args.signals && args.signals !== true ? String(args.signals).split(',').map((s) => s.trim()).filter(Boolean) : [];
+  const badSignal = unknownSignal(root, signalWords);
+  if (badSignal) die(badSignal);
 
   const codeFiles = walkCodeFiles(root);
   const { anchors: liveAnchors, fileImports } = extractCodeAnchors(root, codeFiles);

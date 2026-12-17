@@ -17,6 +17,13 @@ import {
   warnLegacyCoverage,
   warnProbeHygiene,
 } from './armory-honesty.mjs';
+import {
+  buildDossier,
+  featureForProbe,
+  featureKey,
+  lookupVerdict,
+  recordVerdict,
+} from './armory-optics.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -182,12 +189,25 @@ export function runTaskProbes(root, taskId, { includeBaseline = false } = {}) {
   const failures = [];
   const activeProbes = [];
   const treeBefore = dirtyPaths(root);
+  const cacheHits = [];
   for (const item of probesToRun) {
+    const owner = featureForProbe(root, item.probe);
+    const key = owner ? featureKey(root, owner) : null;
+    const cached = owner ? lookupVerdict(root, owner, key) : null;
+    if (cached?.passed) {
+      passed += 1;
+      cacheHits.push(owner);
+      activeProbes.push({ testId: item.testId, probe: item.probe, dodId: item.dodId || null, ok: true, cached: true });
+      continue;
+    }
     const r = executeProbe(root, item.probe, item);
     activeProbes.push({ testId: item.testId, probe: item.probe, dodId: item.dodId || null, ok: r.ok });
-    if (r.ok) passed += 1;
-    else failures.push(r.failure);
+    if (r.ok) {
+      passed += 1;
+      if (owner) recordVerdict(root, { featureId: owner, key, passed: true, probe: item.probe, exitCode: 0 });
+    } else failures.push(r.failure);
   }
+  if (cacheHits.length) console.log(`из кеша ${[...new Set(cacheHits)].join(', ')}`);
   warnProbeHygiene(root, treeBefore, dirtyPaths(root), taskId);
   warnLegacyCoverage(root, dodDoc.criteria || []);
   const shadowedProbes = (baseline.criteria || [])
@@ -301,8 +321,10 @@ export function cmdPain(args) {
       rep.stale ? `Предыдущий прогон зелёный, но отчёт устарел (${rep.staleReason}) — перезапусти \`armory run\`` : 'Сбоев нет (failures = 0)'));
     return;
   }
+  const files = [...new Set(rep.failures.flatMap((f) => f.scope || []))];
+  const dossier = buildDossier(root, { files });
   console.log(formatArmoryXml('pain', { task: taskId, passed: rep.passed, failed: rep.failed, stale: Boolean(rep.stale), look: lookFile },
-    rep.failures.map((f) => `- [${f.signalKind}] ${f.testId} dod=${f.dodId || '—'} probe=${f.probe}\n  expected: ${f.expected}\n  actual: ${f.actual}`).join('\n')));
+    `${rep.failures.map((f) => `- [${f.signalKind}] ${f.testId} dod=${f.dodId || '—'} probe=${f.probe}\n  expected: ${f.expected}\n  actual: ${f.actual}`).join('\n')}\n${dossier.text}`));
 }
 
 // ---------- двухтактная diffuse ----------
@@ -326,6 +348,7 @@ export function cmdDiffuse(args) {
     const body = [
       `Такт 1 (пробы baseline + task) ПРОВАЛЕН: passed=${rep.passed}, failed=${rep.failed} (conflicts=${conflicts.length})`,
       ...rep.failures.map((f) => `- [${f.signalKind}] ${f.testId} (${f.probe}): ${f.actual}`),
+      buildDossier(root, { files: [...new Set(rep.failures.flatMap((f) => f.scope || []))] }).text,
       conflicts.length ? 'Обнаружен конфликт с Baseline DoD — требуется правка или HITL-разбор (DoD vs DoD).' : '',
     ].filter(Boolean).join('\n');
     console.log(formatArmoryXml('pain', { task: taskId, phase: 'diffuse', tact: 1, look: `.armory/state/${taskId}/failures.json` }, body));
