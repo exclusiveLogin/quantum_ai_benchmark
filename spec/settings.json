@@ -200,7 +200,7 @@
         "tilt",
         "morph"
       ],
-      "highlight": "preset.activeNodes + focus",
+      "highlight": "focus (клик в инспекторе)",
       "tempoFrom": "scene-rotation",
       "peakHold": true,
       "nodeTicks": true,
@@ -232,7 +232,7 @@
     "locusFollowsSceneGeometry": true,
     "oscilloscopeChannelsNotUsedInWidgets": true,
     "oscillatorDoesNotDriveWidgets": true,
-    "selectionDrivesPulsation": "preset.activeNodes + focus",
+    "selectionDrivesPulsation": "focus (клик в инспекторе; пресет узлы не выбирает)",
     "captions": [
       "N NODES · M BANDS · SEL k",
       "N NODES · LOCUS · ΣE ..."
@@ -396,7 +396,6 @@
   "particleGlow": {
     "rule": "selected-only",
     "source": [
-      "preset.activeNodes",
       "focus (клик в инспекторе)"
     ],
     "markedIn": "инспектор: .node[data-selected=true]",
