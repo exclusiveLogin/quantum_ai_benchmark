@@ -28,7 +28,7 @@
       "file": "audit/checks/spec-coherence.mjs",
       "anchorId": null,
       "symbol": null,
-      "fileHash": "226608f8cc1ac008"
+      "fileHash": "c51d126b294e3c32"
     },
     {
       "file": "audit/clickthrough.mjs",
@@ -200,6 +200,7 @@
     }
   ],
   "dependsOn": [],
-  "hash": "f4a495e161c8638b",
-  "updatedAt": "2026-12-16T15:50:49.862Z"
+  "signals": [],
+  "hash": "484dd693a4e0b098",
+  "updatedAt": "2026-12-17T17:42:08.286Z"
 }

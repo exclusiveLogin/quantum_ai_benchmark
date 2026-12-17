@@ -1,9 +1,9 @@
 {
   "schemaVersion": "1",
-  "updatedAt": "2026-12-16T15:50:49.864Z",
+  "updatedAt": "2026-12-17T17:42:08.287Z",
   "coherenceState": "clean",
-  "sourcesRootHash": "f897fd4668a22698",
-  "featuresRootHash": "92057cd92a00fe96",
+  "sourcesRootHash": "6675129f23a8bdae",
+  "featuresRootHash": "6c5d21ef5c7c1e28",
   "edgesHash": "6c8b6b70155543a8",
   "roleMergeHash": "168c1d18ecf43d54",
   "files": {
@@ -51,7 +51,7 @@
       ]
     },
     "audit/checks/spec-coherence.mjs": {
-      "sha256": "226608f8cc1ac008",
+      "sha256": "c51d126b294e3c32",
       "kind": "code",
       "refs": [
         "DOD-QNC-TASK",

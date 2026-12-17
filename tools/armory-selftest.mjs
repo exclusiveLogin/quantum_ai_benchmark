@@ -20,8 +20,8 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { ensureArmoryLayout, REFUSALS, renderRefusal, writeFeature, writeSession, writeTaskMeta } from './armory-core.mjs';
-import { tamperBlock, writeSnapshot } from './armory-protect.mjs';
+import { ensureArmoryLayout, REFUSALS, renderRefusal, sha256File, writeFeature, writeSession, writeTaskMeta } from './armory-core.mjs';
+import { effectAfterTool, readSnapshot, tamperBlock, writeSnapshot } from './armory-protect.mjs';
 import { syncSourcesSnapshot } from './armory-graph.mjs';
 import {
   attachDeltaToFeature,
@@ -1573,7 +1573,46 @@ try {
     }
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie)');
+  // Пустой снимок берётся с коммита. Грязная правка не становится печатью.
+  {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-snap-'));
+    const gitEnv = {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'Serenity',
+      GIT_AUTHOR_EMAIL: 'alter4444@gmail.com',
+      GIT_COMMITTER_NAME: 'Serenity',
+      GIT_COMMITTER_EMAIL: 'alter4444@gmail.com',
+    };
+    const git = (args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8', env: gitEnv });
+    const rules = path.join(repo, 'armory_spec', 'canon', 'rules.json');
+    try {
+      assert.equal(git(['init']).status, 0);
+      ensureArmoryLayout(repo);
+      fs.mkdirSync(path.join(repo, 'armory_spec', 'canon'), { recursive: true });
+      fs.writeFileSync(rules, '{"rules":[]}\n', 'utf8');
+      assert.equal(git(['add', 'armory_spec']).status, 0);
+      assert.equal(git(['commit', '-m', 'canon']).status, 0);
+      fs.appendFileSync(rules, '\n');
+      const dirty = effectAfterTool(repo, { role: 'dev', sessionId: 's', taskId: null });
+      assert.ok(dirty.goal, 'грязная правка при пустом снимке открывает tamper');
+      const snap = readSnapshot(repo);
+      assert.notEqual(snap.entries['armory_spec/canon/rules.json'], sha256File(rules));
+      const shaA = git(['rev-parse', 'HEAD']).stdout.trim();
+      fs.writeFileSync(rules, '{"rules":["B"]}\n', 'utf8');
+      assert.equal(git(['add', 'armory_spec']).status, 0);
+      assert.equal(git(['commit', '-m', 'next']).status, 0);
+      fs.rmSync(path.join(repo, '.armory', 'state', 'protected.json'));
+      fs.mkdirSync(path.join(repo, 'armory_spec', 'history'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'armory_spec', 'history', 'tasks.jsonl'), `${JSON.stringify({ commit: shaA })}\n`, 'utf8');
+      const fromArchive = effectAfterTool(repo, { role: 'dev', sessionId: 's2', taskId: null });
+      assert.ok(fromArchive.goal, 'снимок с коммита архива видит последующий HEAD');
+      assert.equal(readSnapshot(repo).head, shaA);
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

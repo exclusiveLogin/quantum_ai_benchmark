@@ -5,9 +5,10 @@
  * Снимок снимается на init и после законной записи CLI.
  */
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { armoryPaths, isDir, isFile, normPath, nowIso, readJson, sha256File, writeJson } from './armory-core.mjs';
+import { armoryPaths, isDir, isFile, normPath, nowIso, readJson, sha256File, sha256Text, writeJson } from './armory-core.mjs';
 
 /** @type {{ name: string, test: (rel: string) => boolean }[]} */
 export const PROTECTED_SETS = [
@@ -92,7 +93,72 @@ export function readSnapshot(root) {
   return readJson(snapshotPath(root), null);
 }
 
-/** Снять снимок текущих файлов наборов. */
+function gitText(root, args) {
+  const run = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' });
+  if (run.error || run.status !== 0) return null;
+  return run.stdout;
+}
+
+function readArchiveJournal(root) {
+  const file = path.join(root, 'armory_spec', 'history', 'tasks.jsonl');
+  if (!isFile(file)) return [];
+  const rows = [];
+  for (const line of fs.readFileSync(file, 'utf8').split(/\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    try { rows.push(JSON.parse(trimmed)); } catch { /* битая строка журнала не становится базой */ }
+  }
+  return rows;
+}
+
+/**
+ * База снимка: коммит последнего архива из `history/tasks.jsonl`, если он предок HEAD.
+ * Журнала нет или в нём нет поля `commit` — сам HEAD. Коммиты есть, но ни один не предок — базы нет.
+ * @returns {string | null}
+ */
+function snapshotBase(root) {
+  const commits = readArchiveJournal(root)
+    .map((row) => (row && typeof row.commit === 'string' ? row.commit : null))
+    .filter(Boolean);
+  for (let i = commits.length - 1; i >= 0; i--) {
+    const sha = commits[i];
+    const ancestor = spawnSync('git', ['-C', root, 'merge-base', '--is-ancestor', sha, 'HEAD']);
+    if (ancestor.status === 0) return sha;
+  }
+  if (commits.length) return null;
+  const head = gitText(root, ['rev-parse', 'HEAD']);
+  return head ? head.trim() : null;
+}
+
+/** Хеш блоба коммита, с той же нормализацией CRLF, что у файла на диске. */
+function hashAtCommit(root, sha, rel) {
+  const text = gitText(root, ['show', `${sha}:${rel}`]);
+  if (text == null) return null;
+  return sha256Text(text.replace(/\r\n/g, '\n'));
+}
+
+/**
+ * Восстановить снимок с коммита-базы, не с рабочего дерева.
+ * Нет git или журнал архивов не лежит на истории HEAD — `null`, грязные байты не запечатываются.
+ */
+export function restoreSnapshot(root) {
+  const base = snapshotBase(root);
+  if (!base) return null;
+  const listed = gitText(root, ['ls-tree', '-r', '--name-only', base]);
+  if (listed == null) return null;
+  const entries = {};
+  for (const line of listed.split('\n')) {
+    const rel = normPath(line.trim());
+    if (!rel || !protectedSetOf(rel)) continue;
+    const hash = hashAtCommit(root, base, rel);
+    if (hash) entries[rel] = hash;
+  }
+  const doc = { head: base, takenAt: nowIso(), entries };
+  writeJson(snapshotPath(root), doc);
+  return doc;
+}
+
+/** Снять снимок текущих файлов наборов. Явная команда init и принятие цели архитектором. */
 export function writeSnapshot(root) {
   const entries = {};
   for (const rel of listProtectedFiles(root)) {
@@ -177,7 +243,8 @@ export function closeTamper(root, id, { resolution, note, role }) {
  */
 export function effectAfterTool(root, session) {
   let snap = readSnapshot(root);
-  if (!snap) snap = writeSnapshot(root);
+  if (!snap) snap = restoreSnapshot(root);
+  if (!snap) return { goal: null, changes: [] };
   const changes = diffSnapshot(root, snap);
   if (!changes.length) return { goal: null, changes: [] };
   if (session?.role === 'architect') {

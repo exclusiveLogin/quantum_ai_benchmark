@@ -1086,6 +1086,12 @@ console.log('14) workflow публикации');
     ['публикация только из main: deploy под условием', /if:\s*github\.event_name == 'push'/.test(wf)],
     ['самопроверка стенда идёт в общем пути', /tools\/selftest\.mjs/.test(wf)],
   ];
+  const verifyScripts = JSON.parse(read('package.json')).scripts || {};
+  const reseal = ['verify', 'verify:fast', 'verify:strict'].filter((name) => /--rehash-sources|armory:sync/.test(verifyScripts[name] || ''));
+  const prepAt = wf.indexOf('npm run prep');
+  const cascadeAt = wf.indexOf('Машинный каскад');
+  const between = prepAt >= 0 && cascadeAt > prepAt ? wf.slice(prepAt, cascadeAt) : wf;
+  rules.push(['каскад не переснимает печать хешей Armory', reseal.length === 0 && !/--rehash-sources|armory:sync/.test(between)]);
   for (const [what, okk] of rules) {
     if (okk) ok('pages.yml: ' + what);
     else bad('pages.yml: ' + what);

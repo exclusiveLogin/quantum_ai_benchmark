@@ -1,11 +1,11 @@
 {
   "schemaVersion": "1",
-  "updatedAt": "2026-12-16T15:50:50.064Z",
-  "rootHash": "1ae97649c0d4a056",
+  "updatedAt": "2026-12-17T17:42:08.516Z",
+  "rootHash": "08941c00dd29836d",
   "nodesHash": "556472f163791ae4",
-  "featuresHash": "92057cd92a00fe96",
+  "featuresHash": "6c5d21ef5c7c1e28",
   "edgesHash": "6c8b6b70155543a8",
-  "sourcesRootHash": "f897fd4668a22698",
+  "sourcesRootHash": "6675129f23a8bdae",
   "coherenceState": "clean",
   "stats": {
     "nodes": 71,
@@ -18,7 +18,7 @@
     "orphans": 3
   },
   "features": {
-    "F-QNC-ACCEPTANCE": "f4a495e161c8638b",
+    "F-QNC-ACCEPTANCE": "484dd693a4e0b098",
     "F-QNC-REPORTING": "ba30be0c5d5c4161",
     "F-QNC-RUN": "972509d37e85e343",
     "F-QNC-TASK": "0ea4b9f6cd0487e9"
