@@ -87,6 +87,8 @@ export const DoDCriterion = z.object({
   verifyNote: z.string().default(''),
   // Происхождение при SLAM-усыновлении Orphans (planned | investigated | wild):
   origin: z.enum(['planned', 'investigated', 'wild']).default('planned'),
+  /** Проба не делит порт, файл и базу с соседними и может идти параллельно. */
+  isolated: z.boolean().default(false),
 });
 
 /** Пошаговая инструкция лида для fresh-исполнителя внутри слайса. */
@@ -104,6 +106,10 @@ export const TaskSlice = z.object({
   scope: z.array(z.string().min(1)).default([]),
   dodIds: z.array(z.string().min(1)).default([]),
   parallelizable: z.boolean().default(false),
+  /** Слайс не пересекается с другими по scope. Пересечение снимает метку. */
+  isolated: z.boolean().default(false),
+  /** Слайс готов к передаче наружу: бриф, scope, DoD и пробы. */
+  handoff: z.boolean().default(false),
   dependsOn: z.array(z.string().min(1)).default([]),
   status: z.enum(['todo', 'doing', 'review', 'done', 'blocked']).default('todo'),
   assigneeRole: ArmoryRole.default('dev'),
@@ -163,6 +169,11 @@ export const TaskMeta = z.object({
     exitCode: z.number().int(),
     klass: z.enum(['pass', 'fail', 'probe_error']),
   })).default([]),
+  /** Где остановился `accept` и на каком отпечатке проб. */
+  acceptCursor: z.object({
+    fingerprint: z.string().min(1),
+    step: z.enum(['probes', 'confirm', 'archive']),
+  }).nullable().default(null),
   updatedAt: z.string().min(1),
 });
 
@@ -420,6 +431,10 @@ export const ArmoryConfig = z.object({
   dossier: z.object({
     budget: z.number().int().min(200).default(4000),
   }).default({ budget: 4000 }),
+  /** Лимит одновременных isolated-проб. Пусто — число ядер минус один. */
+  probes: z.object({
+    concurrency: z.number().int().min(1).optional(),
+  }).default({}),
 });
 
 /** Реестр инструментов RSI/codemode — минимум для проверки когеренции артефакт <-> тулинг. */

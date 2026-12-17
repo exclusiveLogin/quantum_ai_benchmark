@@ -10,6 +10,7 @@
  *   - ментальная карта и RSI (Этап 2 / 2.5): `discover`, `ground`, `impact`, `graph`, `tool`, `coherence`
  *   - внимание и диффузия (Этап 3): `pain`, `diffuse`, `archive`
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -64,6 +65,7 @@ import {
   writeSliceBriefFile,
   writeTaskMeta,
   renderRefusal,
+  sha256File,
 } from './armory-core.mjs';
 import { computeImpact, formatPruneLine, rebuildGraph } from './armory-graph.mjs';
 import { closeTamper, effectAfterTool, tamperBlock, writeSnapshot } from './armory-protect.mjs';
@@ -84,6 +86,7 @@ import {
   resolveTrace,
 } from './armory-overrides.mjs';
 import { checkTransition, formatFsmTable, formatNextStep, nextStep } from './armory-fsm.mjs';
+import { runTaskProbes } from './armory-diffuse.mjs';
 
 function die(msg, code = 2) {
   console.error(renderRefusal(msg));
@@ -636,18 +639,20 @@ function cmdNew(args) {
   }
 }
 
-function mergeSlices(meta, rawSlices) {
+function mergeSlices(root, meta, rawSlices) {
   const slices = [...meta.slices];
   for (const raw of rawSlices || []) {
     // Формат: "S1|название блока|src/a,src/b|DOD-1,DOD-2|parallel|S0"
-    const [slId, title, sc = '', dods = '', par = 'seq', deps = ''] = String(raw).split('|').map((s) => s.trim());
+    const [slId, title, sc = '', dods = '', par = 'seq', deps = '', hand = ''] = String(raw).split('|').map((s) => s.trim());
     if (!slId || !title) die(`slice: плохой --slice "${raw}"`);
     const parsed = checkArmory(TaskSlice, {
       id: slId,
       title,
       scope: sc ? sc.split(',').map((x) => normPath(x.trim())).filter(Boolean) : meta.scope,
       dodIds: dods ? dods.split(',').map((x) => x.trim()).filter(Boolean) : meta.dodIds,
-      parallelizable: par === 'parallel' || par === 'true',
+      parallelizable: par === 'parallel' || par === 'true' || par === 'isolated',
+      isolated: par === 'isolated',
+      handoff: hand === 'handoff' || hand === 'true',
       dependsOn: deps ? deps.split(',').map((x) => x.trim()).filter(Boolean) : [],
       status: 'todo',
       assigneeRole: 'dev',
@@ -656,7 +661,39 @@ function mergeSlices(meta, rawSlices) {
     const idx = slices.findIndex((s) => s.id === slId);
     if (idx >= 0) slices[idx] = parsed.data; else slices.push(parsed.data);
   }
-  return slices;
+  return settleSlices(root, meta, slices);
+}
+
+/** Пересечение scope снимает isolated. Неполный handoff не уходит наружу. */
+function settleSlices(root, meta, slices) {
+  const next = slices.map((slice) => ({ ...slice }));
+  const notes = [];
+  const overlap = (left, right) => (left.scope || []).some((a) => (right.scope || []).some((b) => normPath(a) === normPath(b) || matchScope(a, [b]) || matchScope(b, [a])));
+  for (let i = 0; i < next.length; i++) {
+    if (!next[i].isolated) continue;
+    for (let j = i + 1; j < next.length; j++) {
+      if (!next[j].isolated || !overlap(next[i], next[j])) continue;
+      notes.push(`isolated снят: ${next[i].id} и ${next[j].id} делят scope`);
+      next[i].isolated = false;
+      next[j].isolated = false;
+    }
+  }
+  const dodDoc = readJson(path.join(armoryPaths(root).tasksDir, meta.id, 'dod.json'), { criteria: [] });
+  for (const slice of next) {
+    if (!slice.handoff) continue;
+    const missing = [];
+    if (!(slice.scope || []).length) missing.push('scope');
+    if (!(slice.dodIds || []).length) missing.push('DoD');
+    if (!slice.goal || !(slice.steps || []).length) missing.push('бриф');
+    const probes = (dodDoc.criteria || []).filter((c) => (slice.dodIds || []).includes(c.id) && c.probeRef);
+    if (!probes.length) missing.push('пробы');
+    if (missing.length) {
+      slice.handoff = false;
+      notes.push(`handoff ${slice.id} не отдан: не хватает ${missing.join(', ')}`);
+    }
+  }
+  if (notes.length) console.error(notes.join('\n'));
+  return next;
 }
 
 function assertReadyGate(root, meta, cmdName, profile = 'balanced') {
@@ -719,7 +756,7 @@ function cmdPropose(args) {
   // Добавляем DoD в формате "DOD-1|F-1|описание|[full|partial|manual]|[reviewScope]|[probeRef]"
   for (const raw of args.multi.dod || []) {
     const parts = String(raw).split('|').map((s) => s.trim());
-    const [dodId, featureId, statement, coverage = 'full', review = '', probeRefRaw = ''] = parts;
+    const [dodId, featureId, statement, coverage = 'full', review = '', probeRefRaw = '', isolatedRaw = ''] = parts;
     if (!dodId || !featureId || !statement) die(`propose: плохой --dod "${raw}" (ожидается id|featureId|statement|[full|partial|manual]|[reviewScope]|[probeRef])`);
     const item = checkArmory(DoDCriterion, {
       id: dodId,
@@ -730,6 +767,7 @@ function cmdPropose(args) {
       scope,
       probeRef: probeRefRaw ? normPath(probeRefRaw) : null,
       shadowedBy: null,
+      isolated: isolatedRaw === 'isolated' || isolatedRaw === 'true',
     }, `dod:${dodId}`);
     if (!item.ok) die(item.issues.join('; '));
     const idx = dodDoc.criteria.findIndex((c) => c.id === dodId);
@@ -761,7 +799,7 @@ function cmdPropose(args) {
     featureRefs,
   };
   if (args.multi.slice && args.multi.slice.length) {
-    meta = { ...meta, slices: mergeSlices(meta, args.multi.slice) };
+    meta = { ...meta, slices: mergeSlices(root, meta, args.multi.slice) };
   }
   if (args.ready || goDev) {
     const clean = cleanTreeRefusal(root, meta.id);
@@ -1150,7 +1188,7 @@ function cmdSlice(args) {
   const meta = readTaskMeta(root, id);
   if (!meta) die(`slice: задача ${id} не найдена`);
 
-  const slices = mergeSlices(meta, args.multi.slice || []);
+  const slices = mergeSlices(root, meta, args.multi.slice || []);
   writeTaskMeta(root, { ...meta, slices });
   console.log(`slice: ${id} -> блоков ${slices.length}`);
 }
@@ -1339,8 +1377,131 @@ async function delegate(modName, fnName, args) {
   return mod[fnName](args);
 }
 
+const TASK_SUBS = new Set(['create', 'propose', 'ready', 'pause', 'drop', 'slice', 'warm', 'reopen', 'status', 'fsm']);
+
+function taskSlug(text) {
+  const slug = String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
+  return slug || 'task';
+}
+
+function currentTaskId(root, args) {
+  if (args.task && args.task !== true) return String(args.task);
+  const session = readSession(root, resolveSessionId(args.session));
+  return session?.taskId || '';
+}
+
+function probeFingerprint(root, taskId) {
+  const dod = readJson(path.join(armoryPaths(root).tasksDir, taskId, 'dod.json'), { criteria: [] });
+  const parts = (dod.criteria || []).map((c) => {
+    if (!c.probeRef) return `${c.id}:none`;
+    const abs = path.join(root, c.probeRef);
+    return `${c.id}:${isFile(abs) ? sha256File(abs) : 'missing'}`;
+  });
+  return createHash('sha256').update(parts.join('|')).digest('hex');
+}
+
+/** `armory task "фраза"`: new, warm, каркас propose, бриф. Подкоманды сюда не попадают. */
+function cmdTaskMacro(args) {
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  ensureArmoryLayout(root);
+  const title = args._.join(' ').trim();
+  if (!title) die('task: нужна фраза описания или известная подкоманда');
+  const id = `T-${taskSlug(title)}`;
+  const clean = cleanTreeRefusal(root, id);
+  if (clean) die(clean);
+  const tamper = tamperBlock(root, 'ready', id);
+  if (tamper) die(tamper);
+  cmdNew({ ...args, _: [id], title });
+  cmdPropose({
+    ...args,
+    _: [],
+    task: id,
+    multi: { ...(args.multi || {}), dod: [`${id}-DOD|F-TASK|${title}|manual||`] },
+  });
+  cmdWarm({ ...args, _: [id], task: id });
+  console.log(`task: ${id} — каркас propose готов`);
+}
+
+async function cmdCheck(args) {
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  ensureArmoryLayout(root);
+  const id = currentTaskId(root, args);
+  if (!id) die('check: нет активной задачи. Укажи --task <id> или запусти armory task.');
+  const report = await runTaskProbes(root, id, { includeBaseline: false });
+  if (report.failed > 0) {
+    const files = [...new Set(report.failures.flatMap((f) => f.scope || []))];
+    const dossier = buildDossier(root, { files });
+    console.error(renderRefusal({
+      blocked: `check задачи ${id}`,
+      why: report.failures.map((f) => `${f.dodId || f.testId}: ${f.actual}`).join('; '),
+      purpose: 'рабочий контур ловит поломку до приёмки',
+      instruction: `armory check --task ${id}`,
+      resume: 'повтори armory check после правки',
+    }));
+    console.log(dossier.text);
+    process.exit(1);
+  }
+  console.log(`check: ${id} PASS (${report.passed})`);
+}
+
+async function cmdAccept(args) {
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  ensureArmoryLayout(root);
+  const id = currentTaskId(root, args);
+  if (!id) die('accept: нет активной задачи');
+  const meta = readTaskMeta(root, id);
+  if (!meta) die(`accept: задача ${id} не найдена`);
+  const fingerprint = probeFingerprint(root, id);
+  const cursor = meta.acceptCursor;
+  const same = cursor && cursor.fingerprint === fingerprint;
+  let report = null;
+  if (same && (cursor.step === 'probes' || cursor.step === 'confirm' || cursor.step === 'archive')) {
+    console.log(`accept: шаг probes уже пройден на этом отпечатке`);
+  } else {
+    report = await runTaskProbes(root, id, { includeBaseline: true });
+    if (report.failed > 0) {
+      console.error(renderRefusal({
+        blocked: `accept задачи ${id}`,
+        why: report.failures.map((f) => `${f.dodId || f.testId}: ${f.actual}`).join('; '),
+        purpose: 'в Baseline не входит красная проверка',
+        instruction: 'почини код или отклони приёмку armory reject',
+        resume: 'повтори armory accept',
+      }));
+      process.exit(1);
+    }
+  }
+  const fresh = readTaskMeta(root, id) || meta;
+  const dod = readJson(path.join(armoryPaths(root).tasksDir, id, 'dod.json'), { criteria: [] });
+  const unverified = (dod.criteria || []).filter((c) => !c.verified).map((c) => c.id);
+  const openSlices = (fresh.slices || []).filter((s) => s.status !== 'done').map((s) => s.id);
+  writeTaskMeta(root, {
+    ...fresh,
+    phase: fresh.phase === 'archived' ? fresh.phase : 'diffuse',
+    acceptCursor: { fingerprint, step: 'probes' },
+  });
+  if (unverified.length || openSlices.length || fresh.phase === 'propose') {
+    console.error(renderRefusal({
+      blocked: `accept задачи ${id} на вычитке`,
+      why: `не подтверждено DoD [${unverified.join(', ') || '—'}], открытые слайсы [${openSlices.join(', ') || '—'}]`,
+      purpose: 'архив только после вычитки',
+      instruction: 'подтверди diffuse --confirm-review и закрой слайсы в done',
+      resume: 'повтори armory accept',
+    }));
+    process.exit(2);
+  }
+  if (same && cursor.step === 'archive') {
+    console.log(`accept: ${id} уже архивирован на этом отпечатке`);
+    return;
+  }
+  const { cmdArchive } = await import('./armory-diffuse.mjs');
+  cmdArchive({ ...args, task: id });
+  const after = readTaskMeta(root, id);
+  if (after) writeTaskMeta(root, { ...after, acceptCursor: { fingerprint, step: 'archive' } });
+}
+
 async function cmdTaskFacade(args) {
   const sub = args._[0] || 'status';
+  if (!TASK_SUBS.has(sub)) return cmdTaskMacro(args);
   if (sub === 'create') return cmdNew({ ...args, _: args._.slice(1) });
   if (sub === 'propose') return cmdPropose({ ...args, _: args._.slice(1) });
   if (sub === 'ready') return cmdReady({ ...args, _: args._.slice(1) });
@@ -1488,6 +1649,8 @@ const handlers = {
   session: cmdSession,
   process: cmdProcess,
   task: cmdTaskFacade,
+  check: cmdCheck,
+  accept: cmdAccept,
   new: cmdNew,
   propose: cmdPropose,
   ready: cmdReady,

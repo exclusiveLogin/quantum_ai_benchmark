@@ -1444,7 +1444,73 @@ try {
     }
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1)');
+  // 20. Вход: task / check / accept, снятие isolated, порядок изолированных проб.
+  {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-entry-'));
+    try {
+      fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = 1;\n', 'utf8');
+      assert.equal(runNode(ARMORY, ['init'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['session', 'start', '--role', 'proposer', '--session', 'entry'], { cwd: repo }).status, 0);
+      const opened = runNode(ARMORY, ['task', 'демо входа'], { cwd: repo, env: { ARMORY_SESSION_ID: 'entry' } });
+      assert.equal(opened.status, 0, opened.stderr + opened.stdout);
+      assert.match(opened.stdout, /каркас propose готов/);
+
+      fs.mkdirSync(path.join(repo, 'armory_spec', 'tasks', 'T-red', 'probes'), { recursive: true });
+      const tick = path.join(repo, 'ticks.txt');
+      fs.writeFileSync(path.join(repo, 'armory_spec', 'tasks', 'T-red', 'probes', 'p.mjs'),
+        `import fs from 'node:fs'; fs.appendFileSync(${JSON.stringify(tick)}, 'x'); const src = fs.readFileSync('src/a.mjs','utf8'); if (!src.includes('ok')) { console.error('FAIL: нет ok'); process.exit(1); } process.exit(0);\n`, 'utf8');
+      assert.equal(runNode(ARMORY, ['new', 'T-red', '--title', 'red', '--scope', 'src/a.mjs', '--session', 'entry'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['propose', '--task', 'T-red', '--dod', 'DOD-R|F-R|ok|partial|src/a.mjs|armory_spec/tasks/T-red/probes/p.mjs', '--session', 'entry'], { cwd: repo }).status, 0);
+      const checked = runNode(ARMORY, ['check', '--task', 'T-red', '--session', 'entry'], { cwd: repo });
+      assert.notEqual(checked.status, 0);
+      assert.match(checked.stderr, /почему:/);
+      assert.match(checked.stdout, /DOD-R|src\/a\.mjs/);
+      const stopped = runNode(ARMORY, ['accept', '--task', 'T-red', '--session', 'entry'], { cwd: repo });
+      assert.notEqual(stopped.status, 0);
+      assert.match(stopped.stderr, /почему:/);
+      assert.match(stopped.stderr, /продолжить:/);
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = "ok";\n', 'utf8');
+      const again = runNode(ARMORY, ['accept', '--task', 'T-red', '--session', 'entry'], { cwd: repo });
+      assert.equal(again.status, 2, again.stderr + again.stdout);
+      const ticksAfter = fs.readFileSync(tick, 'utf8').length;
+      const third = runNode(ARMORY, ['accept', '--task', 'T-red', '--session', 'entry'], { cwd: repo });
+      assert.match(third.stdout, /уже пройден/);
+      assert.equal(fs.readFileSync(tick, 'utf8').length, ticksAfter, 'повторный accept не гоняет зелёный шаг');
+
+      assert.equal(runNode(ARMORY, ['new', 'T-iso', '--title', 'iso', '--scope', 'src/a.mjs', '--session', 'entry'], { cwd: repo }).status, 0);
+      const overlap = runNode(ARMORY, ['slice', '--task', 'T-iso', '--slice', 'S1|один|src/a.mjs|DOD-X|isolated|', '--slice', 'S2|два|src/a.mjs|DOD-X|isolated|'], { cwd: repo });
+      assert.equal(overlap.status, 0, overlap.stderr);
+      assert.match(overlap.stderr, /S1/);
+      assert.match(overlap.stderr, /S2/);
+      const sliced = JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'tasks', 'T-iso', 'meta.json'), 'utf8'));
+      assert.equal(sliced.slices.every((s) => s.isolated === false), true);
+      const hand = runNode(ARMORY, ['slice', '--task', 'T-iso', '--slice', 'H1|отдать|src/a.mjs|DOD-X|seq||handoff'], { cwd: repo });
+      assert.match(hand.stderr, /handoff H1/);
+      assert.match(hand.stderr, /бриф/);
+
+      fs.mkdirSync(path.join(repo, 'armory_spec', 'tasks', 'T-par', 'probes'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'armory_spec', 'tasks', 'T-par', 'probes', 'slow.mjs'), 'setTimeout(() => process.exit(0), 350);\n', 'utf8');
+      fs.writeFileSync(path.join(repo, 'armory_spec', 'tasks', 'T-par', 'probes', 'fast.mjs'), 'process.exit(0);\n', 'utf8');
+      assert.equal(runNode(ARMORY, ['new', 'T-par', '--title', 'par', '--scope', 'src/a.mjs', '--session', 'entry'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['propose', '--task', 'T-par',
+        '--dod', 'DOD-S|F-P|медленно|partial|src/a.mjs|armory_spec/tasks/T-par/probes/slow.mjs|isolated',
+        '--dod', 'DOD-F|F-P|быстро|partial|src/a.mjs|armory_spec/tasks/T-par/probes/fast.mjs|isolated',
+        '--session', 'entry'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['slice', '--task', 'T-par', '--slice', 'S1|пробы|src/a.mjs|DOD-S,DOD-F|seq|'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['ready', '--task', 'T-par', '--session', 'entry'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['run', '--task', 'T-par', '--session', 'entry'], { cwd: repo }).status, 0);
+      const active = JSON.parse(fs.readFileSync(path.join(repo, '.armory', 'state', 'T-par', 'active-set.json'), 'utf8'));
+      assert.deepEqual(active.active.map((row) => row.probe), [
+        'armory_spec/tasks/T-par/probes/slow.mjs',
+        'armory_spec/tasks/T-par/probes/fast.mjs',
+      ]);
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

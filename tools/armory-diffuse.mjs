@@ -7,7 +7,8 @@
  *   - `exit != 0` -> FAIL -> записывается в `.armory/state/<taskId>/failures.json`
  *     с `signalKind: 'probe_fail' | 'conflict'`.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import os from 'node:os';
 import {
   annotateCriterion,
   classifyProbeOutput,
@@ -45,6 +46,7 @@ import {
   readCanon,
   sha256File,
   readFailures,
+  readArmoryConfig,
   readJson,
   readSession,
   readTaskMeta,
@@ -100,10 +102,15 @@ function executeProbe(root, probeRel, meta = {}) {
     timeout: 60000,
     env: { ...process.env, ARMORY_ROOT: root },
   });
-  const judged = classifyProbeOutput(r.status, r.stdout || '', r.stderr || '');
+  return finishProbe(r.status, r.stdout || '', r.stderr || '', probeRel, meta);
+}
+
+/** Тот же разбор, что у синхронного запуска. Нужен параллельному пулу. */
+function finishProbe(status, stdout, stderr, probeRel, meta) {
+  const judged = classifyProbeOutput(status, stdout, stderr);
   if (judged.klass === 'pass') return { ok: true, failure: null, judged };
 
-  const rawOut = ((r.stdout || '') + '\n' + (r.stderr || '')).trim();
+  const rawOut = (`${stdout}\n${stderr}`).trim();
   let parsed = null;
   const lastLine = rawOut.split(/\r?\n/).filter(Boolean).pop() || '';
   if (lastLine.startsWith('{')) {
@@ -122,13 +129,76 @@ function executeProbe(root, probeRel, meta = {}) {
       featureId: parsed?.featureId || meta.featureId || null,
       reviewScope: meta.reviewScope || [],
       expected: parsed?.expected || meta.expected || 'exit 0 (PASS)',
-      actual: parsed?.actual || rawOut.slice(0, 280) || `exit ${r.status}`,
+      actual: parsed?.actual || rawOut.slice(0, 280) || `exit ${status}`,
     },
   };
 }
 
+function probeLimit(root) {
+  const cfg = readArmoryConfig(root).probes?.concurrency;
+  if (cfg) return cfg;
+  return Math.max(1, (os.cpus()?.length || 2) - 1);
+}
+
+function executeProbeAsync(root, probeRel, meta = {}) {
+  const abs = path.isAbsolute(probeRel) ? probeRel : path.join(root, probeRel);
+  if (!isFile(abs)) return Promise.resolve(executeProbe(root, probeRel, meta));
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [abs], { cwd: root, env: { ...process.env, ARMORY_ROOT: root } });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => child.kill(), 60000);
+    child.stdout?.on('data', (chunk) => { stdout += chunk; });
+    child.stderr?.on('data', (chunk) => { stderr += chunk; });
+    child.on('close', (status) => {
+      clearTimeout(timer);
+      resolve(finishProbe(status, stdout, stderr, probeRel, meta));
+    });
+  });
+}
+
+/** Isolated-пробы пачкой, остальные подряд. Отчёт в порядке разметки. */
+async function runProbeQueue(root, items) {
+  const groups = [];
+  for (const item of items) {
+    const last = groups[groups.length - 1];
+    if (item.isolated && last?.isolated) last.items.push(item);
+    else groups.push({ isolated: Boolean(item.isolated), items: [item] });
+  }
+  const ordered = [];
+  const settle = async (item) => {
+    const owner = featureForProbe(root, item.probe);
+    const key = owner ? featureKey(root, owner) : null;
+    const cached = owner ? lookupVerdict(root, owner, key) : null;
+    if (cached?.passed) return { item, result: { ok: true, failure: null }, owner, key, cached: true };
+    const result = item.isolated
+      ? await executeProbeAsync(root, item.probe, item)
+      : executeProbe(root, item.probe, item);
+    return { item, result, owner, key, cached: false };
+  };
+  for (const group of groups) {
+    if (!group.isolated) {
+      for (const item of group.items) ordered.push(await settle(item));
+      continue;
+    }
+    const limit = Math.min(probeLimit(root), group.items.length);
+    const bucket = new Array(group.items.length);
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < group.items.length) {
+        const index = cursor;
+        cursor += 1;
+        bucket[index] = await settle(group.items[index]);
+      }
+    };
+    await Promise.all(Array.from({ length: limit }, () => worker()));
+    ordered.push(...bucket);
+  }
+  return ordered;
+}
+
 /** Сбор и запуск проб задачи (и затронутых проб baseline, если указано). */
-export function runTaskProbes(root, taskId, { includeBaseline = false } = {}) {
+export async function runTaskProbes(root, taskId, { includeBaseline = false } = {}) {
   const p = armoryPaths(root);
   const meta = readTaskMeta(root, taskId);
   if (!meta) die(`задача ${taskId} не найдена`);
@@ -149,6 +219,7 @@ export function runTaskProbes(root, taskId, { includeBaseline = false } = {}) {
         scope: c.scope || meta.scope,
         reviewScope: c.reviewScope || [],
         signalKind: 'probe_fail',
+        isolated: Boolean(c.isolated),
       });
     }
   }
@@ -190,22 +261,14 @@ export function runTaskProbes(root, taskId, { includeBaseline = false } = {}) {
   const activeProbes = [];
   const treeBefore = dirtyPaths(root);
   const cacheHits = [];
-  for (const item of probesToRun) {
-    const owner = featureForProbe(root, item.probe);
-    const key = owner ? featureKey(root, owner) : null;
-    const cached = owner ? lookupVerdict(root, owner, key) : null;
-    if (cached?.passed) {
+  const settled = await runProbeQueue(root, probesToRun);
+  for (const row of settled) {
+    if (row.cached) cacheHits.push(row.owner);
+    activeProbes.push({ testId: row.item.testId, probe: row.item.probe, dodId: row.item.dodId || null, ok: row.result.ok, cached: Boolean(row.cached) });
+    if (row.result.ok) {
       passed += 1;
-      cacheHits.push(owner);
-      activeProbes.push({ testId: item.testId, probe: item.probe, dodId: item.dodId || null, ok: true, cached: true });
-      continue;
-    }
-    const r = executeProbe(root, item.probe, item);
-    activeProbes.push({ testId: item.testId, probe: item.probe, dodId: item.dodId || null, ok: r.ok });
-    if (r.ok) {
-      passed += 1;
-      if (owner) recordVerdict(root, { featureId: owner, key, passed: true, probe: item.probe, exitCode: 0 });
-    } else failures.push(r.failure);
+      if (row.owner && !row.cached) recordVerdict(root, { featureId: row.owner, key: row.key, passed: true, probe: row.item.probe, exitCode: 0 });
+    } else failures.push(row.result.failure);
   }
   if (cacheHits.length) console.log(`из кеша ${[...new Set(cacheHits)].join(', ')}`);
   warnProbeHygiene(root, treeBefore, dirtyPaths(root), taskId);
@@ -264,7 +327,7 @@ export function runTaskProbes(root, taskId, { includeBaseline = false } = {}) {
 
 // ---------- run / pain ----------
 
-export function cmdRun(args) {
+export async function cmdRun(args) {
   const root = resolveArmoryRoot(process.cwd(), args.dir);
   ensureArmoryLayout(root);
   const sid = resolveSessionId(args.session);
@@ -279,7 +342,7 @@ export function cmdRun(args) {
     writeTaskMeta(root, { ...meta, phase: 'implement' });
   }
 
-  const report = runTaskProbes(root, taskId, { includeBaseline: Boolean(args.all) });
+  const report = await runTaskProbes(root, taskId, { includeBaseline: Boolean(args.all) });
   if (s) {
     writeSession(root, {
       ...s,
@@ -329,7 +392,7 @@ export function cmdPain(args) {
 
 // ---------- двухтактная diffuse ----------
 
-export function cmdDiffuse(args) {
+export async function cmdDiffuse(args) {
   const root = resolveArmoryRoot(process.cwd(), args.dir);
   const p = ensureArmoryLayout(root);
   const sid = resolveSessionId(args.session);
@@ -342,7 +405,7 @@ export function cmdDiffuse(args) {
   guardTransition(meta, 'diffuse');
 
   // Такт 1: прогон тасковых проб + всех активных проб baseline/
-  const rep = runTaskProbes(root, taskId, { includeBaseline: true });
+  const rep = await runTaskProbes(root, taskId, { includeBaseline: true });
   if (rep.failed > 0) {
     const conflicts = rep.failures.filter((f) => f.signalKind === 'conflict');
     const body = [
