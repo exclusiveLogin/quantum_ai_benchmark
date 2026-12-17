@@ -1,0 +1,218 @@
+{
+  "schemaVersion": "1",
+  "domain": "reporting",
+  "updatedAt": "2026-12-15T15:56:03.414Z",
+  "hash": "413f26249937096a",
+  "nodes": [
+    {
+      "id": "CODE:.github/workflows/pages.yml",
+      "slice": "code_scope",
+      "title": ".github/workflows/pages.yml",
+      "status": "baseline",
+      "scope": [
+        ".github/workflows/pages.yml"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "reporting",
+      "anchor": null
+    },
+    {
+      "id": "CODE:dashboard/app.js",
+      "slice": "code_scope",
+      "title": "dashboard/app.js",
+      "status": "baseline",
+      "scope": [
+        "dashboard/app.js"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "reporting",
+      "anchor": null
+    },
+    {
+      "id": "CODE:dashboard/index.html",
+      "slice": "code_scope",
+      "title": "dashboard/index.html",
+      "status": "baseline",
+      "scope": [
+        "dashboard/index.html"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "reporting",
+      "anchor": null
+    },
+    {
+      "id": "CODE:dashboard/styles.css",
+      "slice": "code_scope",
+      "title": "dashboard/styles.css",
+      "status": "baseline",
+      "scope": [
+        "dashboard/styles.css"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "reporting",
+      "anchor": null
+    },
+    {
+      "id": "CODE:schema/reports.mjs",
+      "slice": "code_scope",
+      "title": "schema/reports.mjs",
+      "status": "baseline",
+      "scope": [
+        "schema/reports.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "reporting",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/dash.mjs",
+      "slice": "code_scope",
+      "title": "tools/dash.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/dash.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "reporting",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/metrics.mjs",
+      "slice": "code_scope",
+      "title": "tools/metrics.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/metrics.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "reporting",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/prepare.mjs",
+      "slice": "code_scope",
+      "title": "tools/prepare.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/prepare.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "reporting",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/reports.mjs",
+      "slice": "code_scope",
+      "title": "tools/reports.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/reports.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "reporting",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/serve.mjs",
+      "slice": "code_scope",
+      "title": "tools/serve.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/serve.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "reporting",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/site.mjs",
+      "slice": "code_scope",
+      "title": "tools/site.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/site.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "reporting",
+      "anchor": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "CANON-SKILLS-META",
+      "to": "CODE:schema/reports.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-QNC-REPORTING",
+      "to": "CODE:tools/reports.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "F-QNC-REPORTING",
+      "to": "CODE:.github/workflows/pages.yml",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-REPORTING",
+      "to": "CODE:dashboard/app.js",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-REPORTING",
+      "to": "CODE:dashboard/index.html",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-REPORTING",
+      "to": "CODE:dashboard/styles.css",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-REPORTING",
+      "to": "CODE:schema/reports.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-REPORTING",
+      "to": "CODE:tools/dash.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-REPORTING",
+      "to": "CODE:tools/metrics.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-REPORTING",
+      "to": "CODE:tools/prepare.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-REPORTING",
+      "to": "CODE:tools/reports.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-REPORTING",
+      "to": "CODE:tools/serve.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-REPORTING",
+      "to": "CODE:tools/site.mjs",
+      "kind": "implements"
+    }
+  ]
+}

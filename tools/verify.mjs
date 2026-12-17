@@ -10,6 +10,7 @@
  *   --deep      в области прогона дополнительно гонять собственную приёмку прогона (`npm run verify`)
  *   --fast      только статические шаги (без режимов и проб) — форма для CI
  *   --no-probes не гонять скрытые пробы (браузер/docker)
+ *   --failures  вывести компактную выборку только сбоев (и записать в .armory/state/ если активен Armory)
  *   --quiet     печатать только проблемы и итог
  *
  * Что делает: только ФАКТЫ — есть/нет/совпадает/не читается. Оценок не ставит: это дело аудитора и судьи
@@ -406,6 +407,35 @@ if (target) {
   const runDir = path.resolve(ROOT, target);
   if (!isDir(runDir)) { console.error('нет такой папки прогона: ' + target); process.exit(2); }
   const res = verifyRun(runDir, { deep: flag('deep'), noProbes: flag('no-probes'), fast: flag('fast') });
+  if (flag('failures')) {
+    const failedSteps = res.steps.filter((s) => s.status === 'problem');
+    const failures = failedSteps.flatMap((s) => s.problems.map((p, i) => ({
+      testId: `${s.id}#${i + 1}`,
+      probe: s.how,
+      signalKind: 'probe_fail',
+      scope: [],
+      dodId: null,
+      featureId: null,
+      reviewScope: [],
+      expected: s.title,
+      actual: p,
+    })));
+    const payload = {
+      schemaVersion: '1',
+      taskId: value('task') || 'verify',
+      checkedAt: now(),
+      passed: res.steps.filter((s) => s.status === 'ok').length,
+      failed: failures.length,
+      failures,
+    };
+    const armoryState = path.join(runDir, '.armory', 'state', payload.taskId);
+    if (isDir(path.join(runDir, 'armory_spec')) || isDir(path.join(runDir, '.armory'))) {
+      fs.mkdirSync(armoryState, { recursive: true });
+      fs.writeFileSync(path.join(armoryState, 'failures.json'), JSON.stringify(payload, null, 2) + '\n', 'utf8');
+    }
+    console.log(JSON.stringify(payload, null, 2));
+    process.exit(res.problems.length ? 1 : 0);
+  }
   if (!QUIET) console.log(`\nартефакты: ${res.artifacts.length} в ${res.info.run}/.verify/`);
   console.log(`verify: ${res.status === 'ok' ? 'ok' : res.status === 'problem' ? 'ПРОБЛЕМЫ' : 'пропуски'} — проблем ${res.problems.length}`);
   process.exit(res.problems.length ? 1 : 0);

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "1.0.0",
+  "defaultProfile": "balanced",
+  "defaultGates": null,
+  "override": false,
+  "requireDevPlan": "strict",
+  "slamDefault": "ask",
+  "updatedAt": "2026-12-13T00:00:00.000Z"
+}

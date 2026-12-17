@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1",
+  "updatedAt": "2026-12-17T20:39:37.299Z",
+  "rootHash": "66acd011c349910d",
+  "nodesHash": "556472f163791ae4",
+  "featuresHash": "0278e8e3f4b5cae8",
+  "edgesHash": "6c8b6b70155543a8",
+  "sourcesRootHash": "5bc92df21717852b",
+  "coherenceState": "clean",
+  "stats": {
+    "nodes": 71,
+    "edges": 94,
+    "domains": 5,
+    "features": 4,
+    "canons": 6,
+    "baselineDods": 4,
+    "tasks": 0,
+    "orphans": 3
+  },
+  "features": {
+    "F-QNC-ACCEPTANCE": "484dd693a4e0b098",
+    "F-QNC-REPORTING": "ba30be0c5d5c4161",
+    "F-QNC-RUN": "556bdd2ffa1094e8",
+    "F-QNC-TASK": "99ff65040cea934b"
+  },
+  "domains": {
+    "acceptance": {
+      "file": "armory_spec/graph/domains/acceptance.json",
+      "hash": "0db5ad3323818ee0",
+      "nodeCount": 30,
+      "edgeCount": 55
+    },
+    "qnc-task": {
+      "file": "armory_spec/graph/domains/qnc-task.json",
+      "hash": "a8577e581bbe5bb6",
+      "nodeCount": 2,
+      "edgeCount": 6
+    },
+    "reporting": {
+      "file": "armory_spec/graph/domains/reporting.json",
+      "hash": "413f26249937096a",
+      "nodeCount": 11,
+      "edgeCount": 13
+    },
+    "run": {
+      "file": "armory_spec/graph/domains/run.json",
+      "hash": "39b2060eff2cfe9a",
+      "nodeCount": 11,
+      "edgeCount": 12
+    },
+    "unscoped": {
+      "file": "armory_spec/graph/domains/unscoped.json",
+      "hash": "46db7f28bb960a3f",
+      "nodeCount": 3,
+      "edgeCount": 0
+    }
+  }
+}
