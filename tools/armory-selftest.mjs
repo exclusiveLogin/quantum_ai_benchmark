@@ -1612,7 +1612,92 @@ try {
     }
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base)');
+  // 22. Эволюция: кандидат miss, порог весов, ядро без модуля, PASS/FAIL не сдвигается.
+  {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-evolve-'));
+    const git = (args) => spawnSync('git', args, {
+      cwd: repo,
+      encoding: 'utf8',
+      env: { ...process.env, GIT_AUTHOR_NAME: 'Serenity', GIT_AUTHOR_EMAIL: 'alter4444@gmail.com', GIT_COMMITTER_NAME: 'Serenity', GIT_COMMITTER_EMAIL: 'alter4444@gmail.com' },
+    });
+    const evolveFile = path.join(ROOT, 'tools', 'armory-evolve.mjs');
+    const evolveOff = `${evolveFile}.off`;
+    try {
+      fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+      fs.mkdirSync(path.join(repo, 'probes'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = 1;\n', 'utf8');
+      fs.writeFileSync(path.join(repo, 'probes', 'ok.mjs'), 'process.exit(0);\n', 'utf8');
+      assert.equal(git(['init']).status, 0);
+      assert.equal(runNode(ARMORY, ['init'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['new', 'T-evo', '--title', 'evo', '--scope', 'src/a.mjs'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['propose', '--task', 'T-evo', '--dod', 'DOD-E|F-E|код|manual|src/a.mjs|'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['slice', '--task', 'T-evo', '--slice', 'S1|evo|src/a.mjs|DOD-E|seq|'], { cwd: repo }).status, 0);
+      const metaPath = path.join(repo, 'armory_spec', 'tasks', 'T-evo', 'meta.json');
+      const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+      meta.phase = 'diffuse';
+      meta.slices[0].status = 'done';
+      fs.writeFileSync(metaPath, JSON.stringify(meta));
+      const dodPath = path.join(repo, 'armory_spec', 'tasks', 'T-evo', 'dod.json');
+      const dod = JSON.parse(fs.readFileSync(dodPath, 'utf8'));
+      dod.criteria[0].verified = true;
+      fs.writeFileSync(dodPath, JSON.stringify(dod));
+      assert.equal(runNode(ARMORY, ['archive', '--task', 'T-evo'], { cwd: repo }).status, 0);
+      fs.writeFileSync(path.join(repo, 'armory_spec', 'signals.json'), JSON.stringify({ vocabulary: [], weights: { probe_changed: 1.4 } }), 'utf8');
+      const outcome = (strength, kind) => JSON.stringify({ at: '2026-12-17T00:00:00.000Z', taskId: 'T-evo', outcome: kind, strength });
+      const lines = [
+        ...Array.from({ length: 10 }, () => outcome('strong', 'miss')),
+        ...Array.from({ length: 10 }, () => outcome('medium', 'miss')),
+        ...Array.from({ length: 9 }, () => outcome('weak', 'ok')),
+      ];
+      fs.mkdirSync(path.join(repo, 'armory_spec', 'history'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'armory_spec', 'history', 'outcomes.jsonl'), `${lines.join('\n')}\n`, 'utf8');
+      assert.equal(git(['add', '-A']).status, 0);
+      assert.equal(git(['commit', '-m', 'archive T-evo']).status, 0);
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = 2;\n', 'utf8');
+      assert.equal(git(['add', 'src/a.mjs']).status, 0);
+      assert.equal(git(['commit', '-m', 'fix: close the hole']).status, 0);
+      const before = fs.readFileSync(path.join(repo, 'armory_spec', 'signals.json'), 'utf8');
+      const evolved = runNode(ARMORY, ['evolve'], { cwd: repo });
+      assert.equal(evolved.status, 0, evolved.stderr + evolved.stdout);
+      assert.match(evolved.stdout, /кандидат miss/);
+      assert.match(evolved.stdout, /Не хватает 1/);
+      assert.equal(fs.readFileSync(path.join(repo, 'armory_spec', 'signals.json'), 'utf8'), before);
+      assert.equal(runNode(path.join(repo, 'probes', 'ok.mjs'), [], { cwd: repo }).status, 0);
+      fs.appendFileSync(path.join(repo, 'armory_spec', 'history', 'outcomes.jsonl'), `${outcome('strong', 'miss')}\n`);
+      const calibrated = runNode(ARMORY, ['evolve'], { cwd: repo });
+      assert.equal(calibrated.status, 0, calibrated.stderr + calibrated.stdout);
+      assert.match(calibrated.stdout, /strength-rule/);
+      assert.equal(fs.readFileSync(path.join(repo, 'armory_spec', 'signals.json'), 'utf8'), before);
+      assert.equal(runNode(path.join(repo, 'probes', 'ok.mjs'), [], { cwd: repo }).status, 0);
+      const miss = fs.readdirSync(path.join(repo, 'armory_spec', 'process'))
+        .map((name) => JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'process', name), 'utf8')))
+        .find((doc) => doc.kind === 'miss' && doc.status === 'open');
+      assert.ok(miss);
+      const confirmed = runNode(ARMORY, ['fix', miss.id], { cwd: repo });
+      assert.equal(confirmed.status, 0, confirmed.stderr + confirmed.stdout);
+      assert.match(fs.readFileSync(path.join(repo, 'armory_spec', 'history', 'outcomes.jsonl'), 'utf8'), /"outcome":"miss"/);
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = 3;\n', 'utf8');
+      assert.equal(git(['add', 'src/a.mjs']).status, 0);
+      assert.equal(git(['commit', '-m', 'fix: second hole']).status, 0);
+      const again = runNode(ARMORY, ['evolve'], { cwd: repo });
+      const second = fs.readdirSync(path.join(repo, 'armory_spec', 'process'))
+        .map((name) => JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'process', name), 'utf8')))
+        .find((doc) => doc.kind === 'miss' && doc.status === 'open');
+      assert.ok(second, again.stdout);
+      assert.equal(runNode(ARMORY, ['fix', '--reject', second.id], { cwd: repo }).status, 0);
+      const repeat = runNode(ARMORY, ['fix', '--reject', second.id], { cwd: repo });
+      assert.equal(repeat.status, 0);
+      assert.equal(repeat.stdout.trim(), '');
+      fs.renameSync(evolveFile, evolveOff);
+      const bare = runNode(ARMORY, ['status'], { cwd: repo });
+      assert.equal(bare.status, 0, bare.stderr + bare.stdout);
+    } finally {
+      if (fs.existsSync(evolveOff) && !fs.existsSync(evolveFile)) fs.renameSync(evolveOff, evolveFile);
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base + evolve)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

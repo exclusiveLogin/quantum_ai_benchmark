@@ -1,6 +1,6 @@
 ---
 title: "Дорожная карта эволюции оверлея Armory"
-status: "iteration-6"
+status: "iteration-7"
 branch: "canon/armory-overlay"
 adr: "doc/adr/0011-armory-evolyuciya-overleya.md"
 spec: "armory_specs: docs/EVOLUTION.md, INDEX.md, DOSSIER.md, ADAS.md, GUARANTEES.md, ARCHITECTURE.md §9"
@@ -26,6 +26,8 @@ spec: "armory_specs: docs/EVOLUTION.md, INDEX.md, DOSSIER.md, ADAS.md, GUARANTEE
 - **2026-12-17, итерация 4.** Досье участка, кеш вердикта фичи, лестница только поднимает внимание. Самопроверка `optics S1` зелёная. Граф документов и зомби ещё не делались.
 - **2026-12-17, итерация 5.** Три действия `task` / `check` / `accept`. `check` — рабочий контур, не четвёртое понятие. Изолированные пробы идут пачкой, пересечение scope снимает `isolated`.
 - **2026-12-17, итерация 6.** Документы — узлы `DOC:`. Устаревший документ даёт `doc-drift`, недостижимый файл даёт `zombie`. Обе цели не блокируют архив. Удаление файла остаётся человеку.
+- **2026-12-17, итерация 7.** Модуль `evolve` отдельно от ядра. Fix-коммит после архива — кандидат `miss`, не метка. Веса двигаются только после 30 исходов. PASS/FAIL проб не меняется.
+- **2026-12-17, action `pages`.** Проверка PR гоняет слияние с `main`, не чистую ветку. Канон `7210937` поменял `spec/ACCEPTANCE.md`, `spec/CLICK-MAP.md`, `spec/PROMPT.md`, `spec/settings.json`. Хеши `F-QNC-TASK` и `graph/sources.json` остались от ветки, `coherence` падала, `npm run verify:fast` выходил 1 за ~2 с. В ветку забраны эти правки ТЗ и пересняты хеши. `audit/dod/09-canon-contradictions.md` пришёл вместе с ними. Пересъём печати — ручная команда `npm run armory:sync` (`node tools/armory.mjs coherence --rehash-sources`), json коммитится вместе с правкой. Каскад сам печать не переснимает: голая `coherence` по-прежнему падает, если снимок устарел.
 
 ## 1. Общие правила для всех итераций
 
@@ -161,7 +163,7 @@ spec: "armory_specs: docs/EVOLUTION.md, INDEX.md, DOSSIER.md, ADAS.md, GUARANTEE
     по `strength` порождает цель `strength-rule`;
   - ядро без `tools/armory-evolve.mjs` работает (самопроверка с удалённым модулем);
   - PASS/FAIL ни одной пробы не меняется.
-- **Метрики:** пойманные промахи при фиксированной доле ложных красных.
+- **Метрики (факт фикстуры, 2026-12-17).** Подтверждён 1 кандидат `miss`. При 29 исходах веса `probe_changed` остались 1.4. На 30-м нарушении монотонности открыта цель `strength-rule`, веса не подменены. Зелёная проба `process.exit(0)` после `evolve` снова выходит с кодом 0.
 - **Поведение.** Модуль опционален: без `tools/armory-evolve.mjs` ядро работает. PASS/FAIL проб не меняется. Предиктор только поднимает внимание. Кандидат промаха из fix-коммита сам меткой не становится: его подтверждают `armory fix` или отклоняют навсегда.
 
 ### Итерация 8. Доказательства

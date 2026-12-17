@@ -1571,7 +1571,8 @@ export function cmdCoherence(args) {
         issues.push(`source drift: файл ${df} изменился после снятия хешей (маркер=${snap.coherenceState}) — пересними после проверки через \`armory coherence --rehash-sources\``);
       }
     }
-    if (rehashSources) pruneRes = rebuildGraph(root);
+    // Чистое дерево не пересобираем: иначе каждый прогон каскада переписывает triad.json одним updatedAt.
+    if (rehashSources && snap.changed) pruneRes = rebuildGraph(root);
   }
   const pruneAttrs = pruneRes ? { prune_removed: pruneRes.removed.length, prune_drafted: pruneRes.drafted.length } : {};
 
@@ -1680,7 +1681,7 @@ export function syncSourcesSnapshot(root, { rehash = false, only = null } = {}) 
       && prev.featuresRootHash === featuresRootHash && prev.edgesHash === edgesHash
       && (prev.roleMergeHash || null) === (rolesDoc?.hash || null)
       && JSON.stringify(prev.files) === JSON.stringify(files);
-    if (unchanged) return { ...prev, clean: true };
+    if (unchanged) return { ...prev, clean: true, changed: false };
     const doc = {
       schemaVersion: ARMORY_SCHEMA_VERSION,
       updatedAt: nowIso(),
@@ -1695,7 +1696,7 @@ export function syncSourcesSnapshot(root, { rehash = false, only = null } = {}) 
     const v = checkArmory(SourcesIndex, doc, 'graph/sources.json');
     if (!v.ok) die(v.issues.join('; '));
     writeJson(p.sourcesFile, v.data);
-    return { ...v.data, clean: true, hashedPaths };
+    return { ...v.data, clean: true, hashedPaths, changed: true };
   }
 
   const driftedFiles = [];

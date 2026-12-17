@@ -1,9 +1,9 @@
 {
   "schemaVersion": "1",
-  "updatedAt": "2026-12-17T17:42:08.287Z",
+  "updatedAt": "2026-12-17T17:44:03.970Z",
   "coherenceState": "clean",
-  "sourcesRootHash": "6675129f23a8bdae",
-  "featuresRootHash": "6c5d21ef5c7c1e28",
+  "sourcesRootHash": "94007b5b9d8e88e2",
+  "featuresRootHash": "0278e8e3f4b5cae8",
   "edgesHash": "6c8b6b70155543a8",
   "roleMergeHash": "168c1d18ecf43d54",
   "files": {
@@ -338,7 +338,7 @@
       ]
     },
     "package.json": {
-      "sha256": "a597710e2eaebcba",
+      "sha256": "e9a4fef074b81ed0",
       "kind": "code",
       "refs": [
         "F-QNC-RUN"
@@ -507,14 +507,14 @@
       ]
     },
     "spec/ACCEPTANCE.md": {
-      "sha256": "543cb1363d640ba4",
+      "sha256": "6ad065d4166f4aed",
       "kind": "doc",
       "refs": [
         "F-QNC-TASK"
       ]
     },
     "spec/CLICK-MAP.md": {
-      "sha256": "bfd0dbae2755682c",
+      "sha256": "e161315cd0cb0dad",
       "kind": "doc",
       "refs": [
         "F-QNC-TASK"
@@ -535,7 +535,7 @@
       ]
     },
     "spec/PROMPT.md": {
-      "sha256": "8f15a97eceae02fe",
+      "sha256": "f937ecf37fd6a371",
       "kind": "doc",
       "refs": [
         "F-QNC-TASK"
@@ -549,7 +549,7 @@
       ]
     },
     "spec/settings.json": {
-      "sha256": "efa7df8082af31ac",
+      "sha256": "d2c447dd32260dd4",
       "kind": "code",
       "refs": [
         "DOD-QNC-TASK",

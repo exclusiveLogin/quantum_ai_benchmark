@@ -89,10 +89,11 @@
       "file": "package.json",
       "anchorId": null,
       "symbol": null,
-      "fileHash": "a597710e2eaebcba"
+      "fileHash": "e9a4fef074b81ed0"
     }
   ],
   "dependsOn": [],
-  "hash": "972509d37e85e343",
-  "updatedAt": "2026-12-15T15:57:52.917Z"
+  "signals": [],
+  "hash": "556bdd2ffa1094e8",
+  "updatedAt": "2026-12-17T17:44:03.969Z"
 }

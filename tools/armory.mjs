@@ -1686,6 +1686,8 @@ const handlers = {
   reject: (a) => delegate('armory-diffuse.mjs', 'cmdReject', a),
   archive: (a) => delegate('armory-diffuse.mjs', 'cmdArchive', a),
   promote: (a) => delegate('armory-diffuse.mjs', 'cmdArchive', a),
+  evolve: (a) => delegate('armory-evolve.mjs', 'cmdEvolve', a),
+  fix: (a) => delegate('armory-evolve.mjs', 'cmdFix', a),
 };
 
 if (!cmd || !handlers[cmd]) {

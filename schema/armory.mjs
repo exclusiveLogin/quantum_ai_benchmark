@@ -445,6 +445,11 @@ export const ArmoryConfig = z.object({
   zombie: z.object({
     windowDays: z.number().int().min(1).default(180),
   }).default({ windowDays: 180 }),
+  /** Порог калибровки и шаблон fix-коммита. До порога веса не пишутся. */
+  evolve: z.object({
+    minOutcomes: z.number().int().min(1).default(30),
+    fixPattern: z.string().default('^(?:fix(?:\\(.+\\))?!?:|revert(?:\\b|!?:))'),
+  }).default({}),
 });
 
 /** Реестр инструментов RSI/codemode — минимум для проверки когеренции артефакт <-> тулинг. */

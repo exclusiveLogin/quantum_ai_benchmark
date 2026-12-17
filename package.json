@@ -9,6 +9,7 @@
     "predash": "npm run prep",
     "dash": "node tools/dash.mjs && node tools/serve.mjs",
     "bundle": "node tools/dash.mjs",
+    "armory:sync": "node tools/armory.mjs coherence --rehash-sources",
     "verify": "node tools/verify.mjs",
     "verify:strict": "node tools/verify.mjs --strict",
     "audit": "node tools/audit-layer.mjs",
