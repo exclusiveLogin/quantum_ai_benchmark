@@ -31,6 +31,13 @@ import {
   readIndex,
   refreshIndex,
 } from './armory-index.mjs';
+import {
+  annotateCriterion,
+  classifyProbeOutput,
+  computeStrength,
+  resolveRedGreen,
+  runProbeFile,
+} from './armory-honesty.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ARMORY = path.join(ROOT, 'tools', 'armory.mjs');
@@ -427,8 +434,8 @@ try {
     assert.equal(diff.status, 0, diff.stderr + diff.stdout);
     assert.match(diff.stdout, /Такт 1 PASS/);
     assert.match(diff.stdout, /CANON-G1/);
-    assert.match(diff.stdout, /DOD-1\[partial\]/);
-    assert.match(diff.stdout, /NEEDS_REVIEW/);
+    assert.match(diff.stdout, /DOD-1 \(full, medium\)/);
+    assert.match(diff.stdout, /VERIFIED:probe/);
 
     // В strict без подтверждения partial DoD archive должен быть заблокирован!
     const archBlocked = runNode(ARMORY, ['archive', '--task', 'T1', '--session', 'worker-A'], { cwd: tmp });
@@ -1298,7 +1305,86 @@ try {
     }
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2)');
+  // 18. S3: слабая проба, коды выхода, redGreen, грязное дерево, тёмная зона.
+  {
+    assert.equal(computeStrength({ kind: 'probe', probeRef: null }), 'none');
+    assert.equal(computeStrength({ kind: 'verbal', probeRef: null }), 'weak');
+    assert.equal(computeStrength({ kind: 'probe', probeRef: 'p.mjs', confirmedMiss: true, touches: 'true', probeShared: 1, basis: 'promise' }), 'weak');
+    assert.equal(computeStrength({ kind: 'probe', probeRef: 'p.mjs', touches: 'true', probeShared: 2, basis: 'promise' }), 'weak');
+    assert.equal(computeStrength({ kind: 'probe', probeRef: 'p.mjs', touches: 'false', probeShared: 1, basis: 'promise', redGreen: true }), 'weak');
+    assert.equal(computeStrength({ kind: 'probe', probeRef: 'p.mjs', touches: 'true', probeShared: 1, basis: 'promise', redGreen: true, mutationScore: 0.1 }), 'strong');
+    assert.equal(computeStrength({ kind: 'probe', probeRef: 'p.mjs', touches: 'true', probeShared: 1, basis: 'promise', redGreen: false }), 'medium');
+
+    const crash = classifyProbeOutput(1, '', 'ReferenceError: x is not defined\n    at p.mjs:1');
+    assert.equal(crash.klass, 'probe_error');
+    assert.equal(crash.honestRed, false);
+    assert.equal(classifyProbeOutput(1, '', 'FAIL: нет реализации').klass, 'fail');
+    assert.equal(classifyProbeOutput(0, '', '').klass, 'pass');
+    assert.equal(classifyProbeOutput(2, '', 'probe_error: нет модуля').klass, 'probe_error');
+
+    const shot = { probe: 'p.mjs', probeHash: 'aaa', exitCode: 1, klass: 'fail' };
+    assert.equal(resolveRedGreen(shot, 'aaa', 0), true);
+    assert.equal(resolveRedGreen(shot, 'bbb', 0), false, 'правка пробы после hot сжигает redGreen');
+
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-s3-'));
+    const git = (args) => spawnSync('git', args, {
+      cwd: repo,
+      encoding: 'utf8',
+      env: { ...process.env, GIT_AUTHOR_NAME: 'Serenity', GIT_AUTHOR_EMAIL: 'alter4444@gmail.com', GIT_COMMITTER_NAME: 'Serenity', GIT_COMMITTER_EMAIL: 'alter4444@gmail.com' },
+    });
+    try {
+      assert.equal(git(['init']).status, 0);
+      fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'src', 'kept.mjs'), 'export const kept = 1;\n', 'utf8');
+      fs.writeFileSync(path.join(repo, 'src', 'stray.mjs'), 'export const stray = 1;\n', 'utf8');
+      assert.equal(runNode(ARMORY, ['init'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['session', 'start', '--role', 'proposer', '--session', 's3'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['new', 'T3', '--title', 'weak', '--scope', 'src/stray.mjs', '--session', 's3'], { cwd: repo }).status, 0);
+      fs.mkdirSync(path.join(repo, 'armory_spec', 'tasks', 'T3', 'probes'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'armory_spec', 'tasks', 'T3', 'probes', 'empty.mjs'), 'process.exit(0);\n', 'utf8');
+      const weak = runNode(ARMORY, ['propose', '--task', 'T3', '--dod', 'DOD-W|F-W|пустая|full|src/kept.mjs|armory_spec/tasks/T3/probes/empty.mjs', '--session', 's3'], { cwd: repo });
+      assert.equal(weak.status, 0, weak.stderr);
+      assert.match(weak.stderr, /probeTouchesScope=false/);
+      const view = annotateCriterion(repo, {
+        probeRef: 'armory_spec/tasks/T3/probes/empty.mjs',
+        scope: ['src/kept.mjs'],
+        coverage: 'full',
+      }, [{ probeRef: 'armory_spec/tasks/T3/probes/empty.mjs' }]);
+      assert.equal(view.touches, 'false');
+      assert.equal(view.strength, 'weak');
+      assert.equal(runNode(ARMORY, ['session', 'profile', '--to', 'strict', '--session', 's3'], { cwd: repo }).status, 0);
+      const denied = runNode(ARMORY, ['propose', '--task', 'T3', '--dod', 'DOD-S|F-W|пустая strict|full|src/kept.mjs|armory_spec/tasks/T3/probes/empty.mjs', '--session', 's3'], { cwd: repo });
+      assert.notEqual(denied.status, 0);
+      assert.match(denied.stderr, /probeTouchesScope=false/);
+      assert.equal(runNode(ARMORY, ['session', 'profile', '--to', 'normal', '--session', 's3'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['slice', '--task', 'T3', '--slice', 'S1|пусто|src/stray.mjs|DOD-W|parallel|'], { cwd: repo }).status, 0);
+      assert.equal(git(['add', '-A']).status, 0);
+      assert.equal(git(['commit', '-m', 'base']).status, 0);
+      fs.writeFileSync(path.join(repo, 'extra.txt'), 'dirt\n', 'utf8');
+      const dirty = runNode(ARMORY, ['ready', '--task', 'T3', '--session', 's3'], { cwd: repo });
+      assert.notEqual(dirty.status, 0);
+      assert.match(dirty.stderr, /extra\.txt/);
+      const metaDirty = JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'tasks', 'T3', 'meta.json'), 'utf8'));
+      assert.notEqual(metaDirty.readiness, 'hot');
+      assert.equal(metaDirty.readyAt, null);
+      fs.rmSync(path.join(repo, 'extra.txt'));
+      const hot = runNode(ARMORY, ['ready', '--task', 'T3', '--session', 's3'], { cwd: repo });
+      assert.equal(hot.status, 0, hot.stderr + hot.stdout);
+      assert.match(hot.stderr, /ничего не проверяет до реализации/);
+      assert.match(hot.stdout, /усыновить src\/stray\.mjs/);
+      const metaHot = JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'tasks', 'T3', 'meta.json'), 'utf8'));
+      assert.ok(metaHot.readyAt);
+      assert.equal(metaHot.probeEvidence[0].klass, 'pass');
+      const boom = path.join(repo, 'armory_spec', 'tasks', 'T3', 'probes', 'boom.mjs');
+      fs.writeFileSync(boom, 'throw new ReferenceError("boom");\n', 'utf8');
+      const ran = runProbeFile(repo, 'armory_spec/tasks/T3/probes/boom.mjs');
+      assert.equal(ran.klass, 'probe_error');
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

@@ -25,7 +25,7 @@ disable-model-invocation: true
 5. Нарезка: `node tools/armory.mjs slice --task <id> --slice "S1|...|scope|DOD-1|parallel|"`. <!-- step: slice -->
 6. План для dev по каждому слайсу: `slice plan --task <id> --slice S1 --goal "..." --anchor "..." --contract "..." --step "file|что|проверка"`. <!-- step: plan -->
 7. Пробы для `full` DoD — в `armory_spec/tasks/<id>/probes/*.mjs`. <!-- step: probes -->
-8. Ворота: `node tools/armory.mjs ready --task <id>` -> `hot`. Дальше по строке `next:` из `board` — передача в `armory-dev`. <!-- step: ready locked -->
+8. Ворота: дерево чистое, кроме `.armory/` и `cleanCheck.ignore`. Иначе `ready` называет файлы и не пишет `readyAt`. `node tools/armory.mjs ready --task <id>` -> `hot`. Дальше по строке `next:` из `board` — передача в `armory-dev`. <!-- step: ready locked -->
 
 ## Повторное открытие (`archived` -> `<id>.rN`)
 

@@ -68,6 +68,14 @@ import {
 import { computeImpact, formatPruneLine, rebuildGraph } from './armory-graph.mjs';
 import { closeTamper, effectAfterTool, tamperBlock, writeSnapshot } from './armory-protect.mjs';
 import {
+  captureHotEvidence,
+  cleanTreeRefusal,
+  declineAdoption,
+  guardProbeTouch,
+  readHead,
+  suggestAdoption,
+} from './armory-honesty.mjs';
+import {
   checkOverrides,
   formatTrace,
   listOverrideFiles,
@@ -727,6 +735,9 @@ function cmdPropose(args) {
     if (idx >= 0) dodDoc.criteria[idx] = item.data; else dodDoc.criteria.push(item.data);
   }
   writeJson(dodFile, dodDoc);
+  const proposeProfile = readSession(root, resolveSessionId(args.session))?.profile || resolveProfileConfig(root, args).profile;
+  const weakProbe = guardProbeTouch(root, dodDoc.criteria, proposeProfile);
+  if (weakProbe) die(weakProbe);
 
   const dodIds = dodDoc.criteria.map((c) => c.id);
   const featureRefs = [...new Set([...meta.featureRefs, ...dodDoc.criteria.map((c) => c.featureId)])];
@@ -749,9 +760,9 @@ function cmdPropose(args) {
     meta = { ...meta, slices: mergeSlices(meta, args.multi.slice) };
   }
   if (args.ready || goDev) {
-    const sid = resolveSessionId(args.session);
-    const curProf = readSession(root, sid)?.profile || resolveProfileConfig(root, args).profile;
-    meta = assertReadyGate(root, meta, 'propose', curProf);
+    const clean = cleanTreeRefusal(root, meta.id);
+    if (clean) die(clean);
+    meta = assertReadyGate(root, meta, 'propose', proposeProfile);
   }
 
   // Опциональный встроенный расчёт impact в том же вызове (`--impact` или `--go`)
@@ -767,7 +778,12 @@ function cmdPropose(args) {
     };
   }
 
-  const updated = writeTaskMeta(root, meta);
+  let updated = writeTaskMeta(root, meta);
+  if (updated.readiness === 'hot') {
+    const evidence = captureHotEvidence(root, id, dodDoc.criteria || []);
+    suggestAdoption(root, updated);
+    updated = writeTaskMeta(root, { ...updated, readyAt: readHead(root), probeEvidence: evidence });
+  }
 
   // Подгружаем глобальные инварианты Canon на фазе propose (неизмеримые правила с scope: "global").
   const canon = readCanon(root);
@@ -820,10 +836,18 @@ function cmdReady(args) {
   const readyTamper = tamperBlock(root, 'ready', id);
   if (readyTamper) die(readyTamper);
   guardTransition(meta, 'ready');
+  const clean = cleanTreeRefusal(root, id);
+  if (clean) die(clean);
   const sid = resolveSessionId(args.session);
   const curProf = readSession(root, sid)?.profile || resolveProfileConfig(root, args).profile;
+  const dodFile = path.join(armoryPaths(root).tasksDir, id, 'dod.json');
+  const dodDoc = readJson(dodFile, { criteria: [] });
+  const weakProbe = guardProbeTouch(root, dodDoc.criteria, curProf);
+  if (weakProbe) die(weakProbe);
   const gated = assertReadyGate(root, meta, 'ready', curProf);
-  const next = writeTaskMeta(root, { ...gated, readiness: 'hot', paused: false });
+  const evidence = captureHotEvidence(root, id, dodDoc.criteria || []);
+  suggestAdoption(root, gated);
+  const next = writeTaskMeta(root, { ...gated, readiness: 'hot', paused: false, readyAt: readHead(root), probeEvidence: evidence });
   bumpSessionSeq(root, sid, { taskId: id });
   syncFactoryEvent(root, 'armory.phase', 'proposer', id, { readiness: 'hot', summary: `task ${id} -> hot` });
   console.log(`ready: ${id} -> hot`);
@@ -901,6 +925,8 @@ function cmdWarm(args) {
   if (!id) die('warm: нужен id задачи');
   const meta = readTaskMeta(root, id);
   if (!meta) die(`warm: задача ${id} не найдена`);
+  const clean = cleanTreeRefusal(root, id);
+  if (clean) die(clean);
   guardTransition(meta, 'warm');
 
   const readiness = meta.readiness === 'hot' ? 'hot' : (meta.dodIds.length && meta.scope.length ? 'warm' : 'cold');
@@ -1397,6 +1423,19 @@ function cmdTrace(args) {
 }
 
 /** Ручной prune карты (`armory prune [--dry-run]`); в штатном ходе он идёт сам в конце пересборки. */
+function cmdAdopt(args) {
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  ensureArmoryLayout(root);
+  const sub = String(args._[0] || '');
+  if (sub !== 'decline') die('adopt: нужна подкоманда decline --file <path> --task <id> --reason "..."');
+  const file = args.file && args.file !== true ? String(args.file) : '';
+  if (!file) die('adopt decline: укажи --file <path>');
+  const taskId = args.task && args.task !== true ? String(args.task) : '';
+  const reason = args.reason && args.reason !== true ? String(args.reason) : '';
+  declineAdoption(root, { path: file, taskId, reason });
+  console.log(`adopt decline: ${file} записан в armory_spec/adoption/declined.jsonl`);
+}
+
 function cmdPrune(args) {
   const root = resolveArmoryRoot(process.cwd(), args.dir);
   ensureArmoryLayout(root);
@@ -1431,6 +1470,7 @@ const handlers = {
   msg: cmdMsg,
   inbox: cmdInbox,
   trace: cmdTrace,
+  adopt: cmdAdopt,
   prune: cmdPrune,
   // Модули Этапа 2 / 2.5 / 3 + усыновление/Merkle-фичи/Role Merge:
   discover: (a) => delegate('armory-graph.mjs', 'cmdDiscover', a),

@@ -7,9 +7,10 @@ disable-model-invocation: true
 # Воркфлоу: Двухтактная диффузия, вычитка DoD и архивация (`diffuse -> archive | reject`)
 
 0. **Правила команды.** `node tools/armory.mjs trace show armory-diffuse`: есть оверрайды — иди по итоговой трассе (вставки `after/before` обязательны), нет — по шагам ниже. <!-- step: overrides locked -->
+0.1. <!-- step: retell --> Получив блокировку или предупреждение, перескажи пять частей: что остановлено, почему, зачем правило, что сделать, как продолжить. Молча обходить нельзя.
 1. Переключи роль (если ещё не в ней): `node tools/armory.mjs session role --to diffuser --task <id>`. <!-- step: role locked -->
 2. Запусти диффузию: `node tools/armory.mjs diffuse --task <id>` <!-- step: tact locked -->
-   - **Такт 1:** прогоняются пробы задачи и все активные пробы `armory_spec/baseline/probes/`. Критерии с `coverage: full` при зелёной пробе автоматически получают `verified: true (probe)`. При `failed > 0` читай `pain` и устраняй сбой (`probe_fail` или `conflict`).
+   - **Такт 1:** прогоняются пробы задачи и все активные пробы `armory_spec/baseline/probes/`. Критерий, у которого вычисленное покрытие `full` и проба зелёная, получает `verified: true (probe)`. При `failed > 0` читай `pain` и устраняй сбой (`probe_fail`, `probe_error` или `conflict`).
    - **Такт 2 (вычитка по ВСЕМ DoD):** проверь весь выведенный чеклист `DoD` (особенно `coverage: partial | manual`), `Canon (global + touched)` и `reviewScope`.
 3. Исход вычитки — строгая развилка: <!-- step: verdict locked -->
    - **Если все DoD сходятся:** подтверди оставшиеся критерии и переведи `review`-слайсы в `done`:

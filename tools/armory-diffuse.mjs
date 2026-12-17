@@ -8,6 +8,15 @@
  *     с `signalKind: 'probe_fail' | 'conflict'`.
  */
 import { spawnSync } from 'node:child_process';
+import {
+  annotateCriterion,
+  classifyProbeOutput,
+  dirtyPaths,
+  resolveRedGreen,
+  runProbeFile,
+  warnLegacyCoverage,
+  warnProbeHygiene,
+} from './armory-honesty.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -27,6 +36,7 @@ import {
   normPath,
   nowIso,
   readCanon,
+  sha256File,
   readFailures,
   readJson,
   readSession,
@@ -83,7 +93,8 @@ function executeProbe(root, probeRel, meta = {}) {
     timeout: 60000,
     env: { ...process.env, ARMORY_ROOT: root },
   });
-  if (r.status === 0) return { ok: true, failure: null };
+  const judged = classifyProbeOutput(r.status, r.stdout || '', r.stderr || '');
+  if (judged.klass === 'pass') return { ok: true, failure: null, judged };
 
   const rawOut = ((r.stdout || '') + '\n' + (r.stderr || '')).trim();
   let parsed = null;
@@ -96,7 +107,9 @@ function executeProbe(root, probeRel, meta = {}) {
     failure: {
       testId: parsed?.testId || meta.testId || path.basename(probeRel, path.extname(probeRel)),
       probe: normPath(probeRel),
-      signalKind: parsed?.signalKind === 'conflict' ? 'conflict' : (meta.signalKind || 'probe_fail'),
+      signalKind: parsed?.signalKind === 'conflict'
+        ? 'conflict'
+        : (judged.klass === 'probe_error' ? 'probe_error' : (meta.signalKind || 'probe_fail')),
       scope: meta.scope || [],
       dodId: parsed?.dodId || meta.dodId || null,
       featureId: parsed?.featureId || meta.featureId || null,
@@ -168,12 +181,15 @@ export function runTaskProbes(root, taskId, { includeBaseline = false } = {}) {
   let passed = 0;
   const failures = [];
   const activeProbes = [];
+  const treeBefore = dirtyPaths(root);
   for (const item of probesToRun) {
     const r = executeProbe(root, item.probe, item);
     activeProbes.push({ testId: item.testId, probe: item.probe, dodId: item.dodId || null, ok: r.ok });
     if (r.ok) passed += 1;
     else failures.push(r.failure);
   }
+  warnProbeHygiene(root, treeBefore, dirtyPaths(root), taskId);
+  warnLegacyCoverage(root, dodDoc.criteria || []);
   const shadowedProbes = (baseline.criteria || [])
     .filter((c) => c.shadowedBy)
     .map((c) => ({ dodId: c.id, probe: c.probeRef, shadowedBy: c.shadowedBy }));
@@ -208,7 +224,8 @@ export function runTaskProbes(root, taskId, { includeBaseline = false } = {}) {
     if (c.probeRef) {
       const probeRes = activeProbes.find((x) => x.probe === c.probeRef);
       if (probeRes) {
-        if (probeRes.ok && c.coverage === 'full' && !c.verified) {
+        const view = annotateCriterion(root, c, dodDoc.criteria || []);
+        if (probeRes.ok && view.coverage === 'full' && !c.verified) {
           c.verified = true;
           c.verifiedBy = 'probe';
           dodChanged = true;
@@ -341,8 +358,8 @@ export function cmdDiffuse(args) {
   if (dodUpdated) writeJson(dodFile, dodDoc);
 
   const reviewItems = [
-    ...impact.touchedBaseline.filter((c) => c.coverage !== 'full' && !c.shadowedBy),
-    ...(dodDoc.criteria || []).filter((c) => c.coverage !== 'full'),
+    ...impact.touchedBaseline.filter((c) => !c.shadowedBy && annotateCriterion(root, c, baseline.criteria || []).coverage !== 'full'),
+    ...(dodDoc.criteria || []).filter((c) => annotateCriterion(root, c, dodDoc.criteria || []).coverage !== 'full'),
   ];
 
   // Опциональное ослепление/вытеснение нижней пробы верхней: `--shadow BASELINE_DOD:NEW_DOD`
@@ -402,15 +419,16 @@ export function cmdDiffuse(args) {
   const unverified = (dodDoc.criteria || []).filter((c) => !c.verified);
   const openSlices = slices.filter((sl) => sl.status !== 'done');
   const notInReview = openSlices.filter((sl) => sl.status !== 'review');
-  const dodChecklist = (dodDoc.criteria || []).map(
-    (c) => `  - [${c.verified ? `VERIFIED:${c.verifiedBy || 'ok'}` : 'NEEDS_REVIEW'}] ${c.id} (${c.coverage}): ${c.statement}`,
-  );
+  const dodChecklist = (dodDoc.criteria || []).map((c) => {
+    const view = annotateCriterion(root, c, dodDoc.criteria || []);
+    return `  - [${c.verified ? `VERIFIED:${c.verifiedBy || 'ok'}` : 'NEEDS_REVIEW'}] ${c.id} (${view.coverage}, ${view.strength}): ${c.statement}`;
+  });
   const tact2Lines = [
     `Такт 1 PASS: ${rep.passed} проб (task + baseline) зелёные.`,
     `Такт 2 (вычитка и сверка по ВСЕМ DoD):`,
     ...dodChecklist,
     `  Canon (global + touched, ${impact.touchedCanon.length}): ${impact.touchedCanon.map((r) => `${r.id}(${r.title})`).join(', ') || 'нет'}`,
-    `  Partial/Manual reviewScope (${reviewItems.length}): ${reviewItems.map((c) => `${c.id}[${c.coverage}]: ${(c.reviewScope || c.scope).join(',')}`).join(' ; ') || 'нет'}`,
+    `  Partial/Manual reviewScope (${reviewItems.length}): ${reviewItems.map((c) => `${c.id}[${annotateCriterion(root, c, dodDoc.criteria || []).coverage}]: ${(c.reviewScope || c.scope).join(',')}`).join(' ; ') || 'нет'}`,
     shadowedReport.length ? `  Shadowed probes (${shadowedReport.length}): ${shadowedReport.map((x) => `${x.baselineDodId}->${x.newDodId}`).join(', ')}` : '',
     notInReview.length
       ? `Слайсы не переведены в review: [${notInReview.map((x) => `${x.id}:${x.status}`).join(', ')}] — сначала сдвинь по доске (\`slice status --task ${taskId} --slice all --status review\`) или верни в dev: \`armory reject --task ${taskId} --reason "..."\``
@@ -598,7 +616,14 @@ export function cmdArchive(args) {
       fs.copyFileSync(path.join(root, c.probeRef), dst);
       nextProbeRef = normPath(path.relative(root, dst));
     }
-    const merged = { ...c, probeRef: nextProbeRef };
+    let redGreen = c.redGreen === true;
+    if (c.probeRef && isFile(path.join(root, c.probeRef))) {
+      const hash = sha256File(path.join(root, c.probeRef));
+      const shot = (meta.probeEvidence || []).find((item) => item.probe === normPath(c.probeRef));
+      const ran = runProbeFile(root, c.probeRef);
+      redGreen = resolveRedGreen(shot, hash, ran.exitCode);
+    }
+    const merged = { ...c, probeRef: nextProbeRef, redGreen };
     const idx = baseline.criteria.findIndex((x) => x.id === merged.id);
     if (idx >= 0) baseline.criteria[idx] = merged; else baseline.criteria.push(merged);
   }

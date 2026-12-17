@@ -73,6 +73,12 @@ export const DoDCriterion = z.object({
   scope: z.array(z.string().min(1)).default([]),
   probeRef: z.string().nullable().default(null),
   shadowedBy: z.string().nullable().default(null),
+  /** Чем проверяется. Пустое поле выводится при чтении, в старых файлах его нет. */
+  kind: z.enum(['probe', 'lint', 'verbal']).optional(),
+  /** Обещание или «сейчас так работает». */
+  basis: z.enum(['promise', 'characterization']).optional(),
+  /** Свидетельство «красный на hot, зелёный на приёмке». Пишется на archive, не руками. */
+  redGreen: z.boolean().optional(),
   // Подтверждение приёмки по критерию (для защиты от потери DoD слабыми моделями):
   verified: z.boolean().default(false),
   verifiedBy: z.string().nullable().default(null),
@@ -146,6 +152,15 @@ export const TaskMeta = z.object({
   parentTask: z.string().min(1).nullable().default(null),
   /** Ключ драфта из `drafts/tasks.jsonl`, из которого заведена задача. */
   sourceDraft: z.string().min(1).nullable().default(null),
+  /** Коммит чистого дерева в момент перехода в hot. Пусто, пока ready не прошёл. */
+  readyAt: z.string().nullable().default(null),
+  /** Хеш и код выхода проб на переходе в hot. */
+  probeEvidence: z.array(z.object({
+    probe: z.string().min(1),
+    probeHash: z.string().min(1),
+    exitCode: z.number().int(),
+    klass: z.enum(['pass', 'fail', 'probe_error']),
+  })).default([]),
   updatedAt: z.string().min(1),
 });
 
@@ -354,7 +369,7 @@ export const TriadGraph = z.object({
 export const FailureItem = z.object({
   testId: z.string().min(1),
   probe: z.string().min(1),
-  signalKind: z.enum(['probe_fail', 'conflict']).default('probe_fail'),
+  signalKind: z.enum(['probe_fail', 'conflict', 'probe_error']).default('probe_fail'),
   scope: z.array(z.string().min(1)).default([]),
   dodId: z.string().nullable().default(null),
   featureId: z.string().nullable().default(null),
@@ -390,6 +405,15 @@ export const ArmoryConfig = z.object({
   /** Требование детального пошагового плана для dev (`steps` + `goal`) на гейте `ready`: strict | always | off. */
   requireDevPlan: z.enum(['strict', 'always', 'off']).default('strict'),
   slamDefault: z.enum(['ask', 'investigate', 'wild']).default('ask'),
+  /** Пути, которые не мешают чистой точке ready. Модель этот список не расширяет. */
+  cleanCheck: z.object({
+    ignore: z.array(z.string()).default([]),
+  }).default({ ignore: [] }),
+  adoption: z.object({
+    maxPerTask: z.number().int().min(0).default(2),
+    reofferChurn: z.number().int().min(1).default(5),
+    churnWindowDays: z.number().int().min(1).default(90),
+  }).default({ maxPerTask: 2, reofferChurn: 5, churnWindowDays: 90 }),
 });
 
 /** Реестр инструментов RSI/codemode — минимум для проверки когеренции артефакт <-> тулинг. */

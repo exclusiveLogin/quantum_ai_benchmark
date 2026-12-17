@@ -65,6 +65,7 @@ import {
   makeTraversalFilter,
 } from './armory-overrides.mjs';
 import { refreshIndex } from './armory-index.mjs';
+import { guardProbeTouch } from './armory-honesty.mjs';
 import { writeSnapshot } from './armory-protect.mjs';
 import { appendPruneLog, pruneArmory } from './armory-prune.mjs';
 
@@ -880,19 +881,27 @@ export function cmdGround(args) {
   const origin = slamMode === 'wild' ? 'wild' : 'investigated';
   const baseline = readJson(p.baselineIndex, { schemaVersion: ARMORY_SCHEMA_VERSION, updatedAt: nowIso(), criteria: [] });
   const probeRef = args.probe && args.probe !== true ? normPath(String(args.probe)) : null;
+  const groundedScope = [file];
+  if (probeRef) {
+    const refusal = guardProbeTouch(root, [{ probeRef, scope: groundedScope }], profile === 'balanced' || profile === 'relaxed' ? 'normal' : profile);
+    if (refusal) die(refusal);
+  }
   const idx = baseline.criteria.findIndex((c) => c.id === dodId);
   if (idx >= 0) {
     baseline.criteria[idx].scope = [...new Set([...(baseline.criteria[idx].scope || []), file])];
     baseline.criteria[idx].origin = origin;
-    if (probeRef) Object.assign(baseline.criteria[idx], { probeRef, coverage: 'full' });
+    if (probeRef) {
+      baseline.criteria[idx].probeRef = probeRef;
+      delete baseline.criteria[idx].coverage;
+    }
   } else {
     baseline.criteria.push({
       id: dodId,
       featureId,
       statement: String(args.statement && args.statement !== true ? args.statement : `Grounded ${file} (${origin})`),
-      coverage: probeRef ? 'full' : 'manual',
+      ...(probeRef ? {} : { coverage: 'manual' }),
       reviewScope: [file],
-      scope: [file],
+      scope: groundedScope,
       probeRef,
       shadowedBy: null,
       origin,
