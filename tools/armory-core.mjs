@@ -442,15 +442,19 @@ export function resolveEffectiveProfile(root, {
   fallbackProfile = 'balanced',
 } = {}) {
   const cfg = readArmoryConfig(root);
-  const reqProf = requestedProfile && ['strict', 'balanced', 'relaxed'].includes(String(requestedProfile).toLowerCase())
-    ? String(requestedProfile).toLowerCase()
+  const rawReq = requestedProfile ? String(requestedProfile).toLowerCase() : '';
+  const reqProf = ['strict', 'balanced', 'relaxed', 'normal'].includes(rawReq)
+    ? (rawReq === 'balanced' || rawReq === 'relaxed' ? 'normal' : rawReq)
     : null;
+  const storedProfile = ['balanced', 'relaxed'].includes(String(cfg.defaultProfile || '').toLowerCase())
+    ? 'normal'
+    : (cfg.defaultProfile || fallbackProfile);
   const reqGates = requestedGates && ['confirm', 'auto'].includes(String(requestedGates).toLowerCase())
     ? String(requestedGates).toLowerCase()
     : null;
 
   if (cfg.override) {
-    const profile = cfg.defaultProfile;
+    const profile = storedProfile;
     const strict = profile === 'strict';
     const gates = cfg.defaultGates || (strict ? 'confirm' : 'auto');
     if (reqProf && reqProf !== profile) {
@@ -467,10 +471,20 @@ export function resolveEffectiveProfile(root, {
     return { ok: true, locked: true, profile, strict, gates, config: cfg, reason: '' };
   }
 
-  const profile = reqProf || (cfg.exists ? cfg.defaultProfile : fallbackProfile);
+  const profile = reqProf || (cfg.exists ? storedProfile : (fallbackProfile === 'balanced' || fallbackProfile === 'relaxed' ? 'normal' : fallbackProfile));
   const strict = profile === 'strict';
   const gates = reqGates || (!reqProf && cfg.exists && cfg.defaultGates) || (strict ? 'confirm' : 'auto');
-  return { ok: true, locked: false, profile, strict, gates, config: cfg, reason: '' };
+  const alias = rawReq === 'balanced' || rawReq === 'relaxed' ? rememberProfileAlias(root, rawReq) : '';
+  return { ok: true, locked: false, profile, strict, gates, config: cfg, reason: alias };
+}
+
+/** Одно предупреждение на имя старого профиля. */
+function rememberProfileAlias(root, raw) {
+  const file = path.join(root, '.armory', 'state', 'profile-alias.json');
+  const prev = readJson(file, { warned: [] });
+  if ((prev.warned || []).includes(raw)) return '';
+  writeJson(file, { warned: [...new Set([...(prev.warned || []), raw])] });
+  return `профиль ${raw} читается как normal`;
 }
 
 /** Чтение активной сессии с валидацией схемой. */

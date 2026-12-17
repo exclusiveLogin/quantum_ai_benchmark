@@ -9,11 +9,15 @@
     "preToolUse": [
       {
         "matcher": "Write|Edit|StrReplace|Delete",
-        "command": "node tools/armory-hook.mjs before-edit --harness cursor"
+        "command": "node tools/armory-hook-fast.mjs before-edit --harness cursor"
       },
       {
         "matcher": "Shell|Bash",
         "command": "node tools/armory-hook.mjs before-shell --harness cursor"
+      },
+      {
+        "matcher": "mcp|MCP",
+        "command": "node tools/armory-hook-fast.mjs before-edit --harness cursor"
       }
     ],
     "afterFileEdit": [

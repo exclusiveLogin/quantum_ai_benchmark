@@ -65,6 +65,7 @@ import {
   makeTraversalFilter,
 } from './armory-overrides.mjs';
 import { refreshIndex } from './armory-index.mjs';
+import { writeSnapshot } from './armory-protect.mjs';
 import { appendPruneLog, pruneArmory } from './armory-prune.mjs';
 
 function die(msg, code = 2) {
@@ -698,6 +699,7 @@ export function cmdCanon(args) {
     const res = syncCanonHashes(root);
     syncTriadGraph(root);
     syncFactoryEvent(root, 'armory.canon', 'architect', null, { rootHash: res.rootHash, count: res.rules.length, summary: `canon rehash rootHash=${res.rootHash}` });
+    writeSnapshot(root);
     console.log(`canon rehash: rootHash=${res.rootHash} (rules=${res.rules.length}, shards=${res.shards.length})`);
     return;
   }
@@ -736,6 +738,7 @@ export function cmdCanon(args) {
     const hashed = syncCanonHashes(root);
     rebuildGraph(root);
     syncFactoryEvent(root, 'armory.canon', 'architect', null, { id, scope: v.data.scope, rootHash: hashed.rootHash, summary: `canon ${id} updated` });
+    writeSnapshot(root);
     console.log(`canon add: ${id} (scope=${v.data.scope.join(',')}, rootHash=${hashed.rootHash})`);
     return;
   }

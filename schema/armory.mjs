@@ -21,7 +21,9 @@ export const ArmoryRole = z.enum([
 ]);
 
 export const ArmoryHarness = z.enum(['cursor', 'opencode', 'claude', 'cli']);
-export const ArmoryProfile = z.enum(['strict', 'balanced', 'relaxed']);
+export const ArmoryProfile = z.enum(['strict', 'balanced', 'relaxed', 'normal']).transform((value) => (
+  value === 'balanced' || value === 'relaxed' ? 'normal' : value
+));
 /** Статус жизненного цикла сессии: busy (в работе), stopped (остановлена штатно), blocked (заблокирована сверху/гейтом). */
 export const SessionStatus = z.enum(['busy', 'stopped', 'blocked']);
 export const TaskPhase = z.enum(['propose', 'implement', 'diffuse', 'baseline', 'archived']);

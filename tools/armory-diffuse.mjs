@@ -43,6 +43,7 @@ import {
 } from './armory-core.mjs';
 import { computeImpact, formatPruneLine, rebuildGraph, syncSourcesSnapshot, syncTriadGraph } from './armory-graph.mjs';
 import { attachDeltaToFeature, computeDelta, markIndexedAtHead, readIndex } from './armory-index.mjs';
+import { tamperBlock } from './armory-protect.mjs';
 import { checkTransition } from './armory-fsm.mjs';
 
 function die(msg, code = 2) {
@@ -547,6 +548,8 @@ export function cmdArchive(args) {
 
   const meta = readTaskMeta(root, taskId);
   if (!meta) die(`archive: задача ${taskId} не найдена`);
+  const archiveTamper = tamperBlock(root, 'archive', taskId);
+  if (archiveTamper) die(archiveTamper);
   const archiveProfile = s?.profile || (s ? (s.strict ? 'strict' : 'balanced') : 'balanced');
   guardTransition(meta, 'archive', { relaxed: archiveProfile === 'relaxed' || Boolean(args.force) });
   const rep = readFailures(root, taskId);

@@ -44,6 +44,7 @@ import {
   writeSession,
 } from './armory-core.mjs';
 import { evaluatePolicy } from './armory-policy.mjs';
+import { effectAfterTool } from './armory-protect.mjs';
 import { overridesBrief, overridesHash } from './armory-overrides.mjs';
 import { formatNextStep, nextStep } from './armory-fsm.mjs';
 
@@ -142,6 +143,25 @@ const root = resolveArmoryRoot(startDir, args.dir);
 const sid = resolveSessionId(args.session || payload.session_id || payload.conversation_id);
 const activeOverlay = hasArmoryOverlay(root);
 let session = activeOverlay ? readSession(root, sid) : null;
+
+if (event === 'after-tool') {
+  const { goal, changes } = effectAfterTool(root, session);
+  if (goal && session?.profile === 'strict') {
+    writeSession(root, { ...session, status: 'blocked', statusReason: `tamper ${goal.id}`, blockedBy: 'tamper' });
+  }
+  const msg = goal
+    ? renderRefusal({
+      blocked: 'hook',
+      reason: `цель tamper ${goal.id}`,
+      why: changes.map((item) => item.path).join(', '),
+      purpose: 'правка защищённого набора не из architect не засчитывается',
+      instruction: `armory process done ${goal.id} --resolution accepted`,
+      resume: 'повтори команду после закрытия цели',
+    })
+    : '';
+  emitHarnessResponse(harness, { allow: true, context: msg ? formatArmoryXml('tamper', { process: goal.id }, msg) : '', message: msg });
+  process.exit(0);
+}
 
 const promptText = String(payload.prompt || payload.user_prompt || payload.text || '');
 const triggerRx = /(?:(?:используй|включи|запусти|активируй|через)\s+(?:армори|armory)|(?:use|enable|start|activate|with)\s+armory\b)/i;
@@ -273,7 +293,7 @@ if (event === 'prompt-submit') {
         seq: (session.seq || 0) + 1,
       });
       profileBumped = true;
-      configNote = `profile_switched: ${swRes.profile} (gates=${swRes.gates})`;
+      configNote = `profile_switched: ${swRes.profile} (gates=${swRes.gates})${swRes.reason ? ` (${swRes.reason})` : ''}`;
     }
   }
 
@@ -466,6 +486,7 @@ if (event === 'after-edit') {
     // Архитектор поправил файл в Canon -> каскадно обновляем оглавление (rules.json + rootHash).
     try { syncCanonHashes(root); } catch { /* ignore invalid partial JSON mid-edit */ }
   }
+  effectAfterTool(root, session);
   if (!session) {
     emitHarnessResponse(harness, { allow: true });
     process.exit(0);

@@ -16,12 +16,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node tools/armory-hook.mjs before-edit --harness claude"
+            "command": "node tools/armory-hook-fast.mjs before-edit --harness claude"
           }
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "Bash|mcp__.*",
         "hooks": [
           {
             "type": "command",

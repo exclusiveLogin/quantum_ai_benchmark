@@ -66,6 +66,7 @@ import {
   renderRefusal,
 } from './armory-core.mjs';
 import { computeImpact, formatPruneLine, rebuildGraph } from './armory-graph.mjs';
+import { closeTamper, effectAfterTool, tamperBlock, writeSnapshot } from './armory-protect.mjs';
 import {
   checkOverrides,
   formatTrace,
@@ -88,7 +89,7 @@ function guardTransition(meta, event, opts) {
 
 function resolveProfileConfig(root, args, fallbackProfile = 'balanced') {
   const raw = args.profile && args.profile !== true ? String(args.profile).toLowerCase() : null;
-  const requestedProfile = raw && ['strict', 'balanced', 'relaxed'].includes(raw)
+  const requestedProfile = raw && ['strict', 'balanced', 'relaxed', 'normal'].includes(raw)
     ? raw
     : (args.strict ? 'strict' : (args.relaxed ? 'relaxed' : null));
   const requestedGates = args.auto
@@ -152,6 +153,20 @@ function buildJitBrief(root, session, meta) {
 
 // ---------- init / status ----------
 
+function cmdProcess(args) {
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  ensureArmoryLayout(root);
+  const sub = args._[0] || '';
+  const id = String(args._[1] || (args.id && args.id !== true ? args.id : '')).trim();
+  if (sub !== 'done' || !id) die('process: нужно `process done <uuid> --resolution accepted|reverted|rejected`');
+  const resolution = String(args.resolution && args.resolution !== true ? args.resolution : '').trim();
+  if (!['accepted', 'reverted', 'rejected'].includes(resolution)) die('process done: нужен --resolution accepted|reverted|rejected');
+  const sess = readSession(root, resolveSessionId(args.session));
+  const res = closeTamper(root, id, { resolution, note: args.note && args.note !== true ? String(args.note) : '', role: sess?.role || 'architect' });
+  if (!res.ok) die(res.reason);
+  console.log(`process done: ${id} ${resolution}`);
+}
+
 function cmdInit(args) {
   const startedAt = nowIso();
   const root = resolveArmoryRoot(process.cwd(), args.dir);
@@ -160,6 +175,7 @@ function cmdInit(args) {
   const pruned = pruneInitDrafts(root, audit);
   const queued = upsertDrafts(root, audit, { force: Boolean(args.force) });
   const rebuilt = rebuildGraph(root, { since: startedAt });
+  writeSnapshot(root);
   const optics = readTraversal(root);
   console.log(formatArmoryXml('init', {
     status: 'pass',
@@ -508,7 +524,7 @@ function cmdSession(args) {
 
   if (sub === 'profile') {
     const to = args.to && args.to !== true ? String(args.to).toLowerCase() : (args.profile && args.profile !== true ? String(args.profile).toLowerCase() : null);
-    if (!to || !['strict', 'balanced', 'relaxed'].includes(to)) die('session profile: нужен --to <strict|balanced|relaxed>');
+    if (!to || !['strict', 'balanced', 'relaxed', 'normal'].includes(to)) die('session profile: нужен --to <strict|normal>');
     const { profile, strict, gates } = resolveProfileConfig(root, { ...args, profile: to }, to);
     const next = writeSession(root, { ...cur, profile, strict, gates, seq: (cur.seq || 0) + 1 });
     syncFactoryEvent(root, 'armory.phase', next.role, next.taskId, { profile, summary: `profile=${profile} gates=${gates}` });
@@ -799,6 +815,10 @@ function cmdReady(args) {
   const id = String(args.task && args.task !== true ? args.task : (args._[0] || '')).trim();
   const meta = readTaskMeta(root, id);
   if (!meta) die(`ready: задача ${id} не найдена`);
+  const readySession = readSession(root, resolveSessionId(args.session));
+  if (!readySession) effectAfterTool(root, null);
+  const readyTamper = tamperBlock(root, 'ready', id);
+  if (readyTamper) die(readyTamper);
   guardTransition(meta, 'ready');
   const sid = resolveSessionId(args.session);
   const curProf = readSession(root, sid)?.profile || resolveProfileConfig(root, args).profile;
@@ -1274,6 +1294,7 @@ function cmdConfig(args) {
       requireDevPlan: nextReqPlan,
       slamDefault: nextSlam,
     });
+    writeSnapshot(root);
     console.log(`config set: defaultProfile=${saved.defaultProfile} override=${saved.override} defaultGates=${saved.defaultGates || 'auto-by-profile'} requireDevPlan=${saved.requireDevPlan} slam=${saved.slamDefault}`);
     return;
   }
@@ -1395,6 +1416,7 @@ const handlers = {
   config: cmdConfig,
   status: cmdStatus,
   session: cmdSession,
+  process: cmdProcess,
   task: cmdTaskFacade,
   new: cmdNew,
   propose: cmdPropose,

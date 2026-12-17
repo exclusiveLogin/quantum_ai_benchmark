@@ -20,7 +20,8 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { ensureArmoryLayout, REFUSALS, renderRefusal, writeFeature } from './armory-core.mjs';
+import { ensureArmoryLayout, REFUSALS, renderRefusal, writeFeature, writeSession, writeTaskMeta } from './armory-core.mjs';
+import { tamperBlock, writeSnapshot } from './armory-protect.mjs';
 import { syncSourcesSnapshot } from './armory-graph.mjs';
 import {
   attachDeltaToFeature,
@@ -82,11 +83,11 @@ try {
     const out = JSON.parse(r.stdout.trim());
     assert.equal(out.continue, true);
     assert.match(out.additional_context, /<armory kind="bootstrap"/);
-    assert.match(out.additional_context, /profile="balanced"/);
+    assert.match(out.additional_context, /profile="normal"/);
     assert.ok(fs.existsSync(path.join(tmp, '.armory', 'sessions', 'worker-A.json')));
 
     const sessBalanced = JSON.parse(fs.readFileSync(path.join(tmp, '.armory', 'sessions', 'worker-A.json'), 'utf8'));
-    assert.equal(sessBalanced.profile, 'balanced');
+    assert.equal(sessBalanced.profile, 'normal');
     assert.equal(sessBalanced.strict, false);
     assert.equal(sessBalanced.gates, 'auto');
 
@@ -371,19 +372,28 @@ try {
     });
     assert.equal(JSON.parse(c2.stdout.trim()).additional_context, undefined);
 
-    // Имитация правки вики-файла канона (after-edit -> каскадный rootHash -> canon_updated в тикере):
+    // Имитация правки вики-файла канона архитектором (after-edit обновляет снимок, не цель tamper):
+    assert.equal(runNode(ARMORY, ['session', 'role', '--to', 'architect', '--lock-sessions', '--session', 'worker-A'], { cwd: tmp }).status, 0);
     fs.writeFileSync(path.join(tmp, 'armory_spec', 'canon', 'auth', 'SPEC.md'), '# Auth Canon v3\n', 'utf8');
-    assert.equal(runNode(HOOK, ['after-edit', '--harness', 'cursor'], {
+    const roleNow = JSON.parse(fs.readFileSync(path.join(tmp, '.armory', 'sessions', 'worker-A.json'), 'utf8'));
+    assert.equal(roleNow.role, 'architect');
+    const canonEdit = runNode(HOOK, ['after-edit', '--harness', 'cursor'], {
       cwd: tmp,
       env: { ARMORY_SESSION_ID: 'worker-A' },
       stdin: { file_path: 'armory_spec/canon/auth/SPEC.md', workspace_roots: [tmp] },
-    }).status, 0);
+    });
+    assert.equal(canonEdit.status, 0, canonEdit.stderr);
+    const earlyTamper = fs.existsSync(path.join(tmp, 'armory_spec', 'process'))
+      ? fs.readdirSync(path.join(tmp, 'armory_spec', 'process')).filter((name) => name.endsWith('.json'))
+      : [];
+    assert.deepEqual(earlyTamper, [], 'правка Canon архитектором не должна открывать tamper');
     const tickCanon = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
       cwd: tmp,
       env: { ARMORY_SESSION_ID: 'worker-A' },
       stdin: { prompt: 'после правки канона', workspace_roots: [tmp] },
     });
     assert.match(JSON.parse(tickCanon.stdout.trim()).additional_context, /canon_updated/);
+    assert.equal(runNode(ARMORY, ['session', 'role', '--to', 'dev', '--task', 'T1', '--unlock-sessions', '--session', 'worker-A'], { cwd: tmp }).status, 0);
 
     fs.writeFileSync(path.join(tmp, 'src', 'app.mjs'), 'export const x = 2;\n', 'utf8');
     assert.equal(runNode(ARMORY, ['run', '--task', 'T1', '--session', 'worker-A'], { cwd: tmp }).status, 0);
@@ -455,7 +465,8 @@ try {
     const diffOk = runNode(ARMORY, ['diffuse', '--task', 'T1', '--shadow', 'DOD-BASE-1:DOD-1', '--hitl-approve', '--reason', 'поглощено', '--confirm-review', '--session', 'worker-A'], { cwd: tmp });
     assert.equal(diffOk.status, 0, diffOk.stderr + diffOk.stdout);
     assert.match(diffOk.stdout, /status="ready_to_archive"/);
-    assert.equal(runNode(ARMORY, ['archive', '--task', 'T1', '--session', 'worker-A'], { cwd: tmp }).status, 0);
+    const archived = runNode(ARMORY, ['archive', '--task', 'T1', '--session', 'worker-A'], { cwd: tmp });
+    assert.equal(archived.status, 0, archived.stderr);
     const signals = fs.readFileSync(path.join(tmp, 'armory_spec', 'history', 'signals.jsonl'), 'utf8');
     const outcomes = fs.readFileSync(path.join(tmp, 'armory_spec', 'history', 'outcomes.jsonl'), 'utf8');
     assert.match(signals, /"taskId":"T1"/);
@@ -619,9 +630,10 @@ try {
       stdin: { prompt: 'переключи режим на relaxed', workspace_roots: [tmp] },
     });
     assert.equal(swRelaxed.status, 0);
-    assert.match(JSON.parse(swRelaxed.stdout.trim()).additional_context, /profile_switched: relaxed/);
+    assert.match(JSON.parse(swRelaxed.stdout.trim()).additional_context, /profile_switched: normal/);
+    assert.match(JSON.parse(swRelaxed.stdout.trim()).additional_context, /читается как normal/);
     const sessCfg1 = JSON.parse(fs.readFileSync(path.join(tmp, '.armory', 'sessions', 'worker-CFG.json'), 'utf8'));
-    assert.equal(sessCfg1.profile, 'relaxed');
+    assert.equal(sessCfg1.profile, 'normal');
 
     // Ложное срабатывание ("поставь strict: true в tsconfig") не должно переключать профиль!
     const noFalseSwitch = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
@@ -631,7 +643,7 @@ try {
     });
     assert.equal(noFalseSwitch.status, 0);
     const sessCfgFalse = JSON.parse(fs.readFileSync(path.join(tmp, '.armory', 'sessions', 'worker-CFG.json'), 'utf8'));
-    assert.equal(sessCfgFalse.profile, 'relaxed', 'упоминание strict в коде не должно переключать профиль');
+    assert.equal(sessCfgFalse.profile, 'normal', 'упоминание strict в коде не должно переключать профиль');
 
     // 11.3 При override=false явный запрос при автостарте тоже перебивает config.json:
     assert.equal(runNode(ARMORY, ['session', 'end', '--session', 'worker-CFG'], { cwd: tmp }).status, 0);
@@ -641,7 +653,7 @@ try {
       stdin: { prompt: 'используй armory в relaxed режиме', workspace_roots: [tmp] },
     });
     assert.equal(bootExplicit.status, 0);
-    assert.match(JSON.parse(bootExplicit.stdout.trim()).additional_context, /profile="relaxed"/);
+    assert.match(JSON.parse(bootExplicit.stdout.trim()).additional_context, /profile="normal"/);
     assert.equal(runNode(ARMORY, ['session', 'end', '--session', 'worker-CFG'], { cwd: tmp }).status, 0);
 
     // 11.4 При override=true (strict) блокируется и стартовая просьба relaxed, и переключение в чате, и CLI, и правка config.json!
@@ -1215,7 +1227,78 @@ try {
     }
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1)');
+  // 17. S2: shell-обход Canon из dev даёт цель tamper, archive ждёт, architect цель не плодит.
+  {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-s2-'));
+    const gitEnv = {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'Serenity',
+      GIT_AUTHOR_EMAIL: 'alter4444@gmail.com',
+      GIT_COMMITTER_NAME: 'Serenity',
+      GIT_COMMITTER_EMAIL: 'alter4444@gmail.com',
+    };
+    const git = (args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8', env: gitEnv });
+    try {
+      assert.equal(git(['init']).status, 0);
+      ensureArmoryLayout(repo);
+      fs.mkdirSync(path.join(repo, 'armory_spec', 'canon'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'armory_spec', 'canon', 'rules.json'), '{"rules":[]}\n', 'utf8');
+      assert.equal(git(['add', 'armory_spec']).status, 0);
+      assert.equal(git(['commit', '-m', 'canon']).status, 0);
+      writeSnapshot(repo);
+      const now = new Date().toISOString();
+      writeSession(repo, {
+        schemaVersion: '1', sessionId: 'dev1', harness: 'cli', role: 'dev', status: 'busy', statusReason: '',
+        blockedBy: null, taskId: 'T1', phase: 'diffuse', profile: 'normal', strict: false, gates: 'auto',
+        activeSkill: 'armory-dev', seq: 1, injectedSeq: 1, canonHash: null, seenCanon: [], overridesHash: null,
+        lastBusAt: null, tickCount: 1, editsSinceLastRun: 0, startedAt: now, lastCheckAt: null, lastJournalAt: null, lastCompactAt: null,
+      });
+      writeTaskMeta(repo, {
+        schemaVersion: '1', id: 'T1', title: 'S2', phase: 'diffuse', readiness: 'hot', paused: false, dropped: false,
+        featureRefs: [], dodIds: [], scope: [], canonRefs: [], blastRadius: [], slices: [], hitlDecisions: [],
+        shadowedReport: [], parentTask: null, sourceDraft: null, updatedAt: now,
+      });
+      fs.appendFileSync(path.join(repo, 'armory_spec', 'canon', 'rules.json'), '\n');
+      const hooked = runNode(HOOK, ['after-tool', '--harness', 'cursor'], {
+        cwd: repo,
+        env: { ARMORY_SESSION_ID: 'dev1' },
+        stdin: { command: 'node -e "/* обход */"' },
+      });
+      assert.equal(hooked.status, 0);
+      assert.match(hooked.stdout, /tamper/);
+      assert.match(hooked.stdout, /почему:/);
+      const goals = fs.readdirSync(path.join(repo, 'armory_spec', 'process')).filter((name) => name.endsWith('.json'));
+      assert.equal(goals.length, 1);
+      const blocked = runNode(ARMORY, ['archive', '--task', 'T1', '--session', 'dev1'], { cwd: repo });
+      assert.notEqual(blocked.status, 0);
+      assert.match(blocked.stderr, /tamper/);
+      writeSession(repo, {
+        schemaVersion: '1', sessionId: 'arch', harness: 'cli', role: 'architect', status: 'busy', statusReason: '',
+        blockedBy: null, taskId: null, phase: null, profile: 'normal', strict: false, gates: 'auto',
+        activeSkill: 'armory-architect', seq: 1, injectedSeq: 1, canonHash: null, seenCanon: [], overridesHash: null,
+        lastBusAt: null, tickCount: 1, editsSinceLastRun: 0, startedAt: now, lastCheckAt: null, lastJournalAt: null, lastCompactAt: null,
+      });
+      fs.appendFileSync(path.join(repo, 'armory_spec', 'canon', 'rules.json'), '\n');
+      runNode(HOOK, ['after-tool', '--harness', 'cursor'], { cwd: repo, env: { ARMORY_SESSION_ID: 'arch' }, stdin: {} });
+      const still = fs.readdirSync(path.join(repo, 'armory_spec', 'process')).filter((name) => name.endsWith('.json'));
+      assert.equal(still.length, 1, 'architect обновляет снимок и не заводит вторую цель');
+      const off = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-s2-off-'));
+      try {
+        ensureArmoryLayout(off);
+        fs.writeFileSync(path.join(off, 'ARMORY.md'), '# x\n', 'utf8');
+        writeSnapshot(off);
+        fs.appendFileSync(path.join(off, 'ARMORY.md'), '\n');
+        runNode(HOOK, ['after-tool', '--harness', 'cursor'], { cwd: off, stdin: {} });
+        assert.ok(tamperBlock(off, 'ready', 'NEXT'), 'правка вне сессии блокирует ready');
+      } finally {
+        fs.rmSync(off, { recursive: true, force: true });
+      }
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

@@ -23,6 +23,7 @@ import {
   resolveArmoryRoot,
   resolveSessionId,
 } from './armory-core.mjs';
+import { protectedSetOf } from './armory-protect.mjs';
 
 const isCanonPath = (rel) => normPath(rel).startsWith('armory_spec/canon/');
 const isConfigPath = (rel) => normPath(rel) === 'armory_spec/config.json';
@@ -172,9 +173,23 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
   }
 
   const role = session.role;
-  const profile = session.profile || (session.strict ? 'strict' : 'balanced');
+  const rawProfile = session.profile || (session.strict ? 'strict' : 'normal');
+  const profile = rawProfile === 'balanced' || rawProfile === 'relaxed' ? 'normal' : rawProfile;
   const isStrict = profile === 'strict';
   const meta = session.taskId ? readTaskMeta(root, session.taskId) : null;
+
+  if (action.kind === 'shell' && session.role !== 'architect') {
+    const looksLikeWrite = /(?:>|>>|Set-Content|Out-File|Add-Content|sed\s+-i|tee\b|rm\b|del\b|mv\b|cp\b|git\s+checkout)/i.test(targetRaw);
+    const mentioned = String(targetRaw).replace(/\\/g, '/').split(/[\s'"]+/).map((part) => normPath(part));
+    const hit = mentioned.find((part) => protectedSetOf(part));
+    if (looksLikeWrite && hit) {
+      return {
+        decision: 'deny',
+        reason: `Fail-closed: запись в защищённый набор ${protectedSetOf(hit)} (${hit}) запрещена для роли ${session.role}. Переключись в architect.`,
+        canonHints,
+      };
+    }
+  }
 
   if (action.kind === 'shell') {
     if (profile !== 'relaxed' && /git\s+push\b/i.test(targetRaw)) {
