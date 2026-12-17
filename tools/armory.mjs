@@ -10,6 +10,7 @@
  *   - ментальная карта и RSI (Этап 2 / 2.5): `discover`, `ground`, `impact`, `graph`, `tool`, `coherence`
  *   - внимание и диффузия (Этап 3): `pain`, `diffuse`, `archive`
  */
+import { driftSummary } from './armory-drift.mjs';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -50,7 +51,6 @@ import {
   readJsonl,
   readRolesMerge,
   readSession,
-  readSourcesIndex,
   readTaskMeta,
   readTriad,
   resolveArmoryRoot,
@@ -147,10 +147,8 @@ function buildJitBrief(root, session, meta) {
       lines.push(`role_merge(${session.role}): absorbed=[${rm.absorbedProjectRoles.join(',')}]${rm.injectedRules.length ? ` | rules: ${rm.injectedRules.join(' ; ')}` : ''}`);
     }
   }
-  const srcIdx = readSourcesIndex(root);
-  if (srcIdx && srcIdx.coherenceState === 'drifted') {
-    lines.push(`sources_drift: [${(srcIdx.driftedFiles || []).join(', ')}] — проверь размеченные фичи и обнови через \`armory coherence --rehash-sources\``);
-  }
+  const driftLine = driftSummary(root, session.taskId || null, session.phase || null);
+  if (driftLine) lines.push(driftLine);
   if (fail && (fail.failed > 0 || fail.stale)) {
     lines.push(`probe_report: failed=${fail.failed} stale=${Boolean(fail.stale)} -> \`node tools/armory.mjs pain --task ${session.taskId}\``);
   }
@@ -949,9 +947,8 @@ function buildWarmBrief(root, meta) {
     || (f.codeRefs || []).some((c) => meta.scope.some((g) => matchScope(normPath(c.file), [g]))));
   const driftedFeats = feats.filter((f) => f.hash && computeFeatureHash(f) !== f.hash);
   lines.push(`triad: features(${feats.length})=[${feats.map((f) => f.id).join(', ') || '—'}]${driftedFeats.length ? ` | feature_hash_drift=[${driftedFeats.map((f) => f.id).join(', ')}]` : ''}`);
-  const srcIdx = readSourcesIndex(root);
-  const driftedFiles = (srcIdx?.driftedFiles || []).filter((f) => matchScope(f, meta.scope));
-  if (driftedFiles.length) lines.push(`sources_drift_in_scope: [${driftedFiles.join(', ')}] — сверь разметку до правок`);
+  const warmDrift = driftSummary(root, meta.id, 'warm');
+  if (warmDrift) lines.push(warmDrift);
   if (meta.scope.length && meta.phase !== 'archived') {
     const impact = computeImpact(root, { taskId: meta.id });
     lines.push(`impact: canon=[${impact.touchedCanon.map((r) => r.id).join(', ') || '—'}] | baseline_dod=[${impact.touchedBaseline.map((c) => c.id).join(', ') || '—'}]`);

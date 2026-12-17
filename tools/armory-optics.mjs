@@ -147,6 +147,8 @@ export function featureKey(root, featureId, seen = new Set()) {
       if (!String(scope).includes('*')) parts.push(`scope:${normPath(scope)}:${fileHash(root, scope)}`);
     }
     if (dod.probeRef) {
+      const launch = `node ${normPath(dod.probeRef)}`;
+      parts.push(`card:${dod.id}:${launch}`);
       parts.push(`probe:${normPath(dod.probeRef)}:${fileHash(root, dod.probeRef)}`);
       for (const imp of localImports(root, dod.probeRef)) parts.push(`imp:${imp}:${fileHash(root, imp)}`);
     }

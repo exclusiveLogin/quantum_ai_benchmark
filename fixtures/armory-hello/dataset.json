@@ -1,0 +1,56 @@
+{
+  "domain": "fixtures/armory-hello",
+  "note": "Список дел без прогона. Новый хеш сам по себе не помечается как плохо или хорошо. Следующий план читает этот файл, расписывает порядок и выполняет.",
+  "scenarios": [
+    {
+      "id": "discover-full",
+      "step": "Полный discover из корня fixtures/armory-hello",
+      "highlight": "код src/hello.mjs и док canon.md видны как ландшафт домена, не как файлы QNC"
+    },
+    {
+      "id": "discover-delta",
+      "step": "Повторный discover после правки только src/hello.mjs",
+      "highlight": "дельта содержит hello.mjs и не обходит репозиторий QNC"
+    },
+    {
+      "id": "task-lifecycle",
+      "step": "Задача от входа до диффузии: скоуп src/hello.mjs, свой DoD, проба на слово hello",
+      "highlight": "на прогреве мутирует overlay задачи; код до имплементации не обязан меняться"
+    },
+    {
+      "id": "gate-dirty",
+      "step": "ready при незакоммиченном hello.mjs",
+      "highlight": "гейт git status, не печать"
+    },
+    {
+      "id": "gate-canon",
+      "step": "Правка canon.md во время имплементации",
+      "highlight": "звено doc фичи канона, не автоматическая поломка"
+    },
+    {
+      "id": "feature-fits",
+      "step": "Фича «печатать hello» и задача в том же скоупе, Baseline уже требует hello",
+      "highlight": "цепочка фича-DoD-проба-код сходится"
+    },
+    {
+      "id": "feature-conflicts-canon",
+      "step": "Фича «печатать bye» при каноне hello",
+      "highlight": "утверждение фичи расходится с фичей канона"
+    },
+    {
+      "id": "feature-conflicts-baseline",
+      "step": "Новая задача меняет принятый критерий Baseline hello",
+      "highlight": "звено baseline подсвечено, это не приговор хеша"
+    },
+    {
+      "id": "mutate-in-scope",
+      "step": "Имплементация меняет src/hello.mjs внутри скоупа",
+      "highlight": "F-hello code src/hello.mjs expected"
+    },
+    {
+      "id": "shadow-foreign",
+      "step": "Прогрев переписывает запись чужой фичи",
+      "highlight": "triad чужой фичи, note outside"
+    }
+  ]
+}

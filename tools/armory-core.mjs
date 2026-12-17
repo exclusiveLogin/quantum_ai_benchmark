@@ -104,6 +104,7 @@ export function armoryPaths(root, sessionId = resolveSessionId()) {
     nodesFile: path.join(spec, 'graph', 'nodes.jsonl'),
     edgesFile: path.join(spec, 'graph', 'edges.jsonl'),
     sourcesFile: path.join(spec, 'graph', 'sources.json'),
+    sourcesJsonl: path.join(spec, 'graph', 'sources.jsonl'),
     baselineDir: path.join(spec, 'baseline'),
     baselineIndex: path.join(spec, 'baseline', 'index.json'),
     baselineProbes: path.join(spec, 'baseline', 'probes'),
@@ -887,13 +888,50 @@ export function writeRolesMerge(root, doc) {
   return finalDoc;
 }
 
-/** Загрузка индекса хешей исходников и маркера когеренции (`armory_spec/graph/sources.json`). */
+/**
+ * Индекс печати — короткий json, строки путей — jsonl.
+ * Старый объект `files` внутри json читается, пока jsonl ещё нет.
+ */
 export function readSourcesIndex(root) {
   const p = armoryPaths(root);
   const raw = readJson(p.sourcesFile, null);
-  if (!raw) return null;
-  const v = checkArmory(SourcesIndex, raw, 'graph/sources.json');
+  const rows = readJsonl(p.sourcesJsonl);
+  if (!raw && !rows.length) return null;
+  const base = raw || { schemaVersion: '1', updatedAt: nowIso(), coherenceState: 'clean', files: {} };
+  if (rows.length) {
+    const files = {};
+    for (const row of rows) {
+      if (!row?.path) continue;
+      files[normPath(row.path)] = {
+        sha256: row.sha256,
+        kind: row.kind || 'code',
+        refs: Array.isArray(row.refs) ? row.refs : [],
+      };
+    }
+    base.files = files;
+  }
+  const v = checkArmory(SourcesIndex, base, 'graph/sources.json');
   return v.ok ? v.data : null;
+}
+
+/** Записать строки каталога и короткий индекс. Список в json не дублируется. */
+export function writeSourcesCatalog(root, doc) {
+  const p = armoryPaths(root);
+  const files = doc.files || {};
+  const rows = Object.entries(files)
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([filePath, entry]) => ({
+      path: filePath,
+      sha256: entry.sha256,
+      kind: entry.kind || 'code',
+      refs: [...(entry.refs || [])].sort(),
+    }));
+  writeJsonl(p.sourcesJsonl, rows);
+  const index = { ...doc, files: {} };
+  const v = checkArmory(SourcesIndex, index, 'graph/sources.json');
+  if (!v.ok) throw new Error(v.issues.join('; '));
+  writeJson(p.sourcesFile, v.data);
+  return { ...v.data, files };
 }
 
 /** Загрузка отчёта боли (`failures.json`) для таски. */

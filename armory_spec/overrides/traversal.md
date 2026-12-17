@@ -1,6 +1,7 @@
 ---
 exclude:
   - runs/**
+  - fixtures/**
   - reports/**
   - "**/acceptance/**"
   - doc/armory-*

@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { ARMORY_SCHEMA_VERSION } from '../schema/armory.mjs';
+import { driftSummary } from './armory-drift.mjs';
 import {
   appendJsonl,
   armoryPaths,
@@ -33,7 +34,6 @@ import {
   readFailures,
   readRolesMerge,
   readSession,
-  readSourcesIndex,
   readTaskMeta,
   readUnreadBus,
   resolveArmoryRoot,
@@ -306,8 +306,8 @@ if (event === 'prompt-submit') {
   const canonChanged = Boolean(canon.rootHash && canon.rootHash !== session.canonHash);
   const bus = readUnreadBus(root, session);
   const hasUnreadBus = bus.messages.length > 0;
-  const srcIdx = readSourcesIndex(root);
-  const hasSourceDrift = Boolean(srcIdx && srcIdx.coherenceState === 'drifted');
+  const liveDrift = driftSummary(root, session.taskId || null, session.phase || null);
+  const hasSourceDrift = Boolean(liveDrift);
   const ovHash = overridesHash(root);
   const overridesChanged = (ovHash || null) !== (session.overridesHash || null);
 
@@ -366,8 +366,8 @@ if (event === 'prompt-submit') {
     }
   }
   if (hasSourceDrift) {
-    look = 'armory_spec/graph/sources.json';
-    lines.push(`sources_drift(${srcIdx.coherenceState}): [${(srcIdx.driftedFiles || []).join(', ')}] — проверь разметку и обнови хеши \`armory coherence --rehash-sources\`.`);
+    look = 'armory_spec/graph/sources.jsonl';
+    lines.push(liveDrift);
   }
   if (canonChanged) {
     look = 'armory_spec/canon/rules.json';

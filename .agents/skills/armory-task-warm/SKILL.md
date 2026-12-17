@@ -19,7 +19,7 @@ disable-model-invocation: true
 0. **Правила команды.** `node tools/armory.mjs trace show armory-task-warm --task <id>` (каскад: проект -> домен -> задача): есть оверрайды — иди по итоговой трассе. <!-- step: overrides locked -->
 1. Подними задачу и прочитай бриф: `node tools/armory.mjs warm <id>`. <!-- step: warm locked -->
    Бриф собирает решения (`decisions.md`), последние handoffs, боль проб, статус слайсов, фичи по scope и дрейф их хешей, Canon и baseline DoD в зоне удара, строку `next:`.
-2. Если в брифе `feature_hash_drift` или `sources_drift_in_scope` — сначала сверь разметку (`armory-coherence`), потом ставь DoD. <!-- step: drift -->
+2. <!-- step: drift --> В начале прогрева: `node tools/armory.mjs coherence --task <id> --phase warm`. Перескажи пользователю подсветку. Мутация чужой фичи, Baseline или кода — показать цепочку, не ронять прогрев из-за нового хеша и не переснимать печать. Ожидаемая мутация этой фазы — только оверлей этой задачи.
 3. Критерии и глобальный Canon: `node tools/armory.mjs propose --task <id> --scope <glob> --dod "DOD-1|F-ID|описание|full|reviewScope|probe.mjs"`. При DoD + scope задача становится `warm`. <!-- step: propose locked -->
 4. Зона удара: `node tools/armory.mjs impact --task <id>`. Пересечение с чужой фичей — HITL до кода. <!-- step: impact locked -->
 5. Нарезка: `node tools/armory.mjs slice --task <id> --slice "S1|...|scope|DOD-1|parallel|"`. <!-- step: slice -->

@@ -1,11 +1,11 @@
 {
   "schemaVersion": "1",
-  "updatedAt": "2026-12-17T17:44:04.224Z",
-  "rootHash": "01b03ab6dd2e6326",
+  "updatedAt": "2026-12-17T20:39:37.299Z",
+  "rootHash": "66acd011c349910d",
   "nodesHash": "556472f163791ae4",
   "featuresHash": "0278e8e3f4b5cae8",
   "edgesHash": "6c8b6b70155543a8",
-  "sourcesRootHash": "94007b5b9d8e88e2",
+  "sourcesRootHash": "5bc92df21717852b",
   "coherenceState": "clean",
   "stats": {
     "nodes": 71,

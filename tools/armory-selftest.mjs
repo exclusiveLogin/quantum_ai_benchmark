@@ -878,11 +878,12 @@ try {
     // Изменение размеченного исходника без обновления хешей вызывает дрейф маркера когеренции (`drifted`):
     fs.appendFileSync(path.join(tmp, 'src', 'legacy', 'util.mjs'), '// edit outside cycle\n', 'utf8');
     const driftCoh = runNode(ARMORY, ['coherence'], { cwd: tmp });
-    assert.notEqual(driftCoh.status, 0, 'coherence должен ловить дрейф SHA-256 хеша исходника');
-    assert.match(driftCoh.stdout, /drifted|fileHash drift/);
+    assert.equal(driftCoh.status, 0, driftCoh.stderr + driftCoh.stdout);
+    assert.match(driftCoh.stdout, /kind="drift"/);
+    assert.match(driftCoh.stdout, /src\/legacy\/util\.mjs/);
 
     const srcIdxDrift = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'graph', 'sources.json'), 'utf8'));
-    assert.equal(srcIdxDrift.coherenceState, 'drifted');
+    assert.equal(srcIdxDrift.coherenceState, 'clean', 'подсветка мутации не переписывает печать');
 
     // init ставит дрейф в очередь; строка модели рядом prune не трогается:
     const designDrafts = () => fs.readFileSync(path.join(tmp, 'armory_spec', 'drafts', 'design.jsonl'), 'utf8')
@@ -1704,7 +1705,50 @@ try {
     }
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base + evolve)');
+  // Диагноз мутации: подсветка без перехеша, выравнивание только среза, ручной sync помечен риском.
+  {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-drift-'));
+    const git = (args) => spawnSync('git', args, {
+      cwd: repo,
+      encoding: 'utf8',
+      env: { ...process.env, GIT_AUTHOR_NAME: 'Serenity', GIT_AUTHOR_EMAIL: 'alter4444@gmail.com', GIT_COMMITTER_NAME: 'Serenity', GIT_COMMITTER_EMAIL: 'alter4444@gmail.com' },
+    });
+    try {
+      fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = 1;\n', 'utf8');
+      fs.writeFileSync(path.join(repo, 'src', 'b.mjs'), 'export const b = 1;\n', 'utf8');
+      assert.equal(git(['init']).status, 0);
+      assert.equal(runNode(ARMORY, ['init'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['feature', 'add', '--id', 'F-A', '--title', 'A', '--file', 'src/a.mjs'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['feature', 'add', '--id', 'F-B', '--title', 'B', '--file', 'src/b.mjs'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['new', 'T-d', '--title', 'd', '--scope', 'src/a.mjs'], { cwd: repo }).status, 0);
+      const hashA = JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'features', 'F-A.json'), 'utf8')).codeRefs[0].fileHash;
+      const hashB = JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'features', 'F-B.json'), 'utf8')).codeRefs[0].fileHash;
+      fs.writeFileSync(path.join(repo, 'src', 'b.mjs'), 'export const b = 2;\n', 'utf8');
+      const warm = runNode(ARMORY, ['coherence', '--task', 'T-d', '--phase', 'warm'], { cwd: repo });
+      assert.equal(warm.status, 0, warm.stderr + warm.stdout);
+      assert.match(warm.stdout, /kind="drift"/);
+      assert.match(warm.stdout, /F-B code src\/b\.mjs/);
+      assert.match(warm.stdout, /outside/);
+      assert.equal(JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'features', 'F-B.json'), 'utf8')).codeRefs[0].fileHash, hashB);
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = 2;\n', 'utf8');
+      const impl = runNode(ARMORY, ['coherence', '--task', 'T-d', '--phase', 'implement'], { cwd: repo });
+      assert.equal(impl.status, 0, impl.stderr + impl.stdout);
+      assert.match(impl.stdout, /F-A code src\/a\.mjs/);
+      const aligned = runNode(ARMORY, ['coherence', '--align', '--task', 'T-d', '--phase', 'implement'], { cwd: repo });
+      assert.equal(aligned.status, 0, aligned.stderr + aligned.stdout);
+      assert.match(aligned.stdout, /выровнен срез T-d/);
+      assert.notEqual(JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'features', 'F-A.json'), 'utf8')).codeRefs[0].fileHash, hashA);
+      assert.equal(JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'features', 'F-B.json'), 'utf8')).codeRefs[0].fileHash, hashB);
+      const risk = runNode(ARMORY, ['coherence', '--rehash-sources'], { cwd: repo });
+      assert.equal(risk.status, 0, risk.stderr + risk.stdout);
+      assert.match(risk.stdout, /риск: печать переснята без сверки цепочки/);
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base + evolve + drift)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

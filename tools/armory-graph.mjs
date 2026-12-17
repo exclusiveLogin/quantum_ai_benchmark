@@ -51,6 +51,7 @@ import {
   syncFactoryEvent,
   writeFeature,
   writeJson,
+  writeSourcesCatalog,
   writeJsonl,
   writeRolesMerge,
   writeTaskMeta,
@@ -68,6 +69,7 @@ import { refreshIndex } from './armory-index.mjs';
 import { guardProbeTouch } from './armory-honesty.mjs';
 import { assertFeatureSignals, unknownSignal } from './armory-optics.mjs';
 import { noteZombies, scanDocs, writeDocGraph } from './armory-docs.mjs';
+import { chainBroken, diagnoseDrift, formatDriftReport, slicePaths } from './armory-drift.mjs';
 import { writeSnapshot } from './armory-protect.mjs';
 import { appendPruneLog, pruneArmory } from './armory-prune.mjs';
 
@@ -668,7 +670,7 @@ export function rebuildGraph(root, { dryRun = false, since = null } = {}) {
   // Рёбра производные: чистый снимок источников подтягивает их хеш, иначе следующий rehash даст лишний diff.
   const src = dryRun ? null : readSourcesIndex(root);
   if (src && src.coherenceState === 'clean' && src.edgesHash !== finalGraph.edgesHash) {
-    writeJson(armoryPaths(root).sourcesFile, { ...src, edgesHash: finalGraph.edgesHash, updatedAt: nowIso() });
+    writeSourcesCatalog(root, { ...src, edgesHash: finalGraph.edgesHash, updatedAt: nowIso() });
   }
   return { ...res, graph: finalGraph };
 }
@@ -1538,11 +1540,6 @@ export function cmdCoherence(args) {
       if (isFile(abs) && !keepFile(normPath(cr.file))) continue;
       if (!isFile(abs)) {
         issues.push(`feature ${f.id}: отсутствует привязанный исходник ${cr.file}`);
-      } else if (cr.fileHash) {
-        const curHash = sha256File(abs);
-        if (curHash && curHash !== cr.fileHash && !rehashSources) {
-          issues.push(`feature ${f.id}: исходник ${cr.file} изменён после разметки (fileHash drift) — перепроверь фичу и запусти \`armory coherence --rehash-sources\``);
-        }
       }
     }
   }
@@ -1561,21 +1558,31 @@ export function cmdCoherence(args) {
     }
   }
 
+  const align = Boolean(args.align);
+  const phase = args.phase && args.phase !== true ? String(args.phase) : null;
+  const driftTask = args.task && args.task !== true ? String(args.task) : null;
+  if (align) {
+    if (!driftTask) die('coherence --align: нужен --task <id> — выравнивается только срез задачи');
+    const only = slicePaths(root, driftTask, diagnoseDrift(root, { taskId: driftTask, phase }));
+    syncSourcesSnapshot(root, { rehash: true, only });
+    console.log(`выровнен срез ${driftTask}: ${only.length} путей. Остальные фичи и Baseline не переписывались.`);
+  }
+
   let sourceMarker = 'none';
   let pruneRes = null;
   if (isFile(p.sourcesFile) || explicitRehash) {
-    const snap = syncSourcesSnapshot(root, { rehash: rehashSources });
+    const snap = syncSourcesSnapshot(root, { rehash: rehashSources, persist: rehashSources });
     sourceMarker = snap.coherenceState;
-    if (!rehashSources && !snap.clean) {
-      for (const df of snap.driftedFiles) {
-        issues.push(`source drift: файл ${df} изменился после снятия хешей (маркер=${snap.coherenceState}) — пересними после проверки через \`armory coherence --rehash-sources\``);
-      }
+    if (explicitRehash && !align) {
+      console.log('риск: печать переснята без сверки цепочки. Утверждения фичи этой командой не проверялись.');
     }
     // Чистое дерево не пересобираем: иначе каждый прогон каскада переписывает triad.json одним updatedAt.
     if (rehashSources && snap.changed) pruneRes = rebuildGraph(root);
   }
   const pruneAttrs = pruneRes ? { prune_removed: pruneRes.removed.length, prune_drafted: pruneRes.drafted.length } : {};
 
+  const driftRows = diagnoseDrift(root, { taskId: driftTask, phase });
+  if (driftRows.length || driftTask || phase) console.log(formatDriftReport(driftRows, { phase, taskId: driftTask }));
   const pruneNote = pruneRes ? `\n${formatPruneLine(pruneRes)}` : '';
   if (issues.length) {
     console.log(formatArmoryXml('coherence', { status: 'fail', count: issues.length, sources: sourceMarker, ...pruneAttrs }, issues.join('\n') + pruneNote));
@@ -1593,6 +1600,7 @@ export function cmdCoherence(args) {
     ...pruneAttrs,
   },
     `Когеренция Armory PASS (canon=${canon.rules.length}, features=${features.length}, baseline=${(baseline.criteria || []).length}, tasks=${tasks.length}, anchors=${liveAnchors.length}, sources=${sourceMarker}${healedCount ? `, healed=${healedCount}` : ''})${pruneNote}`));
+  if (chainBroken(driftRows)) process.exit(2);
 }
 
 // ---------- Хеши размеченных исходников и маркер когеренции (`graph/sources.json`) ----------
@@ -1636,7 +1644,7 @@ function collectTrackedSources(root) {
   return filesMap;
 }
 
-export function syncSourcesSnapshot(root, { rehash = false, only = null } = {}) {
+export function syncSourcesSnapshot(root, { rehash = false, only = null, persist = true } = {}) {
   const p = ensureArmoryLayout(root);
   const tracked = collectTrackedSources(root);
   const features = listFeatures(root);
@@ -1681,7 +1689,11 @@ export function syncSourcesSnapshot(root, { rehash = false, only = null } = {}) 
       && prev.featuresRootHash === featuresRootHash && prev.edgesHash === edgesHash
       && (prev.roleMergeHash || null) === (rolesDoc?.hash || null)
       && JSON.stringify(prev.files) === JSON.stringify(files);
-    if (unchanged) return { ...prev, clean: true, changed: false };
+    if (unchanged && isFile(p.sourcesJsonl)) return { ...prev, clean: true, changed: false };
+    if (unchanged) {
+      writeSourcesCatalog(root, { ...prev, files });
+      return { ...prev, clean: true, changed: false };
+    }
     const doc = {
       schemaVersion: ARMORY_SCHEMA_VERSION,
       updatedAt: nowIso(),
@@ -1693,10 +1705,8 @@ export function syncSourcesSnapshot(root, { rehash = false, only = null } = {}) 
       files,
       driftedFiles: [],
     };
-    const v = checkArmory(SourcesIndex, doc, 'graph/sources.json');
-    if (!v.ok) die(v.issues.join('; '));
-    writeJson(p.sourcesFile, v.data);
-    return { ...v.data, clean: true, hashedPaths, changed: true };
+    const written = writeSourcesCatalog(root, doc);
+    return { ...written, clean: true, hashedPaths, changed: true };
   }
 
   const driftedFiles = [];
@@ -1712,6 +1722,7 @@ export function syncSourcesSnapshot(root, { rehash = false, only = null } = {}) 
   const uniqueDrift = [...new Set(driftedFiles)].sort();
   const clean = uniqueDrift.length === 0;
   const nextState = clean ? 'clean' : 'drifted';
+  if (!persist) return { ...prev, coherenceState: nextState, driftedFiles: uniqueDrift, clean, changed: false };
   if (prev.coherenceState === nextState && JSON.stringify(prev.driftedFiles || []) === JSON.stringify(uniqueDrift)) {
     return { ...prev, clean };
   }
@@ -1721,8 +1732,8 @@ export function syncSourcesSnapshot(root, { rehash = false, only = null } = {}) 
     coherenceState: clean ? 'clean' : 'drifted',
     driftedFiles: uniqueDrift,
   };
-  writeJson(p.sourcesFile, nextDoc);
-  return { ...nextDoc, clean };
+  const written = writeSourcesCatalog(root, nextDoc);
+  return { ...written, clean };
 }
 
 // ---------- Merkle-фичи и JSONL-рёбра (`armory feature`) ----------
