@@ -46,13 +46,20 @@ const HOOK = path.join(ROOT, 'tools', 'armory-hook.mjs');
 const POLICY = path.join(ROOT, 'tools', 'armory-policy.mjs');
 const FACTORY = path.join(ROOT, 'tools', 'factory-log.mjs');
 
-function runNode(script, argv, { cwd, env = {}, stdin = null } = {}) {
+function runNode(script, argv, { cwd, env = {}, stdin = null, warm = false } = {}) {
+  // GitHub Actions ставит CI=true, и кеш вердиктов тогда холодный. Проверка попадания в кеш
+  // снимает этот флаг только у своего дочернего процесса.
+  const childEnv = { ...process.env, ...env };
+  if (warm) {
+    delete childEnv.CI;
+    delete childEnv.GITHUB_ACTIONS;
+  }
   return spawnSync(process.execPath, [script, ...argv], {
     cwd,
     input: stdin !== null ? JSON.stringify(stdin) : undefined,
     encoding: 'utf8',
     timeout: 30000,
-    env: { ...process.env, ...env },
+    env: childEnv,
   });
 }
 
@@ -1421,9 +1428,9 @@ try {
       assert.equal(runNode(ARMORY, ['propose', '--task', 'TS1', '--dod', 'DOD-T|F-A|тронуть|partial|src/a.mjs|', '--session', 's1'], { cwd: repo }).status, 0);
       assert.equal(runNode(ARMORY, ['slice', '--task', 'TS1', '--slice', 'S1|тронуть|src/a.mjs|DOD-T|parallel|'], { cwd: repo }).status, 0);
       assert.equal(runNode(ARMORY, ['ready', '--task', 'TS1', '--session', 's1'], { cwd: repo }).status, 0);
-      const first = runNode(ARMORY, ['run', '--task', 'TS1', '--all', '--session', 's1'], { cwd: repo });
+      const first = runNode(ARMORY, ['run', '--task', 'TS1', '--all', '--session', 's1'], { cwd: repo, warm: true });
       assert.equal(first.status, 0, first.stderr + first.stdout);
-      const second = runNode(ARMORY, ['run', '--task', 'TS1', '--all', '--session', 's1'], { cwd: repo });
+      const second = runNode(ARMORY, ['run', '--task', 'TS1', '--all', '--session', 's1'], { cwd: repo, warm: true });
       assert.equal(second.status, 0, second.stderr + second.stdout);
       assert.match(second.stdout, /из кеша F-B/);
       fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const mark = "broken";\n', 'utf8');
