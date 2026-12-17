@@ -435,6 +435,16 @@ export const ArmoryConfig = z.object({
   probes: z.object({
     concurrency: z.number().int().min(1).optional(),
   }).default({}),
+  /** Какие markdown-файлы входят в граф документов. */
+  docs: z.object({
+    include: z.array(z.string()).default(['doc/**/*.md']),
+    exclude: z.array(z.string()).default(['doc/archive/**']),
+  }).default({ include: ['doc/**/*.md'], exclude: ['doc/archive/**'] }),
+  /** Дополнительные точки входа, которые не считаются мёртвым кодом. */
+  entryPoints: z.array(z.string()).default([]),
+  zombie: z.object({
+    windowDays: z.number().int().min(1).default(180),
+  }).default({ windowDays: 180 }),
 });
 
 /** Реестр инструментов RSI/codemode — минимум для проверки когеренции артефакт <-> тулинг. */

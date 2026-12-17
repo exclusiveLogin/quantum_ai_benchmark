@@ -67,6 +67,7 @@ import {
 import { refreshIndex } from './armory-index.mjs';
 import { guardProbeTouch } from './armory-honesty.mjs';
 import { assertFeatureSignals, unknownSignal } from './armory-optics.mjs';
+import { noteZombies, scanDocs, writeDocGraph } from './armory-docs.mjs';
 import { writeSnapshot } from './armory-protect.mjs';
 import { appendPruneLog, pruneArmory } from './armory-prune.mjs';
 
@@ -815,6 +816,22 @@ export function cmdDiscover(args) {
     const refreshed = refreshIndex(root);
     if (refreshed.notice) lines.push(refreshed.notice);
   } catch { /* нет git или замок индекса: discover остаётся полным обходом */ }
+
+  const docs = scanDocs(root);
+  if (docs.errors.length) {
+    die({
+      blocked: 'discover документов',
+      why: docs.errors.map((item) => `${item.path} ${item.kind} → ${item.target}`).join('; '),
+      purpose: 'битая ссылка не должна молча выпасть из графа',
+      instruction: `ближайшее: ${docs.errors.map((item) => item.nearest).filter(Boolean).join(', ') || 'нет похожих id'}`,
+      resume: 'исправь frontmatter и повтори discover',
+    });
+  }
+  writeDocGraph(root, docs);
+  const zombies = noteZombies(root);
+  lines.push(`docs(${docs.nodes.length}): ${docs.nodes.map((node) => node.id).join(', ') || 'нет'}`);
+  if (docs.edges.length) lines.push(...docs.edges.map((edge) => `${edge.from} -${edge.kind}-> ${edge.to}`));
+  if (zombies.length) lines.push(`zombie(${zombies.length}): ${zombies.map((goal) => goal.evidence.path).join(', ')}`);
 
   // Поэтапное SLAM-исследование orphan-файлов (`--investigate` или `--file <path> --investigate`).
   const targetFile = (args.multi.file && args.multi.file[0]) || (args.file && args.file !== true ? normPath(args.file) : null);

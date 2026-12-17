@@ -392,7 +392,10 @@ try {
     });
     assert.equal(canonEdit.status, 0, canonEdit.stderr);
     const earlyTamper = fs.existsSync(path.join(tmp, 'armory_spec', 'process'))
-      ? fs.readdirSync(path.join(tmp, 'armory_spec', 'process')).filter((name) => name.endsWith('.json'))
+      ? fs.readdirSync(path.join(tmp, 'armory_spec', 'process')).filter((name) => name.endsWith('.json')).filter((name) => {
+        const doc = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'process', name), 'utf8'));
+        return doc.kind === 'tamper';
+      })
       : [];
     assert.deepEqual(earlyTamper, [], 'правка Canon архитектором не должна открывать tamper');
     const tickCanon = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
@@ -1510,7 +1513,67 @@ try {
     }
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry)');
+  // 21. Документы в графе и цели doc-drift / zombie. Архив от них не падает.
+  {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-docs-'));
+    try {
+      fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+      fs.mkdirSync(path.join(repo, 'doc'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = 1;\n', 'utf8');
+      fs.writeFileSync(path.join(repo, 'src', 'dead.mjs'), 'export const dead = 1;\n', 'utf8');
+      fs.writeFileSync(path.join(repo, 'src', 'live.mjs'), 'export const live = 1;\n', 'utf8');
+      fs.writeFileSync(path.join(repo, 'doc', 'note.md'), '---\nspecifies: [F-X]\n---\n\n# Заметка\n', 'utf8');
+      const past = new Date(Date.now() - 60_000);
+      fs.utimesSync(path.join(repo, 'doc', 'note.md'), past, past);
+      assert.equal(runNode(ARMORY, ['init'], { cwd: repo }).status, 0);
+      fs.writeFileSync(path.join(repo, 'armory_spec', 'config.json'), JSON.stringify({
+        schemaVersion: '1',
+        entryPoints: ['src/live.mjs'],
+      }), 'utf8');
+      assert.equal(runNode(ARMORY, ['feature', 'add', '--id', 'F-X', '--title', 'X', '--file', 'src/a.mjs'], { cwd: repo }).status, 0);
+      const found = runNode(ARMORY, ['discover'], { cwd: repo });
+      assert.equal(found.status, 0, found.stderr + found.stdout);
+      assert.match(found.stdout, /DOC:doc\/note\.md/);
+      assert.match(found.stdout, /specifies-> F-X/);
+      const zombieLine = found.stdout.split(/\n/).find((line) => line.includes('zombie(')) || '';
+      assert.match(zombieLine, /dead\.mjs/);
+      assert.doesNotMatch(zombieLine, /live\.mjs/);
+      const shown = runNode(ARMORY, ['dossier', '--files', 'src/a.mjs'], { cwd: repo });
+      assert.match(shown.stdout, /DOC:doc\/note\.md specifies F-X/);
+      fs.writeFileSync(path.join(repo, 'doc', 'note.md'), '---\nspecifies: [NO-SUCH]\n---\n\n# Заметка\n', 'utf8');
+      const broken = runNode(ARMORY, ['discover'], { cwd: repo });
+      assert.notEqual(broken.status, 0);
+      assert.match(broken.stderr, /ближайшее:/);
+      assert.match(broken.stderr, /F-X/);
+      fs.writeFileSync(path.join(repo, 'doc', 'note.md'), '---\nspecifies: [F-X]\n---\n\n# Заметка\n', 'utf8');
+      fs.utimesSync(path.join(repo, 'doc', 'note.md'), past, past);
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = 2;\n', 'utf8');
+      assert.equal(runNode(ARMORY, ['new', 'T-doc', '--title', 'doc', '--scope', 'src/a.mjs'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['propose', '--task', 'T-doc', '--dod', 'DOD-D|F-X|код|manual|src/a.mjs|'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['slice', '--task', 'T-doc', '--slice', 'S1|док|src/a.mjs|DOD-D|seq|'], { cwd: repo }).status, 0);
+      const metaPath = path.join(repo, 'armory_spec', 'tasks', 'T-doc', 'meta.json');
+      const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+      meta.phase = 'diffuse';
+      meta.featureRefs = ['F-X'];
+      meta.slices[0].status = 'done';
+      fs.writeFileSync(metaPath, JSON.stringify(meta));
+      const dodPath = path.join(repo, 'armory_spec', 'tasks', 'T-doc', 'dod.json');
+      const dod = JSON.parse(fs.readFileSync(dodPath, 'utf8'));
+      dod.criteria[0].verified = true;
+      fs.writeFileSync(dodPath, JSON.stringify(dod));
+      const archived = runNode(ARMORY, ['archive', '--task', 'T-doc'], { cwd: repo });
+      assert.equal(archived.status, 0, archived.stderr + archived.stdout);
+      assert.match(archived.stdout, /doc-drift/);
+      const goals = fs.readdirSync(path.join(repo, 'armory_spec', 'process')).filter((name) => name.endsWith('.json'));
+      const kinds = goals.map((name) => JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'process', name), 'utf8')).kind);
+      assert.ok(kinds.includes('doc-drift'));
+      assert.ok(kinds.includes('zombie'));
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

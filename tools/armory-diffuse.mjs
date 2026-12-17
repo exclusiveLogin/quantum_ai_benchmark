@@ -63,6 +63,7 @@ import {
 import { computeImpact, formatPruneLine, rebuildGraph, syncSourcesSnapshot, syncTriadGraph } from './armory-graph.mjs';
 import { attachDeltaToFeature, computeDelta, markIndexedAtHead, readIndex } from './armory-index.mjs';
 import { tamperBlock } from './armory-protect.mjs';
+import { docDrift, noteDocDrift } from './armory-docs.mjs';
 import { checkTransition } from './armory-fsm.mjs';
 
 function die(msg, code = 2) {
@@ -516,6 +517,7 @@ export async function cmdDiffuse(args) {
     `  Canon (global + touched, ${impact.touchedCanon.length}): ${impact.touchedCanon.map((r) => `${r.id}(${r.title})`).join(', ') || 'нет'}`,
     `  Partial/Manual reviewScope (${reviewItems.length}): ${reviewItems.map((c) => `${c.id}[${annotateCriterion(root, c, dodDoc.criteria || []).coverage}]: ${(c.reviewScope || c.scope).join(',')}`).join(' ; ') || 'нет'}`,
     shadowedReport.length ? `  Shadowed probes (${shadowedReport.length}): ${shadowedReport.map((x) => `${x.baselineDodId}->${x.newDodId}`).join(', ')}` : '',
+    ...docDrift(root, meta.featureRefs || []).map((line) => `  doc-drift: ${line}`),
     notInReview.length
       ? `Слайсы не переведены в review: [${notInReview.map((x) => `${x.id}:${x.status}`).join(', ')}] — сначала сдвинь по доске (\`slice status --task ${taskId} --slice all --status review\`) или верни в dev: \`armory reject --task ${taskId} --reason "..."\``
       : (unverified.length || openSlices.length
@@ -777,4 +779,6 @@ export function cmdArchive(args) {
   appendJsonl(p.signalsFile, { at: recordedAt, taskId, kind: 'archive', note: 'задача закрыта, обучение не запускается' });
   appendJsonl(p.outcomesFile, { at: recordedAt, taskId, outcome: 'archived' });
   console.log(`archive: ${taskId} -> baseline (${(dodDoc.criteria || []).length} DoD), goal -> armory_spec/goals/${taskId}.md`);
+  const drift = noteDocDrift(root, taskId, meta.featureRefs || []);
+  if (drift) console.log(`doc-drift ${drift.id}: архив не ждёт эту цель`);
 }

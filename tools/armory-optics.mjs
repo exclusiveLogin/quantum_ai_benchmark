@@ -22,6 +22,7 @@ import {
   sha256File,
 } from './armory-core.mjs';
 import { annotateCriterion } from './armory-honesty.mjs';
+import { scanDocs } from './armory-docs.mjs';
 
 const BASE_SIGNALS = ['drift', 'api', 'data', 'ui', 'perf', 'security', 'config'];
 const LEVELS = ['L0', 'L1', 'L2', 'L3'];
@@ -259,6 +260,11 @@ export function buildDossier(root, input) {
     for (const rule of canon.rules || []) {
       const hit = (rule.scope || []).includes('global') || (rule.scope || []).some((s) => matchScope(file, [s]));
       if (hit) far.push(`${rule.id}: ${rule.title}`);
+    }
+    for (const edge of scanDocs(root).edges) {
+      if (edge.kind !== 'specifies') continue;
+      if (!owners.some((feat) => feat.id === edge.to) && !dods.some((dod) => dod.featureId === edge.to || dod.id === edge.to)) continue;
+      far.push(`${edge.from} specifies ${edge.to}`);
     }
   }
   const seen = new Set();
