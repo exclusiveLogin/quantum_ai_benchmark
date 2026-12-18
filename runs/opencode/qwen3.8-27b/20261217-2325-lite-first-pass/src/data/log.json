@@ -1,0 +1,99 @@
+{
+  "pool": [
+    {
+      "level": "BOOT",
+      "src": "core",
+      "text": "core handshake ok"
+    },
+    {
+      "level": "BOOT",
+      "src": "core",
+      "text": "quantum bus calibrated"
+    },
+    {
+      "level": "INFO",
+      "src": "core",
+      "text": "snapshot archived"
+    },
+    {
+      "level": "INFO",
+      "src": "core",
+      "text": "coherence matrix updated"
+    },
+    {
+      "level": "INFO",
+      "src": "node",
+      "text": "cluster coherence steady"
+    },
+    {
+      "level": "INFO",
+      "src": "node",
+      "text": "phase lock acquired"
+    },
+    {
+      "level": "INFO",
+      "src": "node",
+      "text": "telemetry frame flushed"
+    },
+    {
+      "level": "PULSE",
+      "src": "node",
+      "text": "pulse packet emitted"
+    },
+    {
+      "level": "PULSE",
+      "src": "core",
+      "text": "core pulse synced"
+    },
+    {
+      "level": "WARN",
+      "src": "core",
+      "text": "thermal drift above band"
+    },
+    {
+      "level": "WARN",
+      "src": "node",
+      "text": "channel jitter detected"
+    },
+    {
+      "level": "DRIFT",
+      "src": "node",
+      "text": "lattice drifting"
+    },
+    {
+      "level": "DRIFT",
+      "src": "core",
+      "text": "drift vector updated"
+    }
+  ],
+  "moods": {
+    "calm": {
+      "BOOT": 0.12,
+      "INFO": 0.82,
+      "PULSE": 0.06,
+      "WARN": 0,
+      "DRIFT": 0
+    },
+    "warn": {
+      "BOOT": 0,
+      "INFO": 0.42,
+      "PULSE": 0.28,
+      "WARN": 0.3,
+      "DRIFT": 0
+    },
+    "drift": {
+      "BOOT": 0,
+      "INFO": 0.45,
+      "PULSE": 0.15,
+      "WARN": 0,
+      "DRIFT": 0.4
+    },
+    "pulse": {
+      "BOOT": 0,
+      "INFO": 0.25,
+      "PULSE": 0.7,
+      "WARN": 0.05,
+      "DRIFT": 0
+    }
+  }
+}
