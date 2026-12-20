@@ -127,12 +127,17 @@ function pointAlong(segs: Seg[], d01: number, rng: () => number, jit: number): V
   return last ? { ...last.b } : { x: 0, y: 0, z: 0 };
 }
 
-/** Номер кластера узла для частицы i (непрерывные блоки индексов, 8 кластеров). */
-function clusterOf(i: number, n: number): { cluster: number; j: number; m: number } {
-  const cluster = Math.min(7, Math.floor((i * 8) / n));
-  const m = Math.max(1, Math.floor(n / 8));
-  const j = Math.min(m - 1, i - cluster * m);
-  return { cluster, j, m };
+/**
+ * Кластер узла частицы i: непрерывный блок индексов `k = floor(i * K / n)`
+ * (канон: settings.json → nodeClusters.mapping). u — нормированная позиция частицы
+ * внутри своего блока (0…1), границы блоков совпадают с назначением узлов в движке.
+ */
+function blockOf(i: number, n: number, K: number): { k: number; u: number } {
+  const k = Math.min(K - 1, Math.floor((i * K) / n));
+  const b0 = (k * n) / K;
+  const span = Math.min(n, (k + 1) * n / K) - b0;
+  const u = Math.max(0, Math.min(0.9999, (i + 0.5 - b0) / span));
+  return { k, u };
 }
 
 interface Shard {
@@ -194,41 +199,20 @@ export function topologyPoint(id: string, i: number, n: number, depth: number): 
 
   switch (id) {
     case 'sphere': {
-      // Фибоначчи-сфера, разрезанная на 8 связных пластов — по одному на кластер узла
-      // (непрерывный блок индексов): внутри пласта — спираль по золотому углу в конусе
-      // вокруг вершины куба. Силуэт — равномерный шар без полос; центроиды кластеров
-      // расходятся по 8 направлениям, и локус приборов читается как объёмная фигура.
-      const cluster = Math.min(7, Math.floor((i * 8) / n));
-      const m = Math.max(1, Math.floor(n / 8));
-      const j = Math.min(m - 1, i - cluster * m);
-      const V = [
-        [1, 1, 1], [1, 1, -1], [1, -1, 1], [1, -1, -1],
-        [-1, 1, 1], [-1, 1, -1], [-1, -1, 1], [-1, -1, -1],
-      ][cluster];
-      const cm = Math.sqrt(3);
-      const c = { x: V[0] / cm, y: V[1] / cm, z: V[2] / cm };
-      // базис, ортогональный центру пласта
-      const hx = Math.abs(c.z) > 0.9 ? 1 : 0;
-      const hz = hx === 1 ? 0 : 1;
-      let p1x = c.y * hz - c.z * 0;
-      let p1y = c.z * hx - c.x * hz;
-      let p1z = c.x * 0 - c.y * hx;
-      const p1m = Math.hypot(p1x, p1y, p1z) || 1;
-      p1x /= p1m; p1y /= p1m; p1z /= p1m;
-      const p2x = c.y * p1z - c.z * p1y;
-      const p2y = c.z * p1x - c.x * p1z;
-      const p2z = c.x * p1y - c.y * p1x;
-      // равномерное заполнение диска конуса: φ ~ sqrt(u), θ по золотому углу
-      const u = ((j + 0.5) / m) ** 0.5;
-      const th = GOLDEN * j;
-      const phi = 0.98 * u; // до ~56° — пласт покрывает свой октант сферы
-      const s = Math.sin(phi) * 0.92;
-      const co = Math.cos(phi) * 0.92;
-      return {
-        x: (c.x * co + (p1x * Math.cos(th) + p2x * Math.sin(th)) * s),
-        y: (c.y * co + (p1y * Math.cos(th) + p2y * Math.sin(th)) * s),
-        z: (c.z * co + (p1z * Math.cos(th) + p2z * Math.sin(th)) * s),
-      };
+      // Фибоначчи-сфера, разрезанная на 8 горизонтальных «этажей» (широтных поясов) —
+      // по одному на кластер узла: непрерывный блок индексов = связный пояс, этажи идут
+      // один за другим сверху вниз, ярусы цвета читаются на силуэте. Центроиды кластеров
+      // расходятся по высоте, и локус приборов читается как вертикальная ось.
+      const { k, u } = blockOf(i, n, 8);
+      const band = 2 / 8;
+      const yTop = 1 - k * band;
+      const yBot = 1 - (k + 1) * band;
+      let y = yTop - u * band;
+      y += (rng() - 0.5) * band * 0.45; // лёгкий джиттер: край этажа мягкий, но не выходит за его пределы
+      y = Math.min(yTop - 0.001, Math.max(yBot + 0.001, y));
+      const r = Math.sqrt(Math.max(0, 1 - y * y)) * 0.98;
+      const th = GOLDEN * i + k * 0.9; // золотой угол — равномерный пояс, «шов» не совпадает у этажей
+      return { x: Math.cos(th) * r, y, z: Math.sin(th) * r };
     }
 
     case 'torus': {
@@ -252,8 +236,11 @@ export function topologyPoint(id: string, i: number, n: number, depth: number): 
     }
 
     case 'helix': {
-      // Двойная спираль: две нити со сдвигом 180° вокруг вертикальной оси Y
-      const strand = i % 2;
+      // Двойная спираль: две нити со сдвигом 180° вокруг вертикальной оси Y.
+      // Нить выбирается по кластеру (не по i % 2): непрерывный блок индексов остаётся
+      // на одной нити — кластер пространственно связная дуга, а не два разрыва.
+      const { k } = blockOf(i, n, 8);
+      const strand = k % 2;
       const ang = t * 7.5 * Math.PI + strand * Math.PI;
       return {
         x: Math.cos(ang) * 0.48,
@@ -295,31 +282,30 @@ export function topologyPoint(id: string, i: number, n: number, depth: number): 
     case 'fractal-tree': {
       // 8 поддеревьев — по одному на кластер узла: частицы кластера живут
       // в своём секторе, ствол читается, центроиды расходятся от общего корня.
-      const { cluster, j, m } = clusterOf(i, n);
-      const segs = buildSubtree(mulberry32(0x7a11 + cluster * 131 + depth * 17), (cluster * Math.PI) / 4);
-      return pointAlong(segs, (j + 0.5) / m, rng, 0.012);
+      const { k, u } = blockOf(i, n, 8);
+      const segs = buildSubtree(mulberry32(0x7a11 + k * 131 + depth * 17), (k * Math.PI) / 4);
+      return pointAlong(segs, u, rng, 0.012);
     }
 
     case 'fractal-shell': {
       // Вложенные сферы: 4 слоя, каждый следующий примерно вдвое меньше.
-      // Слой — непрерывный блок индексов: кластеры узлов остаются пространственно связными.
+      // Слой — непрерывный блок индексов: кластер — полу-сфера своего слоя
+      // (первая половина блока — верхняя, вторая — нижняя), центроиды расходятся по Y.
       const layers = 4;
-      const layer = Math.min(layers - 1, Math.floor((i * layers) / n));
-      const m = Math.floor(n / layers);
-      const li = i - layer * m; // индекс внутри слоя
-      const radius = 0.9 * Math.pow(0.52, layer);
-      const y = 1 - (m > 1 ? li / (m - 1) : 0) * 2;
+      const { k, u } = blockOf(i, n, layers);
+      const radius = 0.9 * Math.pow(0.52, k);
+      const y = 1 - u * 2;
       const r = Math.sqrt(Math.max(0, 1 - y * y));
-      const th = GOLDEN * li + layer * 1.7;
+      const th = GOLDEN * i + k * 1.7;
       const rr = radius * (1 + (rng() - 0.5) * 0.06);
       return { x: Math.cos(th) * r * rr, y: y * rr, z: Math.sin(th) * r * rr };
     }
 
     case 'fractal-snowflake': {
       // 8 рук по 45° — по одной на кластер узла: рука не рвётся между кластерами
-      const { cluster, j, m } = clusterOf(i, n);
-      const segs = buildSubArm(mulberry32(0x5678 + cluster * 977 + depth * 13), (cluster * Math.PI) / 4 + Math.PI / 16);
-      return pointAlong(segs, (j + 0.5) / m, rng, 0.014);
+      const { k, u } = blockOf(i, n, 8);
+      const segs = buildSubArm(mulberry32(0x5678 + k * 977 + depth * 13), (k * Math.PI) / 4 + Math.PI / 16);
+      return pointAlong(segs, u, rng, 0.014);
     }
 
     case 'fractal-tetra': {
@@ -401,11 +387,11 @@ export function topologyPoint(id: string, i: number, n: number, depth: number): 
       const h = Math.max(1, Math.round(Math.cbrt(Math.max(8, n) / 8)));
       const g = h * 2;
       const cellCount = h * h * h;
-      const { cluster, j } = clusterOf(i, n);
-      const l = Math.min(cellCount - 1, j);
-      const bx = cluster & 1;
-      const by = (cluster >> 1) & 1;
-      const bz = (cluster >> 2) & 1;
+      const { k, u } = blockOf(i, n, 8);
+      const l = Math.min(cellCount - 1, Math.floor(u * cellCount));
+      const bx = k & 1;
+      const by = (k >> 1) & 1;
+      const bz = (k >> 2) & 1;
       const gx = bx ? h + (l % h) : l % h;
       const gy = by ? h + (Math.floor(l / h) % h) : Math.floor(l / h) % h;
       const gz = bz ? h + Math.floor(l / (h * h)) : Math.floor(l / (h * h));
@@ -419,15 +405,24 @@ export function topologyPoint(id: string, i: number, n: number, depth: number): 
     }
 
     case 'nebula': {
-      // Облако: плотное ядро, разреженная рваная периферия (радиус ~ rng^2 — смещение к центру)
-      const rad = 0.95 * Math.pow(rng(), 1.9);
-      const th = rng() * Math.PI * 2;
-      const ph = Math.acos(2 * rng() - 1);
-      const squash = 0.75;
+      // Облако: 8 плотных под-облаков — по одному на кластер узла, расходящихся от общего
+      // ядра по направлениям вершин куба. Каждое под-облако пространственно связное
+      // (центроиды не совпадают, локус читается); в сумме — плотное ядро и разреженная
+      // рваная периферия (хвосты гауссовых под-облаков рвут край).
+      const { k } = blockOf(i, n, 8);
+      const V = [
+        [1, 1, 1], [1, 1, -1], [1, -1, 1], [1, -1, -1],
+        [-1, 1, 1], [-1, 1, -1], [-1, -1, 1], [-1, -1, -1],
+      ][k];
+      const cm = Math.sqrt(3);
+      const dx = V[0] / cm, dy = V[1] / cm, dz = V[2] / cm;
+      const g = () => (rng() + rng() + rng() - 1.5) / 1.5; // сглаженный шум ~гаусс
+      const d0 = 0.18 + 0.32 * Math.pow(rng(), 1.5); // центр под-облака: от ядра наружу
+      const sp = 0.22 + 0.14 * rng(); // разброс: хвосты рвут периферию
       return {
-        x: Math.sin(ph) * Math.cos(th) * rad,
-        y: Math.cos(ph) * rad * squash * (1 + (rng() - 0.5) * 0.3),
-        z: Math.sin(ph) * Math.sin(th) * rad,
+        x: dx * d0 + g() * sp,
+        y: (dy * d0 + g() * sp) * 0.78,
+        z: dz * d0 + g() * sp,
       };
     }
 

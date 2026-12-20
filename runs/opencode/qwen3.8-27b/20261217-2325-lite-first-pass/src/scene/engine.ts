@@ -72,10 +72,10 @@ interface Link {
  * иначе дальние частицы «тонут в белом» (DESIGN.md: геометрия обязана читаться на контрасте). */
 const THEME: Record<ThemeName, {
   bg: string; gridAlpha: number; linkAlpha: number; inkDarken: number;
-  alphaFloor: number; alphaSpan: number;
+  alphaFloor: number; alphaSpan: number; sizeScale: number;
 }> = {
-  dark: { bg: '#05070c', gridAlpha: 0.16, linkAlpha: 0.5, inkDarken: 0, alphaFloor: 0.35, alphaSpan: 0.65 },
-  light: { bg: '#f1f5fa', gridAlpha: 0.34, linkAlpha: 0.8, inkDarken: 0.55, alphaFloor: 0.55, alphaSpan: 0.45 },
+  dark: { bg: '#05070c', gridAlpha: 0.16, linkAlpha: 0.5, inkDarken: 0, alphaFloor: 0.35, alphaSpan: 0.65, sizeScale: 1 },
+  light: { bg: '#f1f5fa', gridAlpha: 0.34, linkAlpha: 0.8, inkDarken: 0.6, alphaFloor: 0.66, alphaSpan: 0.34, sizeScale: 1 },
 };
 
 /** Порог «близости» для связей у каждой топологии: только близкие, никаких «верёвок». */
@@ -433,13 +433,14 @@ export class SceneEngine {
       p.sy = h / 2 - y3 * scaleBase * s + p.oy;
 
       // курсор: отталкивание с квадратичным затуханием, монотонно к нулю на границе
+      // (сила ~5200 по CLICK-MAP: в радиусе ~160 px частицы заметно расступаются)
       if (this.cursor.active) {
         const dx = p.sx - p.ox - this.cursor.x;
         const dy = p.sy - p.oy - this.cursor.y;
         const d = Math.hypot(dx, dy);
         if (d < 160 && d > 0.5) {
           const fall = (1 - d / 160) ** 2;
-          const a = (5200 * 9 * fall) / Math.max(d, 8);
+          const a = 5200 * fall;
           p.vx += (dx / d) * a * dt;
           p.vy += (dy / d) * a * dt;
         }
@@ -452,9 +453,9 @@ export class SceneEngine {
         const dx = p.sx - p.ox - wv.x;
         const dy = p.sy - p.oy - wv.y;
         const d = Math.hypot(dx, dy) || 1;
-        const band = 1 - Math.min(1, Math.abs(d - radius) / 52);
+        const band = 1 - Math.min(1, Math.abs(d - radius) / 70);
         if (band > 0) {
-          const push = band * (1 - age) * 2600;
+          const push = band * (1 - age) * 7000;
           p.vx += (dx / d) * push * dt;
           p.vy += (dy / d) * push * dt;
         }
@@ -523,7 +524,7 @@ export class SceneEngine {
       }
       // градиентная прозрачность: ярче у концов, прозрачнее в середине пролёта
       // (в светлой теме середина читаемее — тонкие линии не должны тонуть в белом)
-      const midFactor = th.inkDarken > 0 ? 0.3 : 0.12;
+      const midFactor = th.inkDarken > 0 ? 0.5 : 0.12;
       const g = ctx.createLinearGradient(pa.sx, pa.sy, pb.sx, pb.sy);
       g.addColorStop(0, rgba(color, alpha));
       g.addColorStop(0.5, rgba(color, alpha * midFactor));
@@ -567,7 +568,7 @@ export class SceneEngine {
       const hue = ink(this.data.nodes[p.node].hue, th.inkDarken);
       let alpha = th.alphaFloor + th.alphaSpan * depthN;
       if (hasSel && !isSel) alpha *= 0.42;
-      let size = (1.5 + 1.5 * depthN) * p.s;
+      let size = (1.5 + 1.5 * depthN) * p.s * th.sizeScale;
       if (isSel) size *= 1.45;
       if (isSel && th.inkDarken === 0) {
         // мягкое свечение ТОЛЬКО у выбранных узлов: радиальный градиент без контура
