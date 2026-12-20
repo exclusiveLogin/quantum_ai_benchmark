@@ -1,4 +1,4 @@
-import { useRef, useEffect, forwardRef } from 'react';
+import { useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
 
 interface CanvasProps {
   width: number;
@@ -10,6 +10,8 @@ interface CanvasProps {
 export const SimulationCanvas = forwardRef<HTMLCanvasElement, CanvasProps>(
   ({ width, height, onMount, onUpdate }, ref) => {
     const localCanvasRef = useRef<HTMLCanvasElement>(null);
+
+    useImperativeHandle(ref, () => localCanvasRef.current as HTMLCanvasElement, []);
 
     useEffect(() => {
       const canvas = localCanvasRef.current;
@@ -30,13 +32,7 @@ export const SimulationCanvas = forwardRef<HTMLCanvasElement, CanvasProps>(
       }
     }, [width, height, onMount, onUpdate]);
 
-    useEffect(() => {
-      if (ref && localCanvasRef.current) {
-        (ref as React.Ref<HTMLCanvasElement>).current = localCanvasRef.current;
-      }
-    }, [ref]);
-
-    return <canvas ref={localCanvasRef} style={{ width, height }} />;
+    return <canvas ref={localCanvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />;
   }
 );
 

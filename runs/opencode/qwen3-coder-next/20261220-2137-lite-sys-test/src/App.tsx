@@ -33,6 +33,7 @@ export const App = () => {
     applyPreset,
     addLog,
     engineReady,
+    canvasRef,
   } = useSimulation(containerRef);
 
   // Theme toggle
@@ -46,16 +47,13 @@ export const App = () => {
   useEffect(() => {
     if (light) {
       document.documentElement.dataset.theme = 'light';
-      document.documentElement.style.setProperty('--accent', accentColor);
+      document.documentElement.style.setProperty('--accent-color', accentColor);
     } else {
       document.documentElement.dataset.theme = 'dark';
-      document.documentElement.style.setProperty('--accent', accentColor);
+      document.documentElement.style.setProperty('--accent-color', accentColor);
     }
     localStorage.setItem('qnc-theme', light ? 'light' : 'dark');
   }, [light, accentColor]);
-
-  // Canvas ref
-  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const topologyPresets = [
     { id: 'sphere', label: 'Fibonacci sphere', desc: 'Golden-ratio spiral' },
@@ -69,7 +67,7 @@ export const App = () => {
   ];
 
   return (
-    <div className="app" ref={containerRef} style={{ '--accent-color': accentColor } as React.CSSProperties}>
+    <div className="app" ref={containerRef} style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
       {/* Header */}
       <header className="header">
         <div className="header-left">
@@ -104,7 +102,7 @@ export const App = () => {
             onNodeSelect={handleNodeSelect}
           />
           <div className="spec-cards">
-            <h4>TOPOLOGY</h4>
+            <h4>СПЕЦИФИКАЦИЯ ЯДРА</h4>
             <div className="topology-selector">
               {topologyPresets.map((t) => (
                 <button

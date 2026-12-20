@@ -49,18 +49,29 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
     addLog('CORE', 'INFO', 'System initialized', 270);
     addLog('CORE', 'INFO', `Topology: ${topology}`, 270);
     addLog('CORE', 'INFO', `Particles: ${particleCount}`, 270);
+  }, []);
 
-    // Start animation loop
+  // Apply parameter changes to existing engine
+  useEffect(() => {
+    if (!engineReady || !simRef.current) return;
+    simRef.current.setTopology(topology);
+    simRef.current.setRotationSpeed(rotationSpeed);
+    simRef.current.setLinkDensity(linkDensity);
+    simRef.current.setPulseHz(pulseHz);
+    simRef.current.setActiveNodes(nodeSelection);
+  }, [topology, rotationSpeed, linkDensity, pulseHz, nodeSelection, engineReady]);
+
+  // Animation loop - uses canvasRef from ref prop
+  useEffect(() => {
+    if (!engineReady || !canvasRef.current || !simRef.current) return;
+
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
     const animate = (time: number) => {
-      if (simRef.current) {
-        simRef.current.update();
-        if (canvasRef.current) {
-          const ctx = canvasRef.current.getContext('2d');
-          if (ctx) {
-            simRef.current.draw(ctx, canvasRef.current.width, canvasRef.current.height, accentColor);
-          }
-        }
-      }
+      simRef.current?.update();
+      simRef.current?.draw(ctx, canvas.width, canvas.height, accentColor);
       setCurrentTime(new Date());
       setUptime((prev) => prev + 0.05);
       requestRef.current = requestAnimationFrame(animate);
@@ -73,17 +84,7 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
         cancelAnimationFrame(requestRef.current);
       }
     };
-  }, []);
-
-  // Apply parameter changes to existing engine
-  useEffect(() => {
-    if (!engineReady || !simRef.current) return;
-    simRef.current.setTopology(topology);
-    simRef.current.setRotationSpeed(rotationSpeed);
-    simRef.current.setLinkDensity(linkDensity);
-    simRef.current.setPulseHz(pulseHz);
-    simRef.current.setActiveNodes(nodeSelection);
-  }, [topology, rotationSpeed, linkDensity, pulseHz, nodeSelection, engineReady]);
+  }, [engineReady, accentColor]);
 
   const handleNodeSelect = useCallback((index: number) => {
     setNodeSelection((prev) => {
@@ -103,7 +104,6 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
     addLog('CORE', 'INFO', `Preset applied: ${preset.label}`, 270);
   }, [addLog]);
 
-  // Update particle count via setParticleCount
   const setParticleCountInternal = useCallback((count: number) => {
     if (simRef.current) {
       simRef.current.setParticleCount(count);

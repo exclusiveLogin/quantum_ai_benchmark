@@ -13,7 +13,7 @@ export const PresetButtons = ({ applyPreset }: { applyPreset: (preset: any) => v
           key={preset.id}
           className="preset-btn"
           onClick={() => applyPreset(preset)}
-          style={{ '--accent-color': preset.accent } as React.CSSProperties}
+          style={{ '--accent': preset.accent } as React.CSSProperties}
         >
           {preset.label}
         </button>
