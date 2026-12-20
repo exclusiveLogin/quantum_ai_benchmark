@@ -1,0 +1,14 @@
+[
+  {
+    "title": "Fibonacci sphere",
+    "desc": "particles on a golden-ratio spiral"
+  },
+  {
+    "title": "Canvas 2D",
+    "desc": "custom X/Y/Z matrices and perspective"
+  },
+  {
+    "title": "Dual-channel scope",
+    "desc": "осциллограф со шлейфом"
+  }
+]
