@@ -14,14 +14,6 @@ interface LogEntry {
   hue: number;
 }
 
-interface SimulationEngine {
-  update: () => void;
-  draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
-  setParams: (params: any) => void;
-  setNodeSelection: (selection: number[]) => void;
-  setCursor: (x: number, y: number) => void;
-}
-
 export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => {
   const [particleCount, setParticleCount] = useState(150);
   const [topology, setTopology] = useState('sphere');
@@ -33,23 +25,24 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [uptime, setUptime] = useState(0);
+  const [engineReady, setEngineReady] = useState(false);
 
   const simRef = useRef<Simulation | null>(null);
   const requestRef = useRef<number>();
-  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const addLog = useCallback((source: string, level: string, message: string, hue: number) => {
     const id = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
     const timestamp = new Date().toISOString().replace('T', ' ').substr(0, 12);
     setLogs((prev) => {
       const newLogs = [...prev, { id, timestamp, source, level, message, hue }];
-      return newLogs.slice(-240); // Limit history
+      return newLogs.slice(-240);
     });
   }, []);
 
   useEffect(() => {
-    // Initialize simulation
+    // Initialize simulation once
     simRef.current = new Simulation(particleCount, topology);
+    setEngineReady(true);
 
     // Initial log entry
     addLog('CORE', 'INFO', 'System initialized', 270);
@@ -63,7 +56,7 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
         if (canvasRef.current) {
           const ctx = canvasRef.current.getContext('2d');
           if (ctx) {
-            simRef.current.draw(ctx, canvasRef.current.width, canvasRef.current.height);
+            simRef.current.draw(ctx, canvasRef.current.width, canvasRef.current.height, accentColor);
           }
         }
       }
@@ -79,7 +72,17 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
         cancelAnimationFrame(requestRef.current);
       }
     };
-  }, [particleCount, topology, addLog]);
+  }, []);
+
+  // Apply parameter changes to existing engine
+  useEffect(() => {
+    if (!engineReady || !simRef.current) return;
+    simRef.current.setTopology(topology);
+    simRef.current.setRotationSpeed(rotationSpeed);
+    simRef.current.setLinkDensity(linkDensity);
+    simRef.current.setPulseHz(pulseHz);
+    simRef.current.setActiveNodes(nodeSelection);
+  }, [topology, rotationSpeed, linkDensity, pulseHz, nodeSelection, engineReady]);
 
   const handleNodeSelect = useCallback((index: number) => {
     setNodeSelection((prev) => {
@@ -96,13 +99,20 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
     setLinkDensity(preset.linkDensity);
     setPulseHz(preset.pulseHz);
     setAccentColor(preset.accent);
-    
     addLog('CORE', 'INFO', `Preset applied: ${preset.label}`, 270);
   }, [addLog]);
 
+  // Update particle count via setParticleCount
+  const setParticleCountInternal = useCallback((count: number) => {
+    if (simRef.current) {
+      simRef.current.setParticleCount(count);
+    }
+    setParticleCount(count);
+  }, []);
+
   return {
     particleCount,
-    setParticleCount,
+    setParticleCount: setParticleCountInternal,
     topology,
     setTopology,
     rotationSpeed,
@@ -119,9 +129,8 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
     currentTime,
     uptime,
     applyPreset,
-    canvasRef,
     addLog,
-    simRef,
+    engineReady,
     nodes,
     presets,
     channels,

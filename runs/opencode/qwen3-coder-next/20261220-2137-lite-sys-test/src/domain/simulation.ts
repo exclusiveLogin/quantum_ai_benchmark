@@ -197,7 +197,35 @@ export class Simulation {
     }
   }
 
-  setNodeSelection(selection: number[]): void {
+  setTopology(topology: TopologyId): void {
+    if (this.params.topology !== topology) {
+      this.params.topology = topology;
+      this.state.particles = generateTopology(topology, this.params.particleCount);
+      this.initLinks();
+    }
+  }
+
+  setRotationSpeed(speed: number): void {
+    this.params.rotationSpeed = speed;
+  }
+
+  setLinkDensity(density: number): void {
+    this.params.linkDensity = density;
+  }
+
+  setPulseHz(hz: number): void {
+    this.params.pulseHz = hz;
+  }
+
+  setParticleCount(count: number): void {
+    if (this.params.particleCount !== count) {
+      this.params.particleCount = count;
+      this.state.particles = generateTopology(this.params.topology, count);
+      this.initLinks();
+    }
+  }
+
+  setActiveNodes(selection: number[]): void {
     this.params.nodeSelection = selection;
   }
 

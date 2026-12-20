@@ -31,10 +31,31 @@ export const App = () => {
     currentTime,
     uptime,
     applyPreset,
-    canvasRef,
     addLog,
-    simRef,
+    engineReady,
   } = useSimulation(containerRef);
+
+  // Theme toggle
+  const [light, setLight] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('qnc-theme') === 'light';
+    }
+    return false;
+  });
+
+  useEffect(() => {
+    if (light) {
+      document.documentElement.dataset.theme = 'light';
+      document.documentElement.style.setProperty('--accent', accentColor);
+    } else {
+      document.documentElement.dataset.theme = 'dark';
+      document.documentElement.style.setProperty('--accent', accentColor);
+    }
+    localStorage.setItem('qnc-theme', light ? 'light' : 'dark');
+  }, [light, accentColor]);
+
+  // Canvas ref
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const topologyPresets = [
     { id: 'sphere', label: 'Fibonacci sphere', desc: 'Golden-ratio spiral' },
@@ -59,6 +80,13 @@ export const App = () => {
           <AccentSelector />
           <div className="uptime">UPTIME {uptime.toFixed(2)}s</div>
           <div className="status status-online">CORE ONLINE</div>
+          <button
+            className="theme-toggle"
+            onClick={() => setLight(!light)}
+            aria-label="Toggle theme"
+          >
+            {light ? '🌙' : '☀️'}
+          </button>
         </div>
       </header>
 
@@ -105,10 +133,7 @@ export const App = () => {
               // Initial draw
             }}
             onUpdate={(ctx, width, height) => {
-              if (simRef.current) {
-                simRef.current.update();
-                simRef.current.draw(ctx, width, height, accentColor);
-              }
+              // Handled by animation loop in useSimulation
             }}
           />
           <div className="scene-info">
