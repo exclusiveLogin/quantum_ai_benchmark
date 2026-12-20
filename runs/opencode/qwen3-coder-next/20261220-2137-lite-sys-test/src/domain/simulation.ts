@@ -130,12 +130,12 @@ export class Simulation {
     ctx.fillStyle = '#0a0a0f';
     ctx.fillRect(0, 0, width, height);
 
-    // Center and scale - farther away for better visibility
+    // Center and scale - much farther away
     const cx = width / 2;
     const cy = height / 2;
-    const scale = Math.min(width, height) * 0.35;
-    const fov = 800;
-    const viewDistance = 4; // Adjusted for visibility
+    const scale = Math.min(width, height) * 0.25; // Much smaller scale
+    const fov = 1000;
+    const viewDistance = 6; // Much farther away
 
     // Draw connections first (background layer)
     links.forEach((link) => {

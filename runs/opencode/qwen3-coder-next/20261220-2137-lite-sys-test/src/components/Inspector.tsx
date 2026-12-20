@@ -8,7 +8,6 @@ interface NodeProp {
   hue: number;
   channel: string;
   voltage: number;
-  count: number; // number of particles in this node's cluster
 }
 
 export const Inspector = ({ nodes, onNodeSelect }: { nodes: NodeProp[], onNodeSelect: (index: number) => void }) => {
@@ -36,16 +35,12 @@ export const Inspector = ({ nodes, onNodeSelect }: { nodes: NodeProp[], onNodeSe
             key={node.id}
             className={`node ${node.selected ? 'selected' : ''}`}
             onClick={() => onNodeSelect(index)}
-            style={{
-              '--accent': `hsl(${node.hue}, 100%, 50%)`,
-            } as React.CSSProperties}
           >
             <div className="node-left">
-              <span className="node-id">{node.label}</span>
+              <span className="node-id">{node.channel}</span>
               <span className="node-label">{node.label}</span>
             </div>
             <div className="node-right">
-              <span className="node-channel">{node.channel}</span>
               <span className="node-voltage">{node.voltage.toFixed(2)} V</span>
               <span className="node-status">{node.selected ? '●' : '○'}</span>
             </div>

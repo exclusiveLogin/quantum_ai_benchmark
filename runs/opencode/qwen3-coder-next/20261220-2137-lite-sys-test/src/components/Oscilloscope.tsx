@@ -1,10 +1,11 @@
-import { useRef, useEffect, useCallback } from 'react';
+import { useRef, useEffect, useCallback, useState } from 'react';
 import { useSimulation } from '../hooks/useSimulation';
 
 export const Oscilloscope = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animationRef = useRef<number>();
   const { pulseHz, uptime } = useSimulation();
+  const [isPlaying, setIsPlaying] = useState(true);
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -16,15 +17,20 @@ export const Oscilloscope = () => {
     let lastTime = performance.now();
 
     const draw = (time: number) => {
+      if (!isPlaying) {
+        animationRef.current = requestAnimationFrame(draw);
+        return;
+      }
+
       const dt = (time - lastTime) / 1000;
       lastTime = time;
 
       // Clear with trail effect
-      ctx.fillStyle = 'rgba(10, 10, 15, 0.15)';
+      ctx.fillStyle = 'rgba(10, 10, 15, 0.2)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       // Draw grid
-      ctx.strokeStyle = '#333';
+      ctx.strokeStyle = '#2a2a35';
       ctx.lineWidth = 0.5;
       ctx.beginPath();
       for (let x = 0; x < canvas.width; x += 40) {
@@ -37,8 +43,9 @@ export const Oscilloscope = () => {
       }
       ctx.stroke();
 
-      // Time window
-      const timeWindow = Math.min(uptime * 2, canvas.width);
+      // Time window - scrolling effect
+      const timeWindow = 180;
+      const offset = (uptime * 50) % 40;
 
       // Draw CH1 (impulses) - cyan
       ctx.strokeStyle = '#00f0ff';
@@ -46,10 +53,13 @@ export const Oscilloscope = () => {
       ctx.shadowBlur = 4;
       ctx.shadowColor = '#00f0ff';
       ctx.beginPath();
-      for (let x = 0; x < timeWindow; x++) {
+      for (let x = 0; x < canvas.width; x++) {
         // Fast pulses based on pulseHz
         const frequency = 0.05 + pulseHz * 0.02;
-        const y = canvas.height / 2 + Math.sin(x * frequency + uptime * 2) * Math.sin(x * 0.2) * 40 * (0.5 + pulseHz * 0.1);
+        const baseY = canvas.height / 2;
+        const noise = Math.random() * 10 - 5;
+        const wave = Math.sin((x + offset) * frequency + uptime * 2) * 40;
+        const y = baseY + wave + noise * (0.5 + pulseHz * 0.1);
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
@@ -61,9 +71,12 @@ export const Oscilloscope = () => {
       ctx.shadowBlur = 4;
       ctx.shadowColor = '#ff0055';
       ctx.beginPath();
-      for (let x = 0; x < timeWindow; x++) {
+      for (let x = 0; x < canvas.width; x++) {
         // Slower wave for core energy
-        const y = canvas.height / 2 + Math.cos(x * 0.03 + uptime * 0.8) * 30 + Math.sin(x * 0.08) * 15;
+        const baseY = canvas.height / 2;
+        const slowWave = Math.cos((x + offset) * 0.03 + uptime * 0.5) * 25;
+        const detail = Math.sin((x + offset) * 0.08) * 10;
+        const y = baseY + slowWave + detail;
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
@@ -90,7 +103,7 @@ export const Oscilloscope = () => {
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, [pulseHz, uptime]);
+  }, [pulseHz, uptime, isPlaying]);
 
   return (
     <canvas
