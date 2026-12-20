@@ -31,6 +31,7 @@ export const App = () => {
     currentTime,
     uptime,
     applyPreset,
+    canvasRef,
     addLog,
     simRef,
   } = useSimulation(containerRef);
@@ -97,6 +98,7 @@ export const App = () => {
         {/* Scene (Center) */}
         <section className="scene-zone">
           <SimulationCanvas
+            ref={canvasRef}
             width={600}
             height={450}
             onMount={(canvas, ctx) => {

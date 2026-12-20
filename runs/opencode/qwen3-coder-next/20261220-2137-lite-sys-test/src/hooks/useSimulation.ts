@@ -36,6 +36,7 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
 
   const simRef = useRef<Simulation | null>(null);
   const requestRef = useRef<number>();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const addLog = useCallback((source: string, level: string, message: string, hue: number) => {
     const id = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -118,6 +119,7 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
     currentTime,
     uptime,
     applyPreset,
+    canvasRef,
     addLog,
     simRef,
     nodes,
