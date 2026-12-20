@@ -1,7 +1,7 @@
 # T2 — Стандalone режим
 
-- статус: todo
-- роль: lead
+- статус: done
+- роль: developer
 - план: READY (2 шагов)
 - scope: lite
 - DoD: vite preview работает, data.json загружается

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useSimulation } from './hooks/useSimulation';
 import { Inspector } from './components/Inspector';
 import { Telemetry } from './components/Telemetry';
@@ -8,39 +9,46 @@ import { EqualizerWidget } from './components/EqualizerWidget';
 import { LocusWidget } from './components/LocusWidget';
 import { Oscilloscope } from './components/Oscilloscope';
 import { PresetButtons } from './components/PresetButtons';
-import { useRef, useEffect } from 'react';
 
 export const App = () => {
+  const containerRef = useRef<HTMLDivElement>(null);
   const {
+    particleCount,
+    setParticleCount,
+    topology,
+    setTopology,
+    rotationSpeed,
+    setRotationSpeed,
+    linkDensity,
+    setLinkDensity,
+    pulseHz,
+    setPulseHz,
+    accentColor,
+    setAccentColor,
     nodeSelection,
+    handleNodeSelect,
     logs,
+    currentTime,
     uptime,
     applyPreset,
-  } = useSimulation();
+    canvasRef,
+    addLog,
+    simRef,
+  } = useSimulation(containerRef);
 
-  // Refs for simulation
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const simRef = useRef<any>(null);
-
-  // Initialize simulation on mount
-  useEffect(() => {
-    // Lazy load simulation
-    import('./domain/simulation').then(({ Simulation }) => {
-      simRef.current = new Simulation(150, 'sphere');
-      
-      // Initial render
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const ctx = canvas.getContext('2d');
-        if (ctx && simRef.current) {
-          simRef.current.draw(ctx, canvas.width, canvas.height, '#00f0ff');
-        }
-      }
-    });
-  }, []);
+  const topologyPresets = [
+    { id: 'sphere', label: 'Fibonacci sphere', desc: 'Golden-ratio spiral' },
+    { id: 'torus', label: 'Torus ring', desc: 'XZ plane donut' },
+    { id: 'fractal-tree', label: 'Fractal tree', desc: 'Recursive branches' },
+    { id: 'fractal-snowflake', label: 'Snowflake', desc: 'Hexagonal symmetry' },
+    { id: 'bundle', label: 'Bundle', desc: 'Tight core' },
+    { id: 'bundle-broken', label: 'Broken bundle', desc: 'Fragmented' },
+    { id: 'drift', label: 'Drift ribbon', desc: 'Wavy flow' },
+    { id: 'lattice', label: 'Lattice', desc: 'Grid pattern' },
+  ];
 
   return (
-    <div className="app" style={{ '--accent-color': '#00f0ff' } as React.CSSProperties}>
+    <div className="app" ref={containerRef} style={{ '--accent-color': accentColor } as React.CSSProperties}>
       {/* Header */}
       <header className="header">
         <div className="header-left">
@@ -58,18 +66,32 @@ export const App = () => {
       <main className="main-grid">
         {/* Inspector (Left) */}
         <aside className="inspector-zone">
-          <Inspector />
+          <Inspector 
+            nodes={Array.from({length: 8}, (_, i) => ({
+              id: i,
+              label: `NX-${i.toString().padStart(2, '0')}`,
+              selected: nodeSelection.includes(i),
+              hue: 180 + i * 20
+            }))}
+            onNodeSelect={handleNodeSelect}
+          />
           <div className="spec-cards">
-            {[
-              { title: 'Fibonacci sphere', desc: 'Particles on golden-ratio spiral' },
-              { title: 'Custom matrices', desc: 'Canvas 2D X/Y/Z and perspective' },
-              { title: 'Dual-channel scope', desc: 'Oscilloscope with trace' },
-            ].map((spec, i) => (
-              <div key={i} className="spec-card">
-                <h4>{spec.title}</h4>
-                <p>{spec.desc}</p>
-              </div>
-            ))}
+            <h4>TOPOLOGY</h4>
+            <div className="topology-selector">
+              {topologyPresets.map((t) => (
+                <button
+                  key={t.id}
+                  className={`topology-card ${topology === t.id ? 'active' : ''}`}
+                  onClick={() => setTopology(t.id)}
+                >
+                  <span className="topology-name">{t.label}</span>
+                  <span className="topology-desc">{t.desc}</span>
+                </button>
+              ))}
+            </div>
+            <p className="spec-note">
+              {topologyPresets.find(t => t.id === topology)?.desc || ''}
+            </p>
           </div>
         </aside>
 
@@ -79,17 +101,19 @@ export const App = () => {
             ref={canvasRef}
             width={600}
             height={450}
-            onMount={(canvas, ctx) => {
+            onUpdate={(ctx, width, height) => {
               if (simRef.current) {
-                simRef.current.draw(ctx, canvas.width, canvas.height, '#00f0ff');
+                simRef.current.update();
+                simRef.current.draw(ctx, width, height, accentColor);
               }
             }}
           />
           <div className="scene-info">
-            <div className="info-item">Rotation: 1.00x</div>
-            <div className="info-item">Links: 55%</div>
-            <div className="info-item">Pulse: 1.2 Hz</div>
+            <div className="info-item">Rotation: {rotationSpeed.toFixed(2)}x</div>
+            <div className="info-item">Links: {(linkDensity * 100).toFixed(0)}%</div>
+            <div className="info-item">Pulse: {pulseHz.toFixed(1)} Hz</div>
             <div className="info-item">Selected: {nodeSelection.length} nodes</div>
+            <div className="info-item">Topology: {topology}</div>
           </div>
         </section>
 
@@ -105,14 +129,27 @@ export const App = () => {
               <h4>ЛОКУС РАСПРЕДЕЛЕНИЯ ЭНЕРГИИ</h4>
               <LocusWidget />
             </div>
+            <div className="widget">
+              <h4>ОСЦИЛЛОГРАФ</h4>
+              <Oscilloscope />
+            </div>
           </div>
         </section>
       </main>
 
       {/* Dock (Bottom) */}
       <footer className="dock-zone">
-        <PresetButtons />
-        <Dock />
+        <PresetButtons applyPreset={applyPreset} />
+        <Dock 
+          rotationSpeed={rotationSpeed} 
+          setRotationSpeed={setRotationSpeed}
+          linkDensity={linkDensity} 
+          setLinkDensity={setLinkDensity}
+          pulseHz={pulseHz} 
+          setPulseHz={setPulseHz}
+          particleCount={particleCount}
+          setParticleCount={setParticleCount}
+        />
       </footer>
     </div>
   );

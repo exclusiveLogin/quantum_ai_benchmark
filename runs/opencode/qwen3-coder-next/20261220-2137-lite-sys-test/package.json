@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
+    "postbuild": "node copy-data.mjs",
     "preview": "vite preview",
-    "lite": "vite build && npm run preview",
+    "lite": "npm run build && npm run preview",
     "dev": "vite",
-    "verify": "node ../../tools/run.mjs verify"
+    "verify": "node ../tools/run.mjs . --mode lite --check"
   },
   "dependencies": {
     "react": "^18.3.1",
