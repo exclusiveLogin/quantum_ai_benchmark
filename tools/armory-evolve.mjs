@@ -12,14 +12,18 @@ import path from 'node:path';
 import {
   appendJsonl,
   armoryPaths,
+  gitPrefix,
   isDir,
   isFile,
+  isInsideChildArmoryScope,
+  listChildArmoryScopes,
   matchScope,
   normPath,
   nowIso,
   readArmoryConfig,
   readJson,
   resolveArmoryRoot,
+  scopeGitPath,
   writeJson,
 } from './armory-core.mjs';
 
@@ -111,15 +115,19 @@ export function cmdEvolve(args) {
     const marked = git(root, ['log', '-1', '--format=%H', '--', `armory_spec/goals/${meta.id}.md`]);
     const archiveSha = (marked.stdout || '').trim();
     if (!archiveSha) continue;
-    const log = git(root, ['log', '--format=%H%x09%s', `${archiveSha}..HEAD`]);
+    const log = git(root, ['log', '--format=%H%x09%s', `${archiveSha}..HEAD`, '--', '.']);
     if (log.status !== 0) continue;
+    const prefix = gitPrefix(root);
+    const childScopes = listChildArmoryScopes(root);
     for (const line of (log.stdout || '').split(/\r?\n/).filter(Boolean)) {
       const [sha, ...rest] = line.split('\t');
       const subject = rest.join('\t');
       if (!fixTest(subject, cfg.fixPattern)) continue;
       if (handled(goals, meta.id, sha)) continue;
-      const diff = git(root, ['diff-tree', '--no-commit-id', '--name-only', '-r', sha]);
-      const files = (diff.stdout || '').split(/\r?\n/).filter(Boolean);
+      const diff = git(root, ['diff-tree', '--no-commit-id', '--name-only', '-r', '--relative', sha, '--', '.']);
+      const files = (diff.stdout || '').split(/\r?\n/)
+        .map((file) => scopeGitPath(file, prefix))
+        .filter((file) => file && !isInsideChildArmoryScope(root, file, childScopes));
       if (!intersects(meta.scope, files)) continue;
       const doc = {
         id: crypto.randomUUID(),

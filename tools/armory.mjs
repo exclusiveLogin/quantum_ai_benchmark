@@ -18,6 +18,7 @@ import process from 'node:process';
 import {
   ARMORY_SCHEMA_VERSION,
   DoDCriterion,
+  OpenQuestion,
   TaskSlice,
   checkArmory,
 } from '../schema/armory.mjs';
@@ -32,12 +33,15 @@ import {
   endSessionCleanly,
   ensureArmoryLayout,
   findOtherBusySessions,
+  findParentArmoryScope,
   formatArmoryXml,
+  gitPrefix,
   hasOrphanedSessionMarker,
   hasTaskProbeFiles,
   isFile,
   isSlicePlanReady,
   listActiveTasks,
+  listChildArmoryScopes,
   listFeatures,
   listSessions,
   matchScope,
@@ -179,7 +183,10 @@ function cmdProcess(args) {
 
 function cmdInit(args) {
   const startedAt = nowIso();
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  // `--nested` ставит скоуп в текущей папке (или `--dir`), даже если выше уже есть Armory.
+  const root = args.nested
+    ? path.resolve(process.cwd(), args.dir && args.dir !== true ? String(args.dir) : '.')
+    : resolveArmoryRoot(process.cwd(), args.dir);
   const p = ensureArmoryLayout(root);
   const audit = auditInitHashes(root);
   const pruned = pruneInitDrafts(root, audit);
@@ -207,6 +214,25 @@ function cmdInit(args) {
       'Новые файлы init не видит: сирот вне codeRefs ищет модель (query --grep / discover).',
       'Срезы: drafts/design.jsonl (файлы), drafts/features.jsonl (дока и фичи), drafts/tasks.jsonl (задачи).',
     ].join('\n')));
+}
+
+function cmdScope(args) {
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const sid = resolveSessionId(args.session);
+  const session = readSession(root, sid);
+  const parent = findParentArmoryScope(root);
+  const children = listChildArmoryScopes(root);
+  console.log(formatArmoryXml('scope', {
+    root,
+    parent: parent || '',
+    gitPrefix: gitPrefix(root),
+    session: session ? sid : '',
+  }, [
+    `parentScope: ${parent || '—'}`,
+    `childScopes: ${children.join(', ') || '—'}`,
+    `gitPrefix: ${gitPrefix(root) || '—'}`,
+    `activeSession: ${session ? `${sid} (${session.role || 'none'})` : '—'}`,
+  ].join('\n')));
 }
 
 function cmdDraft(args) {
@@ -605,6 +631,8 @@ function cmdNew(args) {
     scope,
     canonRefs: [],
     blastRadius: [],
+    investigatedSources: [],
+    openQuestions: [],
     slices: [],
     hitlDecisions: [],
     shadowedReport: [],
@@ -695,6 +723,16 @@ function settleSlices(root, meta, slices) {
 }
 
 function assertReadyGate(root, meta, cmdName, profile = 'balanced') {
+  const openQs = (meta.openQuestions || []).filter((q) => !q.resolved);
+  if (openQs.length) {
+    die({
+      blocked: `${cmdName}: задача ${meta.id} не может перейти в hot`,
+      why: `есть незакрытые неоднозначности [${openQs.map((q) => `${q.id}: ${q.question}`).join('; ')}]`,
+      purpose: 'dev получает полностью уточнённый контракт без угадывания',
+      instruction: `добери ответ в коде/доках или уточни у пользователя и закрой через \`node tools/armory.mjs investigate --task ${meta.id} --answer "${openQs[0].id}|ответ"\``,
+      resume: `повтори ${cmdName} --task ${meta.id}`,
+    });
+  }
   if (!meta.dodIds.length) die(`${cmdName}: у задачи ${meta.id} нет DoD — сначала \`armory propose\``);
   if (!meta.slices.length) {
     die(`${cmdName}: у задачи ${meta.id} 0 слайсов. Слайсы — это атомарные шаги для выполнения DoD; нарежь хотя бы один (\`--slice "S1|...|..."\`).`);
@@ -735,6 +773,111 @@ function assertReadyGate(root, meta, cmdName, profile = 'balanced') {
   });
   if (changed) return writeTaskMeta(root, { ...meta, slices: nextSlices });
   return meta;
+}
+
+function applyInvestigationArgs(root, meta, args) {
+  const p = armoryPaths(root);
+  const sourcesAdd = [...(args.multi?.source || [])]
+    .flatMap((s) => String(s).split(','))
+    .map((s) => normPath(s.trim()))
+    .filter(Boolean);
+  const findings = (args.multi?.finding || []).map((s) => String(s).trim()).filter(Boolean);
+  const qInputs = (args.multi?.question || []).map((s) => String(s).trim()).filter(Boolean);
+  const aInputs = (args.multi?.answer || []).map((s) => String(s).trim()).filter(Boolean);
+
+  if (!sourcesAdd.length && !findings.length && !qInputs.length && !aInputs.length) {
+    return { meta, changed: false, notes: [] };
+  }
+
+  const investigatedSources = [...new Set([...(meta.investigatedSources || []), ...sourcesAdd])];
+  const questions = (meta.openQuestions || []).map((q) => ({ ...q }));
+  const decisionLines = [];
+  const notes = [];
+
+  for (const rawQ of qInputs) {
+    const idxBar = rawQ.indexOf('|');
+    let qId;
+    let qText;
+    if (idxBar > 0) {
+      qId = rawQ.slice(0, idxBar).trim();
+      qText = rawQ.slice(idxBar + 1).trim();
+    } else {
+      let n = questions.length + 1;
+      while (questions.some((q) => q.id === `Q${n}`)) n += 1;
+      qId = `Q${n}`;
+      qText = rawQ;
+    }
+    if (!qText) die(`investigate: пустой текст вопроса "${rawQ}"`);
+    const v = checkArmory(OpenQuestion, {
+      id: qId,
+      question: qText,
+      checkedSources: investigatedSources,
+      answer: '',
+      resolved: false,
+    }, `question:${qId}`);
+    if (!v.ok) die(v.issues.join('; '));
+    const idx = questions.findIndex((q) => q.id === qId);
+    if (idx >= 0) questions[idx] = v.data;
+    else questions.push(v.data);
+    decisionLines.push(`- [вопрос ${qId}] ${qText}${investigatedSources.length ? ` (проверено: ${investigatedSources.join(', ')})` : ''}`);
+    notes.push(`открыт вопрос ${qId}: ${qText}`);
+  }
+
+  for (const rawA of aInputs) {
+    const idxBar = rawA.indexOf('|');
+    if (idxBar <= 0) die(`investigate: плохой --answer "${rawA}" (ожидается "Q1|ответ")`);
+    const qId = rawA.slice(0, idxBar).trim();
+    const ans = rawA.slice(idxBar + 1).trim();
+    if (!ans) die(`investigate: пустой ответ для ${qId}`);
+    const idx = questions.findIndex((q) => q.id === qId);
+    if (idx < 0) die(`investigate: вопрос ${qId} не найден в задаче ${meta.id}`);
+    questions[idx] = { ...questions[idx], answer: ans, resolved: true };
+    decisionLines.push(`- [ответ ${qId}] ${questions[idx].question} -> ${ans}`);
+    notes.push(`закрыт вопрос ${qId}`);
+  }
+
+  for (const f of findings) {
+    decisionLines.push(`- [исследование] ${f}`);
+    notes.push(`вывод: ${f}`);
+  }
+
+  if (decisionLines.length) {
+    const decPath = path.join(p.tasksDir, meta.id, 'decisions.md');
+    fs.mkdirSync(path.dirname(decPath), { recursive: true });
+    if (!isFile(decPath)) {
+      fs.writeFileSync(decPath, `# ${meta.id} — ${meta.title}\n\n## Договорённости (живой контекст до archive)\n\n`, 'utf8');
+    }
+    fs.appendFileSync(decPath, `${decisionLines.join('\n')}\n`, 'utf8');
+  }
+
+  const next = writeTaskMeta(root, { ...meta, investigatedSources, openQuestions: questions });
+  return { meta: next, changed: true, notes };
+}
+
+function cmdInvestigate(args) {
+  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  ensureArmoryLayout(root);
+  const id = currentTaskId(root, args) || String(args._[0] || '').trim();
+  if (!id) die('investigate: нужен --task <id>');
+  const meta = readTaskMeta(root, id);
+  if (!meta) die(`investigate: задача ${id} не найдена`);
+  guardTransition(meta, 'investigate');
+
+  const res = applyInvestigationArgs(root, meta, args);
+  const openCount = (res.meta.openQuestions || []).filter((q) => !q.resolved).length;
+  const totalCount = (res.meta.openQuestions || []).length;
+  const bodyLines = [
+    `sources(${(res.meta.investigatedSources || []).length}): ${(res.meta.investigatedSources || []).join(', ') || '—'}`,
+    `questions: open=${openCount}/${totalCount}`,
+    ...(res.meta.openQuestions || []).map((q) => `- [${q.resolved ? 'resolved' : 'OPEN'}] ${q.id}: ${q.question}${q.resolved ? ` -> ${q.answer}` : ''}`),
+    ...res.notes,
+    `next: ${formatNextStep(nextStep(res.meta))}`,
+  ];
+  console.log(formatArmoryXml('investigate', {
+    task: id,
+    open_questions: openCount,
+    look: `armory_spec/tasks/${id}/decisions.md`,
+  }, bodyLines.join('\n')));
 }
 
 function cmdPropose(args) {
@@ -799,6 +942,8 @@ function cmdPropose(args) {
   if (args.multi.slice && args.multi.slice.length) {
     meta = { ...meta, slices: mergeSlices(root, meta, args.multi.slice) };
   }
+  const invRes = applyInvestigationArgs(root, meta, args);
+  meta = invRes.meta;
   if (args.ready || goDev) {
     const clean = cleanTreeRefusal(root, meta.id);
     if (clean) die(clean);
@@ -942,6 +1087,13 @@ function buildWarmBrief(root, meta) {
   if (meta.slices.length) {
     lines.push(`slices: ${meta.slices.map((s) => `${s.id}[${s.status}|${isSlicePlanReady(s) ? 'plan' : 'NO_PLAN'}]`).join(' ')}`);
   }
+  if ((meta.investigatedSources || []).length) {
+    lines.push(`investigated: [${meta.investigatedSources.join(', ')}]`);
+  }
+  if ((meta.openQuestions || []).length) {
+    const openQs = meta.openQuestions.filter((q) => !q.resolved);
+    lines.push(`open_questions(${openQs.length}/${meta.openQuestions.length}): ${meta.openQuestions.map((q) => `${q.id}[${q.resolved ? 'ok' : 'OPEN'}]: ${q.question}`).join(' | ')}`);
+  }
 
   const feats = listFeatures(root).filter((f) => meta.featureRefs.includes(f.id)
     || (f.codeRefs || []).some((c) => meta.scope.some((g) => matchScope(normPath(c.file), [g]))));
@@ -1010,6 +1162,8 @@ function cmdReopen(args) {
     scope: [...new Set([...parent.scope, ...parseScopeList(args)])],
     canonRefs: [...parent.canonRefs],
     blastRadius: parent.dropped ? [...parent.blastRadius] : [...new Set([...parent.dodIds, ...parent.blastRadius])],
+    investigatedSources: [],
+    openQuestions: [],
     slices: [],
     hitlDecisions: [],
     shadowedReport: [],
@@ -1241,7 +1395,7 @@ function cmdHandoff(args) {
     toRole: String(args.to && args.to !== true ? args.to : 'dev'),
     done: String(args.done && args.done !== true ? args.done : ''),
     need: String(args.need && args.need !== true ? args.need : ''),
-    questions: args.question && args.question !== true ? [String(args.question)] : [],
+    questions: (args.multi?.question && args.multi.question.length) ? args.multi.question.map(String) : [],
   };
   appendJsonl(path.join(p.tasksDir, taskId, 'handoffs.jsonl'), entry);
   syncFactoryEvent(root, 'armory.comms', entry.fromRole, taskId, { kind: 'handoff', to: entry.toRole, summary: `${entry.fromRole}->${entry.toRole}: ${entry.done}` });
@@ -1374,7 +1528,7 @@ async function delegate(modName, fnName, args) {
   return mod[fnName](args);
 }
 
-const TASK_SUBS = new Set(['create', 'propose', 'ready', 'pause', 'drop', 'slice', 'warm', 'reopen', 'status', 'fsm']);
+const TASK_SUBS = new Set(['create', 'investigate', 'propose', 'ready', 'pause', 'drop', 'slice', 'warm', 'reopen', 'status', 'fsm']);
 
 function taskSlug(text) {
   const slug = String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
@@ -1500,6 +1654,7 @@ async function cmdTaskFacade(args) {
   const sub = args._[0] || 'status';
   if (!TASK_SUBS.has(sub)) return cmdTaskMacro(args);
   if (sub === 'create') return cmdNew({ ...args, _: args._.slice(1) });
+  if (sub === 'investigate') return cmdInvestigate({ ...args, _: args._.slice(1) });
   if (sub === 'propose') return cmdPropose({ ...args, _: args._.slice(1) });
   if (sub === 'ready') return cmdReady({ ...args, _: args._.slice(1) });
   if (sub === 'pause') return cmdPauseOrDrop('pause', { ...args, _: args._.slice(1) });
@@ -1640,6 +1795,7 @@ const args = parseCliArgs(argv.slice(1));
 
 const handlers = {
   init: cmdInit,
+  scope: cmdScope,
   draft: cmdDraft,
   config: cmdConfig,
   status: cmdStatus,
@@ -1649,6 +1805,7 @@ const handlers = {
   check: cmdCheck,
   accept: cmdAccept,
   new: cmdNew,
+  investigate: cmdInvestigate,
   propose: cmdPropose,
   ready: cmdReady,
   warm: cmdWarm,

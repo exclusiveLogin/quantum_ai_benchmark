@@ -37,6 +37,7 @@ import {
   readTaskMeta,
   readUnreadBus,
   resolveArmoryRoot,
+  resolveArmoryRootForTarget,
   resolveEffectiveProfile,
   resolveSessionId,
   renderRefusal,
@@ -72,7 +73,7 @@ function roleCommandsBrief(role) {
   switch (role) {
     case 'coordinator': return 'init | draft list|add|done | new [--from-draft <key>] | warm | reopen | task fsm | board | adopt | roles merge | discover | query | feature add|link | session list|role|block|unblock';
     case 'explorer': return 'init | draft add --slice design|features|tasks | adopt | discover | query | feature add|link | ground | impact';
-    case 'proposer': return 'warm | propose --task <id> --dod ... | impact | slice | slice plan | ready';
+    case 'proposer': return 'warm | investigate --task <id> | propose --task <id> --dod ... | impact | slice | slice plan | ready';
     case 'dev': return 'slice status --slice <S1|all> --status doing|review | run | pain | diffuse';
     case 'diffuser': return 'diffuse --confirm-review | reject --reason "..." | archive';
     case 'architect': return 'canon add | canon rehash | roles merge | coherence --rehash-sources --heal | session unblock --canon-lock';
@@ -138,8 +139,30 @@ const args = parseCliArgs(argv.slice(1));
 const harness = String(args.harness && args.harness !== true ? args.harness : 'cli');
 const payload = readStdinJson();
 
-const startDir = payload.workspace_roots?.[0] || payload.cwd || process.cwd();
-const root = resolveArmoryRoot(startDir, args.dir);
+const startDir = payload.cwd || payload.workspace_roots?.[0] || process.cwd();
+const toolInputEarly = payload.tool_input || payload.input || {};
+const fileTargetEarly = payload.file_path || toolInputEarly.file_path || toolInputEarly.path || toolInputEarly.target_file || args.file || '';
+const shellTargetEarly = toolInputEarly.command || payload.command || args.shell || '';
+
+/** Корень хука: `--dir` → файл правки → пути shell → cwd / workspace. */
+function resolveHookRoot() {
+  if (args.dir && args.dir !== true) return resolveArmoryRoot(startDir, args.dir);
+  if (fileTargetEarly) return resolveArmoryRootForTarget(String(fileTargetEarly), startDir, args.dir);
+  if (event === 'before-shell' && shellTargetEarly) {
+    const dirFlag = String(shellTargetEarly).match(/--dir\s+(\S+)/);
+    if (dirFlag) return resolveArmoryRoot(startDir, dirFlag[1].replace(/^['"]|['"]$/g, ''));
+    const tokens = String(shellTargetEarly).replace(/\\/g, '/').split(/[\s'"]+/);
+    for (const tok of tokens) {
+      if (!tok || tok.startsWith('-')) continue;
+      if (!tok.includes('/') && !tok.includes('armory_spec') && !path.isAbsolute(tok)) continue;
+      const found = resolveArmoryRootForTarget(tok, startDir, null);
+      if (hasArmoryOverlay(found)) return found;
+    }
+  }
+  return resolveArmoryRoot(startDir, args.dir);
+}
+
+const root = resolveHookRoot();
 const sid = resolveSessionId(args.session || payload.session_id || payload.conversation_id);
 const activeOverlay = hasArmoryOverlay(root);
 let session = activeOverlay ? readSession(root, sid) : null;
@@ -389,9 +412,12 @@ if (event === 'prompt-submit') {
 }
 
 // Для остальных хуков: если оверлей не инициализирован и путь не в `armory_spec/canon/`, сразу выходим.
-const toolInput = payload.tool_input || payload.input || {};
-const fileTarget = payload.file_path || toolInput.file_path || toolInput.path || toolInput.target_file || args.file || '';
-const shellTarget = toolInput.command || payload.command || args.shell || '';
+const toolInput = toolInputEarly;
+const fileTarget = fileTargetEarly;
+const shellTarget = shellTargetEarly;
+const absFileTarget = fileTarget
+  ? (path.isAbsolute(String(fileTarget)) ? String(fileTarget) : path.resolve(startDir, String(fileTarget)))
+  : '';
 
 if (!activeOverlay && !String(fileTarget).replace(/\\/g, '/').includes('armory_spec/canon')) {
   emitHarnessResponse(harness, { allow: true });
@@ -403,7 +429,7 @@ if (event === 'before-edit') {
     emitHarnessResponse(harness, { allow: true });
     process.exit(0);
   }
-  const res = evaluatePolicy(root, session, { kind: 'edit', target: fileTarget });
+  const res = evaluatePolicy(root, session, { kind: 'edit', target: absFileTarget || fileTarget });
   logTick(root, sid, 'before-edit', { file: fileTarget, decision: res.decision });
   if (res.decision === 'deny') {
     const denyLook = session?.status === 'blocked'
@@ -480,7 +506,7 @@ if (event === 'before-shell') {
 }
 
 if (event === 'after-edit') {
-  const absOrRel = String(fileTarget);
+  const absOrRel = String(absFileTarget || fileTarget);
   const relNorm = normPath(path.isAbsolute(absOrRel) ? path.relative(root, absOrRel) : absOrRel);
   if (relNorm.includes('armory_spec/canon/')) {
     // Архитектор поправил файл в Canon -> каскадно обновляем оглавление (rules.json + rootHash).

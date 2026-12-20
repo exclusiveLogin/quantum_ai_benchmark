@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { armoryPaths, normPath, nowIso, readFeature, sha256File, writeFeature } from './armory-core.mjs';
+import { armoryPaths, gitPrefix, isInsideChildArmoryScope, listChildArmoryScopes, normPath, nowIso, readFeature, sha256File, stripGitPrefix, writeFeature } from './armory-core.mjs';
 
 const LOCK_MS = 60_000;
 
@@ -43,19 +43,23 @@ export function fingerprintState(root) {
   return { ok: true, fingerprint, head: head.stdout.trim(), triples };
 }
 
-/** Грязные и неотслеживаемые пути, кроме `.armory/`. */
+/** Грязные и неотслеживаемые пути, кроме `.armory/` и дочерних скоупов. */
 function dirtyTriples(root) {
-  const status = git(root, ['status', '--porcelain', '-z', '--untracked-files=all']);
+  const status = git(root, ['status', '--porcelain', '-z', '--untracked-files=all', '--', '.']);
   if (!status.ok) return [];
+  const prefix = gitPrefix(root);
+  const childScopes = listChildArmoryScopes(root);
   const records = parsePorcelain(status.stdout);
   const triples = [];
   for (const rec of records) {
-    if (!rec.path || rec.path.startsWith('.armory/')) continue;
+    const rel = stripGitPrefix(rec.path, prefix);
+    if (!rel || rel.startsWith('.armory/')) continue;
+    if (isInsideChildArmoryScope(root, rel, childScopes)) continue;
     if (rec.status.includes('D')) {
-      triples.push({ path: rec.path, size: -1, mtimeNs: '0' });
+      triples.push({ path: rel, size: -1, mtimeNs: '0' });
       continue;
     }
-    const abs = path.join(root, rec.path);
+    const abs = path.join(root, rel);
     let size = -1;
     let mtimeNs = '0';
     try {
@@ -63,7 +67,7 @@ function dirtyTriples(root) {
       size = st.size;
       mtimeNs = st.mtimeNs !== undefined ? String(st.mtimeNs) : String(st.mtimeMs);
     } catch { /* файл исчез между status и stat */ }
-    triples.push({ path: rec.path, size, mtimeNs });
+    triples.push({ path: rel, size, mtimeNs });
   }
   triples.sort((a, b) => a.path.localeCompare(b.path));
   return triples;
@@ -150,16 +154,22 @@ export function computeDelta(root) {
   const ancestor = git(root, ['merge-base', '--is-ancestor', index.indexedAt, 'HEAD']);
   if (!ancestor.ok) return { ok: true, full: true, entries: [], head: fp.head, notice: 'история не продолжает indexedAt — нужна полная пересборка' };
 
-  const diff = git(root, ['diff', '--name-status', '-M', '--find-renames', index.indexedAt, 'HEAD']);
+  const diff = git(root, ['diff', '--relative', '--name-status', '-M', '--find-renames', index.indexedAt, 'HEAD', '--', '.']);
   const entries = [];
+  const childScopes = listChildArmoryScopes(root);
   if (diff.ok) {
     for (const line of diff.stdout.split(/\r?\n/).filter(Boolean)) {
       const bits = line.split('\t');
       const code = bits[0] || '';
       if (code.startsWith('R') || code.startsWith('C')) {
-        entries.push({ type: 'R', from: normPath(bits[1]), path: normPath(bits[2]) });
+        const from = normPath(bits[1]);
+        const to = normPath(bits[2]);
+        if (isInsideChildArmoryScope(root, to, childScopes) || isInsideChildArmoryScope(root, from, childScopes)) continue;
+        entries.push({ type: 'R', from, path: to });
       } else if ('AMD'.includes(code[0])) {
-        entries.push({ type: code[0], path: normPath(bits[1]) });
+        const rel = normPath(bits[1]);
+        if (isInsideChildArmoryScope(root, rel, childScopes)) continue;
+        entries.push({ type: code[0], path: rel });
       }
     }
   }

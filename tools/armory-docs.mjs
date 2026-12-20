@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  hasArmoryOverlay,
   isDir,
   isFile,
   listFeatures,
@@ -33,8 +34,11 @@ function walk(root) {
       const next = rel ? `${rel}/${name}` : name;
       let st;
       try { st = fs.statSync(abs); } catch { continue; }
-      if (st.isDirectory()) step(abs, next);
-      else out.push(normPath(next));
+      if (st.isDirectory()) {
+        // Вложенный скоуп принадлежит своему Armory, родитель его документы не читает.
+        if (next && hasArmoryOverlay(abs)) continue;
+        step(abs, next);
+      } else out.push(normPath(next));
     }
   };
   step(root, '');

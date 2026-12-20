@@ -20,7 +20,11 @@ disable-model-invocation: true
 1. Подними задачу и прочитай бриф: `node tools/armory.mjs warm <id>`. <!-- step: warm locked -->
    Бриф собирает решения (`decisions.md`), последние handoffs, боль проб, статус слайсов, фичи по scope и дрейф их хешей, Canon и baseline DoD в зоне удара, строку `next:`.
 2. <!-- step: drift --> В начале прогрева: `node tools/armory.mjs coherence --task <id> --phase warm`. Перескажи пользователю подсветку. Мутация чужой фичи, Baseline или кода — показать цепочку, не ронять прогрев из-за нового хеша и не переснимать печать. Ожидаемая мутация этой фазы — только оверлей этой задачи.
-3. Критерии и глобальный Canon: `node tools/armory.mjs propose --task <id> --scope <glob> --dod "DOD-1|F-ID|описание|full|reviewScope|probe.mjs"`. При DoD + scope задача становится `warm`. <!-- step: propose locked -->
+2.1. <!-- step: investigate --> **Уточнение и разведка пустот (без оверхеда на ясных задачах).** Формулируя `DoD`, слайсы и `slice plan`, проверь, хватает ли данных для подробного плана `dev` от и до:
+   - если всё ясно из запроса и карты — иди сразу к шагу 3 без лишних команд;
+   - если вскрылись пустоты — сначала добери ответы сам в коде, доках, Canon и `query`/`discover`;
+   - если неоднозначность осталась после исследования — зафиксируй источник и вопрос `node tools/armory.mjs investigate --task <id> --source "<файл>" --question "Q1|<вопрос>"`, спроси человека (HITL) и закрой ответом `--answer "Q1|<ответ>"`. Пока есть открытые вопросы, `ready` в `hot` не пустит.
+3. Критерии и глобальный Canon: `node tools/armory.mjs propose --task <id> --scope <glob> --dod "DOD-1|F-ID|описание|full|reviewScope|probe.mjs"`. Не копируй сырую фразу пользователя: формулируй проверяемый контракт. При DoD + scope задача становится `warm`. <!-- step: propose locked -->
 4. Зона удара: `node tools/armory.mjs impact --task <id>`. Пересечение с чужой фичей — HITL до кода. <!-- step: impact locked -->
 5. Нарезка: `node tools/armory.mjs slice --task <id> --slice "S1|...|scope|DOD-1|parallel|"`. <!-- step: slice -->
 6. План для dev по каждому слайсу: `slice plan --task <id> --slice S1 --goal "..." --anchor "..." --contract "..." --step "file|что|проверка"`. <!-- step: plan -->

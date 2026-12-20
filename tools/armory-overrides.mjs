@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { OverrideFront, checkArmory } from '../schema/armory.mjs';
-import { ENGINE_ROOT, isDir, isFile, matchScope, normPath, sha256Text } from './armory-core.mjs';
+import { ENGINE_ROOT, gitPrefix, isDir, isFile, isInsideChildArmoryScope, listChildArmoryScopes, matchScope, normPath, scopeGitPath, sha256Text } from './armory-core.mjs';
 
 /** Встроенные исключения оптики: служебное и мусор сборки. */
 export const BUILD_DIRS = ['node_modules', 'dist', 'build', 'coverage', 'vendor'];
@@ -391,10 +391,12 @@ export function readTraversal(root) {
  */
 export function makeTraversalFilter(root) {
   const t = readTraversal(root);
+  const childScopes = listChildArmoryScopes(root);
   return (relRaw) => {
     const rel = normPath(relRaw);
     if (!rel) return false;
     if (t.include.length && matchScope(rel, t.include)) return true;
+    if (isInsideChildArmoryScope(root, rel, childScopes)) return false;
     if (t.exclude.length && matchScope(rel, t.exclude)) return false;
     const segs = rel.split('/');
     if (segs.some((s) => s.startsWith('.'))) return false;
@@ -410,14 +412,13 @@ export function isTraversable(root, rel) {
 }
 
 function gitListFiles(root) {
-  const r = spawnSync('git', ['-C', root, 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
+  const r = spawnSync('git', ['-C', root, 'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '.'], {
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
   });
   if (r.status !== 0 || !r.stdout) return null;
-  const top = spawnSync('git', ['-C', root, 'rev-parse', '--show-prefix'], { encoding: 'utf8' });
-  if (top.status !== 0) return null;
-  return r.stdout.split('\0').filter(Boolean).map(normPath);
+  const prefix = gitPrefix(root);
+  return r.stdout.split('\0').filter(Boolean).map((rel) => scopeGitPath(rel, prefix)).filter(Boolean);
 }
 
 function walkAll(root, rel = '', depth = 0, out = []) {

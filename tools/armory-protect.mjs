@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { armoryPaths, isDir, isFile, normPath, nowIso, readJson, sha256File, sha256Text, writeJson } from './armory-core.mjs';
+import { armoryPaths, gitPrefix, isDir, isFile, normPath, nowIso, readJson, scopeGitPath, sha256File, sha256Text, writeJson } from './armory-core.mjs';
 
 /** @type {{ name: string, test: (rel: string) => boolean }[]} */
 export const PROTECTED_SETS = [
@@ -74,13 +74,43 @@ export function listProtectedFiles(root) {
   return [...found].sort();
 }
 
+/** Каталог git: `.git` как папка или gitdir-файл worktree, поиск вверх от `root`. */
+function findGitDir(root) {
+  let cur = path.resolve(root);
+  while (true) {
+    const gitPath = path.join(cur, '.git');
+    if (isDir(gitPath)) return gitPath;
+    if (isFile(gitPath)) {
+      const text = fs.readFileSync(gitPath, 'utf8');
+      const match = text.match(/^gitdir:\s*(.+)$/m);
+      if (match) {
+        const raw = match[1].trim();
+        return path.isAbsolute(raw) ? raw : path.resolve(cur, raw);
+      }
+    }
+    const parent = path.dirname(cur);
+    if (parent === cur) return null;
+    cur = parent;
+  }
+}
+
 function readHeadFile(root) {
-  const headPath = path.join(root, '.git', 'HEAD');
+  const gitDir = findGitDir(root);
+  if (!gitDir) return null;
+  const headPath = path.join(gitDir, 'HEAD');
   if (!isFile(headPath)) return null;
   const head = fs.readFileSync(headPath, 'utf8').trim();
   if (head.startsWith('ref: ')) {
-    const ref = path.join(root, '.git', head.slice(5).trim());
+    const refRel = head.slice(5).trim();
+    const ref = path.join(gitDir, refRel);
     if (isFile(ref)) return fs.readFileSync(ref, 'utf8').trim();
+    const commonFile = path.join(gitDir, 'commondir');
+    if (isFile(commonFile)) {
+      const commonRaw = fs.readFileSync(commonFile, 'utf8').trim();
+      const commonDir = path.isAbsolute(commonRaw) ? commonRaw : path.resolve(gitDir, commonRaw);
+      const commonRef = path.join(commonDir, refRel);
+      if (isFile(commonRef)) return fs.readFileSync(commonRef, 'utf8').trim();
+    }
   }
   return head || null;
 }
@@ -132,7 +162,9 @@ function snapshotBase(root) {
 
 /** Хеш блоба коммита, с той же нормализацией CRLF, что у файла на диске. */
 function hashAtCommit(root, sha, rel) {
-  const text = gitText(root, ['show', `${sha}:${rel}`]);
+  const prefix = gitPrefix(root);
+  const spec = `${prefix}${rel}`;
+  const text = gitText(root, ['show', `${sha}:${spec}`]) ?? gitText(root, ['show', `${sha}:./${rel}`]);
   if (text == null) return null;
   return sha256Text(text.replace(/\r\n/g, '\n'));
 }
@@ -144,11 +176,12 @@ function hashAtCommit(root, sha, rel) {
 export function restoreSnapshot(root) {
   const base = snapshotBase(root);
   if (!base) return null;
-  const listed = gitText(root, ['ls-tree', '-r', '--name-only', base]);
+  const listed = gitText(root, ['ls-tree', '-r', '--name-only', base, '--', '.']);
   if (listed == null) return null;
+  const prefix = gitPrefix(root);
   const entries = {};
   for (const line of listed.split('\n')) {
-    const rel = normPath(line.trim());
+    const rel = scopeGitPath(line.trim(), prefix);
     if (!rel || !protectedSetOf(rel)) continue;
     const hash = hashAtCommit(root, base, rel);
     if (hash) entries[rel] = hash;

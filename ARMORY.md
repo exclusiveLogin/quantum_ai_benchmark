@@ -11,6 +11,7 @@
 
 - **Правило живой сессии (главный переключатель):** воркфлоу Armory действует **ТОЛЬКО пока существует активная сессия** (`.armory/sessions/<id>.json`, проверь через `node tools/armory.mjs status`). Если сессия закрыта (`<armory kind="exit" active="false">`) или отсутствует — **даже если правила Armory уже прочитаны в этом чате, НЕ следуй воркфлоу Armory** (`new/propose/slice/diffuse`), работай как обычный агент. Если сессию удалили вручную без `session end`, система выдаст `<armory kind="coherence_warn">` — обязательно предупреди пользователя о риске нарушения когеренции.
 - Триггер входа (`используй армори` / `armory`) поднимает каркас `armory_spec/` (шаримый в Git) и `.armory/` (локальный runtime) в текущем корне проекта (`ARMORY_ROOT`).
+- **Вложенный `armory scope`.** Каждая папка с `armory_spec/` или `.armory/` — самостоятельный скоуп, как ближайший `package.json` / `tsconfig.json`. Корень ищется так: `--dir` → `ARMORY_SCOPE` → `ARMORY_ROOT` → обход вверх от cwd или целевого файла. Хук правки берёт скоуп от `file_path`. Родитель автоматически исключает дочерние скоупы из оптики, графа документов, грязного дерева и git-дельты; явный `include` в `traversal.md` сильнее. Границы: `node tools/armory.mjs scope [--dir <path>]`. Новый вложенный скоуп: `node tools/armory.mjs init --nested` (из подпапки или с `--dir`).
 - **`init` — сериализатор, не классификатор.** Повтор не создаёт вторые копии. Разошедшийся хеш не останавливает команду: файл доки попадает драфтом в `armory_spec/drafts/features.jsonl`, файл кода — в `drafts/design.jsonl`. Что из этого фича, задача или сирота, решает модель. Уже закрытый драфт с тем же хешем пропускается; заново — `draft add --force`. **Prune:** открытая строка init, расхождения которой нет в свежей сверке, закрывается как `done` с причиной `prune: …`. Так бывает после rehash, когда файл выпал из `codeRefs`, удалено правило Canon или сменился конфиг. Строки модели init не трогает. Новые файлы вне `codeRefs` init не видит: сирот ищет модель.
 - Триггер выхода (`выключи/отключи армори` / `выйди из армори` / `armory-exit`) вызывает `session end`, снимает сессию и отключает воркфлоу Armory для этого окна (задачи на диске сохраняются).
 - **Единый CLI:** `node tools/armory.mjs <команда>` (мост в `.factory/journal.jsonl` срабатывает автоматически, если прогон ведётся в QNC).
@@ -70,6 +71,7 @@
 - **Оптика траверса.** Карта строится только по файлам, прошедшим оптику.
   - **Встроенный дефолт:** скрытые сегменты пути, `node_modules`/`dist`/`build`/`coverage`/`vendor`, `.gitignore` (через `git ls-files`), сам движок Armory (`tools/armory*.mjs`, `schema/armory.mjs`, `armory_spec/**`, `ARMORY.md`).
   - **Команда задаёт оптику в `armory_spec/overrides/traversal.md`:** `exclude`/`include` (глобы, `include` сильнее всего) и текст — что в проекте домен и что генерируется.
+  - **Дочерний скоуп** (вложенный `armory_spec/` или `.armory/`) родитель в оптику не берёт, пока путь не вернули через `include`.
   - **Где действует:** в Триаде, `sources.jsonl` и `discover`. `feature add --file` на файл вне оптики отбивается.
 - **Детерминированный граф.** У рёбер `source: triad` нет `ts`, сортировка стабильная, `updatedAt` и шарды меняются только при смене хеша. Повторная пересборка даёт нулевой diff. `ts` хранят только ручные рёбра (`graph link`).
 - **Prune в конце каждой пересборки.** Запускается в `init`, `coherence --rehash-sources`, `graph init`, `feature add|remove`, `canon add`, `ground`, `archive`; вручную — `prune [--dry-run]`.
@@ -126,12 +128,12 @@ flowchart LR
 
 | Шаг | Трасса | CLI | Артефакт |
 |---|---|---|---|
-| Каркас и сверка хешей | `armory-init` | `init [--force]`, `coherence` | `armory_spec/`, `drafts/*.jsonl` |
+| Каркас и сверка хешей | `armory-init` | `init [--force] [--nested]`, `scope`, `coherence` | `armory_spec/`, `drafts/*.jsonl` |
 | Ландшафт | `armory-init` (+ `armory-rsi`) | `query`, `discover`, свой codemode в `.armory/tools/` | — (чтение) |
 | Драфты по срезам | `armory-init` | `draft add --slice design|features|tasks`, `draft list|done` | `drafts/{design,features,tasks}.jsonl` |
 | Разбор | `armory-ground`, `feature add`, `armory-task-create` | `ground`, `feature add|link`, `new --from-draft` | `features/*.json`, `edges.jsonl`, `tasks/<id>/` |
 | Бэклог | `armory-task-create` | `new` | задача `propose/cold` |
-| Прогрев | `armory-task-warm` | `warm`, `propose`, `impact`, `slice`, `slice plan`, `ready` | `dod.json`, `slices/*.md`, `probes/` |
+| Прогрев | `armory-task-warm` | `warm`, `investigate`, `propose`, `impact`, `slice`, `slice plan`, `ready` | `dod.json`, `slices/*.md`, `probes/` |
 | Реализация | `armory-dev` (+ `armory-pain`) | `slice status`, `run`, `pain` | код в `scope`, `failures.json` |
 | Диффузия | `armory-diffuse` | `diffuse [--confirm-review]`, `reject` | `dod.json` verified |
 | Архив | `armory-diffuse` | `archive` | `baseline/`, `goals/<id>.md`, `tasks/archive/<id>/` |

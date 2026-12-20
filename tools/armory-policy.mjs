@@ -21,6 +21,7 @@ import {
   readSession,
   readTaskMeta,
   resolveArmoryRoot,
+  resolveArmoryRootForTarget,
   resolveSessionId,
 } from './armory-core.mjs';
 import { protectedSetOf } from './armory-protect.mjs';
@@ -34,6 +35,16 @@ const isArmoryMetaPath = (rel) => {
 };
 const isProbeOrTest = (rel) => /(?:^|\/)(?:probes|tests?|__tests__)\/|(?:\.probe|\.test|\.spec)\./i.test(normPath(rel));
 
+/** Путь правки в координатах выбранного скоупа: абсолютный или относительный от cwd. */
+function scopeRel(root, targetRaw) {
+  const raw = String(targetRaw || '');
+  if (!raw) return '';
+  const abs = path.isAbsolute(raw) ? raw : path.resolve(process.cwd(), raw);
+  const rel = normPath(path.relative(root, abs));
+  if (rel && !rel.startsWith('..')) return rel;
+  return normPath(path.isAbsolute(raw) ? path.relative(root, raw) : raw);
+}
+
 /**
  * Оценка разрешения действия (`edit` или `shell`).
  *
@@ -44,9 +55,7 @@ const isProbeOrTest = (rel) => /(?:^|\/)(?:probes|tests?|__tests__)\/|(?:\.probe
  */
 export function evaluatePolicy(root, session, action) {
   const targetRaw = String(action.target || '');
-  const rel = action.kind === 'edit'
-    ? normPath(path.isAbsolute(targetRaw) ? path.relative(root, targetRaw) : targetRaw)
-    : targetRaw;
+  const rel = action.kind === 'edit' ? scopeRel(root, targetRaw) : targetRaw;
 
   const canon = hasArmoryOverlay(root) ? readCanon(root) : { rootHash: null, rules: [] };
   const matched = action.kind === 'edit'
@@ -326,12 +335,14 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
 // ---------- CLI режим ----------
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   const args = parseCliArgs(process.argv.slice(2));
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
-  const sid = resolveSessionId(args.session);
-  const session = readSession(root, sid);
   const kind = args.shell ? 'shell' : 'edit';
   const fileArg = args.multi?.file?.[0] || (args.file && args.file !== true ? args.file : null);
   const target = String(args.shell && args.shell !== true ? args.shell : (fileArg || args._[0] || ''));
+  const root = kind === 'edit' && target
+    ? resolveArmoryRootForTarget(target, process.cwd(), args.dir)
+    : resolveArmoryRoot(process.cwd(), args.dir);
+  const sid = resolveSessionId(args.session);
+  const session = readSession(root, sid);
   if (!target) {
     console.error('armory-policy: укажи --file <path> или --shell "<cmd>"');
     process.exit(2);

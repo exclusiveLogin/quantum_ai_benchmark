@@ -39,20 +39,54 @@ export const normPath = (p) => String(p || '').replace(/\\/g, '/').replace(/^\.\
  * Поиск корня Armory вверх от `startDir`.
  * При отсутствии `armory_spec/` или `.armory/` возвращает `path.resolve(startDir)`.
  *
+ * Приоритет: явный `--dir` → `ARMORY_SCOPE` → `ARMORY_ROOT` → ближайший скоуп вверх от `startDir`.
+ *
  * @param {string} [startDir]
  * @param {string|null} [explicitDir]
  * @returns {string}
  */
 export function resolveArmoryRoot(startDir = process.cwd(), explicitDir = null) {
   if (explicitDir && explicitDir !== true) return path.resolve(startDir, String(explicitDir));
+  const envScope = process.env.ARMORY_SCOPE || process.env.ARMORY_ROOT;
+  if (envScope) return path.resolve(startDir, envScope);
+  return walkUpArmoryRoot(startDir);
+}
+
+/**
+ * Ближайший скоуп к целевому файлу или каталогу.
+ * `--dir` и `ARMORY_SCOPE` сильнее обхода; `ARMORY_ROOT` не перекрывает файл во вложенном скоупе.
+ *
+ * @param {string} targetPath
+ * @param {string} [fallbackDir]
+ * @param {string|null} [explicitDir]
+ * @returns {string}
+ */
+export function resolveArmoryRootForTarget(targetPath, fallbackDir = process.cwd(), explicitDir = null) {
+  if (explicitDir && explicitDir !== true) return path.resolve(fallbackDir, String(explicitDir));
+  if (process.env.ARMORY_SCOPE) return path.resolve(fallbackDir, process.env.ARMORY_SCOPE);
+  const raw = String(targetPath || '').trim();
+  if (raw) {
+    const abs = path.isAbsolute(raw) ? raw : path.resolve(fallbackDir, raw);
+    const found = walkUpArmoryRoot(abs);
+    if (hasArmoryOverlay(found)) return found;
+  }
+  return resolveArmoryRoot(fallbackDir, explicitDir);
+}
+
+/** Обход вверх до ближайшего `armory_spec/` или `.armory/`. */
+function walkUpArmoryRoot(startDir) {
   let cur = path.resolve(startDir);
+  try {
+    if (fs.existsSync(cur) && fs.statSync(cur).isFile()) cur = path.dirname(cur);
+  } catch { /* путь ещё не создан — идём от каталога как есть */ }
+  const origin = cur;
   while (true) {
     if (isDir(path.join(cur, 'armory_spec')) || isDir(path.join(cur, '.armory'))) return cur;
     const parent = path.dirname(cur);
     if (parent === cur) break;
     cur = parent;
   }
-  return path.resolve(startDir);
+  return origin;
 }
 
 /**
@@ -63,6 +97,105 @@ export function resolveArmoryRoot(startDir = process.cwd(), explicitDir = null) 
  */
 export function hasArmoryOverlay(root) {
   return isDir(path.join(root, 'armory_spec')) || isDir(path.join(root, '.armory'));
+}
+
+/**
+ * Родительский скоуп выше `root`, если он есть.
+ *
+ * @param {string} root
+ * @returns {string|null}
+ */
+export function findParentArmoryScope(root) {
+  let cur = path.dirname(path.resolve(root));
+  while (true) {
+    if (hasArmoryOverlay(cur)) return cur;
+    const parent = path.dirname(cur);
+    if (parent === cur) return null;
+    cur = parent;
+  }
+}
+
+const SCOPE_WALK_SKIP = new Set(['.git', 'node_modules', 'dist', 'build', 'coverage', 'vendor']);
+
+/**
+ * Вложенные скоупы внутри `root` (относительные пути). Сам `root` не входит.
+ *
+ * @param {string} root
+ * @returns {string[]}
+ */
+export function listChildArmoryScopes(root) {
+  const found = [];
+  const walk = (dir, rel) => {
+    let entries = [];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      if (SCOPE_WALK_SKIP.has(entry.name)) continue;
+      if (entry.name === 'armory_spec' || entry.name === '.armory') continue;
+      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+      const abs = path.join(dir, entry.name);
+      if (hasArmoryOverlay(abs)) found.push(normPath(childRel));
+      walk(abs, childRel);
+    }
+  };
+  walk(path.resolve(root), '');
+  return [...new Set(found)].sort();
+}
+
+/**
+ * Путь лежит внутри дочернего скоупа этого корня.
+ *
+ * @param {string} root
+ * @param {string} rel
+ * @param {string[]} [children]
+ * @returns {boolean}
+ */
+export function isInsideChildArmoryScope(root, rel, children = listChildArmoryScopes(root)) {
+  const n = normPath(rel);
+  return children.some((child) => n === child || n.startsWith(`${child}/`));
+}
+
+/**
+ * Префикс git от корня репозитория до `root` (`pkg/` или пустая строка).
+ *
+ * @param {string} root
+ * @returns {string}
+ */
+export function gitPrefix(root) {
+  const run = spawnSync('git', ['-C', root, 'rev-parse', '--show-prefix'], { encoding: 'utf8' });
+  if (run.error || run.status !== 0) return '';
+  const p = normPath((run.stdout || '').trim());
+  return p && !p.endsWith('/') ? `${p}/` : p;
+}
+
+/**
+ * Снять git-префикс. Путь вне скоупа даёт `null`.
+ *
+ * @param {string} rel
+ * @param {string} prefix
+ * @returns {string|null}
+ */
+export function stripGitPrefix(rel, prefix) {
+  const n = normPath(rel);
+  if (!prefix) return n;
+  if (n.startsWith(prefix)) return n.slice(prefix.length);
+  if (`${n}/` === prefix) return '';
+  return null;
+}
+
+/**
+ * Путь git в координатах скоупа: снимает префикс, если он есть,
+ * иначе оставляет уже относительный путь (`ls-files` / `ls-tree` из подпапки).
+ *
+ * @param {string} rel
+ * @param {string} prefix
+ * @returns {string}
+ */
+export function scopeGitPath(rel, prefix) {
+  const n = normPath(rel);
+  if (!n) return '';
+  const stripped = stripGitPrefix(n, prefix);
+  return stripped == null ? n : stripped;
 }
 
 /**
@@ -1097,6 +1230,9 @@ export function writeSliceBriefFile(root, meta, slice) {
     || sliceScope.some((f) => matchScope(f, r.scope))
     || (meta.canonRefs || []).includes(r.id));
 
+  const resolvedQuestions = (meta.openQuestions || []).filter((q) => q.resolved && q.answer);
+  const investigated = meta.investigatedSources || [];
+
   const lines = [
     `# [${meta.id}/${slice.id}] ${slice.title}`,
     '',
@@ -1118,6 +1254,8 @@ export function writeSliceBriefFile(root, meta, slice) {
     '',
     '## 4. Прочитать сначала (якоря кода)',
     ...(slice.anchors?.length ? slice.anchors.map((a) => `- \`${a}\``) : ['- _(не заданы)_']),
+    ...(investigated.length ? ['', '### Проверенные источники (прогрев)', ...investigated.map((s) => `- \`${s}\``)] : []),
+    ...(resolvedQuestions.length ? ['', '### Закрытые уточнения (HITL)', ...resolvedQuestions.map((q) => `- **${q.id}:** ${q.question} -> ${q.answer}`)] : []),
     '',
     '## 5. Принятые контракты и ограничения',
     ...(slice.contracts?.length ? slice.contracts.map((c) => `- **Контракт:** ${c}`) : ['- **Контракт:** _(не задан)_']),
@@ -1148,6 +1286,7 @@ export function parseCliArgs(argv) {
   const multiKeys = new Set([
     'scope', 'dod', 'file', 'doc', 'feature', 'slice', 'depends',
     'anchor', 'contract', 'pitfall', 'step', 'absorb', 'rule', 'external',
+    'source', 'finding', 'question', 'answer',
   ]);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];

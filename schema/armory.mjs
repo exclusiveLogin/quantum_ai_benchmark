@@ -134,6 +134,15 @@ export const ShadowReportEntry = z.object({
   at: z.string().min(1),
 });
 
+/** Открытая неоднозначность на прогреве: пока не закрыта ответом, задача не проходит в hot. */
+export const OpenQuestion = z.object({
+  id: z.string().min(1),
+  question: z.string().min(1),
+  checkedSources: z.array(z.string().min(1)).default([]),
+  answer: z.string().default(''),
+  resolved: z.boolean().default(false),
+});
+
 /** Метаданные задачи (`armory_spec/tasks/<id>/meta.json`). */
 export const TaskMeta = z.object({
   schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
@@ -148,6 +157,8 @@ export const TaskMeta = z.object({
   scope: z.array(z.string().min(1)).default([]),
   canonRefs: z.array(z.string().min(1)).default([]),
   blastRadius: z.array(z.string().min(1)).default([]),
+  investigatedSources: z.array(z.string().min(1)).default([]),
+  openQuestions: z.array(OpenQuestion).default([]),
   slices: z.array(TaskSlice).default([]),
   hitlDecisions: z.array(z.object({
     at: z.string().min(1),

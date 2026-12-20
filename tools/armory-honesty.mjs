@@ -10,13 +10,17 @@ import path from 'node:path';
 import {
   appendJsonl,
   armoryPaths,
+  gitPrefix,
   isFile,
+  isInsideChildArmoryScope,
+  listChildArmoryScopes,
   listFeatures,
   matchScope,
   normPath,
   nowIso,
   readArmoryConfig,
   sha256File,
+  stripGitPrefix,
 } from './armory-core.mjs';
 
 const ENV_CRASH = /Cannot find module|ERR_MODULE_NOT_FOUND|SyntaxError|ReferenceError/;
@@ -251,11 +255,13 @@ export function guardProbeTouch(root, criteria, profile) {
  * @returns {string[] | null}
  */
 export function dirtyPaths(root) {
-  const r = spawnSync('git', ['status', '--porcelain', '--untracked-files=all', '-z'], {
+  const r = spawnSync('git', ['status', '--porcelain', '--untracked-files=all', '-z', '--', '.'], {
     cwd: root,
     encoding: 'utf8',
   });
   if (r.status !== 0) return null;
+  const prefix = gitPrefix(root);
+  const childScopes = listChildArmoryScopes(root);
   const ignore = readArmoryConfig(root).cleanCheck?.ignore || [];
   const out = [];
   const parts = (r.stdout || '').split('\0').filter(Boolean);
@@ -264,8 +270,9 @@ export function dirtyPaths(root) {
     const xy = rec.slice(0, 2);
     const file = rec.slice(3);
     if (xy[0] === 'R' || xy[0] === 'C') i += 1;
-    const rel = normPath(file);
+    const rel = stripGitPrefix(file, prefix);
     if (!rel || rel.startsWith('.armory/') || rel === '.armory') continue;
+    if (isInsideChildArmoryScope(root, rel, childScopes)) continue;
     if (ignore.some((pat) => matchScope(rel, [pat]))) continue;
     out.push(rel);
   }

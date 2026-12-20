@@ -10,6 +10,8 @@ import {
   armoryPaths,
   formatArmoryXml,
   isFile,
+  isInsideChildArmoryScope,
+  listChildArmoryScopes,
   listFeatures,
   matchScope,
   normPath,
@@ -28,10 +30,13 @@ function gitLines(root, args) {
 /** Пути, которые сдвинул git: после ready — от `readyAt`, иначе рабочее дерево против HEAD. */
 export function gitTouched(root, task) {
   const base = task?.readyAt && task.readyAt !== true ? String(task.readyAt) : 'HEAD';
-  const committed = base === 'HEAD' ? [] : gitLines(root, ['diff', '--name-only', `${base}..HEAD`]);
-  const work = gitLines(root, ['diff', '--name-only', base]);
-  const untracked = gitLines(root, ['ls-files', '--others', '--exclude-standard']);
-  return [...new Set([...committed, ...work, ...untracked])];
+  const committed = base === 'HEAD' ? [] : gitLines(root, ['diff', '--relative', '--name-only', `${base}..HEAD`, '--', '.']);
+  const work = gitLines(root, ['diff', '--relative', '--name-only', base, '--', '.']);
+  const untracked = gitLines(root, ['ls-files', '--others', '--exclude-standard', '--', '.']);
+  const childScopes = listChildArmoryScopes(root);
+  return [...new Set([...committed, ...work, ...untracked])]
+    .filter((rel) => rel !== '.armory' && !rel.startsWith('.armory/'))
+    .filter((rel) => !isInsideChildArmoryScope(root, rel, childScopes));
 }
 
 function featureOf(features, rel, link) {

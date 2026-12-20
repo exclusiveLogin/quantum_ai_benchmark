@@ -21,6 +21,7 @@ import { isSlicePlanReady } from './armory-core.mjs';
  */
 export const TASK_FSM = {
   new: { from: [null], to: 'propose / cold', skill: 'armory-task-create' },
+  investigate: { from: ['propose', 'implement'], to: 'уточнения/ответы записаны в meta и decisions.md', skill: 'armory-task-warm' },
   propose: { from: ['propose', 'implement'], to: 'фаза сохраняется; cold -> warm при DoD + scope', skill: 'armory-task-warm' },
   warm: { from: ['propose', 'implement', 'diffuse'], to: 'paused=false; readiness пересчитан (hot сохраняется)', skill: 'armory-task-warm' },
   ready: { from: ['propose', 'implement'], to: 'readiness=hot', gate: 'DoD > 0, слайсы покрывают DoD, пробы на диске, slice plan', skill: 'armory-task-warm' },
@@ -83,6 +84,14 @@ export function nextStep(meta, { dodVerified = null } = {}) {
   if (meta.paused) return { skill: 'armory-task-warm', cmd: cli(`warm ${id}`), why: 'задача на паузе' };
   const slices = meta.slices || [];
   if (meta.phase === 'propose') {
+    const openQs = (meta.openQuestions || []).filter((q) => !q.resolved);
+    if (openQs.length) {
+      return {
+        skill: 'armory-task-warm',
+        cmd: cli(`investigate --task ${id} --answer "${openQs[0].id}|ответ"`),
+        why: `warm: открыты вопросы [${openQs.map((q) => q.id).join(',')}]`,
+      };
+    }
     if (!meta.scope.length || !meta.dodIds.length) {
       return { skill: 'armory-task-warm', cmd: cli(`propose --task ${id} --scope <glob> --dod "DOD-1|F-ID|..."`), why: `cold: нет ${!meta.scope.length ? 'scope' : 'DoD'}` };
     }

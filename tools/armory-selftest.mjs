@@ -1748,7 +1748,39 @@ try {
     }
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base + evolve + drift)');
+  // 25. Вложенный скоуп: родитель не видит дочерний armory_spec, хук резолвит от файла.
+  {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-nest-'));
+    const child = path.join(repo, 'packages', 'app');
+    try {
+      fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+      fs.mkdirSync(path.join(child, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'src', 'root.mjs'), 'export const root = 1;\n', 'utf8');
+      fs.writeFileSync(path.join(child, 'src', 'app.mjs'), 'export const app = 1;\n', 'utf8');
+      assert.equal(spawnSync('git', ['init'], { cwd: repo, encoding: 'utf8' }).status, 0);
+      assert.equal(runNode(ARMORY, ['init'], { cwd: repo }).status, 0);
+      assert.equal(runNode(ARMORY, ['init', '--nested'], { cwd: child }).status, 0);
+      const listed = runNode(ARMORY, ['scope'], { cwd: repo });
+      assert.equal(listed.status, 0, listed.stderr + listed.stdout);
+      assert.match(listed.stdout, /packages\/app/);
+      const disc = runNode(ARMORY, ['discover'], { cwd: repo });
+      assert.equal(disc.status, 0, disc.stderr + disc.stdout);
+      assert.doesNotMatch(disc.stdout, /packages\/app\/src\/app\.mjs/);
+      const hook = runNode(HOOK, ['before-edit', '--harness', 'cursor'], {
+        cwd: repo,
+        stdin: {
+          file_path: path.join(child, 'armory_spec', 'canon', 'rules.json'),
+          cwd: repo,
+          workspace_roots: [repo],
+        },
+      });
+      assert.notEqual(hook.status, 0, 'хук должен бить в Canon дочернего скоупа, а не молча пропускать файл');
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base + evolve + drift + nested scope)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
