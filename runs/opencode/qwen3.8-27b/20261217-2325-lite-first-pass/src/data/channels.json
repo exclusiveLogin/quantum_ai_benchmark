@@ -1,0 +1,14 @@
+[
+  {
+    "id": "CH1",
+    "label": "импульсы",
+    "color": "#00f0ff",
+    "kind": "impulses"
+  },
+  {
+    "id": "CH2",
+    "label": "энергия ядра",
+    "color": "#ff2d7a",
+    "kind": "energy"
+  }
+]

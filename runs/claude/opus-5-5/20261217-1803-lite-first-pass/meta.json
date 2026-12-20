@@ -1,0 +1,21 @@
+{
+  "author": "Opus 5.5",
+  "driver": "claude",
+  "model": "opus-5-5",
+  "provider": "anthropic",
+  "startedAt": "2026-12-17T18:03:00+03:00",
+  "finishedAt": "2026-12-17T19:08:46+03:00",
+  "modes": [
+    "lite"
+  ],
+  "revised": false,
+  "revisions": 0,
+  "revisionLog": [],
+  "skills": [],
+  "setup": [
+    "запуск: CLAUDE_CODE_SUBAGENT_MODEL=claude-opus-5-5 CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 CLAUDE_CODE_EFFORT_LEVEL=high claude --safe-mode --strict-mcp-config --disable-slash-commands --model claude-opus-5-5 --permission-mode auto --disallowedTools \"WebFetch WebSearch AskUserQuestion Bash(git push *)\"",
+    "Opus 5.5 (claude-opus-5-5), effort high; субагенты принудительно на claude-opus-5-5 (FORCE)",
+    "изоляция: без CLAUDE.md, скиллов, плагинов, хуков и MCP; без WebFetch, WebSearch и AskUserQuestion",
+    "Windows 11, node 24.21.0, npm 11.19.0"
+  ]
+}

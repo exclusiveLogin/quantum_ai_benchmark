@@ -1,0 +1,12 @@
+[
+  {
+    "id": "canvas",
+    "title": "Canvas 2D",
+    "text": "custom X/Y/Z matrices and perspective"
+  },
+  {
+    "id": "scope",
+    "title": "dual-channel scope",
+    "text": "осциллограф со шлейфом"
+  }
+]

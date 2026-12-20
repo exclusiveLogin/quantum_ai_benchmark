@@ -1,0 +1,21 @@
+{
+  "items": [
+    { "kind": "topology", "id": "sphere" },
+    { "kind": "info", "title": "Canvas 2D", "sub": "custom X/Y/Z matrices and perspective" },
+    { "kind": "info", "title": "dual-channel scope", "sub": "осциллограф со шлейфом ЭПТ" },
+    { "kind": "topology", "id": "torus" },
+    { "kind": "topology", "id": "disc" },
+    { "kind": "topology", "id": "helix" },
+    { "kind": "topology", "id": "bundle" },
+    { "kind": "topology", "id": "bundle-broken" },
+    { "kind": "info", "title": "Web Audio", "sub": "процедурный эмбиент без аудиофайлов" },
+    { "kind": "topology", "id": "fractal-tree" },
+    { "kind": "topology", "id": "fractal-shell" },
+    { "kind": "topology", "id": "fractal-snowflake" },
+    { "kind": "topology", "id": "fractal-tetra" },
+    { "kind": "topology", "id": "shard-field" },
+    { "kind": "topology", "id": "vortex" },
+    { "kind": "topology", "id": "lattice-cube" },
+    { "kind": "topology", "id": "nebula" }
+  ]
+}

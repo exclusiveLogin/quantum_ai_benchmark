@@ -1,0 +1,15 @@
+{
+  "particleCount": { "default": 150, "min": 60, "max": 400, "step": 10 },
+  "nodeClusters": { "mapping": "contiguous-index-block" },
+  "linkStyle": {
+    "maxPerNode": 5,
+    "cutoffDefault": 0.42,
+    "width": 0.8,
+    "focusLink": { "alphaMin": 0.15, "alphaMax": 0.42, "dashFlow": [6, 7], "lineWidth": 1.25 }
+  },
+  "layout": {
+    "scopeHeightPx": 88,
+    "logMinHeightPx": 88,
+    "sensorMinHeightPx": 84
+  }
+}

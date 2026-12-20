@@ -1,0 +1,16 @@
+{
+  "project": "Quantum Neural Core",
+  "subtitle": "монитор нейро-ядра и телеметрии",
+  "version": 1,
+  "scene": {
+    "particleCount": {
+      "default": 150,
+      "min": 60,
+      "max": 400,
+      "step": 10
+    },
+    "topologyDefault": "sphere",
+    "morphMs": 850,
+    "linkCutoffDefault": 0.42
+  }
+}

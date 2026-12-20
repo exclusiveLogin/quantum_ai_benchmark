@@ -1,0 +1,8 @@
+{
+  "eq": {
+    "barsPerNode": 6
+  },
+  "locus": {
+    "sigma": 1
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "core": {
+    "title": "QUANTUM NEURAL CORE",
+    "subtitle": "монитор нейро-ядра и телеметрии",
+    "status": "CORE ONLINE",
+    "statusColor": "#3ddc84",
+    "source": {
+      "mode": "lite",
+      "label": "LITE · data.json",
+      "fallbackLabel": "LITE · снимок сборки",
+      "state": "OFFLINE",
+      "hint": "демо без сервера: сцена из data.json рядом со сборкой, бек не поднят",
+      "fallbackHint": "data.json рядом со сборкой не прочитан: сцена из снимка data.json, вшитого в сборку"
+    },
+    "ui": {
+      "inspector": "ИНСПЕКТОР • NODES",
+      "spec": "СПЕЦИФИКАЦИЯ ЯДРА",
+      "scene": "СЦЕНА • CORE",
+      "telemetry": "ТЕЛЕМЕТРИЯ • TERMINAL",
+      "scope": "ОСЦИЛЛОГРАФ",
+      "eq": "ЭКВАЛАЙЗЕР-СПЕКТРОГРАФ",
+      "locus": "ЛОКУС РАСПРЕДЕЛЕНИЯ ЭНЕРГИИ",
+      "load": "НАГРУЗКА ЯДРА",
+      "spectrum": "СПЕКТР ЧАСТОТ",
+      "dock": "ДОК • CONTROL",
+      "presets": "ПРЕСЕТЫ",
+      "accent": "АКЦЕНТ",
+      "uptime": "UPTIME",
+      "sound": "♪ Звук",
+      "themeLight": "☀ light",
+      "themeDark": "☾ dark",
+      "loading": "ЗАГРУЗКА ДАННЫХ ЯДРА",
+      "eqAxis": "EQ · БЛИЖЕ → ДАЛЬШЕ",
+      "selectHint": "клик — выбрать узел, повторный — снять"
+    }
+  },
+  "scene": {
+    "particleCount": {
+      "default": 150,
+      "min": 60,
+      "max": 400,
+      "step": 10
+    },
+    "topologyDefault": "sphere",
+    "morphMs": 850,
+    "cameraDistance": 3.4,
+    "cursor": {
+      "radius": 160,
+      "force": 5200,
+      "spring": 3.4,
+      "gain": 9,
+      "damping": 0.8
+    },
+    "wave": {
+      "lifeMs": 1000,
+      "speed": 620,
+      "band": 34,
+      "impulse": 6000
+    },
+    "links": {
+      "maxPerNode": 5,
+      "width": 0.8,
+      "focusAlpha": [
+        0.15,
+        0.42
+      ],
+      "focusWidth": 1.25,
+      "dash": [
+        6,
+        7
+      ],
+      "dimOthers": 0.38
+    },
+    "depthBins": 6
+  },
+  "controls": {
+    "speed": {
+      "label": "Скорость вращения",
+      "min": 0.1,
+      "max": 3,
+      "step": 0.05,
+      "default": 1,
+      "format": "x"
+    },
+    "density": {
+      "label": "Плотность связей",
+      "min": 0.1,
+      "max": 1,
+      "step": 0.01,
+      "default": 0.55,
+      "format": "%"
+    },
+    "pulse": {
+      "label": "Частота импульсов",
+      "min": 0.2,
+      "max": 5,
+      "step": 0.1,
+      "default": 1.2,
+      "format": "Hz"
+    },
+    "particles": {
+      "label": "Число частиц",
+      "format": "n"
+    }
+  },
+  "presetDefault": "neuronal-calm",
+  "instruments": {
+    "eqBarsPerNode": 6,
+    "spectrumBarsPerNode": 4
+  }
+}
