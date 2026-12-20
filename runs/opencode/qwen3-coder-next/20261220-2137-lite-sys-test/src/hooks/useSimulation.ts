@@ -38,6 +38,15 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
   const requestRef = useRef<number>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
+  const addLog = useCallback((source: string, level: string, message: string, hue: number) => {
+    const id = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const timestamp = new Date().toISOString().replace('T', ' ').substr(0, 12);
+    setLogs((prev) => {
+      const newLogs = [...prev, { id, timestamp, source, level, message, hue }];
+      return newLogs.slice(-240); // Limit history
+    });
+  }, []);
+
   useEffect(() => {
     // Initialize simulation
     simRef.current = new Simulation(particleCount, topology);
@@ -70,16 +79,7 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
         cancelAnimationFrame(requestRef.current);
       }
     };
-  }, [particleCount, topology]);
-
-  const addLog = useCallback((source: string, level: string, message: string, hue: number) => {
-    const id = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-    const timestamp = new Date().toISOString().replace('T', ' ').substr(0, 12);
-    setLogs((prev) => {
-      const newLogs = [...prev, { id, timestamp, source, level, message, hue }];
-      return newLogs.slice(-240); // Limit history
-    });
-  }, []);
+  }, [particleCount, topology, addLog]);
 
   const handleNodeSelect = useCallback((index: number) => {
     setNodeSelection((prev) => {
