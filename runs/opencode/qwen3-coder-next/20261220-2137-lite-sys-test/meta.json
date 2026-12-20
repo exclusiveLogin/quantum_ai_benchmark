@@ -1,0 +1,13 @@
+{
+  "run": "opencode/qwen3-coder-next/20261220-2137-lite-sys-test",
+  "author": "Serenity",
+  "agent": "opencode",
+  "model": "qwen3-coder-next",
+  "provider": "lmstudio",
+  "mode": "lite",
+  "modes": ["lite"],
+  "timestamp": "2026-12-20T20:20:00Z",
+  "device": "local",
+  "skills": [],
+  "note": "Первый прогон qwen3-coder-next в opencode sandbox, lite mode"
+}
