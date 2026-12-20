@@ -1,0 +1,141 @@
+{
+  "zones": 5,
+  "startLit": 14927,
+  "telCanvasCount": 3,
+  "widgetMotion": [
+    1176,
+    73643,
+    73643
+  ],
+  "uptimeTicks": true,
+  "calmDock": [
+    "1.00x",
+    "55%",
+    "1.2 Hz",
+    "150"
+  ],
+  "calmAccent": "#00f0ff",
+  "calmLinks": 213,
+  "stormWarn": 1,
+  "stormDock": [
+    "2.40x",
+    "85%",
+    "3.2 Hz",
+    "150"
+  ],
+  "stormLit": 15563,
+  "stormLinks": 358,
+  "driftDock": [
+    "1.80x",
+    "70%",
+    "2.2 Hz",
+    "150"
+  ],
+  "driftSum": 10115846,
+  "stormSum": 7311369,
+  "overDock": [
+    "3.00x",
+    "100%",
+    "4.5 Hz",
+    "150"
+  ],
+  "pulseGrowth": 15,
+  "cards": 14,
+  "diffBundleBroken": 0.06089907666288332,
+  "diffFractal": 0.5640207480933264,
+  "morphSettle": {
+    "a": 1,
+    "b": 1
+  },
+  "toposClicked": [
+    "bundle-broken",
+    "fractal-tree",
+    "lattice-cube",
+    "torus"
+  ],
+  "focusAccent": "#5449e9",
+  "unfocusAccent": "#ff8a00",
+  "linksSparse": 60,
+  "densityLitGain": 0.8036442299692154,
+  "linksDense": 179,
+  "speedLowLabel": "1.00x",
+  "speedYawLow": 0.17500000000001492,
+  "speedHighLabel": "3.50x",
+  "speedYawHigh": 0.6328349999999823,
+  "pulseWindowLow": {
+    "all": 6,
+    "pulse": 3
+  },
+  "pulseWindowHigh": {
+    "all": 16,
+    "pulse": 14
+  },
+  "offsetIdle": 0,
+  "offsetHover": 126.8,
+  "waveOffset": 105.1,
+  "lightProbe": {
+    "theme": "light",
+    "bgLuma": 0.8500436313746361,
+    "inkDarken": 1,
+    "inkLuma": 0.051148442812239736,
+    "glowMode": "dark-shadow",
+    "linkAlphaBoost": 2
+  },
+  "contrastDark": 0.648,
+  "contrastLightScene": 0.799,
+  "soundToggles": 2,
+  "widgetPresetDelta": [
+    30508,
+    1257604,
+    1257604
+  ],
+  "widgetMotionLow": [
+    3706,
+    7774,
+    7774
+  ],
+  "widgetMotionHigh": [
+    33929,
+    523,
+    523
+  ],
+  "linkFlickerDelta": 817410,
+  "focusLinksBefore": 0,
+  "focusLinksAfter": 28,
+  "binsAtBase": {
+    "depthBins": 48,
+    "centroids": 16
+  },
+  "selAtP60": 2,
+  "silhouetteDriftP60": {
+    "x": 10,
+    "y": 3
+  },
+  "selAtP400": 2,
+  "silhouetteDriftP400": {
+    "x": 0,
+    "y": 8
+  },
+  "ringSelfCheck": {
+    "ring": 1,
+    "dots": 0
+  },
+  "liveRings": 0,
+  "assetRefs": [
+    "./assets/index-BCgM4J25.js",
+    "./assets/index-KwwtqLn2.css"
+  ],
+  "assetChecks": [
+    {
+      "file": "assets/index-BCgM4J25.js",
+      "status": 200
+    },
+    {
+      "file": "assets/index-KwwtqLn2.css",
+      "status": 200
+    }
+  ],
+  "pagesLit": 29781,
+  "consoleErrors": [],
+  "fails": []
+}

@@ -1,0 +1,20 @@
+{
+  "default": "sphere",
+  "morphMs": 850,
+  "items": [
+    { "id": "sphere", "label": "Fibonacci sphere", "family": "base", "camera": "slight-tilt", "links": "neighbour-by-radius", "sub": "частицы по золотому сечению на сфере" },
+    { "id": "torus", "label": "Torus", "family": "ring", "plane": "XZ", "camera": "above-ring", "links": "ring-and-cross", "sub": "кольцо в плоскости XZ — бублик при вращении" },
+    { "id": "disc", "label": "Disc", "family": "ring", "plane": "XZ", "camera": "near-top", "links": "radial-spiral", "sub": "плоский диск со спиральным заполнением" },
+    { "id": "helix", "label": "Double helix", "family": "spiral", "camera": "along-axis", "links": "along-strands", "sub": "две нити со сдвигом на 180°" },
+    { "id": "bundle", "label": "Bundle", "family": "bundle", "camera": "along-axis", "links": "along-axis", "litNodes": true, "sub": "плотный рой вокруг общей оси" },
+    { "id": "bundle-broken", "label": "Broken bundle", "family": "bundle", "camera": "across-axis", "links": "segmented-with-sparks", "litNodes": true, "jagged": true, "sub": "пучок, порванный на сегменты-зигзаг" },
+    { "id": "fractal-tree", "label": "Fractal tree", "family": "fractal", "recursionDepth": 5, "camera": "into-root", "links": "branches", "sub": "рекурсивное ветвление, яркость к листьям" },
+    { "id": "fractal-shell", "label": "Fractal shell", "family": "fractal", "recursionDepth": 4, "camera": "slow-orbit", "links": "layer-surfaces", "sub": "вложенные сферы убывающего радиуса" },
+    { "id": "fractal-snowflake", "label": "Fractal snowflake", "family": "fractal", "recursionDepth": 4, "camera": "near-frontal", "links": "recursive-arms", "sub": "плоская рекурсивная звезда-ветвь" },
+    { "id": "fractal-tetra", "label": "Sierpinski tetra", "family": "fractal", "recursionDepth": 4, "camera": "isometric", "links": "sub-tetra-edges", "sub": "тетраэдр Серпинского из рекурсии" },
+    { "id": "shard-field", "label": "Shard field", "family": "cluster", "camera": "low-orbit", "links": "rare-long", "sub": "кластеры-осколки с резкими гранями" },
+    { "id": "vortex", "label": "Vortex", "family": "spiral", "camera": "into-throat", "links": "spiral-funnel", "sub": "воронка с закруткой к горловине" },
+    { "id": "lattice-cube", "label": "Cube lattice", "family": "lattice", "camera": "isometric", "links": "axis-aligned", "sub": "3D-сетка, связи строго по осям" },
+    { "id": "nebula", "label": "Nebula", "family": "cloud", "camera": "slow-orbit", "links": "dense-core-sparse-edge", "sub": "плотное ядро и разреженная периферия" }
+  ]
+}

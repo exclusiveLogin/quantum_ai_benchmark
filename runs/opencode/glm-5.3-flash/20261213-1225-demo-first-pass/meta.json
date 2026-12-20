@@ -1,0 +1,15 @@
+{
+  "author": "Serenity",
+  "driver": "opencode",
+  "model": "glm-5.3-flash",
+  "startedAt": "2026-12-13T19:17:15+03:00",
+  "finishedAt": "2026-12-15T20:05:00+03:00",
+  "provider": "lmstudio",
+  "skills": [],
+  "modes": [
+    "lite"
+  ],
+  "setup": [
+    "Windows 11; node v24.12.0; OpenCode CLI; модель локально через LM Studio (lmstudio), один GPU-канал"
+  ]
+}
