@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useState, useRef } from 'react';
 import { useSimulation } from './hooks/useSimulation';
 import { Inspector } from './components/Inspector';
 import { Telemetry } from './components/Telemetry';
