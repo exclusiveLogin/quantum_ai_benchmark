@@ -14,6 +14,7 @@ import { nodes as nodesData } from './data/nodes';
 export const App = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
+  const terminalRef = useRef<HTMLDivElement>(null);
   const {
     particleCount,
     setParticleCount,
@@ -37,6 +38,8 @@ export const App = () => {
     engineReady,
     canvasRef,
     simRef,
+    terminalScrolled,
+    handleTerminalScroll,
   } = useSimulation(containerRef);
 
   // Theme toggle
@@ -178,7 +181,7 @@ export const App = () => {
 
         {/* Telemetry (Right) */}
         <section className="telemetry-zone">
-          <Telemetry />
+          <Telemetry terminalRef={terminalRef} onTerminalScroll={handleTerminalScroll} terminalScrolled={terminalScrolled} />
           <div className="widgets-container">
             <div className="widget">
               <h4>ЭКВАЛАЙЗЕР-СПЕКТРОГРАФ</h4>

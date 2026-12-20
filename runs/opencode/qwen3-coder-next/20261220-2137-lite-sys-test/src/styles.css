@@ -124,12 +124,13 @@ body {
 }
 
 .node:hover {
-  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--accent);
 }
 
 .node.selected {
-  background: rgba(0, 240, 255, 0.1);
-  border-color: var(--accent-color);
+  background: var(--accent);
+  color: #000;
+  font-weight: 600;
 }
 
 .node-id {

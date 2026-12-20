@@ -1,13 +1,24 @@
+import { useEffect, useRef } from 'react';
 import { useSimulation } from '../hooks/useSimulation';
 
-export const Telemetry = () => {
+export const Telemetry = ({ terminalRef, onTerminalScroll, terminalScrolled }: { terminalRef: React.RefObject<HTMLDivElement>, onTerminalScroll?: (e: React.UIEvent<HTMLDivElement>) => void, terminalScrolled: boolean }) => {
   const { logs, currentTime } = useSimulation();
+
+  useEffect(() => {
+    if (terminalRef.current && !terminalScrolled) {
+      terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
+    }
+  }, [logs, terminalRef, terminalScrolled]);
 
   return (
     <div className="telemetry">
       <div className="terminal">
         <h3>TERMINAL</h3>
-        <div className="log-container">
+        <div 
+          className="log-container"
+          ref={terminalRef}
+          onScroll={onTerminalScroll}
+        >
           {logs.map((log) => (
             <div
               key={log.id}

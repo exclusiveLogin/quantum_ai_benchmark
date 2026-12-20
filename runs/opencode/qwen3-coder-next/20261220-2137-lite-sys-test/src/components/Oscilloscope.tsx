@@ -79,19 +79,15 @@ export const Oscilloscope = () => {
       ctx.fillText('CH2 CORE', 10, 28);
       ctx.fillStyle = '#666';
       ctx.fillText(`Pulse: ${pulseHz.toFixed(1)} Hz`, 10, canvas.height - 8);
+
+      animationRef.current = requestAnimationFrame(draw);
     };
 
-    let frameId: number;
-    const animate = (time: number) => {
-      draw(time);
-      frameId = requestAnimationFrame(animate);
-    };
-
-    frameId = requestAnimationFrame(animate);
+    draw();
 
     return () => {
-      if (frameId) {
-        cancelAnimationFrame(frameId);
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
       }
     };
   }, [pulseHz, uptime]);

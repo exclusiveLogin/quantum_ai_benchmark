@@ -130,16 +130,21 @@ export class Simulation {
     ctx.fillStyle = '#0a0a0f';
     ctx.fillRect(0, 0, width, height);
 
-    // Center and scale
+    // Center and scale - farther away for better visibility
     const cx = width / 2;
     const cy = height / 2;
     const scale = Math.min(width, height) * 0.35;
     const fov = 800;
+    const viewDistance = 4; // Adjusted for visibility
 
     // Draw connections first (background layer)
     links.forEach((link) => {
       const pa = particles[link.a];
       const pb = particles[link.b];
+
+      // Project and draw
+      const projA = project(pa.x * scale, pa.y * scale, pa.z * scale, fov, viewDistance);
+      const projB = project(pb.x * scale, pb.y * scale, pb.z * scale, fov, viewDistance);
 
       // Check if either particle is selected
       const isSelected = params.nodeSelection.includes(pa.nodeIndex) || params.nodeSelection.includes(pb.nodeIndex);
@@ -163,11 +168,7 @@ export class Simulation {
         ctx.shadowBlur = 0;
       }
 
-      // Project and draw
-      const projA = project(pa.x * scale, pa.y * scale, pa.z * scale, fov, 3);
-      const projB = project(pb.x * scale, pb.y * scale, pb.z * scale, fov, 3);
-
-      if (projA.scale > 0.2 && projB.scale > 0.2) {
+      if (projA.scale > 0.1 && projB.scale > 0.1) {
         ctx.beginPath();
         ctx.moveTo(cx + projA.x, cy + projA.y);
         ctx.lineTo(cx + projB.x, cy + projB.y);
@@ -180,7 +181,7 @@ export class Simulation {
 
     // Draw particles
     particles.forEach((p) => {
-      const proj = project(p.x * scale, p.y * scale, p.z * scale, fov, 3);
+      const proj = project(p.x * scale, p.y * scale, p.z * scale, fov, viewDistance);
 
       if (proj.scale > 0.1) {
         const x = cx + proj.x;
@@ -215,7 +216,7 @@ export class Simulation {
       ctx.strokeStyle = accentColor;
       ctx.lineWidth = 2;
       ctx.globalAlpha = 0.5;
-      const cursorProj = project(params.cursorX * scale, params.cursorY * scale, 0, fov, 3);
+      const cursorProj = project(params.cursorX * scale, params.cursorY * scale, 0, fov, viewDistance);
       ctx.beginPath();
       ctx.arc(cx + cursorProj.x, cy + cursorProj.y, 20 * cursorProj.scale, 0, Math.PI * 2);
       ctx.stroke();
@@ -226,7 +227,7 @@ export class Simulation {
       ctx.strokeStyle = accentColor;
       ctx.lineWidth = 3;
       ctx.globalAlpha = this.wave.intensity;
-      const waveProj = project(this.wave.centerX * scale, this.wave.centerY * scale, 0, fov, 3);
+      const waveProj = project(this.wave.centerX * scale, this.wave.centerY * scale, 0, fov, viewDistance);
       ctx.beginPath();
       ctx.arc(cx + waveProj.x, cy + waveProj.y, this.wave.radius * scale, 0, Math.PI * 2);
       ctx.stroke();
@@ -253,8 +254,9 @@ export class Simulation {
     if (this.params.topology !== topology) {
       this.params.topology = topology;
       this.state.particles = generateTopology(topology, this.params.particleCount);
-      this.state.rotationX = TOPOLOGY_CONFIGS[topology]?.cameraTiltX || 0;
-      this.state.rotationZ = TOPOLOGY_CONFIGS[topology]?.cameraTiltY || 0;
+      const config = TOPOLOGY_CONFIGS as Record<TopologyId, any>;
+      this.state.rotationX = config[topology]?.cameraTiltX || 0;
+      this.state.rotationZ = config[topology]?.cameraTiltY || 0;
       this.initLinks();
     }
   }

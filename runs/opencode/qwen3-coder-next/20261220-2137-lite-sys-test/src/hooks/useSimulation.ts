@@ -96,6 +96,23 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
     });
   }, []);
 
+  // Auto-scroll terminal to bottom when logs change
+  const terminalRef = useRef<HTMLDivElement>(null);
+  const [terminalScrolled, setTerminalScrolled] = useState(false);
+
+  useEffect(() => {
+    if (terminalRef.current && !terminalScrolled) {
+      terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
+    }
+  }, [logs, terminalScrolled]);
+
+  const handleTerminalScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    const element = e.currentTarget;
+    const threshold = 50;
+    const isAtBottom = element.scrollHeight - element.scrollTop - element.clientHeight < threshold;
+    setTerminalScrolled(!isAtBottom);
+  }, []);
+
   const applyPreset = useCallback((preset: typeof presets[0]) => {
     setTopology(preset.topology);
     setRotationSpeed(preset.speed);
@@ -151,6 +168,9 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
     engineReady,
     canvasRef,
     simRef,
+    terminalRef,
+    terminalScrolled,
+    handleTerminalScroll,
     nodes,
     presets,
     channels,
