@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useRef, useEffect } from 'react';
 import { useSimulation } from '../hooks/useSimulation';
 
 interface NodeProp {
@@ -6,6 +6,8 @@ interface NodeProp {
   label: string;
   selected: boolean;
   hue: number;
+  channel: string;
+  voltage: number;
 }
 
 export const Inspector = ({ nodes, onNodeSelect }: { nodes: NodeProp[], onNodeSelect: (index: number) => void }) => {
@@ -32,11 +34,17 @@ export const Inspector = ({ nodes, onNodeSelect }: { nodes: NodeProp[], onNodeSe
           <div
             key={node.id}
             className={`node ${node.selected ? 'selected' : ''}`}
-            style={{ '--accent-color': `hsl(${node.hue}, 100%, 50%)` } as React.CSSProperties}
             onClick={() => onNodeSelect(index)}
           >
-            <span className="node-id">{node.label}</span>
-            <span className="node-status">{node.selected ? '●' : '○'}</span>
+            <div className="node-left">
+              <span className="node-id">{node.label}</span>
+              <span className="node-label">{node.label}</span>
+            </div>
+            <div className="node-right">
+              <span className="node-channel">{node.channel}</span>
+              <span className="node-voltage">{node.voltage.toFixed(2)} V</span>
+              <span className="node-status">{node.selected ? '●' : '○'}</span>
+            </div>
           </div>
         ))}
       </div>

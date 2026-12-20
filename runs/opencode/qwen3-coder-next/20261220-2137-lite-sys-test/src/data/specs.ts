@@ -1,79 +1,23 @@
-// src/data/specs.ts
+// src/data/specs.ts - спецификация топологий
 export interface Spec {
   id: string;
-  title: string;
-  description: string;
+  label: string;
+  desc: string;
 }
 
 export const specs: Spec[] = [
-  {
-    id: 'fibonacci-sphere',
-    title: 'Fibonacci sphere',
-    description: 'Particles on a golden-ratio spiral, canvas 2D custom X/Y/Z matrices and perspective',
-  },
-  {
-    id: 'torus',
-    title: 'Torus',
-    description: 'XZ-plane ring topology, camera above ring',
-  },
-  {
-    id: 'disc',
-    title: 'Disc',
-    description: 'Flat disc in XZ-plane, spiral fill',
-  },
-  {
-    id: 'helix',
-    title: 'Double helix',
-    description: 'Two strands with 180° offset',
-  },
-  {
-    id: 'bundle',
-    title: 'Bundle',
-    description: 'Dense cloud around common axis',
-  },
-  {
-    id: 'bundle-broken',
-    title: 'Broken bundle',
-    description: 'Segmented bundle with jagged axes',
-  },
-  {
-    id: 'fractal-tree',
-    title: 'Fractal tree',
-    description: 'Recursive branching 4-5 levels',
-  },
-  {
-    id: 'fractal-shell',
-    title: 'Fractal shell',
-    description: 'Nested spheres decreasing radius',
-  },
-  {
-    id: 'fractal-snowflake',
-    title: 'Fractal snowflake',
-    description: 'Planar recursive arm-star',
-  },
-  {
-    id: 'fractal-tetra',
-    title: 'Sierpinski tetra',
-    description: 'Recursive tetrahedron division',
-  },
-  {
-    id: 'shard-field',
-    title: 'Shard field',
-    description: 'Multiple dense clusters with sharp edges',
-  },
-  {
-    id: 'vortex',
-    title: 'Vortex',
-    description: 'Spiral with narrowing funnel',
-  },
-  {
-    id: 'lattice-cube',
-    title: 'Cube lattice',
-    description: '3D grid nodes',
-  },
-  {
-    id: 'nebula',
-    title: 'Nebula',
-    description: 'Non-uniform cluster with dense core',
-  },
+  { id: 'sphere', label: 'Fibonacci sphere', desc: 'particles on a golden-ratio spiral' },
+  { id: 'torus', label: 'Torus ring', desc: 'XZ plane donut' },
+  { id: 'disc', label: 'Disc', desc: 'spiral fill in XZ plane' },
+  { id: 'helix', label: 'Double helix', desc: 'two strands 180deg offset' },
+  { id: 'bundle', label: 'Bundle', desc: 'dense swarm along axis' },
+  { id: 'bundle-broken', label: 'Broken bundle', desc: 'fragmented segments' },
+  { id: 'fractal-tree', label: 'Fractal tree', desc: 'recursive branches' },
+  { id: 'fractal-shell', label: 'Fractal shell', desc: 'nested spheres' },
+  { id: 'fractal-snowflake', label: 'Snowflake', desc: 'hexagonal symmetry' },
+  { id: 'fractal-tetra', label: 'Tetra', desc: 'Sierpinski tetrahedron' },
+  { id: 'shard-field', label: 'Shard field', desc: 'dense clusters + long links' },
+  { id: 'vortex', label: 'Vortex', desc: 'spiral funnel' },
+  { id: 'lattice-cube', label: 'Lattice', desc: '3D grid' },
+  { id: 'nebula', label: 'Nebula', desc: 'dense core + sparse edge' },
 ];

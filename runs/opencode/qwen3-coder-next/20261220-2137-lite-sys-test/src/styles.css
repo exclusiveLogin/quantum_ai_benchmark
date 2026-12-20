@@ -295,7 +295,7 @@ body {
 
 .preset-btn {
   padding: 6px 12px;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--accent);
   border-radius: 4px;
   background: transparent;
   color: var(--text-color);
@@ -305,8 +305,13 @@ body {
 }
 
 .preset-btn:hover {
-  border-color: var(--accent-color);
-  background: rgba(0, 240, 255, 0.05);
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.preset-btn.active {
+  background: var(--accent);
+  color: #000;
+  font-weight: 600;
 }
 
 .dock-sliders {

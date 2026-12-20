@@ -1,6 +1,5 @@
-// src/domain/simulation.ts - updated with draw method
-import { generateTopology, rotateX, rotateY, rotateZ, project, morph } from './engine';
-import { SimulationState, SimulationParams, Particle, Link, TopologyId } from './types';
+// src/domain/simulation.ts - updated with draw method and cursor/wave reactions
+import { generateTopology, rotateX, rotateY, rotateZ, project, generateLinks, morph, TOPOLOGY_CONFIGS, TopologyId } from './engine';
 import { core } from '../data/core';
 
 const MAX_LINKS_PER_NODE = 5;
@@ -9,6 +8,7 @@ const LINK_CUTOFF_DEFAULT = 0.42;
 export class Simulation {
   private state: SimulationState;
   private params: SimulationParams;
+  private wave: Wave | null = null;
 
   constructor(particleCount: number = 150, topology: string = 'sphere') {
     this.params = {
@@ -27,74 +27,78 @@ export class Simulation {
     const particles = generateTopology(this.params.topology, this.params.particleCount);
     this.state = {
       particles,
-      links: [],
+      links: generateLinks(particles, LINK_CUTOFF_DEFAULT, MAX_LINKS_PER_NODE),
       params: this.params,
       frameCount: 0,
-      rotationX: 0.2,
-      rotationY: 0.2,
+      rotationX: TOPOLOGY_CONFIGS[topology as any]?.cameraTiltX || 0,
+      rotationY: 0,
       rotationZ: 0,
+      wave: null,
     };
-
-    this.initLinks();
-  }
-
-  private initLinks(): void {
-    const { particles, params } = this.state;
-    const links: Link[] = [];
-    const cutoff = LINK_CUTOFF_DEFAULT * params.linkDensity;
-
-    for (let i = 0; i < particles.length; i++) {
-      const p = particles[i];
-      const neighbors: { index: number; dist: number }[] = [];
-
-      for (let j = i + 1; j < particles.length; j++) {
-        const other = particles[j];
-        const dx = p.baseX - other.baseX;
-        const dy = p.baseY - other.baseY;
-        const dz = p.baseZ - other.baseZ;
-        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-
-        if (dist < cutoff) {
-          neighbors.push({ index: j, dist });
-        }
-      }
-
-      neighbors.sort((a, b) => a.dist - b.dist);
-      const selected = neighbors.slice(0, MAX_LINKS_PER_NODE);
-
-      for (const neighbor of selected) {
-        links.push({
-          id: links.length,
-          a: i,
-          b: neighbor.index,
-          length: neighbor.dist,
-          alpha: 0.3 + Math.random() * 0.5,
-          phase: Math.random() * Math.PI * 2,
-          flickerOffset: Math.random(),
-        });
-      }
-    }
-
-    this.state.links = links;
   }
 
   update(): void {
-    this.state.frameCount++;
-    const { particles, params } = this.state;
+    const { particles, links, params } = this.state;
+    const { pulseHz, linkDensity } = params;
 
     // Update rotation
-    const rotationSpeed = params.rotationSpeed * 0.02;
-    this.state.rotationX += rotationSpeed * 0.5;
-    this.state.rotationY += rotationSpeed;
+    this.state.rotationY += params.rotationSpeed * 0.02;
+    this.state.rotationX += params.rotationSpeed * 0.01;
+    this.state.rotationZ += params.rotationSpeed * 0.005;
+    this.state.frameCount++;
 
-    // Pulse effect
-    const pulse = Math.sin(this.state.frameCount * (params.pulseHz * 0.05)) * 0.1;
+    // Apply cursor repulsion
+    const cursorInfluenceRadius = 160;
+    const cursorForce = 5200;
 
-    // Update particles
-    for (let i = 0; i < particles.length; i++) {
-      const p = particles[i];
+    particles.forEach((p) => {
+      const dx = p.x - params.cursorX;
+      const dy = p.y - params.cursorY;
+      const dist = Math.sqrt(dx * dx + dy * dy);
 
-      // Rotate base position
+      if (dist < cursorInfluenceRadius) {
+        const force = cursorForce / (dist + 1);
+        const spring = 3.4;
+        p.x -= (dx / dist) * force * spring;
+        p.y -= (dy / dist) * force * spring;
+      }
+
+      // Apply pulse
+      const pulse = Math.sin(this.state.frameCount * 0.1 * pulseHz) * 0.2;
+      p.size = (params.nodeSelection.includes(p.nodeIndex) ? 5 : 2) + pulse * 2;
+
+      // Alpha based on depth (z coordinate)
+      p.alpha = 0.4 + 0.6 * (1 - p.z / 2);
+    });
+
+    // Apply wave if active
+    if (this.wave) {
+      this.wave.radius += this.wave.speed;
+      this.wave.intensity *= 0.96;
+
+      particles.forEach((p) => {
+        const dx = p.x - this.wave!.centerX;
+        const dy = p.y - this.wave!.centerY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const waveDist = Math.abs(dist - this.wave!.radius);
+
+        if (waveDist < this.wave!.width) {
+          const force = this.wave!.intensity * (1 - waveDist / this.wave!.width);
+          p.x += (dx / dist) * force * 10;
+          p.y += (dy / dist) * force * 10;
+        }
+      });
+
+      if (this.wave.intensity < 0.01) {
+        this.wave = null;
+      }
+    }
+
+    // Update links with density decimation
+    this.state.links = generateLinks(particles, LINK_CUTOFF_DEFAULT * (1.8 - linkDensity), Math.floor(MAX_LINKS_PER_NODE * (0.4 + linkDensity * 0.6)));
+
+    // Update particle positions with rotation
+    particles.forEach((p) => {
       let rx = p.baseX;
       let ry = p.baseY;
       let rz = p.baseZ;
@@ -115,76 +119,120 @@ export class Simulation {
       // Color based on node selection
       const isSelected = params.nodeSelection.includes(p.nodeIndex);
       p.color = isSelected ? `hsla(${180 + p.nodeIndex * 20}, 100%, 70%, 1)` : `hsla(${180 + p.nodeIndex * 20}, 60%, 50%, 1)`;
-      p.size = isSelected ? 5 + pulse * 5 : 3;
-    }
-
-    // Update links
-    for (let i = 0; i < this.state.links.length; i++) {
-      const link = this.state.links[i];
-      link.alpha = (0.2 + Math.sin(this.state.frameCount * 0.1 + link.flickerOffset) * 0.1) * params.linkDensity;
-      link.phase = this.state.frameCount * 0.05;
-    }
+      p.size = isSelected ? 5 + pulseHz : 3;
+    });
   }
 
   draw(ctx: CanvasRenderingContext2D, width: number, height: number, accentColor: string): void {
-    const { particles, links } = this.state;
-    const cx = width / 2;
-    const cy = height / 2;
-    const fov = 400;
+    const { particles, links, params } = this.state;
 
-    // Clear canvas with subtle trail effect
-    ctx.fillStyle = 'rgba(10, 10, 15, 0.2)';
+    // Clear canvas
+    ctx.fillStyle = '#0a0a0f';
     ctx.fillRect(0, 0, width, height);
 
-    // Draw connections first (behind particles)
-    ctx.lineWidth = 0.8;
-    for (const link of links) {
+    // Center and scale
+    const cx = width / 2;
+    const cy = height / 2;
+    const scale = Math.min(width, height) * 0.35;
+    const fov = 800;
+
+    // Draw connections first (background layer)
+    links.forEach((link) => {
       const pa = particles[link.a];
       const pb = particles[link.b];
 
-      const projA = project(pa.x, pa.y, pa.z, fov, -200);
-      const projB = project(pb.x, pb.y, pb.z, fov, -200);
+      // Check if either particle is selected
+      const isSelected = params.nodeSelection.includes(pa.nodeIndex) || params.nodeSelection.includes(pb.nodeIndex);
 
-      if (projA.scale > 0.1 && projB.scale > 0.1) {
-        const x1 = cx + projA.x;
-        const y1 = cy + projA.y;
-        const x2 = cx + projB.x;
-        const y2 = cy + projB.y;
-
+      if (isSelected) {
+        // Focused link: soft, pulsing, with glow
+        const pulse = Math.sin(this.state.frameCount * 0.1 * params.pulseHz + link.phase) * 0.2;
+        const alpha = 0.2 + pulse * 0.2;
         ctx.strokeStyle = accentColor;
-        ctx.globalAlpha = link.alpha * 0.5;
+        ctx.lineWidth = 1.25;
+        ctx.globalAlpha = alpha;
+        ctx.shadowBlur = 4;
+        ctx.shadowColor = accentColor;
+      } else {
+        // Normal link: thin, flickering, gradient transparency
+        const flicker = 0.8 + Math.sin(this.state.frameCount * 0.05 + link.phase) * 0.2;
+        const alpha = 0.15 * flicker;
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 0.8;
+        ctx.globalAlpha = alpha;
+        ctx.shadowBlur = 0;
+      }
+
+      // Project and draw
+      const projA = project(pa.x * scale, pa.y * scale, pa.z * scale, fov, 3);
+      const projB = project(pb.x * scale, pb.y * scale, pb.z * scale, fov, 3);
+
+      if (projA.scale > 0.2 && projB.scale > 0.2) {
         ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
+        ctx.moveTo(cx + projA.x, cy + projA.y);
+        ctx.lineTo(cx + projB.x, cy + projB.y);
         ctx.stroke();
       }
-    }
+    });
+
     ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
 
     // Draw particles
-    for (const p of particles) {
-      const proj = project(p.x, p.y, p.z, fov, -200);
+    particles.forEach((p) => {
+      const proj = project(p.x * scale, p.y * scale, p.z * scale, fov, 3);
+
       if (proj.scale > 0.1) {
         const x = cx + proj.x;
         const y = cy + proj.y;
         const size = p.size * proj.scale;
+        const alpha = Math.min(1, p.alpha * proj.scale);
 
-        ctx.fillStyle = p.color;
+        // Check if this particle's node is selected
+        const isSelected = params.nodeSelection.includes(p.nodeIndex);
+
+        if (isSelected) {
+          // Selected: glow and brighter
+          ctx.fillStyle = `hsla(${180 + p.nodeIndex * 20}, 100%, 70%, ${alpha})`;
+          ctx.shadowBlur = 8;
+          ctx.shadowColor = `hsla(${180 + p.nodeIndex * 20}, 100%, 70%, 0.8)`;
+        } else {
+          // Normal: dimmed
+          ctx.fillStyle = `hsla(${180 + p.nodeIndex * 20}, 60%, 40%, ${alpha * 0.5})`;
+          ctx.shadowBlur = 0;
+        }
+
         ctx.beginPath();
         ctx.arc(x, y, size, 0, Math.PI * 2);
         ctx.fill();
-
-        // Glow for selected particles
-        if (this.state.params.nodeSelection.includes(p.nodeIndex)) {
-          ctx.fillStyle = accentColor;
-          ctx.globalAlpha = 0.3;
-          ctx.beginPath();
-          ctx.arc(x, y, size * 2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.globalAlpha = 1;
-        }
       }
+    });
+
+    ctx.shadowBlur = 0;
+
+    // Draw cursor ring if active
+    if (params.cursorDistance < 1000) {
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.5;
+      const cursorProj = project(params.cursorX * scale, params.cursorY * scale, 0, fov, 3);
+      ctx.beginPath();
+      ctx.arc(cx + cursorProj.x, cy + cursorProj.y, 20 * cursorProj.scale, 0, Math.PI * 2);
+      ctx.stroke();
     }
+
+    // Draw wave if active
+    if (this.wave) {
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = this.wave.intensity;
+      const waveProj = project(this.wave.centerX * scale, this.wave.centerY * scale, 0, fov, 3);
+      ctx.beginPath();
+      ctx.arc(cx + waveProj.x, cy + waveProj.y, this.wave.radius * scale, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.globalAlpha = 1;
   }
 
   setParams(newParams: Partial<SimulationParams>): void {
@@ -192,15 +240,21 @@ export class Simulation {
     this.params = { ...this.params, ...newParams };
 
     if (newParams.topology && newParams.topology !== oldTopology) {
-      this.state.particles = generateTopology(newParams.topology, this.params.particleCount);
+      this.state.particles = generateTopology(newParams.topology as TopologyId, this.params.particleCount);
       this.initLinks();
     }
+  }
+
+  initLinks(): void {
+    this.state.links = generateLinks(this.state.particles, LINK_CUTOFF_DEFAULT, MAX_LINKS_PER_NODE);
   }
 
   setTopology(topology: TopologyId): void {
     if (this.params.topology !== topology) {
       this.params.topology = topology;
       this.state.particles = generateTopology(topology, this.params.particleCount);
+      this.state.rotationX = TOPOLOGY_CONFIGS[topology]?.cameraTiltX || 0;
+      this.state.rotationZ = TOPOLOGY_CONFIGS[topology]?.cameraTiltY || 0;
       this.initLinks();
     }
   }
@@ -229,10 +283,21 @@ export class Simulation {
     this.params.nodeSelection = selection;
   }
 
-  setCursor(x: number, y: number, distance: number): void {
+  setCursor(x: number, y: number, distance: number = 1000): void {
     this.params.cursorX = x;
     this.params.cursorY = y;
     this.params.cursorDistance = distance;
+  }
+
+  triggerWave(centerX: number, centerY: number): void {
+    this.wave = {
+      centerX,
+      centerY,
+      radius: 0,
+      width: 30,
+      speed: 8,
+      intensity: 1.0,
+    };
   }
 
   getRotation(): { x: number; y: number; z: number } {
@@ -242,4 +307,61 @@ export class Simulation {
       z: this.state.rotationZ,
     };
   }
+}
+
+interface SimulationState {
+  particles: Particle[];
+  links: Link[];
+  params: SimulationParams;
+  frameCount: number;
+  rotationX: number;
+  rotationY: number;
+  rotationZ: number;
+  wave: Wave | null;
+}
+
+interface SimulationParams {
+  particleCount: number;
+  topology: any;
+  rotationSpeed: number;
+  linkDensity: number;
+  pulseHz: number;
+  cursorX: number;
+  cursorY: number;
+  cursorDistance: number;
+  nodeSelection: number[];
+  selectedOnlyGlow: boolean;
+}
+
+interface Wave {
+  centerX: number;
+  centerY: number;
+  radius: number;
+  width: number;
+  speed: number;
+  intensity: number;
+}
+
+interface Particle {
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  x: number;
+  y: number;
+  z: number;
+  nodeIndex: number;
+  hue: number;
+  size: number;
+  alpha: number;
+  color?: string;
+  waveOffset: number;
+  waveSpeed: number;
+}
+
+interface Link {
+  a: number;
+  b: number;
+  baseDist: number;
+  phase: number;
+  flicker: number;
 }

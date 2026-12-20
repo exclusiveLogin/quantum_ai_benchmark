@@ -3,6 +3,7 @@ import { Simulation } from '../domain/simulation';
 import { nodes } from '../data/nodes';
 import { presets } from '../data/presets';
 import { channels } from '../data/channels';
+import { logTemplates } from '../data/logTemplates';
 import { core } from '../data/core';
 
 interface LogEntry {
@@ -111,6 +112,22 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
     setParticleCount(count);
   }, []);
 
+  // Auto-log generator based on pulseHz
+  useEffect(() => {
+    if (!engineReady) return;
+    
+    let lastLogTime = Date.now();
+    const interval = setInterval(() => {
+      if (Date.now() - lastLogTime > 1000 / pulseHz) {
+        const template = logTemplates[Math.floor(Math.random() * logTemplates.length)];
+        addLog(template.source, template.level, template.message, template.hue);
+        lastLogTime = Date.now();
+      }
+    }, 100);
+
+    return () => clearInterval(interval);
+  }, [engineReady, pulseHz, addLog]);
+
   return {
     particleCount,
     setParticleCount: setParticleCountInternal,
@@ -133,6 +150,7 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
     addLog,
     engineReady,
     canvasRef,
+    simRef,
     nodes,
     presets,
     channels,

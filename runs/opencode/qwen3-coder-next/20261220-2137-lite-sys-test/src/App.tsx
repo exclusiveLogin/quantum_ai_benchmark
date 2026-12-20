@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { useSimulation } from './hooks/useSimulation';
 import { Inspector } from './components/Inspector';
 import { Telemetry } from './components/Telemetry';
@@ -9,9 +9,11 @@ import { EqualizerWidget } from './components/EqualizerWidget';
 import { LocusWidget } from './components/LocusWidget';
 import { Oscilloscope } from './components/Oscilloscope';
 import { PresetButtons } from './components/PresetButtons';
+import { nodes as nodesData } from './data/nodes';
 
 export const App = () => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<HTMLDivElement>(null);
   const {
     particleCount,
     setParticleCount,
@@ -34,6 +36,7 @@ export const App = () => {
     addLog,
     engineReady,
     canvasRef,
+    simRef,
   } = useSimulation(containerRef);
 
   // Theme toggle
@@ -55,6 +58,27 @@ export const App = () => {
     localStorage.setItem('qnc-theme', light ? 'light' : 'dark');
   }, [light, accentColor]);
 
+  // Handle cursor movement over scene
+  const handleSceneMouseMove = useCallback((e: React.MouseEvent) => {
+    if (sceneRef.current && simRef.current) {
+      const rect = sceneRef.current.getBoundingClientRect();
+      const x = (e.clientX - rect.left - rect.width / 2) * 2;
+      const y = (e.clientY - rect.top - rect.height / 2) * 2;
+      simRef.current.setCursor(x, y, 1000);
+    }
+  }, [simRef]);
+
+  // Handle click on scene (wave effect)
+  const handleSceneClick = useCallback((e: React.MouseEvent) => {
+    if (sceneRef.current && simRef.current) {
+      const rect = sceneRef.current.getBoundingClientRect();
+      const x = (e.clientX - rect.left - rect.width / 2) * 2;
+      const y = (e.clientY - rect.top - rect.height / 2) * 2;
+      simRef.current.triggerWave(x, y);
+      addLog('CORE', 'PULSE', 'Wave generated', 270);
+    }
+  }, [simRef, addLog]);
+
   const topologyPresets = [
     { id: 'sphere', label: 'Fibonacci sphere', desc: 'Golden-ratio spiral' },
     { id: 'torus', label: 'Torus ring', desc: 'XZ plane donut' },
@@ -64,6 +88,13 @@ export const App = () => {
     { id: 'bundle-broken', label: 'Broken bundle', desc: 'Fragmented' },
     { id: 'drift', label: 'Drift ribbon', desc: 'Wavy flow' },
     { id: 'lattice', label: 'Lattice', desc: 'Grid pattern' },
+    { id: 'disc', label: 'Disc', desc: 'Flat spiral' },
+    { id: 'helix', label: 'Double helix', desc: 'Two strands' },
+    { id: 'vortex', label: 'Vortex', desc: 'Spiral funnel' },
+    { id: 'shard-field', label: 'Shard field', desc: 'Dense clusters' },
+    { id: 'nebula', label: 'Nebula', desc: 'Dense core + sparse edge' },
+    { id: 'fractal-shell', label: 'Fractal shell', desc: 'Nested spheres' },
+    { id: 'fractal-tetra', label: 'Tetra', desc: 'Sierpinski tetrahedron' },
   ];
 
   return (
@@ -83,7 +114,7 @@ export const App = () => {
             onClick={() => setLight(!light)}
             aria-label="Toggle theme"
           >
-            {light ? '🌙' : '☀️'}
+            {light ? '☾' : '☀'}
           </button>
         </div>
       </header>
@@ -93,11 +124,13 @@ export const App = () => {
         {/* Inspector (Left) */}
         <aside className="inspector-zone">
           <Inspector 
-            nodes={Array.from({length: 8}, (_, i) => ({
-              id: i,
-              label: `NX-${i.toString().padStart(2, '0')}`,
-              selected: nodeSelection.includes(i),
-              hue: 180 + i * 20
+            nodes={nodesData.map((node) => ({
+              id: node.id,
+              label: node.label,
+              selected: nodeSelection.includes(node.id),
+              hue: node.hue,
+              channel: node.channel,
+              voltage: node.voltage
             }))}
             onNodeSelect={handleNodeSelect}
           />
@@ -122,7 +155,7 @@ export const App = () => {
         </aside>
 
         {/* Scene (Center) */}
-        <section className="scene-zone">
+        <section className="scene-zone" ref={sceneRef} onMouseMove={handleSceneMouseMove} onClick={handleSceneClick}>
           <SimulationCanvas
             ref={canvasRef}
             width={600}

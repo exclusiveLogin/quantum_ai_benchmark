@@ -1,10 +1,11 @@
-// src/data/presets.ts
+// src/data/presets.ts - полные пресеты
+import type { TopologyId } from '../domain/types';
+
 export interface Preset {
   id: string;
   label: string;
   accent: string;
-  topology: string;
-  topologyAlt?: string;
+  topology: TopologyId;
   speed: number;
   linkDensity: number;
   pulseHz: number;
@@ -27,7 +28,6 @@ export const presets: Preset[] = [
     label: 'Synaptic Storm',
     accent: '#ff0055',
     topology: 'bundle',
-    topologyAlt: 'bundle-broken',
     speed: 2.4,
     linkDensity: 0.85,
     pulseHz: 3.2,
@@ -38,10 +38,9 @@ export const presets: Preset[] = [
     label: 'Quantum Drift',
     accent: '#0066ff',
     topology: 'vortex',
-    topologyAlt: 'helix',
-    speed: 1.8,
-    linkDensity: 0.7,
-    pulseHz: 2.2,
+    speed: 1.5,
+    linkDensity: 0.70,
+    pulseHz: 2.0,
     logMood: 'info',
   },
   {

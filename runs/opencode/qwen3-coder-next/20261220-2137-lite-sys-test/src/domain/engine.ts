@@ -1,235 +1,403 @@
-// src/domain/engine.ts
-import { SimulationState, SimulationParams, Particle, Link, TopologyId } from './types';
+// src/domain/engine.ts - математика и геометрия
 
-// Fibonacci sphere generation
-export const generateFibonacciSphere = (count: number, radius: number): Particle[] => {
-  const particles: Particle[] = [];
-  const phi = Math.PI * (3 - Math.sqrt(5)); // Golden angle
+export type TopologyId = 'sphere' | 'torus' | 'disc' | 'helix' | 'bundle' | 'bundle-broken' | 'fractal-tree' | 'fractal-shell' | 'fractal-snowflake' | 'fractal-tetra' | 'shard-field' | 'vortex' | 'lattice-cube' | 'nebula';
 
-  for (let i = 0; i < count; i++) {
-    const y = 1 - (i / (count - 1)) * 2; // y goes from 1 to -1
-    const radiusAtY = Math.sqrt(1 - y * y); // Radius at y
-    const theta = phi * i; // Golden angle increment
+export interface Particle {
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  x: number;
+  y: number;
+  z: number;
+  nodeIndex: number;
+  hue: number;
+  size: number;
+  alpha: number;
+  waveOffset: number;
+  waveSpeed: number;
+}
 
-    const x = Math.cos(theta) * radiusAtY;
-    const z = Math.sin(theta) * radiusAtY;
+export interface Link {
+  a: number;
+  b: number;
+  baseDist: number;
+  phase: number;
+  flicker: number;
+}
 
-    particles.push({
-      id: i,
-      x: x * radius,
-      y: y * radius,
-      z: z * radius,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      baseX: x * radius,
-      baseY: y * radius,
-      baseZ: z * radius,
-      color: '#ffffff',
-      nodeIndex: 0,
-      size: 3,
-    });
-  }
+export interface TopologyConfig {
+  id: TopologyId;
+  particleCount: number;
+  nodeCount: number;
+  nodeClusters: number[];
+}
 
-  return particles;
+export const TOPOLOGY_CONFIGS: Record<TopologyId, { cameraTiltX: number; cameraTiltY: number; radius?: number; segments?: number; depth?: number; layers?: number; clusters?: number[] }> = {
+  sphere: { cameraTiltX: 0.2, cameraTiltY: 0.1, radius: 1.0 },
+  torus: { cameraTiltX: 0.5, cameraTiltY: 0, radius: 1.0, segments: 32 },
+  disc: { cameraTiltX: 1.4, cameraTiltY: 0, radius: 1.0, segments: 100 },
+  helix: { cameraTiltX: 0, cameraTiltY: 0, radius: 0.8, segments: 64, depth: 2.0 },
+  bundle: { cameraTiltX: 0, cameraTiltY: 0, radius: 0.6 },
+  'bundle-broken': { cameraTiltX: 0, cameraTiltY: 0, radius: 0.6, segments: 8, segmentSpacing: 0.5 },
+  'fractal-tree': { cameraTiltX: 0.3, cameraTiltY: 0.1, depth: 5, radius: 0.8 },
+  'fractal-shell': { cameraTiltX: 0, cameraTiltY: 0, layers: 4, radius: 1.0 },
+  'fractal-snowflake': { cameraTiltX: 0.1, cameraTiltY: 0, radius: 1.0, arms: 6 },
+  'fractal-tetra': { cameraTiltX: 0.6, cameraTiltY: 0.6, radius: 1.0, depth: 4 },
+  'shard-field': { cameraTiltX: 0.2, cameraTiltY: 0.3, clusters: 5, radius: 0.8 },
+  vortex: { cameraTiltX: 0, cameraTiltY: 0, radius: 1.0, depth: 2.0 },
+  'lattice-cube': { cameraTiltX: 0.6, cameraTiltY: 0.6, radius: 0.8, grid: 5 },
+  nebula: { cameraTiltX: 0, cameraTiltY: 0, radius: 1.0, core: 0.2 },
 };
 
-// Torus generation
-export const generateTorus = (count: number, majorRadius: number, minorRadius: number): Particle[] => {
+// Fibonacci sphere
+export function generateFibonacciSphere(count: number): Particle[] {
   const particles: Particle[] = [];
-  
+  const phi = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < count; i++) {
+    const y = 1 - (i / (count - 1)) * 2;
+    const radius = Math.sqrt(1 - y * y);
+    const theta = phi * i;
+    const x = Math.cos(theta) * radius;
+    const z = Math.sin(theta) * radius;
+    particles.push({ baseX: x, baseY: y, baseZ: z, x: x, y: y, z: z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
+  }
+  return particles;
+}
+
+// Torus
+export function generateTorus(count: number, radius: number = 1.0, tube: number = 0.4, segments: number = 32): Particle[] {
+  const particles: Particle[] = [];
   for (let i = 0; i < count; i++) {
     const u = (i / count) * Math.PI * 2;
-    const v = (Math.sqrt(i) / Math.sqrt(count)) * Math.PI * 2;
-    
-    const x = (majorRadius + minorRadius * Math.cos(v)) * Math.cos(u);
-    const y = (majorRadius + minorRadius * Math.cos(v)) * Math.sin(u);
-    const z = minorRadius * Math.sin(v);
-
-    particles.push({
-      id: i,
-      x: x,
-      y: y,
-      z: z,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      baseX: x,
-      baseY: y,
-      baseZ: z,
-      color: '#ffffff',
-      nodeIndex: 0,
-      size: 3,
-    });
+    const v = (Math.floor(i / segments) / (count / segments)) * Math.PI * 2;
+    const x = (radius + tube * Math.cos(v)) * Math.cos(u);
+    const y = (radius + tube * Math.cos(v)) * Math.sin(u);
+    const z = tube * Math.sin(v);
+    particles.push({ baseX: x, baseY: y, baseZ: z, x: x, y: y, z: z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
   }
-
   return particles;
-};
+}
 
-// Disc generation
-export const generateDisc = (count: number, radius: number): Particle[] => {
+// Disc (flat spiral)
+export function generateDisc(count: number, radius: number = 1.0, segments: number = 100): Particle[] {
   const particles: Particle[] = [];
-  const goldenRatio = (1 + Math.sqrt(5)) / 2;
-
   for (let i = 0; i < count; i++) {
-    const r = radius * Math.sqrt(i / count);
-    const theta = (Math.PI * 2 * i) / (goldenRatio * goldenRatio);
-
-    const x = r * Math.cos(theta);
-    const z = r * Math.sin(theta);
-    const y = 0;
-
-    particles.push({
-      id: i,
-      x: x,
-      y: y,
-      z: z,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      baseX: x,
-      baseY: y,
-      baseZ: z,
-      color: '#ffffff',
-      nodeIndex: 0,
-      size: 3,
-    });
+    const angle = (i / count) * Math.PI * 2 * 3;
+    const r = Math.sqrt(i / count) * radius;
+    const x = Math.cos(angle) * r;
+    const z = Math.sin(angle) * r;
+    particles.push({ baseX: x, baseY: 0, baseZ: z, x: x, y: 0, z: z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
   }
-
   return particles;
-};
+}
 
-// Vortex generation
-export const generateVortex = (count: number, height: number, maxRadius: number): Particle[] => {
+// Double helix
+export function generateHelix(count: number, radius: number = 0.8, depth: number = 2.0): Particle[] {
   const particles: Particle[] = [];
-  
-  for (let i = 0; i < count; i++) {
-    const t = i / count;
-    const angle = t * Math.PI * 8;
-    const radius = maxRadius * (1 - t);
-    const y = (t - 0.5) * height;
-
-    const x = radius * Math.cos(angle);
-    const z = radius * Math.sin(angle);
-
-    particles.push({
-      id: i,
-      x: x,
-      y: y,
-      z: z,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      baseX: x,
-      baseY: y,
-      baseZ: z,
-      color: '#ffffff',
-      nodeIndex: 0,
-      size: 3,
-    });
+  const strand1Count = Math.floor(count / 2);
+  const strand2Count = count - strand1Count;
+  for (let i = 0; i < strand1Count; i++) {
+    const t = (i / strand1Count) * Math.PI * 4;
+    const x = Math.cos(t) * radius;
+    const y = (t / (Math.PI * 4)) * depth - depth / 2;
+    const z = Math.sin(t) * radius;
+    particles.push({ baseX: x, baseY: y, baseZ: z, x: x, y: y, z: z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
   }
-
+  for (let i = 0; i < strand2Count; i++) {
+    const t = (i / strand2Count) * Math.PI * 4 + Math.PI;
+    const x = Math.cos(t) * radius;
+    const y = (t / (Math.PI * 4)) * depth - depth / 2;
+    const z = Math.sin(t) * radius;
+    particles.push({ baseX: x, baseY: y, baseZ: z, x: x, y: y, z: z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
+  }
   return particles;
-};
+}
 
-// Bundle generation
-export const generateBundle = (count: number, length: number, spread: number): Particle[] => {
+// Bundle (dense swarm)
+export function generateBundle(count: number, radius: number = 0.6): Particle[] {
   const particles: Particle[] = [];
-  const nodesCount = 8;
-  
   for (let i = 0; i < count; i++) {
-    const nodeIndex = Math.floor(i * nodesCount / count);
-    const offset = (nodeIndex / nodesCount - 0.5) * spread;
-    
-    const y = (i / count - 0.5) * length;
-    const r = Math.sqrt(i / count) * spread * 0.5;
-    const theta = (i * 2 * Math.PI) / (count / nodesCount) + nodeIndex;
-    
-    const x = offset + r * Math.cos(theta);
-    const z = r * Math.sin(theta);
-
-    particles.push({
-      id: i,
-      x: x,
-      y: y,
-      z: z,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      baseX: x,
-      baseY: y,
-      baseZ: z,
-      color: '#ffffff',
-      nodeIndex,
-      size: 3,
-    });
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.random() * Math.PI;
+    const r = Math.cbrt(Math.random()) * radius;
+    const x = r * Math.sin(phi) * Math.cos(theta);
+    const y = r * Math.sin(phi) * Math.sin(theta);
+    const z = r * Math.cos(phi);
+    particles.push({ baseX: x, baseY: y, baseZ: z, x: x, y: y, z: z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
   }
-
   return particles;
-};
+}
 
-// Default generator
-export const generateTopology = (type: TopologyId, count: number): Particle[] => {
-  switch (type) {
-    case 'sphere':
-      return generateFibonacciSphere(count, 100);
-    case 'torus':
-      return generateTorus(count, 80, 30);
-    case 'disc':
-      return generateDisc(count, 90);
-    case 'vortex':
-      return generateVortex(count, 150, 100);
-    case 'bundle':
-    case 'bundle-broken':
-      return generateBundle(count, 140, 40);
-    default:
-      return generateFibonacciSphere(count, 100);
+// Broken bundle (segments with offsets)
+export function generateBrokenBundle(count: number, radius: number = 0.6, segments: number = 8, segmentSpacing: number = 0.5): Particle[] {
+  const particles: Particle[] = [];
+  const perSegment = Math.floor(count / segments);
+  for (let s = 0; s < segments; s++) {
+    const offset = (s - segments / 2) * segmentSpacing;
+    for (let i = 0; i < perSegment; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI;
+      const r = Math.cbrt(Math.random()) * radius * 0.8;
+      const x = r * Math.sin(phi) * Math.cos(theta) + offset;
+      const y = r * Math.sin(phi) * Math.sin(theta);
+      const z = r * Math.cos(phi);
+      particles.push({ baseX: x, baseY: y, baseZ: z, x: x, y: y, z: z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
+    }
   }
-};
+  return particles;
+}
+
+// Fractal tree
+export function generateFractalTree(count: number, depth: number = 5, radius: number = 0.8): Particle[] {
+  const particles: Particle[] = [];
+  const branchCount = Math.floor(count / depth);
+  for (let d = 0; d < depth; d++) {
+    const branchRadius = radius * (1 - d / depth) * 0.5;
+    for (let i = 0; i < branchCount; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const y = (d / depth) * 2 - 1;
+      const x = Math.cos(theta) * branchRadius;
+      const z = Math.sin(theta) * branchRadius;
+      particles.push({ baseX: x, baseY: y, baseZ: z, x: x, y: y, z: z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
+    }
+  }
+  return particles;
+}
+
+// Fractal shell (nested spheres)
+export function generateFractalShell(count: number, layers: number = 4, radius: number = 1.0): Particle[] {
+  const particles: Particle[] = [];
+  const perLayer = Math.floor(count / layers);
+  for (let l = 0; l < layers; l++) {
+    const layerRadius = radius * (1 - l / layers);
+    for (let i = 0; i < perLayer; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI;
+      const r = layerRadius;
+      const x = r * Math.sin(phi) * Math.cos(theta);
+      const y = r * Math.sin(phi) * Math.sin(theta);
+      const z = r * Math.cos(phi);
+      particles.push({ baseX: x, baseY: y, baseZ: z, x: x, y: y, z: z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
+    }
+  }
+  return particles;
+}
+
+// Fractal snowflake (6-armed)
+export function generateFractalSnowflake(count: number, arms: number = 6, radius: number = 1.0): Particle[] {
+  const particles: Particle[] = [];
+  const perArm = Math.floor(count / arms);
+  for (let a = 0; a < arms; a++) {
+    const angle = (a / arms) * Math.PI * 2;
+    for (let i = 0; i < perArm; i++) {
+      const t = i / perArm;
+      const r = t * radius;
+      const x = Math.cos(angle + t * Math.PI / 3) * r;
+      const y = Math.sin(angle + t * Math.PI / 3) * r;
+      const z = (Math.random() - 0.5) * 0.2;
+      particles.push({ baseX: x, baseY: y, baseZ: z, x: x, y: y, z: z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
+    }
+  }
+  return particles;
+}
+
+// Sierpinski tetra
+export function generateFractalTetra(count: number, depth: number = 4, radius: number = 1.0): Particle[] {
+  const particles: Particle[] = [];
+  const vertices = [
+    [1, 1, 1], [-1, -1, 1], [1, -1, -1], [-1, 1, -1],
+  ].map(v => v.map(n => n * radius));
+  const perVertex = Math.floor(count / 4);
+  for (let v = 0; v < 4; v++) {
+    for (let i = 0; i < perVertex; i++) {
+      const x = vertices[v][0] * (1 - Math.random() * 0.5);
+      const y = vertices[v][1] * (1 - Math.random() * 0.5);
+      const z = vertices[v][2] * (1 - Math.random() * 0.5);
+      particles.push({ baseX: x, baseY: y, baseZ: z, x: x, y: y, z: z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
+    }
+  }
+  return particles;
+}
+
+// Shard field
+export function generateShardField(count: number, clusters: number = 5, radius: number = 0.8): Particle[] {
+  const particles: Particle[] = [];
+  const perCluster = Math.floor(count / clusters);
+  const clusterCenters: [number, number, number][] = [];
+  for (let c = 0; c < clusters; c++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.random() * Math.PI;
+    const dist = 0.5 + Math.random() * 0.5;
+    clusterCenters.push([
+      dist * Math.sin(phi) * Math.cos(theta),
+      dist * Math.sin(phi) * Math.sin(theta),
+      dist * Math.cos(phi),
+    ]);
+  }
+  for (let c = 0; c < clusters; c++) {
+    for (let i = 0; i < perCluster; i++) {
+      const [cx, cy, cz] = clusterCenters[c];
+      const x = cx + (Math.random() - 0.5) * 0.3;
+      const y = cy + (Math.random() - 0.5) * 0.3;
+      const z = cz + (Math.random() - 0.5) * 0.3;
+      particles.push({ baseX: x, baseY: y, baseZ: z, x: x, y: y, z: z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
+    }
+  }
+  return particles;
+}
+
+// Vortex
+export function generateVortex(count: number, radius: number = 1.0, depth: number = 2.0): Particle[] {
+  const particles: Particle[] = [];
+  for (let i = 0; i < count; i++) {
+    const t = (i / count) * Math.PI * 4;
+    const r = radius * (1 - t / (Math.PI * 4));
+    const x = Math.cos(t) * r;
+    const y = (t / (Math.PI * 4)) * depth - depth / 2;
+    const z = Math.sin(t) * r;
+    particles.push({ baseX: x, baseY: y, baseZ: z, x: x, y: y, z: z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
+  }
+  return particles;
+}
+
+// Cube lattice
+export function generateLattice(count: number, radius: number = 0.8, grid: number = 5): Particle[] {
+  const particles: Particle[] = [];
+  const step = (radius * 2) / grid;
+  const offset = -radius;
+  for (let x = 0; x <= grid; x++) {
+    for (let y = 0; y <= grid; y++) {
+      for (let z = 0; z <= grid; z++) {
+        if (particles.length >= count) break;
+        const px = offset + x * step;
+        const py = offset + y * step;
+        const pz = offset + z * step;
+        particles.push({ baseX: px, baseY: py, baseZ: pz, x: px, y: py, z: pz, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
+      }
+    }
+  }
+  return particles;
+}
+
+// Nebula
+export function generateNebula(count: number, radius: number = 1.0, core: number = 0.2): Particle[] {
+  const particles: Particle[] = [];
+  const coreCount = Math.floor(count * 0.3);
+  const outerCount = count - coreCount;
+  for (let i = 0; i < coreCount; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.random() * Math.PI;
+    const r = Math.cbrt(Math.random()) * core;
+    const x = r * Math.sin(phi) * Math.cos(theta);
+    const y = r * Math.sin(phi) * Math.sin(theta);
+    const z = r * Math.cos(phi);
+    particles.push({ baseX: x, baseY: y, baseZ: z, x: x, y: y, z: z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
+  }
+  for (let i = 0; i < outerCount; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.random() * Math.PI;
+    const r = core + Math.random() * (radius - core);
+    const x = r * Math.sin(phi) * Math.cos(theta);
+    const y = r * Math.sin(phi) * Math.sin(theta);
+    const z = r * Math.cos(phi);
+    particles.push({ baseX: x, baseY: y, baseZ: z, x: x, y: y, z: z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
+  }
+  return particles;
+}
+
+export function generateTopology(topology: TopologyId, particleCount: number): Particle[] {
+  const config = TOPOLOGY_CONFIGS[topology];
+  switch (topology) {
+    case 'sphere': return generateFibonacciSphere(particleCount);
+    case 'torus': return generateTorus(particleCount, config.radius, 0.4, config.segments || 32);
+    case 'disc': return generateDisc(particleCount, config.radius, config.segments || 100);
+    case 'helix': return generateHelix(particleCount, config.radius, config.depth);
+    case 'bundle': return generateBundle(particleCount, config.radius);
+    case 'bundle-broken': return generateBrokenBundle(particleCount, config.radius, config.segments || 8, config.segmentSpacing || 0.5);
+    case 'fractal-tree': return generateFractalTree(particleCount, config.depth || 5, config.radius);
+    case 'fractal-shell': return generateFractalShell(particleCount, config.layers || 4, config.radius);
+    case 'fractal-snowflake': return generateFractalSnowflake(particleCount, config.arms || 6, config.radius);
+    case 'fractal-tetra': return generateFractalTetra(particleCount, config.depth || 4, config.radius);
+    case 'shard-field': return generateShardField(particleCount, config.clusters || 5, config.radius);
+    case 'vortex': return generateVortex(particleCount, config.radius, config.depth);
+    case 'lattice-cube': return generateLattice(particleCount, config.radius, config.grid || 5);
+    case 'nebula': return generateNebula(particleCount, config.radius, config.core || 0.2);
+    default: return generateFibonacciSphere(particleCount);
+  }
+}
+
+// Rotation matrices
+export function rotateX(x: number, y: number, z: number, angle: number) {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return { x: x, y: y * cos - z * sin, z: y * sin + z * cos };
+}
+
+export function rotateY(x: number, y: number, z: number, angle: number) {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return { x: x * cos + z * sin, y: y, z: -x * sin + z * cos };
+}
+
+export function rotateZ(x: number, y: number, z: number, angle: number) {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return { x: x * cos - y * sin, y: x * sin + y * cos, z: z };
+}
 
 // Perspective projection
-export const project = (x: number, y: number, z: number, fov: number, cameraZ: number) => {
-  const scale = fov / (fov + z - cameraZ);
-  return {
-    x: x * scale,
-    y: y * scale,
-    scale,
-  };
-};
+export function project(x: number, y: number, z: number, fov: number = 800, viewDistance: number = 3) {
+  const scale = fov / (viewDistance - z);
+  return { x: x * scale, y: y * scale, scale };
+}
 
-// 3D rotation matrices
-export const rotateX = (x: number, y: number, z: number, angle: number) => {
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
+// Morphing - linear interpolation
+export function morph(p1: Particle, p2: Particle, t: number): Particle {
   return {
-    x: x,
-    y: y * cos - z * sin,
-    z: y * sin + z * cos,
+    ...p1,
+    x: p1.x + (p2.x - p1.x) * t,
+    y: p1.y + (p2.y - p1.y) * t,
+    z: p1.z + (p2.z - p1.z) * t,
   };
-};
+}
 
-export const rotateY = (x: number, y: number, z: number, angle: number) => {
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  return {
-    x: x * cos + z * sin,
-    y: y,
-    z: -x * sin + z * cos,
-  };
-};
+// Link generation - only between nearby particles
+export function generateLinks(particles: Particle[], cutoff: number = 0.42, maxLinks: number = 5): Link[] {
+  const links: Link[] = [];
+  const count = particles.length;
+  const usedLinks: number[] = new Array(count).fill(0);
 
-export const rotateZ = (x: number, y: number, z: number, angle: number) => {
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  return {
-    x: x * cos - y * sin,
-    y: x * sin + y * cos,
-    z: z,
-  };
-};
+  for (let i = 0; i < count; i++) {
+    const p1 = particles[i];
+    const neighbors: { index: number; dist: number }[] = [];
 
-// Morph between two positions
-export const morph = (start: number, end: number, t: number) => {
-  const eased = 1 - Math.pow(1 - t, 3); // ease-in-out
-  return start + (end - start) * eased;
-};
+    for (let j = i + 1; j < count; j++) {
+      const p2 = particles[j];
+      const dx = p1.baseX - p2.baseX;
+      const dy = p1.baseY - p2.baseY;
+      const dz = p1.baseZ - p2.baseZ;
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+      if (dist < cutoff) {
+        neighbors.push({ index: j, dist });
+      }
+    }
+
+    // Sort by distance and limit
+    neighbors.sort((a, b) => a.dist - b.dist);
+    const linkCount = Math.min(maxLinks, Math.floor(5 * (0.55 + Math.random() * 0.2)));
+
+    for (let k = 0; k < linkCount && k < neighbors.length; k++) {
+      const neighbor = neighbors[k];
+      links.push({
+        a: i,
+        b: neighbor.index,
+        baseDist: neighbor.dist,
+        phase: Math.random() * Math.PI,
+        flicker: 0.8 + Math.random() * 0.4,
+      });
+    }
+  }
+
+  return links;
+}
