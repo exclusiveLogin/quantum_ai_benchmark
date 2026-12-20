@@ -32,6 +32,9 @@ const CACHE = [];                       // артефакты для агрег�
 const isFile = (p) => { try { return fs.statSync(p).isFile() } catch { return false } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory() } catch { return false } };
 const read = (p) => fs.readFileSync(p, 'utf8');
+/** Имена compose, которые стенд признаёт. Один список для формы и для режимов. */
+const COMPOSE_NAMES = ['docker-compose.yml', 'docker-compose.yaml', 'compose.yaml'];
+const composePath = (runDir) => COMPOSE_NAMES.map((f) => path.join(runDir, f)).find(isFile) || null;
 const rel = (p) => path.relative(ROOT, p).split(path.sep).join('/');
 const now = () => new Date().toISOString();
 const args = process.argv.slice(2);
@@ -141,12 +144,12 @@ function checkForm(runDir) {
     if (missingCmd.length) problems.push(`README не называет команды запуска: ${missingCmd.join(', ')}`);
     else facts.push('README называет команды: ' + need.join(', '));
   }
-  const compose = isFile(path.join(runDir, 'docker-compose.yml')) || isFile(path.join(runDir, 'compose.yaml'));
+  const compose = composePath(runDir);
   if (need.includes('full') && !compose) problems.push('тест требует full, а docker-compose.yml в папке нет');
   if (info.test === 'backend' && !compose) problems.push('серверный тест без docker-compose.yml — стенд сервиса не поднять');
   if (compose) {
     facts.push('compose есть');
-    if (read(path.join(runDir, isFile(path.join(runDir, 'docker-compose.yml')) ? 'docker-compose.yml' : 'compose.yaml')).includes('.env.example') && !isFile(path.join(runDir, '.env.example'))) {
+    if (read(compose).includes('.env.example') && !isFile(path.join(runDir, '.env.example'))) {
       problems.push('.env.example нет, хотя compose на него ссылается (проверь .gitignore прогона)');
     }
   }
@@ -237,7 +240,7 @@ function checkModes(runDir, skipAll) {
   if (skipAll) return step('modes', 'режимы по факту', 'tools/run.mjs --check', facts, problems, 'отключено флагом --fast');
   const info = runInfo(runDir);
   const hasDist = isDir(path.join(runDir, 'dist')) || (isDir(path.join(runDir, 'front')) && isDir(path.join(runDir, 'front', 'dist')));
-  const compose = isFile(path.join(runDir, 'docker-compose.yml')) || isFile(path.join(runDir, 'compose.yaml'));
+  const compose = Boolean(composePath(runDir));
   const wantsFull = info.test === 'fullstack';
   const docker = hasDocker();
   let skipReason = null;
@@ -260,6 +263,18 @@ function checkModes(runDir, skipAll) {
   } else if (info.test === 'backend' && compose) facts.push('compose сервера есть; режим full этим тестом не заказывается');
   else facts.push('full: compose нет — проверять нечего');
   return step('modes', 'режимы по факту', 'tools/run.mjs --check', facts, problems, skipReason);
+}
+
+/**
+ * Строка пробы для факта и для проблемы.
+ * Успех — последняя строка, как раньше. Сбой — все строки, кроме `[ok]`:
+ * иначе упавшая подпроверка пропадает, если последней напечатан успех.
+ */
+function probeNote(stdout, stderr, failed) {
+  const lines = `${stdout || ''}${stderr || ''}`.split('\n').map((l) => l.trim()).filter(Boolean);
+  if (!failed) return (lines.at(-1) || '').slice(0, 140);
+  const bad = lines.filter((l) => !/^\[ok\]/i.test(l));
+  return (bad.length ? bad : lines).join(' | ').slice(0, 800);
 }
 
 /** 6. Детерминированные пробы: факты без субъективных оценок (оценки — для аудитора и судьи). */
@@ -287,9 +302,9 @@ function checkProbes(runDir, skipAll) {
       continue;
     }
     const r = spawnSync(process.execPath, [file, ...argv], { encoding: 'utf8', timeout: 300000 });
-    const tail = ((r.stdout || '') + (r.stderr || '')).split('\n').filter(Boolean).pop() || '';
-    facts.push(`${id}: ${tail.slice(0, 140)}`);
-    if (r.status !== 0) problems.push(`${title} (${id}): ${tail.slice(0, 140)}`);
+    const note = probeNote(r.stdout, r.stderr, r.status !== 0);
+    facts.push(`${id}: ${note}`);
+    if (r.status !== 0) problems.push(`${title} (${id}): ${note}`);
   }
   return step('probes', 'детерминированные пробы', 'audit/probes/*', facts, problems, skippedEnv ? `${skippedEnv} проб(ы) пропущено: нет среды` : null);
 }
