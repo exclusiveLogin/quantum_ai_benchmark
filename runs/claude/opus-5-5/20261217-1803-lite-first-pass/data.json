@@ -1,0 +1,128 @@
+{
+  "$comment": "Данные сцены Quantum Neural Core одним файлом (режим lite). Канон значений: scripts/sync-data.mjs режет его на src/data/*.json, сборка кладёт копию в dist/.",
+  "version": 1,
+  "core": {
+    "title": "QUANTUM NEURAL CORE",
+    "subtitle": "монитор нейро-ядра и телеметрии",
+    "status": "CORE ONLINE",
+    "statusColor": "#3ddc84",
+    "source": { "mode": "lite", "label": "LITE · data.json", "fallbackLabel": "LITE · снимок сборки", "state": "OFFLINE", "hint": "демо без сервера: сцена из data.json рядом со сборкой, бек не поднят", "fallbackHint": "data.json рядом со сборкой не прочитан: сцена из снимка data.json, вшитого в сборку" },
+    "ui": {
+      "inspector": "ИНСПЕКТОР • NODES",
+      "spec": "СПЕЦИФИКАЦИЯ ЯДРА",
+      "scene": "СЦЕНА • CORE",
+      "telemetry": "ТЕЛЕМЕТРИЯ • TERMINAL",
+      "scope": "ОСЦИЛЛОГРАФ",
+      "eq": "ЭКВАЛАЙЗЕР-СПЕКТРОГРАФ",
+      "locus": "ЛОКУС РАСПРЕДЕЛЕНИЯ ЭНЕРГИИ",
+      "load": "НАГРУЗКА ЯДРА",
+      "spectrum": "СПЕКТР ЧАСТОТ",
+      "dock": "ДОК • CONTROL",
+      "presets": "ПРЕСЕТЫ",
+      "accent": "АКЦЕНТ",
+      "uptime": "UPTIME",
+      "sound": "♪ Звук",
+      "themeLight": "☀ light",
+      "themeDark": "☾ dark",
+      "loading": "ЗАГРУЗКА ДАННЫХ ЯДРА",
+      "eqAxis": "EQ · БЛИЖЕ → ДАЛЬШЕ",
+      "selectHint": "клик — выбрать узел, повторный — снять"
+    }
+  },
+  "scene": {
+    "particleCount": { "default": 150, "min": 60, "max": 400, "step": 10 },
+    "topologyDefault": "sphere",
+    "morphMs": 850,
+    "cameraDistance": 3.4,
+    "cursor": { "radius": 160, "force": 5200, "spring": 3.4, "gain": 9, "damping": 0.8 },
+    "wave": { "lifeMs": 1000, "speed": 620, "band": 34, "impulse": 6000 },
+    "links": { "maxPerNode": 5, "width": 0.8, "focusAlpha": [0.15, 0.42], "focusWidth": 1.25, "dash": [6, 7], "dimOthers": 0.38 },
+    "depthBins": 6
+  },
+  "controls": {
+    "speed": { "label": "Скорость вращения", "min": 0.1, "max": 3.0, "step": 0.05, "default": 1.0, "format": "x" },
+    "density": { "label": "Плотность связей", "min": 0.1, "max": 1.0, "step": 0.01, "default": 0.55, "format": "%" },
+    "pulse": { "label": "Частота импульсов", "min": 0.2, "max": 5.0, "step": 0.1, "default": 1.2, "format": "Hz" },
+    "particles": { "label": "Число частиц", "format": "n" }
+  },
+  "nodes": [
+    { "id": "NX-01", "name": "Cortex Alpha", "channel": "QCH-01", "voltage": 0.84, "load": 0.41, "hue": "#22d3ee" },
+    { "id": "NX-02", "name": "Cortex Beta", "channel": "QCH-02", "voltage": 0.77, "load": 0.35, "hue": "#34d399" },
+    { "id": "NX-03", "name": "Synapse Ring", "channel": "QCH-03", "voltage": 1.12, "load": 0.72, "hue": "#a78bfa" },
+    { "id": "NX-04", "name": "Axon Bridge", "channel": "QCH-04", "voltage": 0.65, "load": 0.28, "hue": "#fbbf24" },
+    { "id": "NX-05", "name": "Dendrite Halo", "channel": "QCH-05", "voltage": 0.93, "load": 0.55, "hue": "#f472b6" },
+    { "id": "NX-06", "name": "Myelin Lattice", "channel": "QCH-06", "voltage": 0.58, "load": 0.22, "hue": "#a3e635" },
+    { "id": "NX-07", "name": "Quantum Gate", "channel": "QCH-07", "voltage": 1.26, "load": 0.88, "hue": "#fb7141" },
+    { "id": "NX-08", "name": "Coherence Pool", "channel": "QCH-08", "voltage": 0.71, "load": 0.33, "hue": "#60a5fa" }
+  ],
+  "presets": [
+    { "id": "neuronal-calm", "label": "Neuronal Calm", "accent": "#00f0ff", "topology": "sphere", "speed": 1.0, "linkDensity": 0.55, "pulseHz": 1.2, "logMood": "calm", "coreLoad": 0.34, "pulseGain": 0.18 },
+    { "id": "synaptic-storm", "label": "Synaptic Storm", "accent": "#ff0055", "topology": "bundle", "speed": 2.4, "linkDensity": 0.85, "pulseHz": 3.2, "logMood": "warn", "coreLoad": 0.78, "pulseGain": 0.45 },
+    { "id": "quantum-drift", "label": "Quantum Drift", "accent": "#0066ff", "topology": "vortex", "speed": 1.8, "linkDensity": 0.7, "pulseHz": 2.2, "logMood": "info", "coreLoad": 0.55, "pulseGain": 0.26 },
+    { "id": "core-overclock", "label": "Core Overclock", "accent": "#ff8a00", "topology": "torus", "speed": 3.0, "linkDensity": 1.0, "pulseHz": 4.5, "logMood": "pulse", "coreLoad": 0.95, "pulseGain": 0.55 }
+  ],
+  "presetDefault": "neuronal-calm",
+  "accents": [
+    { "id": "auto", "label": "Авто (по пресету)", "hex": "" },
+    { "id": "cyan", "label": "Циан", "hex": "#00f0ff" },
+    { "id": "magenta", "label": "Магента", "hex": "#ff0055" },
+    { "id": "blue", "label": "Синий", "hex": "#0066ff" },
+    { "id": "amber", "label": "Янтарь", "hex": "#ff8a00" },
+    { "id": "green", "label": "Зелень", "hex": "#3ddc84" },
+    { "id": "violet", "label": "Фиолет", "hex": "#a06cff" }
+  ],
+  "topologies": [
+    { "id": "sphere", "label": "Fibonacci sphere", "text": "particles on a golden-ratio spiral", "family": "base", "camera": { "tilt": 0.32, "roll": 0.0 }, "linkCutoff": 0.42, "links": "neighbour-by-radius" },
+    { "id": "torus", "label": "Torus", "text": "ring in XZ plane, camera above the ring", "family": "ring", "camera": { "tilt": 0.78, "roll": 0.0 }, "linkCutoff": 0.36, "links": "ring-and-cross" },
+    { "id": "disc", "label": "Disc", "text": "flat XZ spiral fill, seen almost from above", "family": "ring", "camera": { "tilt": 1.18, "roll": 0.0 }, "linkCutoff": 0.3, "links": "radial-spiral" },
+    { "id": "helix", "label": "Double helix", "text": "two strands shifted by 180°", "family": "spiral", "camera": { "tilt": 0.12, "roll": 0.0 }, "linkCutoff": 0.42, "links": "along-strands" },
+    { "id": "bundle", "label": "Bundle", "text": "dense swarm around a common axis", "family": "bundle", "camera": { "tilt": 0.22, "roll": 0.5 }, "linkCutoff": 0.34, "links": "along-axis", "litNodes": true },
+    { "id": "bundle-broken", "label": "Broken bundle", "text": "segmented zigzag bundle, sparks at joints", "family": "bundle", "camera": { "tilt": 0.18, "roll": 0.12 }, "linkCutoff": 0.34, "links": "segmented-with-sparks", "litNodes": true, "jagged": true },
+    { "id": "fractal-tree", "label": "Fractal tree", "text": "recursive branching, 5 levels", "family": "fractal", "recursionDepth": 5, "camera": { "tilt": 0.2, "roll": 0.0 }, "linkCutoff": 0.3, "links": "branches" },
+    { "id": "fractal-shell", "label": "Fractal shell", "text": "nested spheres, each half the radius", "family": "fractal", "recursionDepth": 4, "camera": { "tilt": 0.45, "roll": 0.0 }, "linkCutoff": 0.36, "links": "layer-surfaces" },
+    { "id": "fractal-snowflake", "label": "Fractal snowflake", "text": "six-arm recursive star", "family": "fractal", "recursionDepth": 4, "camera": { "tilt": 1.05, "roll": 0.0 }, "linkCutoff": 0.24, "links": "recursive-arms" },
+    { "id": "fractal-tetra", "label": "Sierpinski tetra", "text": "recursively subdivided tetrahedron", "family": "fractal", "recursionDepth": 4, "camera": { "tilt": 0.62, "roll": 0.0 }, "linkCutoff": 0.3, "links": "sub-tetra-edges" },
+    { "id": "shard-field", "label": "Shard field", "text": "sharp dense shards, rare long links", "family": "cluster", "camera": { "tilt": -0.42, "roll": 0.0 }, "linkCutoff": 0.62, "links": "rare-long" },
+    { "id": "vortex", "label": "Vortex", "text": "funnel spiralling into the throat", "family": "spiral", "camera": { "tilt": 0.95, "roll": 0.0 }, "linkCutoff": 0.32, "links": "spiral-funnel" },
+    { "id": "lattice-cube", "label": "Cube lattice", "text": "3D grid, links strictly along axes", "family": "lattice", "camera": { "tilt": 0.62, "roll": 0.0 }, "linkCutoff": 0.5, "links": "axis-aligned" },
+    { "id": "nebula", "label": "Nebula", "text": "dense core, ragged sparse rim", "family": "cloud", "camera": { "tilt": 0.4, "roll": 0.0 }, "linkCutoff": 0.3, "links": "dense-core-sparse-edge" }
+  ],
+  "specs": [
+    { "id": "canvas", "title": "Canvas 2D", "text": "custom X/Y/Z matrices and perspective" },
+    { "id": "scope", "title": "dual-channel scope", "text": "осциллограф со шлейфом" }
+  ],
+  "channels": [
+    { "id": "ch1", "label": "CH1 импульсы", "color": "#00f0ff", "kind": "pulse" },
+    { "id": "ch2", "label": "CH2 энергия ядра", "color": "#ff2d7a", "kind": "energy" }
+  ],
+  "log": {
+    "history": 240,
+    "animMs": 240,
+    "scrollMs": 180,
+    "messages": [
+      { "id": "boot", "level": "BOOT", "source": "core", "text": "core bootstrap", "unit": "%", "value": "coherence" },
+      { "id": "nominal", "level": "INFO", "source": "core", "text": "coherence nominal", "unit": "%", "value": "coherence" },
+      { "id": "sync", "level": "INFO", "source": "node", "text": "channel sync", "unit": "V", "value": "voltage" },
+      { "id": "load", "level": "INFO", "source": "node", "text": "load sample", "unit": "%", "value": "load" },
+      { "id": "pulse", "level": "PULSE", "source": "node", "text": "synaptic pulse", "unit": "V", "value": "voltage" },
+      { "id": "spike", "level": "PULSE", "source": "node", "text": "spike train", "unit": "Hz", "value": "pulse" },
+      { "id": "burst", "level": "PULSE", "source": "core", "text": "core energy burst", "unit": "mJ", "value": "energy" },
+      { "id": "excursion", "level": "WARN", "source": "node", "text": "voltage excursion", "unit": "V", "value": "voltage" },
+      { "id": "thermal", "level": "WARN", "source": "core", "text": "thermal margin low", "unit": "%", "value": "load" },
+      { "id": "saturation", "level": "WARN", "source": "node", "text": "link saturation", "unit": "%", "value": "density" },
+      { "id": "phase", "level": "DRIFT", "source": "node", "text": "phase drift", "unit": "mrad", "value": "drift" },
+      { "id": "lattice", "level": "DRIFT", "source": "core", "text": "lattice drift", "unit": "mrad", "value": "drift" }
+    ],
+    "moods": {
+      "calm": { "BOOT": 1, "INFO": 6, "PULSE": 1, "DRIFT": 0, "WARN": 0, "coreShare": 0.55 },
+      "warn": { "BOOT": 0, "INFO": 1, "PULSE": 2, "DRIFT": 0, "WARN": 4, "coreShare": 0.3 },
+      "info": { "BOOT": 0, "INFO": 3, "PULSE": 0, "DRIFT": 3, "WARN": 0, "coreShare": 0.35 },
+      "pulse": { "BOOT": 0, "INFO": 0, "PULSE": 6, "DRIFT": 0, "WARN": 1, "coreShare": 0.25 }
+    },
+    "colors": { "CORE": "#a06cff", "NODE": "#00f0ff", "PULSE": "#00f0ff", "WARN": "#ff2d55", "INFO": "#8a94a6", "BOOT": "#3ddc84", "DRIFT": "#5b8cff" }
+  },
+  "instruments": {
+    "eqBarsPerNode": 6,
+    "spectrumBarsPerNode": 4
+  }
+}

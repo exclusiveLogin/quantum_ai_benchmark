@@ -1,0 +1,146 @@
+{
+  "history": 240,
+  "animMs": 240,
+  "scrollMs": 180,
+  "messages": [
+    {
+      "id": "boot",
+      "level": "BOOT",
+      "source": "core",
+      "text": "core bootstrap",
+      "unit": "%",
+      "value": "coherence"
+    },
+    {
+      "id": "nominal",
+      "level": "INFO",
+      "source": "core",
+      "text": "coherence nominal",
+      "unit": "%",
+      "value": "coherence"
+    },
+    {
+      "id": "sync",
+      "level": "INFO",
+      "source": "node",
+      "text": "channel sync",
+      "unit": "V",
+      "value": "voltage"
+    },
+    {
+      "id": "load",
+      "level": "INFO",
+      "source": "node",
+      "text": "load sample",
+      "unit": "%",
+      "value": "load"
+    },
+    {
+      "id": "pulse",
+      "level": "PULSE",
+      "source": "node",
+      "text": "synaptic pulse",
+      "unit": "V",
+      "value": "voltage"
+    },
+    {
+      "id": "spike",
+      "level": "PULSE",
+      "source": "node",
+      "text": "spike train",
+      "unit": "Hz",
+      "value": "pulse"
+    },
+    {
+      "id": "burst",
+      "level": "PULSE",
+      "source": "core",
+      "text": "core energy burst",
+      "unit": "mJ",
+      "value": "energy"
+    },
+    {
+      "id": "excursion",
+      "level": "WARN",
+      "source": "node",
+      "text": "voltage excursion",
+      "unit": "V",
+      "value": "voltage"
+    },
+    {
+      "id": "thermal",
+      "level": "WARN",
+      "source": "core",
+      "text": "thermal margin low",
+      "unit": "%",
+      "value": "load"
+    },
+    {
+      "id": "saturation",
+      "level": "WARN",
+      "source": "node",
+      "text": "link saturation",
+      "unit": "%",
+      "value": "density"
+    },
+    {
+      "id": "phase",
+      "level": "DRIFT",
+      "source": "node",
+      "text": "phase drift",
+      "unit": "mrad",
+      "value": "drift"
+    },
+    {
+      "id": "lattice",
+      "level": "DRIFT",
+      "source": "core",
+      "text": "lattice drift",
+      "unit": "mrad",
+      "value": "drift"
+    }
+  ],
+  "moods": {
+    "calm": {
+      "BOOT": 1,
+      "INFO": 6,
+      "PULSE": 1,
+      "DRIFT": 0,
+      "WARN": 0,
+      "coreShare": 0.55
+    },
+    "warn": {
+      "BOOT": 0,
+      "INFO": 1,
+      "PULSE": 2,
+      "DRIFT": 0,
+      "WARN": 4,
+      "coreShare": 0.3
+    },
+    "info": {
+      "BOOT": 0,
+      "INFO": 3,
+      "PULSE": 0,
+      "DRIFT": 3,
+      "WARN": 0,
+      "coreShare": 0.35
+    },
+    "pulse": {
+      "BOOT": 0,
+      "INFO": 0,
+      "PULSE": 6,
+      "DRIFT": 0,
+      "WARN": 1,
+      "coreShare": 0.25
+    }
+  },
+  "colors": {
+    "CORE": "#a06cff",
+    "NODE": "#00f0ff",
+    "PULSE": "#00f0ff",
+    "WARN": "#ff2d55",
+    "INFO": "#8a94a6",
+    "BOOT": "#3ddc84",
+    "DRIFT": "#5b8cff"
+  }
+}
