@@ -83,7 +83,7 @@
       "file": "tools/scan.mjs",
       "anchorId": null,
       "symbol": null,
-      "fileHash": "fc519b1d61cc4974"
+      "fileHash": "42051db7e5bd4853"
     },
     {
       "file": "package.json",
@@ -94,6 +94,6 @@
   ],
   "dependsOn": [],
   "signals": [],
-  "hash": "556bdd2ffa1094e8",
-  "updatedAt": "2026-12-17T17:44:03.969Z"
+  "hash": "fbaf9967e1c734da",
+  "updatedAt": "2026-12-21T16:44:24.786Z"
 }

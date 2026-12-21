@@ -37,7 +37,7 @@
       "file": "spec/settings.json",
       "anchorId": null,
       "symbol": null,
-      "fileHash": "d2c447dd32260dd4"
+      "fileHash": "bca2a45df7c56af7"
     },
     {
       "file": "spec-backend/settings.json",
@@ -48,6 +48,6 @@
   ],
   "dependsOn": [],
   "signals": [],
-  "hash": "99ff65040cea934b",
-  "updatedAt": "2026-12-17T16:54:20.177Z"
+  "hash": "e574ed87e96f7c96",
+  "updatedAt": "2026-12-21T16:44:24.786Z"
 }
