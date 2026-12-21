@@ -419,6 +419,11 @@ function cmdSession(args) {
     return;
   }
 
+  // Заблокированная сессия ждёт снятия блока извне: сама ни снять, ни поставить блок не может.
+  if (cur?.status === 'blocked' && (sub === 'block' || sub === 'unblock')) {
+    die(`сессия ${sid} заблокирована (${cur.blockedBy || 'coordinator'}): ${cur.statusReason}. Блок снимает другая сессия или человек: \`session unblock --target ${sid}\`.`);
+  }
+
   if (sub === 'block') {
     const targetId = args.target && args.target !== true ? String(args.target) : null;
     const reason = args.reason && args.reason !== true ? String(args.reason) : 'приостановлено координатором';
@@ -473,7 +478,7 @@ function cmdSession(args) {
   }
 
   if (sub === 'resume') {
-    if (cur.status === 'blocked' && !args.force) {
+    if (cur.status === 'blocked') {
       die(`сессия ${sid} заблокирована (${cur.blockedBy || 'coordinator'}): ${cur.statusReason}. Дождись \`session unblock --target ${sid}\`.`);
     }
     const next = writeSession(root, { ...cur, status: 'busy', statusReason: '', blockedBy: null, seq: (cur.seq || 0) + 1 });

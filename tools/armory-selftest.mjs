@@ -1846,7 +1846,40 @@ try {
     }
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base + evolve + drift + nested scope + harness session)');
+  // 27. Блокировки между сессиями: msg --block и session block, сама себе сессия блок не снимает.
+  {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-block-'));
+    try {
+      assert.equal(spawnSync('git', ['init'], { cwd: repo, encoding: 'utf8' }).status, 0);
+      assert.equal(runNode(ARMORY, ['init'], { cwd: repo }).status, 0);
+      const cli = (sid, argv) => runNode(ARMORY, [...argv, '--session', sid], { cwd: repo, env: { ARMORY_SESSION_ID: '', CURSOR_CONVERSATION_ID: '' } });
+      assert.equal(cli('main', ['session', 'start', '--role', 'coordinator']).status, 0);
+      assert.equal(cli('peer', ['session', 'start', '--role', 'explorer']).status, 0);
+      const peerStatus = () => JSON.parse(fs.readFileSync(path.join(repo, '.armory', 'sessions', 'peer.json'), 'utf8')).status;
+
+      assert.equal(cli('main', ['msg', '--block', '--target', 'peer', '--text', 'стоп до решения человека']).status, 0);
+      assert.equal(peerStatus(), 'blocked');
+      for (const argv of [['session', 'unblock', '--target', 'peer'], ['session', 'resume', '--force'], ['session', 'stop'], ['session', 'block', '--target', 'main']]) {
+        const res = cli('peer', argv);
+        assert.notEqual(res.status, 0, `заблокированная сессия не должна выполнить ${argv.join(' ')}`);
+        assert.match(res.stderr, /заблокирована/);
+      }
+      assert.equal(peerStatus(), 'blocked');
+      assert.equal(cli('main', ['session', 'unblock', '--target', 'peer']).status, 0);
+      assert.equal(peerStatus(), 'busy');
+      assert.match(cli('peer', ['inbox']).stdout, /стоп до решения человека/);
+
+      assert.equal(cli('main', ['session', 'block', '--target', 'peer', '--reason', 'пауза координатора']).status, 0);
+      assert.equal(peerStatus(), 'blocked');
+      assert.notEqual(cli('peer', ['session', 'resume']).status, 0);
+      assert.equal(cli('main', ['session', 'unblock', '--all']).status, 0);
+      assert.equal(peerStatus(), 'busy');
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base + evolve + drift + nested scope + harness session + session block)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
