@@ -1398,15 +1398,23 @@ try {
     assert.equal(computeStrength({ kind: 'probe', probeRef: 'p.mjs', touches: 'true', probeShared: 1, basis: 'promise', redGreen: false }), 'medium');
 
     // Предупреждение о ручном coverage: не на значения, которые пишет сам propose.
+    // Selftest сам кладёт partial во временную папку, поэтому stderr перехватываем:
+    // иначе CI видит ложный WARN, хотя живая разметка baseline держит только full.
     {
       const legacy = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-coverage-'));
       const warned = path.join(legacy, '.armory', 'state', 'legacy-coverage.warned');
+      const captured = [];
+      const originalError = console.error;
+      console.error = (...args) => { captured.push(args.map(String).join(' ')); };
       try {
         warnLegacyCoverage(legacy, [{ coverage: 'full' }, { coverage: 'manual' }]);
         assert.equal(fs.existsSync(warned), false, 'default full и manual не устаревшие');
+        assert.equal(captured.length, 0, 'full и manual не печатают предупреждение');
         warnLegacyCoverage(legacy, [{ coverage: 'partial' }]);
         assert.equal(fs.existsSync(warned), true, 'ручной partial игнорируется и о нём предупреждают');
+        assert.match(captured.join('\n'), /поле coverage в разметке устарело и игнорируется/);
       } finally {
+        console.error = originalError;
         fs.rmSync(legacy, { recursive: true, force: true });
       }
     }
