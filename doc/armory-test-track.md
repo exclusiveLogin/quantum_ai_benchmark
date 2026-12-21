@@ -32,7 +32,8 @@ QNC-прогон (итерация 8) в этот трек не входит.
 
 ## 3. Аудит: команды CLI
 
-Покрытие — число вызовов команды в тесте. «Живой» — проверено в живом прогоне (раздел 7).
+Покрытие — число вызовов команды в тесте на старте трека. «Живой» — проверено в живом прогоне (раздел 7).
+Колонка «Замечание» показывает итог после Ф5: что добавлено в тесты и что исправлено.
 
 | Команда | selftest | trials | Живой | Замечание |
 |---|---|---|---|---|
@@ -40,36 +41,36 @@ QNC-прогон (итерация 8) в этот трек не входит.
 | `scope` | 1 | 2 | — | |
 | `draft` | 2 | 0 | — | |
 | `config` | 6 | 8 | — | |
-| `status` | 2 | 0 | — | без `--session` в Cursor видит `default` (D2) |
+| `status` | 2 | 0 | T1–T3 | без `--session` в Cursor видел `default` (D2, исправлено) |
 | `session start / role / end / profile` | 10 / 9 / 8 / 5 | 5 / 2 / 1 / 0 | — | |
 | `session stop` | 1 | 0 | — | |
-| `session resume / block / unblock / list / task / phase` | 0 | 0 | — | не покрыто |
-| `process done` | 0 | 0 | Ф0 | 61 вызов вручную, работает; не покрыто тестом |
+| `session resume / block / unblock / list / task / phase` | 0 | 0 | T2, T3 | `block / unblock / resume` — selftest шаг 26 |
+| `process done` | 0 | 0 | Ф0, T2 | `rejected` / `accepted` — selftest шаг 18 |
 | `process take` | — | — | — | в roadmap есть, в CLI нет (раздел 5) |
 | `task / check / accept` | 2 / 2 / 3 | 0 | — | |
 | `new` | 16 | 6 | — | |
 | `investigate` | 0 | 2 | — | |
 | `propose` | 11 | 5 | — | |
 | `ready` | 6 | 8 | — | |
-| `warm / reopen / pause / drop` | 2 / 2 / 1 / 1 | 0 / 0 / 0 / 1 | — | |
+| `warm / reopen / pause / drop` | 2 / 2 / 1 / 1 | 0 / 0 / 0 / 1 | T2, T3 | |
 | `slice` | 15 | 13 | — | |
 | `board` | 3 | 1 | — | |
-| `handoff` | 0 | 0 | — | не покрыто |
-| `msg` | 1 | 0 | — | `msg --block` не покрыт |
-| `inbox` | 0 | 0 | — | не покрыто |
+| `handoff` | 0 | 0 | T1 | selftest шаг 15 |
+| `msg` | 1 | 0 | T1, T2 | `msg --block` — selftest шаг 26 |
+| `inbox` | 0 | 0 | T2 | адресат и порядок — selftest шаг 26 |
 | `trace` | 5 | 0 | — | |
-| `adopt` | 1 | 0 | — | `adopt decline` недостижим (D5) |
+| `adopt` | 1 | 0 | — | `adopt decline` был недостижим (D5, исправлено, шаг 26) |
 | `dossier` | 2 | 0 | — | |
-| `level` | 0 | 0 | — | не покрыто |
+| `level` | 0 | 0 | T1 | словарь сигналов и `--task` — selftest шаг 26 (D25) |
 | `prune` | 2 | 0 | — | |
 | `discover / ground / impact` | 5 / 6 / 0 | 4 / 1 / 1 | — | |
-| `graph` (`export`) | 8 (2) | 0 | — | `graph serve` не покрыт; флаг `--mermaid` из скилла игнорируется (экспорт по умолчанию и так mermaid) |
+| `graph` (`export`) | 8 (2) | 0 | — | `graph serve` — selftest шаг 16; флаг `--mermaid` из скилла игнорируется (экспорт по умолчанию и так mermaid) |
 | `query / tool` | 3 / 4 | 0 | — | |
 | `coherence` | 15 | 5 | — | |
 | `canon / feature / roles` | 3 / 11 / 1 | 1 / 6 / 0 | — | |
 | `run / pain` | 9 / 2 | 4 / 1 | — | |
 | `diffuse / reject / archive` | 8 / 1 / 11 | 2 / 0 / 2 | — | |
-| `promote` | 0 | 0 | — | алиас `archive`; не покрыт |
+| `promote` | 0 | 0 | — | алиас `archive`, тот же FSM — selftest шаг 15 |
 | `evolve / fix` | 3 / 3 | 1 / 0 | — | |
 
 ## 4. Аудит: события хуков
@@ -78,15 +79,15 @@ QNC-прогон (итерация 8) в этот трек не входит.
 |---|---|---|---|---|---|
 | `prompt-submit` | да | да | **нет** (нужен `session start`) | 21 | 0 |
 | `before-edit` (через fast-хук) | да | да | да | 14 (только полный хук) | 1 |
-| `before-shell` | да | да | да | **0** | 0 |
+| `before-shell` | да | да | да | шаг 25 (после Ф5) | 0 |
 | `after-edit` | да | да | да | 3 | 0 |
 | `after-tool` | нет в конфиге | нет | — | 3 | 0 |
 | `pre-compact` | да | да | — | 1 | 0 |
 | `stop` | да | да | — | 2 | 0 |
-| `tools/armory-hook-fast.mjs` | — | — | — | **0** | 0 |
+| `tools/armory-hook-fast.mjs` | — | — | — | шаг 25 (после Ф5) | 0 |
 
-Fast-хук не вызывается ни одним тестом. Поэтому D1 не ловился: тесты всегда передают `ARMORY_SESSION_ID`
-и бьют сразу в полный хук.
+На старте трека fast-хук не вызывался ни одним тестом. Поэтому D1 не ловился: тесты всегда передавали
+`ARMORY_SESSION_ID` и били сразу в полный хук. Теперь шаг 25 гоняет fast-хук с id сессии из payload.
 
 ## 5. Расхождения документации и кода
 
@@ -96,23 +97,74 @@ Fast-хук не вызывается ни одним тестом. Поэтом
   описывает `relaxed` как отдельный режим: `git push` разрешён, мягкие шлагбаумы. По коду `relaxed` ≡ `balanced`.
 - OpenCode-плагин не обрабатывает `prompt-submit`: триггер «используй армори» там не работает.
 - Нет единой доки по сессиям: как резолвится id, жизненный цикл, несколько сессий.
-- Нумерация шагов `tools/armory-selftest.mjs`: шаг 16 дважды, шагов 23 и 24 нет.
+- Нумерация шагов `tools/armory-selftest.mjs`: шаг 16 был дважды, шагов 23 и 24 не было. Исправлено: шаги 1–26 подряд.
 - Сверка скиллов с CLI (`.agents/skills/armory-*`, `.cursor/skills/armory-*`, `ARMORY.md`): неизвестных
   команд и подкоманд нет. Флаг `graph export --mermaid` не читается, но безвреден.
 
 ## 6. Дефекты
 
+Статус: **исправлено** — фикс и регрессия в `armory-selftest` или `armory-hello-trials`; **решение** —
+развилка, вариант выбирает человек (раздел 6.1).
+
 | ID | Что | Где | Статус |
 |---|---|---|---|
-| D1 | Fast-хук ищет сессию по `ARMORY_SESSION_ID \|\| 'default'`, payload не читает. В Cursor и Claude гейты ролей на обычных файлах не работают, правка заблокированной сессии проходит | `tools/armory-hook-fast.mjs` | подтверждён |
-| D2 | CLI в shell Cursor не видит сессию хука: `CURSOR_CONVERSATION_ID` нет в цепочке `resolveSessionId` | `tools/armory-core.mjs` | подтверждён |
-| D3 | Ложный `deny` shell: `>` из `2>&1`/`=>` считается записью, упоминание `tools/armory.mjs` — целью | `tools/armory-policy.mjs` | подтверждён |
-| D4 | Cursor вызывает хуки дважды (`.cursor/hooks.json` + `.claude/settings.json`), счётчики удваиваются | конфиги хуков | подтверждён |
-| D5 | `adopt decline` маршрутизируется в полное усыновление (дубль ключа `adopt` в таблице команд) | `tools/armory.mjs` | подтверждён |
-| D6 | `armory-hello-trials` копирует фикстуру с неотслеживаемым мусором и падает | `tools/armory-hello-trials.mjs` | подтверждён |
-| D7 | `session end` и `status` создают каркас `armory_spec/` | `tools/armory.mjs` | подтверждён |
-| D8 | Цель `tamper` лежит в защищённом наборе и порождает следующую цель — каскад | `tools/armory-protect.mjs` | подтверждён |
-| D9 | `prompt-submit` поднимает сессию у субагента по слову-триггеру в задании; сирота держит замок `architect` | `tools/armory-hook.mjs` | подтверждён |
+| D1 | Fast-хук искал сессию по `ARMORY_SESSION_ID \|\| 'default'`, payload не читал: гейты ролей в Cursor и Claude не работали | `tools/armory-hook-fast.mjs` | исправлено |
+| D2 | CLI в shell Cursor не видел сессию хука: `CURSOR_CONVERSATION_ID` не было в `resolveSessionId` | `tools/armory-core.mjs` | исправлено |
+| D3 | Ложный `deny` shell: `>` из `2>&1`/`=>` считался записью, упоминание `tools/armory.mjs` — целью | `tools/armory-policy.mjs` | исправлено |
+| D4 | Cursor вызывает хуки дважды (`.cursor/hooks.json` + `.claude/settings.json`), счётчики удваивались | `tools/armory-hook*.mjs` | исправлено |
+| D5 | `adopt decline` уходил в полное усыновление (дубль ключа `adopt`), `--file` не читался | `tools/armory.mjs` | исправлено |
+| D6 | `armory-hello-trials` копировал фикстуру с неотслеживаемым мусором | `tools/armory-hello-trials.mjs` | исправлено (копия из HEAD) |
+| D7 | `session end` и `session status` создавали каркас `armory_spec/` | `tools/armory.mjs` | исправлено |
+| D8 | Цель `tamper` лежит в защищённом наборе и порождала следующую цель — каскад | `tools/armory-protect.mjs` | исправлено |
+| D9 | `prompt-submit` поднимает сессию у субагента по слову-триггеру; сирота держит замок `architect` | `tools/armory-hook.mjs` | решение |
+| D10 | Отказ хука любой роли советовал «переключись в architect» | `tools/armory-core.mjs` | исправлено |
+| D11 | Проба Baseline в корневом `probes/` считалась сиротой и зомби | `tools/armory-graph.mjs` | исправлено |
+| D12 | `process done` закрывал только `tamper`, не `zombie` и `doc-drift` | `tools/armory.mjs` | исправлено |
+| D13 | Событие handoff в `.factory` без id задачи | `tools/armory-core.mjs` | исправлено |
+| D14 | Журнал моста `.factory/*` попадал в дрейф как `outside` | `tools/armory-graph.mjs` | исправлено |
+| D15 | `impact` печатал `DOD-…(undefined)` вместо покрытия | `tools/armory-graph.mjs` | исправлено |
+| D16 | Shell-запись в файл обходила матрицу ролей (coordinator strict писал `src` через `>>`, `sed -i`) | `tools/armory-policy.mjs` | исправлено |
+| D17 | `run` предупреждал об устаревшем `coverage`, которое пишет сам `propose` | `tools/armory-honesty.mjs` | исправлено (WARN только на ручной `partial`) |
+| D18 | Собственный overlay задачи и её код на implement/diffuse помечались `outside` | `tools/armory-graph.mjs` | исправлено |
+| D19 | `slices/S1.md` не перепроецировался при смене статуса слайса | `tools/armory.mjs` | исправлено |
+| D20 | «из кеша F-…» печаталось строкой вне тега сигнала | `tools/armory-diffuse.mjs` | исправлено (атрибут `cached`) |
+| D21 | Archive вешал на фичу `.factory/**`, `armory_spec/**` и пробы Baseline | `tools/armory-diffuse.mjs` | исправлено |
+| D22 | `dodIds` фичи пусты после archive, prune заводил драфты «DoD без фичи» | `tools/armory-diffuse.mjs` | исправлено |
+| D23 | Нет команды снять один `codeRef` с фичи; ремонт — `feature remove --keep-dod` + `feature add` | `tools/armory-graph.mjs` | решение |
+| D24 | Чужая сессия оставалась на архивированной или отменённой задаче | `tools/armory-core.mjs` | исправлено (сброс всех сессий + сообщение на шину) |
+| D25 | `level` молча игнорировал `--task` и считал любое слово сигналом | `tools/armory.mjs` | исправлено |
+| D26 | Заблокированная сессия снимала блок сама (`unblock`, `resume --force`, `block`) | `tools/armory.mjs` | исправлено |
+| D27 | Заблокированная сессия не может прочитать `status`/`inbox`: хук закрывает и чтение | `tools/armory-hook.mjs` | решение |
+| D28 | `drop` оставлял активную копию `meta.json`, она перекрывала архивную | `tools/armory.mjs` | исправлено |
+| D29 | `warm`/`reopen` ссылались на `goals/<parent>.md`, которого нет у отменённой задачи | `tools/armory.mjs` | исправлено (ссылка на архив) |
+| D30 | `reopen` наследует скоуп и фичу родителя, а `propose` умеет только расширять | `tools/armory.mjs` | решение |
+| D31 | `process done --resolution rejected` молчал, что правка осталась в дереве и цель откроется снова | `tools/armory.mjs` | исправлено (подсказка) |
+| D32 | Адресное сообщение (`--target`) видели все; `inbox` не сортировал по времени | `tools/armory-core.mjs` | исправлено; накопление старых BLOCKED не трогал |
+| D33 | Archive вешал на фичу все файлы скоупа, а не дельту задачи | `tools/armory-diffuse.mjs` | исправлено |
+| D34 | `--scope a,b` не делился по запятой в `new` | `tools/armory.mjs` | исправлено |
+| D35 | `slice status doing` проходил у задачи на паузе | `tools/armory.mjs` | исправлено; «до hot» не трогал — в balanced это штатно |
+| D36 | `relaxed` ≡ `balanced` (алиас `→ normal`), а `ARMORY.md` описывает `relaxed` отдельно | `tools/armory-policy.mjs`, `ARMORY.md` | решение |
+| D37 | Гейт push срабатывал на текст команды (`rg`, сообщение коммита) | `tools/armory-policy.mjs` | исправлено (команда в начале сегмента; обёртки `bash -c`, `eval`, `env`, `sudo`, `xargs` снимаются) |
+| D38 | Сессия родительского скоупа не действует в дочернем: strict coordinator правит `packages/app/src/*` | `tools/armory-hook*.mjs` | решение |
+
+Наблюдения без номера: `warm` на грязном дереве даёт отказ `ready` (так задумано); счётчики `ticks` в `status`
+не двигаются между ходами; проба T2.r2 проверяет и `cli.mjs` (следствие D30). Гейт push по-прежнему
+fail-closed: текст в обратных кавычках внутри heredoc считается отдельной командой и получает отказ.
+
+### 6.1. Развилки: нужен выбор человека
+
+Код по ним не менялся. Рекомендация — первый вариант.
+
+| Тема | Варианты | Цена |
+|---|---|---|
+| Хук без session id (сейчас фолбэк на `default`) | 1) при активной Armory событие без id идёт под строжайшую политику (strict coordinator); 2) оставить `default`; 3) без id — allow без гейтов | 1) клиент без id не обходит гейты, ему нужен `ARMORY_SESSION_ID`; 2) все клиенты без id делят одну сессию; 3) дыра |
+| D9 сирота-субагент | 1) замок `architect` не считает сессию без событий дольше N минут; 2) `prompt-submit` поднимает сессию только при пустом `.armory/sessions/`; 3) только ручная уборка `session end` | 1) нужен порог; 2) второй чат не поднимется по триггеру; 3) как сейчас |
+| D27 чтение заблокированной сессии | 1) пустить `status`, `inbox`, `board` (CLI без записи); 2) оставить полный запрет | 1) агент видит причину и снятие блока; 2) узнаёт только на следующем ходу |
+| D30 сузить скоуп итерации | 1) `reopen --scope` заменяет скоуп родителя; 2) `propose --scope-reset`; 3) новая задача вместо `reopen` | 1)–2) новый флаг; 3) теряется связь `parentTask` |
+| D23 снять `codeRef` | 1) `feature unref --file`; 2) оставить пересоздание фичи | 1) новая команда; 2) теряется история фичи |
+| D36 `relaxed` | 1) убрать `relaxed` из `ARMORY.md` и скиллов, оставить алиас; 2) оживить: push разрешён, мягкие шлагбаумы | 1) только дока; 2) третий профиль в политике и тестах |
+| D38 родитель в дочернем скоупе | 1) оставить изоляцию и описать её в `doc/armory-scopes.md`; 2) strict-сессия родителя действует и в дочернем скоупе | 1) strict родителя не защищает детей; 2) ломает независимость вложенных скоупов |
+| `process take` | 1) убрать из roadmap: цели закрывает `architect` через `process done`; 2) сделать `process take <uuid>` — цель закрепляется за сессией | 1) только дока; 2) новая команда и поле владельца |
 
 ## 7. Живые прогоны
 
