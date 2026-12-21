@@ -126,6 +126,13 @@ function gitOut(root, args) {
   return run.status === 0 ? String(run.stdout || '').trim() : null;
 }
 
+/** Репозиторий, куда идёт push: `cd <dir> && … git push` или `git -C <dir> push`, иначе каталог shell. */
+function pushRepoDir(command, base) {
+  const m = String(command).match(/(?:^|&&|;)\s*cd\s+("[^"]+"|'[^']+'|[^\s;&]+)\s*&&[^;]*\bgit\b/)
+    || String(command).match(/\bgit\s+-C\s+("[^"]+"|'[^']+'|\S+)\s+push\b/);
+  return m ? path.resolve(base, m[1].replace(/^['"]|['"]$/g, '')) : base;
+}
+
 /** Вопрос «разрешить push?» с фактами из git: сколько коммитов уходит и нет ли на origin чужих. */
 function pushQuestion(root, branches) {
   const lines = branches.map((b) => {
@@ -686,7 +693,7 @@ if (event === 'before-shell') {
     const pushBranches = session && session.status !== 'blocked' && isGitPushCommand(shellTarget) ? gitPushBranches(shellTarget) : null;
     const pending = pushBranches ? pushBranches.filter((b) => !operatorPushBranches(session).includes(b)) : [];
     if (pending.length) {
-      const { ask } = openHitlAsk(root, session, { kind: 'push', targets: pending, question: pushQuestion(root, pending) });
+      const { ask } = openHitlAsk(root, session, { kind: 'push', targets: pending, question: pushQuestion(pushRepoDir(shellTarget, startDir), pending) });
       res.reason = `${res.reason}\nАрмори задал вопрос #${ask.n} — покажи оператору дословно и закончи ход; ответ «да» он пишет обычным сообщением в чат:\n${ask.question}`;
       logTick(root, sid, 'hitl-ask-open', { n: ask.n, kind: 'push', targets: pending });
     }

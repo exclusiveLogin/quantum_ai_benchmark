@@ -2237,6 +2237,15 @@ try {
       assert.match(no.stdout, /оператор ответил «нет»/);
       assert.equal(sess().hitlDecisions.at(-1).decision, 'decline');
       assert.equal(cli(['coherence', '--align', '--feature', 'F-A']).status, 1, 'отказ не открывает сверку');
+
+      // Факты push берутся из того репозитория, куда идёт push.
+      prompt('ок, дальше');
+      const other = path.join(repo, 'other');
+      fs.mkdirSync(other);
+      assert.equal(spawnSync('git', ['init', '-q', '-b', 'side'], { cwd: other }).status, 0);
+      assert.equal(spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x'], { cwd: other }).status, 0);
+      const elsewhere = shell(`cd ${other} && git push -u origin side`);
+      assert.match(elsewhere.stdout, /`side`: на origin её ещё нет/);
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
     }
