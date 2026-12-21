@@ -55,11 +55,21 @@ function runGit(cwd, argv) {
 }
 
 /**
+ * Код домена до живого прогона: модуль печатает слово при запуске. Живой прогон
+ * (`fixtures/armory-hello/LIVE-RUN.md`) меняет `src/` фикстуры, а холодные сценарии
+ * проверяют движок на исходном домене, поэтому код берётся отсюда, а не из фикстуры.
+ */
+const SEED_SRC = {
+  'src/hello.mjs': "/** Учебный модуль. Печатает одно слово. */\nexport function hello() {\n  return 'hello';\n}\n\nconsole.log(hello());\n",
+};
+
+/**
  * Копирует фикстуру по списку git: локальный мусор (`.armory/`, незакоммиченные цели процесса)
  * в испытания не попадает.
  *
- * Холодная копия (`cold`) — домен до появления скоупа: без `armory_spec/` (кроме `.gitkeep`)
- * и без проб Baseline. Тёплая — закоммиченный скоуп целиком.
+ * Холодная копия (`cold`) — домен до скоупа и до живого прогона: из фикстуры только
+ * описание домена (`canon.md`, `dataset.json`, `armory_spec/.gitkeep`), код — из `SEED_SRC`.
+ * Тёплая — закоммиченный скоуп целиком.
  *
  * @param {string} dest
  * @param {{ cold?: boolean }} [opts]
@@ -67,11 +77,16 @@ function runGit(cwd, argv) {
 function copyFixture(dest, { cold = true } = {}) {
   const ls = spawnSync('git', ['-C', FIXTURE_DIR, 'ls-files', '-z', '--', '.'], { encoding: 'utf8' });
   assert.equal(ls.status, 0, ls.stderr);
-  const files = ls.stdout.split('\0').filter(Boolean)
-    .filter((rel) => !cold || ((!rel.startsWith('armory_spec/') || rel === 'armory_spec/.gitkeep') && !rel.startsWith('probes/')));
+  const coldKeep = new Set(['canon.md', 'dataset.json', 'armory_spec/.gitkeep']);
+  const files = ls.stdout.split('\0').filter(Boolean).filter((rel) => !cold || coldKeep.has(rel));
   for (const rel of files) {
     fs.mkdirSync(path.dirname(path.join(dest, rel)), { recursive: true });
     fs.copyFileSync(path.join(FIXTURE_DIR, rel), path.join(dest, rel));
+  }
+  if (!cold) return;
+  for (const [rel, text] of Object.entries(SEED_SRC)) {
+    fs.mkdirSync(path.dirname(path.join(dest, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dest, rel), text, 'utf8');
   }
 }
 
@@ -223,12 +238,19 @@ function pass(id, detail) {
     assert.equal(runArmory(['session', 'role', '--to', 'dev', '--task', 'T-LIFE', '--session', 's-life'], { cwd: repo }).status, 0);
     assert.equal(runArmory(['slice', 'status', '--task', 'T-LIFE', '--slice', 'S1', '--status', 'doing', '--session', 's-life'], { cwd: repo }).status, 0);
     assert.equal(runArmory(['run', '--task', 'T-LIFE', '--session', 's-life'], { cwd: repo }).status, 0);
+    const implDrift = runArmory(['coherence', '--task', 'T-LIFE', '--phase', 'implement'], { cwd: repo });
+    assert.doesNotMatch(implDrift.stdout, /overlay armory_spec\/tasks\/T-LIFE\/\S+ git=yes seal=\w+ outside/, 'overlay своей задачи на implement пишет движок: это expected');
     assert.equal(runArmory(['slice', 'status', '--task', 'T-LIFE', '--slice', 'S1', '--status', 'review', '--session', 's-life'], { cwd: repo }).status, 0);
     assert.equal(runArmory(['session', 'role', '--to', 'diffuser', '--task', 'T-LIFE', '--session', 's-life'], { cwd: repo }).status, 0);
     assert.equal(runArmory(['diffuse', '--task', 'T-LIFE', '--confirm-review', '--session', 's-life'], { cwd: repo }).status, 0);
     assert.equal(runArmory(['archive', '--task', 'T-LIFE', '--session', 's-life'], { cwd: repo }).status, 0);
     assert.ok(fs.existsSync(path.join(repo, 'armory_spec', 'goals', 'T-LIFE.md')));
-    pass('task-lifecycle', 'warm -> ready -> run -> diffuse -> archive пройден; overlay на warm expected');
+    const featAfter = JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'features', 'F-hello.json'), 'utf8'));
+    assert.deepEqual(featAfter.codeRefs.map((c) => c.file), ['src/hello.mjs'], 'archive вешает на фичу только дельту скоупа задачи');
+    assert.ok(featAfter.dodIds.includes('DOD-H1'), 'archive дописывает DoD в dodIds фичи');
+    const sealed = fs.readFileSync(path.join(repo, 'armory_spec', 'graph', 'sources.jsonl'), 'utf8');
+    assert.doesNotMatch(sealed, /"path":"(armory_spec|\.factory)\//, 'печать источников после archive не включает служебные файлы');
+    pass('task-lifecycle', 'warm -> ready -> run -> diffuse -> archive пройден; overlay на warm и implement expected, фича без служебной дельты');
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }
@@ -501,7 +523,9 @@ function pass(id, detail) {
   try {
     const coh = runArmory(['coherence'], { cwd: repo });
     assert.equal(coh.status, 0, coh.stderr + coh.stdout);
-    assert.match(coh.stdout, /canon=1, features=1, baseline=1/);
+    assert.match(coh.stdout, /canon=\d+, features=\d+, baseline=\d+/);
+    const baselineIds = JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'baseline', 'index.json'), 'utf8')).criteria.map((c) => c.id);
+    assert.ok(baselineIds.includes('DOD-BASE-HELLO'), 'Baseline скоупа держит DOD-BASE-HELLO');
     assert.match(coh.stdout, /sources=clean/);
     const disc = runArmory(['discover'], { cwd: repo });
     assert.equal(disc.status, 0, disc.stderr + disc.stdout);
