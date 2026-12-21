@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "1",
+  "id": "T2.r2",
+  "title": "Печатать bye (итерация 2)",
+  "phase": "propose",
+  "readiness": "warm",
+  "paused": false,
+  "dropped": false,
+  "featureRefs": [
+    "F-hello",
+    "F-bye"
+  ],
+  "dodIds": [
+    "DOD-T2-BYE-ENTRY"
+  ],
+  "scope": [
+    "src/cli.mjs",
+    "src/bye.mjs"
+  ],
+  "canonRefs": [
+    "CANON-HELLO"
+  ],
+  "blastRadius": [
+    "DOD-T1-CLI"
+  ],
+  "investigatedSources": [],
+  "openQuestions": [],
+  "slices": [
+    {
+      "id": "S1",
+      "title": "Точка входа bye",
+      "scope": [
+        "src/bye.mjs"
+      ],
+      "dodIds": [
+        "DOD-T2-BYE-ENTRY"
+      ],
+      "parallelizable": true,
+      "isolated": false,
+      "handoff": false,
+      "dependsOn": [],
+      "status": "todo",
+      "assigneeRole": "dev",
+      "goal": "node src/bye.mjs печатает bye, hello/cli не тронуты",
+      "anchors": [
+        "canon.md"
+      ],
+      "contracts": [
+        "src/bye.mjs — самостоятельный скрипт, не импортирует hello.mjs"
+      ],
+      "pitfalls": [],
+      "steps": [
+        {
+          "order": 1,
+          "target": "src/bye.mjs",
+          "action": "Создать скрипт, печатающий bye",
+          "check": "node armory_spec/tasks/T2.r2/probes/bye.mjs"
+        }
+      ],
+      "verifyCmd": "",
+      "briefFile": "armory_spec/tasks/T2.r2/slices/S1.md"
+    }
+  ],
+  "hitlDecisions": [],
+  "shadowedReport": [],
+  "parentTask": "T2",
+  "sourceDraft": null,
+  "readyAt": null,
+  "probeEvidence": [],
+  "acceptCursor": null,
+  "updatedAt": "2026-12-21T12:19:56.145Z"
+}

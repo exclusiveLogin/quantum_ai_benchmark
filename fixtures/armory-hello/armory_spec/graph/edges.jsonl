@@ -9,3 +9,4 @@
 {"op":"link","from":"F-hello","to":"CODE:src/hello.mjs","kind":"implements","source":"triad"}
 {"op":"link","from":"F-hello","to":"DOD-BASE-HELLO","kind":"verifies","source":"triad"}
 {"op":"link","from":"F-hello","to":"DOD-T1-CLI","kind":"verifies","source":"triad"}
+{"op":"link","from":"TASK:T2.r2","to":"CODE:src/cli.mjs","kind":"scope","source":"triad"}

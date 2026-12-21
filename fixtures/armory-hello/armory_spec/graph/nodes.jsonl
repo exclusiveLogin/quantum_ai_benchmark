@@ -4,4 +4,6 @@
 {"id":"CODE:src/hello.mjs","slice":"code_scope","title":"src/hello.mjs","status":"baseline","scope":["src/hello.mjs"],"docs":[],"parentId":null,"domain":"core","anchor":null}
 {"id":"DOD-BASE-HELLO","slice":"features_dod","title":"hello() возвращает ровно hello","status":"baseline","scope":["src/hello.mjs"],"docs":["src/hello.mjs"],"parentId":"F-hello","domain":"core","anchor":null}
 {"id":"DOD-T1-CLI","slice":"features_dod","title":"node src/cli.mjs печатает ровно hello, импорт src/hello.mjs ничего не печатает","status":"baseline","scope":["src/hello.mjs","src/cli.mjs"],"docs":["src/hello.mjs","src/cli.mjs"],"parentId":"F-hello","domain":"core","anchor":null}
+{"id":"F-bye","slice":"features_dod","title":"Печать bye отдельной точкой входа","status":"baseline","scope":["src/bye.mjs"],"docs":[],"parentId":null,"domain":"core","anchor":null}
 {"id":"F-hello","slice":"features_dod","title":"Печать hello","status":"baseline","scope":["src/hello.mjs","src/cli.mjs"],"docs":["canon.md"],"parentId":null,"domain":"core","anchor":null}
+{"id":"TASK:T2.r2","slice":"tasks","title":"Печатать bye (итерация 2)","status":"orphan","scope":["src/cli.mjs"],"docs":[],"parentId":null,"domain":"tasks","anchor":null}

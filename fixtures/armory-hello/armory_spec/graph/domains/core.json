@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1",
   "domain": "core",
-  "updatedAt": "2026-12-21T12:05:54.888Z",
-  "hash": "f1f4c121473eb10a",
+  "updatedAt": "2026-12-21T12:19:15.130Z",
+  "hash": "12edb0c967c85a54",
   "nodes": [
     {
       "id": "CODE:src/cli.mjs",
@@ -66,6 +66,11 @@
       "from": "F-hello",
       "to": "CODE:src/hello.mjs",
       "kind": "implements"
+    },
+    {
+      "from": "TASK:T2.r2",
+      "to": "CODE:src/cli.mjs",
+      "kind": "scope"
     }
   ]
 }

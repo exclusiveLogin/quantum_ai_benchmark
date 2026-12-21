@@ -65,3 +65,33 @@
 **2026-12-21 12:06:21 · architect** — роль: coordinator -> architect, инициатор self (armory role switch)
 
 **2026-12-21 12:06:25 · coordinator** — роль: architect -> coordinator, инициатор self (armory role switch)
+
+**2026-12-21 12:11:35 · coordinator** — armory.phase [T2]: new T2: Печатать bye
+
+**2026-12-21 12:11:40 · proposer** — armory.phase [T2]: propose T2 -> warm (dod=1, slices=0)
+
+**2026-12-21 12:12:10 · explorer** — роль: proposer -> explorer, инициатор self (armory role switch)
+
+**2026-12-21 12:12:26 · explorer** — armory.comms [T2]: T2: DOD-T2-BYE конфликтует с protected CANON-HELLO и baseline DOD-T1-CLI. Нужно решить Q1: (A) отдельная фича F-bye с но
+
+**2026-12-21 12:13:04 · coordinator** — armory.comms [T2]: T2: стоп до решения человека по Q1 (конфликт с CANON-HELLO)
+
+**2026-12-21 12:15:46 · architect** — роль: coordinator -> architect, инициатор self (armory role switch)
+
+**2026-12-21 12:15:52 · coordinator** — роль: architect -> coordinator, инициатор self (armory role switch)
+
+**2026-12-21 12:17:00 · coordinator** — armory.phase [T2]: drop T2
+
+**2026-12-21 12:19:05 · coordinator** — armory.phase [T2.r2]: reopen T2 -> T2.r2
+
+**2026-12-21 12:19:10 · architect** — роль: coordinator -> architect, инициатор self (armory role switch)
+
+**2026-12-21 12:19:15 · explorer** — armory.feature: feature F-bye (1 files, #aab721654d243daf)
+
+**2026-12-21 12:19:17 · coordinator** — роль: explorer -> coordinator, инициатор self (armory role switch)
+
+**2026-12-21 12:19:42 · explorer** — роль: coordinator -> explorer, инициатор self (armory role switch)
+
+**2026-12-21 12:19:51 · proposer** — armory.phase [T2.r2]: propose T2.r2 -> warm (dod=1, slices=0)
+
+**2026-12-21 12:19:56 · explorer** — armory.slice_plan [T2.r2]: T2.r2/S1: план для dev (1 шагов)
