@@ -61,6 +61,8 @@
   - **`normal` (дефолт — для умных моделей):** единый регламент, но без «тыканья» по мелким шлагбаумам — допускает параллельную пакетную постановку (`new ... --scope ... --dod ... --slice ... --impact --ready --go`), при смене роли или касании смежного файла вне `scope` выдаёт `warn`, а перед `archive` всё так же требует зелёные пробы, подтверждённые `DoD` и закрытые в `done` слайсы.
   - **`strict` (предохранитель от катастрофы для слабых/длинных задач):** тот же регламент, но с жёстким `deny` до `hot`, строгим `scope guard`, запретом `dev` править `probes/tests` и запретом `diffuser` править `src/` в обход `armory reject`.
   - Управление: `node tools/armory.mjs config show`, `node tools/armory.mjs config set --profile strict --override true` (до старта или из роли `architect` при `override=false`), переключение при `override=false`: `node tools/armory.mjs session profile --to <strict|normal>`.
+- **Решения человека (HITL):** копятся в `hitlDecisions` меты задачи и в журнале `.factory` (`armory.hitl`). Поле `source` говорит, кто записал: `agent` — флаги CLI (`investigate --answer`, `--hitl-approve` в `diffuse` и `ground --wild`), `operator` — хук промпта по тексту сообщения человека.
+  - **`git push` в активной сессии** проходит только по решению оператора: строка сообщения, начинающаяся с `armory: разрешаю push <ветка>[, <ветка>…]`. Решение пишется в сессию (и в мету текущей задачи) и действует на названные ветки до `session end`. Голый `git push`, `--all`, `--mirror`, `--tags`, удаление, `--force`/`+refspec` разрешением не покрываются. Файл сессии агент не правит: его пишут только хуки и CLI.
 
 ## Правила команды, оптика, prune и визуализатор
 

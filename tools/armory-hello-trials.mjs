@@ -417,6 +417,8 @@ function pass(id, detail) {
   const repo = makeHelloRepo('armory-hello-inv-');
   try {
     assert.equal(runArmory(['init'], { cwd: repo }).status, 0);
+    const factoryInit = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'factory-log.mjs'), 'init', '--dir', repo, '--agent', 'cursor', '--model', 'test-model', '--test', 'hello'], { cwd: repo, encoding: 'utf8' });
+    assert.equal(factoryInit.status, 0, factoryInit.stderr + factoryInit.stdout);
     assert.equal(runArmory(['config', 'set', '--profile', 'balanced', '--require-dev-plan', 'always'], { cwd: repo }).status, 0);
     assert.equal(runArmory(['session', 'start', '--role', 'coordinator', '--session', 's-inv'], { cwd: repo }).status, 0);
     assert.equal(runArmory(['new', 'T-INV', '--title', 'Уточнённая задача hello', '--scope', 'src/hello.mjs', '--feature', 'F-hello', '--session', 's-inv'], { cwd: repo }).status, 0);
@@ -474,7 +476,15 @@ function pass(id, detail) {
     assert.equal(doing.status, 0, doing.stderr + doing.stdout);
     const briefDoing = fs.readFileSync(path.join(repo, 'armory_spec', 'tasks', 'T-INV', 'slices', 'S1.md'), 'utf8');
     assert.match(briefDoing, /\*\*Статус:\*\* `doing`/, 'бриф слайса перепроецируется со статусом');
-    pass('warm-investigate-hitl', 'openQuestions блокирует hot, ответ попадает в единый slices/S1.md');
+
+    // Решения человека копятся в meta.hitlDecisions: ответ на вопрос (агент записал) и push (оператор, хук промпта).
+    const grant = runHook('prompt-submit', { session_id: 's-inv', cwd: repo, prompt: 'armory: разрешаю push feat/inv' }, { cwd: repo });
+    assert.equal(grant.status, 0, grant.stderr + grant.stdout);
+    const invMeta = JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'tasks', 'T-INV', 'meta.json'), 'utf8'));
+    assert.deepEqual(invMeta.hitlDecisions.map((d) => `${d.kind}:${d.target}:${d.source}`), ['question_answer:Q1:agent', 'push:feat/inv:operator']);
+    const journal = fs.readFileSync(path.join(repo, '.factory', 'journal.jsonl'), 'utf8');
+    assert.equal((journal.match(/"type":"armory\.hitl"/g) || []).length, 2, 'оба решения в журнале фабрики');
+    pass('warm-investigate-hitl', 'openQuestions блокирует hot, ответ попадает в единый slices/S1.md; HITL-решения в мете и журнале');
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

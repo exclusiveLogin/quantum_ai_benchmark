@@ -1268,6 +1268,28 @@ export function syncFactoryEvent(root, kind, role, taskId = null, payload = {}) 
   return r.status === 0;
 }
 
+/**
+ * Запись решения человека (HITL): в мету задачи (если `taskId` есть и задача найдена) и в журнал фабрики.
+ * Мета пишется, только если её не передали (`meta`): вызывающий сам кладёт решение в свою запись меты.
+ *
+ * @param {string} root
+ * @param {{ kind: string, decision: string, target?: string|null, note?: string, source?: 'operator'|'agent' }} d
+ * @param {{ role?: string, taskId?: string|null, writeMeta?: boolean }} [opts]
+ * @returns {object} нормализованное решение
+ */
+export function recordHitlDecision(root, d, { role = 'lead', taskId = null, writeMeta = true } = {}) {
+  const entry = { at: nowIso(), target: null, note: '', source: 'agent', ...d };
+  if (writeMeta && taskId) {
+    const meta = readTaskMeta(root, taskId);
+    if (meta) writeTaskMeta(root, { ...meta, hitlDecisions: [...(meta.hitlDecisions || []), entry] });
+  }
+  syncFactoryEvent(root, 'armory.hitl', role, taskId, {
+    ...entry,
+    summary: `HITL ${entry.kind}${entry.target ? ` ${entry.target}` : ''}: ${entry.decision} (${entry.source})`,
+  });
+  return entry;
+}
+
 /** Синхронизация статуса задачи/слайса в `.factory/journal.jsonl`, если он присутствует. */
 export function syncFactoryTask(root, id, status, role = 'lead', note = '') {
   const factoryDir = path.join(root, '.factory');

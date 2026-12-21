@@ -487,6 +487,8 @@ try {
     const diffOk = runNode(ARMORY, ['diffuse', '--task', 'T1', '--shadow', 'DOD-BASE-1:DOD-1', '--hitl-approve', '--reason', 'поглощено', '--confirm-review', '--session', 'worker-A'], { cwd: tmp });
     assert.equal(diffOk.status, 0, diffOk.stderr + diffOk.stdout);
     assert.match(diffOk.stdout, /status="ready_to_archive"/);
+    const t1Hitl = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'tasks', 'T1', 'meta.json'), 'utf8')).hitlDecisions;
+    assert.deepEqual(t1Hitl.map((d) => `${d.kind}:${d.target}:${d.source}`), ['shadow_approve:DOD-BASE-1:DOD-1:agent'], '--hitl-approve пишется в мету');
     const archived = runNode(ARMORY, ['archive', '--task', 'T1', '--session', 'worker-A'], { cwd: tmp });
     assert.equal(archived.status, 0, archived.stderr);
     const signals = fs.readFileSync(path.join(tmp, 'armory_spec', 'history', 'signals.jsonl'), 'utf8');
@@ -1927,6 +1929,34 @@ try {
         const res = shell(bad);
         assert.notEqual(res.status, 0, `git push мимо гейта: ${bad}`);
         assert.match(res.stdout, /git push/);
+      }
+
+      // D39: решение оператора по push приходит только текстом промпта и действует на названную ветку.
+      const sessFile = path.join(repo, '.armory', 'sessions', `${conv}.json`);
+      const sessNow = () => JSON.parse(fs.readFileSync(sessFile, 'utf8'));
+      const forged = runNode(HOOK_FAST, ['before-edit', '--harness', 'cursor'], { cwd: repo, env: noEnv, stdin: payload({ file_path: sessFile }) });
+      assert.notEqual(forged.status, 0, 'агент не правит файл сессии: решение оператора не подделать');
+      assert.notEqual(shell(`echo '{}' > .armory/sessions/${conv}.json`).status, 0, 'shell-запись в файл сессии тоже под гейтом');
+      const notGrant = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
+        cwd: repo, env: noEnv, stdin: payload({ prompt: 'как разрешить? пример: armory: разрешаю push feat/x' }),
+      });
+      assert.equal(notGrant.status, 0);
+      assert.equal(sessNow().hitlDecisions.length, 0, 'команда оператора — только с начала строки');
+      const grant = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
+        cwd: repo, env: noEnv, stdin: payload({ prompt: 'пушь\narmory: разрешаю push feat/x, feat/y' }),
+      });
+      assert.equal(grant.status, 0, grant.stderr + grant.stdout);
+      assert.match(grant.stdout, /hitl: оператор разрешил push веток \[feat\/x, feat\/y\]/);
+      assert.deepEqual(sessNow().hitlDecisions.map((d) => `${d.kind}:${d.target}:${d.source}`), ['push:feat/x:operator', 'push:feat/y:operator']);
+      for (const ok of ['git push -u origin feat/x', 'git push origin feat/x feat/y', 'git push --force-with-lease origin HEAD:feat/y', 'cd sub && git push -u origin refs/heads/feat/x 2>&1']) {
+        const res = shell(ok);
+        assert.equal(res.status, 0, `разрешённый оператором push отбит: ${ok}\n${res.stdout}`);
+      }
+      for (const bad of ['git push origin main', 'git push origin feat/x main', 'git push', 'git push origin', 'git push --force origin feat/x',
+        'git push -uf origin feat/x', 'git push origin +feat/x', 'git push origin :feat/x', 'git push --all origin', 'git push origin $(git branch --show-current)']) {
+        const res = shell(bad);
+        assert.notEqual(res.status, 0, `push мимо решения оператора: ${bad}`);
+        assert.match(res.stdout, /armory: разрешаю push/);
       }
 
       // Событие без id сессии при живой сессии скоупа: строжайшая политика, а не общий `default`.

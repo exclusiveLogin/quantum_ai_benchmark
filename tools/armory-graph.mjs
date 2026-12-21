@@ -43,6 +43,7 @@ import {
   readSession,
   readSourcesIndex,
   readTaskMeta,
+  recordHitlDecision,
   readTriad,
   resolveArmoryRoot,
   resolveSessionId,
@@ -885,6 +886,12 @@ export function cmdGround(args) {
       die(`ground (SLAM gate): в профиле strict режим --wild запрещён без --hitl-approve --reason "..." (${why}). Выполни \`armory discover --file ${file} --investigate\` и приземли через --investigate.`);
     }
     console.error(`WARN (SLAM wild): ${why} — усыновлён с меткой origin="wild" (рекомендуется допроверить).`);
+  }
+  if (slamMode === 'wild' && slamCtx.inProtectedZone && hitlApproved) {
+    const taskId = args.task && args.task !== true ? String(args.task) : null;
+    recordHitlDecision(root, {
+      kind: 'slam_wild', decision: 'allow', target: file, note: String(args.reason && args.reason !== true ? args.reason : ''),
+    }, { role: curSess?.role || 'explorer', taskId });
   }
 
   if (args.task && args.task !== true) {

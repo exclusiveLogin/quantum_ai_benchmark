@@ -58,6 +58,7 @@ import {
   readRolesMerge,
   readSession,
   readTaskMeta,
+  recordHitlDecision,
   readTriad,
   resolveArmoryRoot,
   resolveEffectiveProfile,
@@ -803,6 +804,7 @@ function applyInvestigationArgs(root, meta, args) {
   const questions = (meta.openQuestions || []).map((q) => ({ ...q }));
   const decisionLines = [];
   const notes = [];
+  const hitl = [];
 
   for (const rawQ of qInputs) {
     const idxBar = rawQ.indexOf('|');
@@ -842,6 +844,8 @@ function applyInvestigationArgs(root, meta, args) {
     const idx = questions.findIndex((q) => q.id === qId);
     if (idx < 0) die(`investigate: вопрос ${qId} не найден в задаче ${meta.id}`);
     questions[idx] = { ...questions[idx], answer: ans, resolved: true };
+    hitl.push(recordHitlDecision(root, { kind: 'question_answer', decision: ans, target: qId, note: questions[idx].question },
+      { role: readSession(root, resolveSessionId(args.session))?.role || 'proposer', taskId: meta.id, writeMeta: false }));
     decisionLines.push(`- [ответ ${qId}] ${questions[idx].question} -> ${ans}`);
     notes.push(`закрыт вопрос ${qId}`);
   }
@@ -860,7 +864,9 @@ function applyInvestigationArgs(root, meta, args) {
     fs.appendFileSync(decPath, `${decisionLines.join('\n')}\n`, 'utf8');
   }
 
-  const next = writeTaskMeta(root, { ...meta, investigatedSources, openQuestions: questions });
+  const next = writeTaskMeta(root, {
+    ...meta, investigatedSources, openQuestions: questions, hitlDecisions: [...(meta.hitlDecisions || []), ...hitl],
+  });
   return { meta: next, changed: true, notes };
 }
 

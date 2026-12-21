@@ -50,6 +50,7 @@ import {
   readArmoryConfig,
   readJson,
   readSession,
+  recordHitlDecision,
   releaseTaskSessions,
   readSourcesIndex,
   readTaskMeta,
@@ -459,6 +460,7 @@ export async function cmdDiffuse(args) {
 
   // Опциональное ослепление/вытеснение нижней пробы верхней: `--shadow BASELINE_DOD:NEW_DOD`
   const shadowedReport = [...meta.shadowedReport];
+  const hitl = [];
   if (args.shadow && args.shadow !== true) {
     const [baseDodId, newDodId] = String(args.shadow).split(':').map((x) => x.trim());
     const baseItem = (baseline.criteria || []).find((c) => c.id === baseDodId);
@@ -476,6 +478,11 @@ export async function cmdDiffuse(args) {
       approvedBy: args['hitl-approve'] ? 'hitl' : 'auto_coexist',
       at: nowIso(),
     });
+    if (args['hitl-approve']) {
+      hitl.push(recordHitlDecision(root, {
+        kind: 'shadow_approve', decision: 'allow', target: `${baseDodId}:${newDodId}`, note: shadowedReport[shadowedReport.length - 1].reason,
+      }, { role: reviewerRole, taskId, writeMeta: false }));
+    }
   }
 
   // Единый гейт доски: при `--confirm-review` в done переходят ТОЛЬКО слайсы, уже доведённые исполнителем до `review`,
@@ -501,6 +508,7 @@ export async function cmdDiffuse(args) {
     canonRefs: impact.touchedCanon.map((r) => r.id),
     blastRadius: impact.touchedBaseline.map((c) => c.id),
     shadowedReport,
+    hitlDecisions: [...(meta.hitlDecisions || []), ...hitl],
   });
   if (s) writeSession(root, { ...s, taskId, phase: 'diffuse', lastCheckAt: nowIso() });
   syncFactoryEvent(root, 'armory.diffuse', reviewerRole, taskId, {

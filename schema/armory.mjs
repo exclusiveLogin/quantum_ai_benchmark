@@ -143,6 +143,20 @@ export const OpenQuestion = z.object({
   resolved: z.boolean().default(false),
 });
 
+/**
+ * Решение человека (HITL) в мете задачи и в сессии.
+ * `source=operator` пишет только хук промпта по тексту сообщения оператора; флаги CLI агента пишут `agent`.
+ * Гейт push верит только `operator`: запись агента — след, а не разрешение.
+ */
+export const HitlDecision = z.object({
+  at: z.string().min(1),
+  kind: z.enum(['gate_implement', 'dod_conflict', 'shadow_approve', 'canon_escalation', 'question_answer', 'slam_wild', 'push']),
+  decision: z.string().min(1),
+  target: z.string().nullable().default(null),
+  note: z.string().default(''),
+  source: z.enum(['operator', 'agent']).default('agent'),
+});
+
 /** Метаданные задачи (`armory_spec/tasks/<id>/meta.json`). */
 export const TaskMeta = z.object({
   schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
@@ -160,12 +174,7 @@ export const TaskMeta = z.object({
   investigatedSources: z.array(z.string().min(1)).default([]),
   openQuestions: z.array(OpenQuestion).default([]),
   slices: z.array(TaskSlice).default([]),
-  hitlDecisions: z.array(z.object({
-    at: z.string().min(1),
-    kind: z.enum(['gate_implement', 'dod_conflict', 'shadow_approve', 'canon_escalation']),
-    decision: z.string().min(1),
-    note: z.string().default(''),
-  })).default([]),
+  hitlDecisions: z.array(HitlDecision).default([]),
   shadowedReport: z.array(ShadowReportEntry).default([]),
   /** Родительская задача для итерации `reopen` (`T1.r2` -> `T1`). */
   parentTask: z.string().min(1).nullable().default(null),
@@ -215,6 +224,8 @@ export const ArmorySession = z.object({
   lastCheckAt: z.string().nullable().default(null),
   lastJournalAt: z.string().nullable().default(null),
   lastCompactAt: z.string().nullable().default(null),
+  /** Решения оператора, живущие до `session end` (разрешённые ветки push). */
+  hitlDecisions: z.array(HitlDecision).default([]),
 });
 
 /** Каскадный кодовый якорь `idom entry` (без дублирования словаря по всему поддереву). */

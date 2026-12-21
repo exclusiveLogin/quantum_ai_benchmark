@@ -37,6 +37,7 @@ import {
   readSession,
   readTaskMeta,
   readUnreadBus,
+  recordHitlDecision,
   resolveArmoryRoot,
   resolveArmoryRootForTarget,
   resolveEffectiveProfile,
@@ -45,7 +46,7 @@ import {
   syncCanonHashes,
   writeSession,
 } from './armory-core.mjs';
-import { evaluatePolicy } from './armory-policy.mjs';
+import { evaluatePolicy, operatorPushBranches } from './armory-policy.mjs';
 import { effectAfterTool } from './armory-protect.mjs';
 import { overridesBrief, overridesHash } from './armory-overrides.mjs';
 import { formatNextStep, nextStep } from './armory-fsm.mjs';
@@ -68,6 +69,22 @@ function parseSwitchProfileIntent(text) {
   if (tok.startsWith('relaxed') || tok.startsWith('мягк')) return 'relaxed';
   if (tok.startsWith('balanced') || tok.startsWith('сбалансирован')) return 'balanced';
   return null;
+}
+
+/** Строка оператора `armory: разрешаю push <ветка>[, <ветка>…]` (или `армори:`, `allow push`) — с начала строки. */
+const operatorPushRx = () => /^\s*(?:armory|армори)\s*:\s*(?:разрешаю|allow)\s+push\s+(.+)$/i;
+
+function parseOperatorPushGrants(text) {
+  const out = [];
+  for (const line of String(text || '').split('\n')) {
+    const m = line.match(operatorPushRx());
+    if (!m) continue;
+    for (const tok of m[1].split(/[\s,]+/)) {
+      const b = tok.replace(/^[`'"]+|[`'".;]+$/g, '');
+      if (b && b !== 'и' && b !== 'and' && /^[\w./-]+$/.test(b)) out.push(b);
+    }
+  }
+  return [...new Set(out)];
 }
 
 function roleCommandsBrief(role) {
@@ -307,6 +324,20 @@ if (event === 'prompt-submit') {
     process.exit(2);
   }
 
+  // Решение оператора по push: только из текста промпта, агент CLI его не пишет. Действует на ветку до `session end`.
+  const pushGrants = parseOperatorPushGrants(promptText)
+    .filter((b) => !operatorPushBranches(session).includes(b));
+  let hitlNote = null;
+  if (pushGrants.length) {
+    const quote = promptText.split('\n').find((l) => operatorPushRx().test(l))?.trim().slice(0, 200) || '';
+    const entries = pushGrants.map((branch) => recordHitlDecision(root,
+      { kind: 'push', decision: 'allow', target: branch, note: quote, source: 'operator' },
+      { role: session.role, taskId: session.taskId }));
+    session = writeSession(root, { ...session, hitlDecisions: [...(session.hitlDecisions || []), ...entries] });
+    logTick(root, sid, 'hitl', { kind: 'push', targets: pushGrants });
+    hitlNote = `hitl: оператор разрешил push веток [${pushGrants.join(', ')}] до конца сессии${session.taskId ? ` (записано в meta ${session.taskId})` : ''}.`;
+  }
+
   // Применяем конфиг: если в config.json включён override=true, не даём переключить профиль и выравниваем текущую сессию.
   const cfg = readArmoryConfig(root);
   const switchReq = parseSwitchProfileIntent(promptText);
@@ -371,7 +402,7 @@ if (event === 'prompt-submit') {
   session = writeSession(root, { ...session, ...patch });
 
   // В штатном ходе без событий — полная тишина (не тратим контекст).
-  const hasEvent = needBrief || canonChanged || hasUnreadBus || Boolean(configNote) || profileBumped || hasSourceDrift || overridesChanged;
+  const hasEvent = needBrief || canonChanged || hasUnreadBus || Boolean(configNote) || profileBumped || hasSourceDrift || overridesChanged || Boolean(hitlNote);
   logTick(root, sid, 'prompt-tick', { ticks, seq: curSeq, delta: hasEvent, needBrief, canonChanged, unreadBus: bus.messages.length, sourceDrift: hasSourceDrift });
   if (!hasEvent) {
     emitHarnessResponse(harness, { allow: true });
@@ -387,6 +418,10 @@ if (event === 'prompt-submit') {
   if (configNote) {
     look = 'armory_spec/config.json';
     lines.push(configNote);
+  }
+  if (hitlNote) {
+    look = `.armory/sessions/${sid}.json`;
+    lines.push(hitlNote);
   }
   if (needBrief) {
     lines.push(`role=${session.role} profile=${session.profile} task=${session.taskId || '—'} phase=${session.phase || '—'} seq=${curSeq}`);
