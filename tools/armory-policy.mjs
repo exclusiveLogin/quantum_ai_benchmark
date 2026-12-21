@@ -129,6 +129,16 @@ export function isGitPushCommand(command) {
   return false;
 }
 
+/**
+ * Что заблокированной сессии можно: одна команда чтения CLI (`status`, `session status`, `inbox`, `board`),
+ * без цепочек, подстановок и записи — узнать причину блока и его снятие.
+ */
+export function isBlockedReadCommand(command) {
+  const cmd = String(command).replace(/\s2>&1\s*$/, '').trim();
+  if (/[;&|<>`\n]|\$\(/.test(cmd)) return false;
+  return /^node\s+(?:\S*\/)?tools\/armory\.mjs\s+(?:status|session\s+status|inbox|board)(?:\s|$)/.test(cmd);
+}
+
 /** Цель задевает путь `prefix`: сама внутри него или (для удаления) его предок. */
 function targetTouches(t, prefix) {
   if (t.rel === prefix || t.rel.startsWith(`${prefix}/`)) return true;
@@ -181,6 +191,9 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
 
   // 0. Принудительная блокировка сессии сверху (координатор / canon_lock / bus): стоп-кран на все действия.
   if (session && session.status === 'blocked') {
+    if (action.kind === 'shell' && isBlockedReadCommand(targetRaw)) {
+      return { decision: 'allow', reason: 'чтение статуса заблокированной сессией', canonHints };
+    }
     const by = session.blockedBy || 'coordinator';
     const why = session.statusReason || 'сессия поставлена на паузу до разблокировки';
     return {

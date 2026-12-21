@@ -1973,6 +1973,16 @@ try {
       assert.notEqual(blockedEdit.status, 0);
       assert.match(blockedEdit.stdout, /заблокирована/);
       assert.doesNotMatch(blockedEdit.stdout, /architect/, 'отказ блокировки не отправляет к architect');
+      // Заблокированная сессия читает статус, inbox и доску, но не больше.
+      const blockedShell = (command) => runNode(HOOK, ['before-shell', '--harness', 'cursor'], {
+        cwd: repo, env: { ARMORY_SESSION_ID: '' }, stdin: { conversation_id: 'peer', cwd: repo, workspace_roots: [repo], tool_input: { command } },
+      });
+      for (const ok of ['node tools/armory.mjs status', 'node ../../tools/armory.mjs inbox 2>&1', 'node tools/armory.mjs board', 'node tools/armory.mjs session status']) {
+        assert.equal(blockedShell(ok).status, 0, `заблокированной сессии нужно чтение: ${ok}`);
+      }
+      for (const bad of ['node tools/armory.mjs status; rm -rf src', 'node tools/armory.mjs session unblock --target peer', 'node tools/armory.mjs inbox > /tmp/x', 'node tools/armory.mjs board $(touch x)']) {
+        assert.notEqual(blockedShell(bad).status, 0, `заблокированной сессии лишнее: ${bad}`);
+      }
       for (const argv of [['session', 'unblock', '--target', 'peer'], ['session', 'resume', '--force'], ['session', 'stop'], ['session', 'block', '--target', 'main']]) {
         const res = cli('peer', argv);
         assert.notEqual(res.status, 0, `заблокированная сессия не должна выполнить ${argv.join(' ')}`);
