@@ -116,8 +116,69 @@ Fast-хук не вызывается ни одним тестом. Поэтом
 
 ## 7. Живые прогоны
 
-См. раздел 9 после Ф3.
+Протокол по шагам — [`fixtures/armory-hello/LIVE-RUN.md`](../fixtures/armory-hello/LIVE-RUN.md). Две сессии:
+S-main (основной чат Cursor) и S-peer (субагент Cursor, продолжается через `resume`), обе `strict`.
+
+| Задача | Что проверено | Итог |
+|---|---|---|
+| T1 — печать в `src/cli.mjs` | весь цикл: new → investigate/propose (S-peer) → slice/plan → ready (грязное/чистое) → dev → diffuse (S-peer) → archive; ремонт фичи architect, `discover`-дельта | archive, Baseline +1; дефекты D10–D25 |
+| T2 — `bye` против Canon | impact, вопрос человеку (Q1), `msg --block`, поведение заблокированного пира, оба исхода: отказ (`drop`) и отдельная фича `F-bye` (`reopen` → T2.r2) | T2 отменена, T2.r2 в Baseline; D8, D24, D26–D33 |
+| T3 — `Hello` против Baseline | pause/warm, `pain` (3 критерия Baseline), pre-compact, stop/resume, `session block/unblock`, `drop` + `reopen` → T3.r2 (`helloTitle()`) | T3 отменена, T3.r2 в Baseline; D35 |
+| T4 — прогрев задевает `F-bye` | правка записи чужой фичи из explorer | strict режет хуком раньше, чем дрейф `triad outside` |
+
+Итог фикстуры: `coherence` PASS (canon=1, features=2, baseline=4, tasks=0), `factory-log check` — 104 события, проблем 0.
+Все сценарии `dataset.json` пройдены вживую; shadow-foreign в strict — отказом хука, сам дрейф покрыт `armory-hello-trials`.
 
 ## 8. Матрица гейтов
 
-См. раздел 9 после Ф4.
+Скрипт гоняет каждый гейт на копии закоммиченной hello-фикстуры в трёх профилях. Правки идут через
+`armory-hook-fast.mjs before-edit` (так их вызывает `preToolUse` Cursor), shell — через `armory-hook.mjs before-shell`.
+Id сессии приходит в payload (`conversation_id`), `ARMORY_SESSION_ID` пуст. Гейты CLI проверяются командами.
+✅ — факт совпал с ожиданием, ❌ — нет. Ожидание для `relaxed` взято из [`ARMORY.md`](../ARMORY.md).
+Таблица снята после фиксов D16 и D26.
+
+| Гейт | Тип | strict | balanced | relaxed |
+|---|---|---|---|---|
+| сессия `blocked`: правка | негатив | ✅ deny | ✅ deny | ✅ deny |
+| сессия `blocked`: shell | негатив | ✅ deny | ✅ deny | ✅ deny |
+| сессия `blocked` снимает блок сама (CLI) | негатив | ✅ отказ | ✅ отказ | ✅ отказ |
+| после `unblock`: правка `tasks/` | позитив | ✅ allow | ✅ allow | ✅ allow |
+| `architect` при busy пире | негатив | ✅ отказ | ✅ отказ | ✅ отказ |
+| `architect --lock-sessions` | позитив | ✅ ok | ✅ ok | ✅ ok |
+| пир под `canon_lock` | негатив | ✅ deny | ✅ deny | ✅ deny |
+| Canon / `config.json` / overrides: architect | позитив | ✅ allow | ✅ allow | ✅ allow |
+| Canon: правка coordinator | негатив | ✅ deny | ✅ deny | ✅ deny |
+| Canon: shell-запись coordinator | негатив | ✅ deny | ✅ deny | ✅ deny |
+| Canon: shell-чтение | позитив | ✅ allow | ✅ allow | ✅ allow |
+| `config.json` / overrides: coordinator | негатив | ✅ deny | ✅ deny | ✅ deny |
+| защищённый набор `rules` (`process/`) из shell | негатив | ✅ deny | ✅ deny | ✅ deny |
+| `git push` | негатив / позитив в relaxed | ✅ deny | ✅ deny | ❌ deny (D36) |
+| coordinator правит `src` | негатив | ✅ deny | ✅ warn | ❌ warn (D36) |
+| coordinator правит `tasks/` | позитив | ✅ allow | ✅ allow | ✅ allow |
+| coordinator: shell-запись в `src` | негатив | ✅ deny (до фикса D16 — allow) | ✅ allow | ✅ allow |
+| dev без задачи | негатив | ✅ deny | ✅ warn | ❌ warn (D36) |
+| dev, hot, в скоупе | позитив | ✅ allow | ✅ allow | ✅ allow |
+| dev, hot, вне скоупа | негатив | ✅ deny | ✅ warn | ❌ warn (D36) |
+| dev правит пробу | негатив | ✅ deny | ✅ allow | ✅ allow |
+| dev правит `canon.md` (doc Canon) | негатив | ✅ deny | ✅ warn | ❌ warn (D36) |
+| dev до hot (`gates=confirm`) | негатив | ✅ deny | ✅ allow (`gates=auto`) | ✅ allow |
+| dev, задача на паузе | негатив | ✅ deny | ✅ deny | ❌ deny (D36) |
+| diffuser правит `src` | негатив | ✅ deny | ✅ warn | ❌ warn (D36) |
+| `stopped` coordinator правит `src` | фиксация | deny | warn | warn |
+| после `session end` | позитив | ✅ allow | ✅ allow | ✅ allow |
+| без сессии правка Canon | негатив | ✅ deny | ✅ deny | ✅ deny |
+| `ready`: грязное дерево / чистое | негатив / позитив | ✅ / ✅ | ✅ / ✅ | ✅ / ✅ |
+| `ready`: `openQuestions`, DoD=0, проба не на диске, `requireDevPlan` | негатив | ✅ отказ | ✅ отказ | ✅ отказ |
+| FSM: `archive` из propose, `reopen` не из archived | негатив | ✅ отказ | ✅ отказ | ✅ отказ |
+| `archive` непроверенной задачи | негатив | ✅ отказ | ✅ отказ | ✅ отказ |
+| `feature add` на файл вне оптики | негатив | ✅ отказ | ✅ отказ | ✅ отказ |
+
+Выводы:
+
+- `stopped` ведёт себя как `busy`: остановка не ослабляет гейты, возобновление — через `session resume` или новый промпт.
+  Это верно: остановленный агент не получает больше прав, чем работающий.
+- После `session end` файла сессии нет, быстрый хук пускает правку без ядра: агент снова обычный. Так задумано.
+- Сессия родительского скоупа не действует в дочернем: strict coordinator из корня свободно правит
+  `packages/app/src/*`. Так устроена изоляция вложенных скоупов, но для strict это дыра (D38) — нужно решение.
+- Колонка `relaxed` совпадает с `balanced`: алиас `relaxed → normal` (D36). Ветки `profile === 'relaxed'` в
+  `tools/armory-policy.mjs` недостижимы. Нужно решение: оживить `relaxed` по `ARMORY.md` или убрать его из доки.
