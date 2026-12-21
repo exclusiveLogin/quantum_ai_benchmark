@@ -1047,6 +1047,16 @@ function cmdPauseOrDrop(kind, args) {
   if (!meta) die(`${kind}: задача ${id} не найдена`);
   guardTransition(meta, kind);
 
+  // Отменённая задача уезжает в archive целиком: иначе активная копия meta.json перекрывает архивную.
+  if (kind === 'drop') {
+    const p = armoryPaths(root);
+    const activeDir = path.join(p.tasksDir, id);
+    if (fs.existsSync(activeDir)) {
+      fs.cpSync(activeDir, path.join(p.archiveDir, id), { recursive: true });
+      fs.rmSync(activeDir, { recursive: true, force: true });
+    }
+  }
+
   const next = writeTaskMeta(root, {
     ...meta,
     paused: kind === 'pause' ? true : meta.paused,

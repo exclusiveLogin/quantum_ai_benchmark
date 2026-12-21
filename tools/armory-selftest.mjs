@@ -560,7 +560,8 @@ try {
       '--session', 'worker-A',
     ], { cwd: tmp }).status, 0, 'непокрытый слайсами DoD не должен проходить ready-гейт');
     assert.equal(runNode(ARMORY, ['drop', 'T_NOSLICE', '--session', 'worker-A'], { cwd: tmp }).status, 0);
-    fs.rmSync(path.join(tmp, 'armory_spec', 'tasks', 'T_NOSLICE'), { recursive: true, force: true });
+    assert.equal(fs.existsSync(path.join(tmp, 'armory_spec', 'tasks', 'T_NOSLICE')), false, 'drop уносит папку задачи в archive');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'tasks', 'archive', 'T_NOSLICE', 'meta.json'), 'utf8')).dropped, true);
 
     // Пакетный старт в balanced (`new ... --dod ... --slice ... --impact --ready --go`):
     const batch = runNode(ARMORY, [

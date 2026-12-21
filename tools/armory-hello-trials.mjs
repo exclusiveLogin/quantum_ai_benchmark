@@ -351,6 +351,8 @@ function pass(id, detail) {
     assert.notEqual(runBye.status, 0, 'T-BYE vs канон/код hello должен падать на проверке');
     assert.match(runBye.stderr + runBye.stdout, /expected bye/);
     assert.equal(runArmory(['drop', 'T-BYE', '--session', 's-feat'], { cwd: repo }).status, 0);
+    assert.equal(fs.existsSync(path.join(repo, 'armory_spec', 'tasks', 'T-BYE')), false, 'drop уносит T-BYE в archive');
+    assert.doesNotMatch(runArmory(['board'], { cwd: repo }).stdout, /T-BYE/);
     pass('feature-conflicts-canon', 'impact выявил CANON-HELLO, проба зафиксировала расхождение bye vs hello');
 
     // 8. feature-conflicts-baseline: новая задача меняет принятый критерий Baseline hello
