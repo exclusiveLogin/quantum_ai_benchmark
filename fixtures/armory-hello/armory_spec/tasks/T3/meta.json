@@ -4,7 +4,7 @@
   "title": "Печатать Hello с заглавной",
   "phase": "propose",
   "readiness": "warm",
-  "paused": true,
+  "paused": false,
   "dropped": false,
   "featureRefs": [
     "F-hello"
@@ -65,5 +65,5 @@
   "readyAt": null,
   "probeEvidence": [],
   "acceptCursor": null,
-  "updatedAt": "2026-12-21T12:32:04.251Z"
+  "updatedAt": "2026-12-21T12:32:04.440Z"
 }

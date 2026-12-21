@@ -151,3 +151,5 @@
 **2026-12-21 12:31:55 · coordinator** — задача T3:S1: — -> doing
 
 **2026-12-21 12:32:04 · coordinator** — задача T3:S1: doing -> todo
+
+**2026-12-21 12:32:04 · coordinator** — armory.phase [T3]: warm T3 -> warm
