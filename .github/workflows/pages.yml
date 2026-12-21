@@ -62,6 +62,10 @@ jobs:
       - name: "Самопроверка движка Armory"
         run: node tools/armory-selftest.mjs
 
+      # Сценарии на закоммиченной hello-фикстуре: копия берётся из HEAD, автора git ставит сам скрипт.
+      - name: "Испытания Armory на hello-скоупе"
+        run: node tools/armory-hello-trials.mjs
+
       - name: "Собрать площадку"
         # Правила публикации и анти-кеш живут в коде (tools/site.mjs), а не в YAML: workflow только зовёт.
         # Ссылки на страницу и бандл получают ?v=<хеш>: после деплоя браузер не показывает старое.
