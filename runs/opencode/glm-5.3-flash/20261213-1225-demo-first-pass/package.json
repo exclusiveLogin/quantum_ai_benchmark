@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.json --noEmit && vite build",
-    "lite": "node scripts/assemble-data.mjs && vite build",
+    "build": "node scripts/assemble-data.mjs && tsc -p tsconfig.json --noEmit && vite build",
+    "lite": "node scripts/lite-door.mjs",
     "verify": "node scripts/verify.mjs",
     "preview": "vite preview"
   },

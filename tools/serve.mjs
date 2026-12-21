@@ -5,7 +5,7 @@
 //   node tools/serve.mjs                      # раздать корень репозитория (дашборд на /)
 //   node tools/serve.mjs --root <каталог>     # раздать конкретный каталог (например dist прогона)
 //   node tools/serve.mjs --selftest           # подняться, дёрнуть себя, выйти
-//   node tools/parity.mjs                     # проверить, что локальная раздача == публикация
+//   node tools/selftest.mjs                   # проверить, что локальная раздача == публикация
 //
 // Модуль экспортирует createHandler(rootDir) — им пользуется проверка паритета.
 import http from 'node:http';

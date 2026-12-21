@@ -6,7 +6,7 @@
   "description": "Quantum Neural Core — fullstack-прогон (фронт + сервис): opencode/qwen3.8-flash-next",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "lite": "node scripts/lite.mjs",
+    "lite": "node scripts/lite-door.mjs",
     "full": "docker compose up -d --build --force-recreate",
     "down": "docker compose down -v",
     "build": "npm --prefix back run build && npm --prefix front run build",

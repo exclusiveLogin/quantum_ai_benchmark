@@ -166,13 +166,13 @@
       "file": "tools/verify.mjs",
       "anchorId": null,
       "symbol": null,
-      "fileHash": "ddfbedd571fb034b"
+      "fileHash": "beaa332223f5f597"
     },
     {
       "file": "tools/run.mjs",
       "anchorId": null,
       "symbol": null,
-      "fileHash": "e9b25e767b4e3385"
+      "fileHash": "de0e73f7bfb12283"
     },
     {
       "file": "tools/audit-layer.mjs",
@@ -201,6 +201,6 @@
   ],
   "dependsOn": [],
   "signals": [],
-  "hash": "484dd693a4e0b098",
-  "updatedAt": "2026-12-17T17:42:08.286Z"
+  "hash": "dafdd900c0b76b57",
+  "updatedAt": "2026-12-21T16:44:24.785Z"
 }

@@ -328,11 +328,11 @@ function renderRunPage(r) {
 
     <section class="card"><h3>режимы и запуск • RUN MODES</h3>
       ${modesBlock(r)}
-      <div class="meta-line dim">команды прогона (из корня папки): ${r.test === 'backend'
-        ? '<code>npm run build</code> · подъём: <code>docker compose up -d --build --force-recreate</code> · снос: <code>docker compose down -v</code>'
+      <div class="meta-line dim">команды прогона (из корня папки, без отдельной сборки): ${r.test === 'backend'
+        ? 'подъём: <code>npm run stack</code> · снос: <code>npm run down</code>'
         : r.test === 'fullstack'
-          ? '<code>npm run build</code> · <code>npm run lite</code> · <code>npm run full</code> · снос: <code>docker compose down -v</code>'
-          : '<code>npm run build</code> · <code>npm run lite</code>'}</div>
+          ? '<code>npm run lite</code> · <code>npm run full</code> · снос: <code>npm run down</code>'
+          : '<code>npm run lite</code>'}</div>
       <div class="meta-line" style="margin-top:10px">${link}</div>
     </section>
 

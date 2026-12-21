@@ -6,15 +6,11 @@
 ## Двери (из корня этой папки)
 
 ```
-npm install          # зависимости (локально, в гит не идут)
-npm run build        # сборка: tsc --noEmit && vite build
-npm run lite         # нарезка данных (scripts/assemble-data.mjs) + сборка статики
+npm run lite         # одна команда: install+build при необходимости, статика + data.json на :5178
+npm run build        # явная пересборка (для запуска lite не обязательна)
 npm run verify       # приёмка: машинный каскад scripts/verify.mjs + прокликивание
                      #   scripts/clickthrough.mjs; артефакты в .verify/, кадры в acceptance/
 ```
-
-Собранная статика (`dist/`) открывается из вложенного пути (vite `base: './'`):
-любой статический сервер над `dist/`, например `npm run preview`.
 
 ## Что внутри
 

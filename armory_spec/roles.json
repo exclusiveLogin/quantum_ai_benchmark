@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1",
-  "updatedAt": "2026-12-14T14:54:27.411Z",
+  "updatedAt": "2026-12-21T16:44:24.742Z",
   "workflowOwner": "armory",
   "fallbackWorkflow": "project",
   "forcePromptSwitch": true,
@@ -15,7 +15,7 @@
     },
     {
       "path": ".agents/skills/bench-dev/SKILL.md",
-      "sha256": "fda39dd5daaf4d8d"
+      "sha256": "bdcf62b9fe1e8235"
     }
   ],
   "externalRoles": [
@@ -91,5 +91,5 @@
       ]
     }
   },
-  "hash": "168c1d18ecf43d54"
+  "hash": "d119b4dcbd3838b6"
 }

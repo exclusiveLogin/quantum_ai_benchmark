@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "lite": "node scripts/lite-door.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "accept": "node acceptance/acceptance.mjs dist acceptance",

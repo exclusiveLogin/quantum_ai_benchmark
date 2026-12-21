@@ -45,7 +45,7 @@
       "file": "tools/serve.mjs",
       "anchorId": null,
       "symbol": null,
-      "fileHash": "b1f2bfe06934d972"
+      "fileHash": "9c89dea996ef4c2c"
     },
     {
       "file": "tools/site.mjs",
@@ -57,7 +57,7 @@
       "file": "dashboard/app.js",
       "anchorId": null,
       "symbol": null,
-      "fileHash": "6eada774df4787fe"
+      "fileHash": "d8f4f582cf4b916d"
     },
     {
       "file": "dashboard/index.html",
@@ -86,6 +86,6 @@
   ],
   "dependsOn": [],
   "signals": [],
-  "hash": "c19fe48841daad7a",
-  "updatedAt": "2026-12-21T15:58:04.630Z"
+  "hash": "e8d4838b033377f6",
+  "updatedAt": "2026-12-21T16:44:24.785Z"
 }

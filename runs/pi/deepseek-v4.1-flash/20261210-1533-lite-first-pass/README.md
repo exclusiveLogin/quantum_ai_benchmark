@@ -11,9 +11,8 @@
 ## Двери (контракт команд, всё — из корня прогона)
 
 ```bash
-npm install   # зависимости локальны, в гит не идут
-npm run build # data.json -> src/data/*.json, tsc --noEmit strict, vite build (base './')
-npm run lite  # статика + data.json без сервера: http://127.0.0.1:5178/ (порт: -- --port 5188)
+npm run lite  # одна команда: install+build при необходимости, статика + data.json на :5178
+npm run build # явная пересборка (для запуска lite не обязательна)
 npm run verify # каскад самопроверки: форма, данные, сборка, журнал, режим lite, приёмка, мета
 ```
 

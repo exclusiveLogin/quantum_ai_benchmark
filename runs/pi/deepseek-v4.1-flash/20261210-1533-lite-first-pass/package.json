@@ -8,7 +8,7 @@
     "data": "node scripts/split-data.mjs",
     "dev": "npm run data && vite",
     "build": "npm run data && tsc --noEmit && vite build",
-    "lite": "npm run build && node scripts/serve.mjs",
+    "lite": "node scripts/lite-door.mjs",
     "verify": "node scripts/verify.mjs",
     "preview": "vite preview --port 4173 --strictPort",
     "accept": "node scripts/accept.mjs",
