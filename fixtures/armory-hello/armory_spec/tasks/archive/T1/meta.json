@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "1",
+  "id": "T1",
+  "title": "Печать уходит в src/cli.mjs",
+  "phase": "archived",
+  "readiness": "hot",
+  "paused": false,
+  "dropped": false,
+  "featureRefs": [
+    "F-hello"
+  ],
+  "dodIds": [
+    "DOD-T1-CLI"
+  ],
+  "scope": [
+    "src/hello.mjs",
+    "src/cli.mjs"
+  ],
+  "canonRefs": [
+    "CANON-HELLO"
+  ],
+  "blastRadius": [
+    "DOD-BASE-HELLO"
+  ],
+  "investigatedSources": [
+    "src/hello.mjs",
+    "canon.md"
+  ],
+  "openQuestions": [
+    {
+      "id": "Q1",
+      "question": "Оставить в src/hello.mjs только export function hello() без печати, а печать перенести в src/cli.mjs?",
+      "checkedSources": [
+        "src/hello.mjs",
+        "canon.md"
+      ],
+      "answer": "Да: hello.mjs экспортирует чистую hello(), печать только в src/cli.mjs",
+      "resolved": true
+    }
+  ],
+  "slices": [
+    {
+      "id": "S1",
+      "title": "Вынести печать в cli.mjs",
+      "scope": [
+        "src/hello.mjs",
+        "src/cli.mjs"
+      ],
+      "dodIds": [
+        "DOD-T1-CLI"
+      ],
+      "parallelizable": true,
+      "isolated": false,
+      "handoff": false,
+      "dependsOn": [],
+      "status": "done",
+      "assigneeRole": "dev",
+      "goal": "Импорт hello.mjs молчит, node src/cli.mjs печатает hello",
+      "anchors": [
+        "src/hello.mjs#hello"
+      ],
+      "contracts": [
+        "hello() возвращает ровно hello; печать только в cli.mjs"
+      ],
+      "pitfalls": [],
+      "steps": [
+        {
+          "order": 1,
+          "target": "src/hello.mjs",
+          "action": "Убрать console.log верхнего уровня",
+          "check": "node probes/base-hello.mjs"
+        },
+        {
+          "order": 2,
+          "target": "src/cli.mjs",
+          "action": "Импортировать hello и напечатать результат",
+          "check": "node armory_spec/tasks/T1/probes/cli-hello.mjs"
+        }
+      ],
+      "verifyCmd": "",
+      "briefFile": "armory_spec/tasks/T1/slices/S1.md"
+    }
+  ],
+  "hitlDecisions": [],
+  "shadowedReport": [],
+  "parentTask": null,
+  "sourceDraft": null,
+  "readyAt": "2bbe4cab3de12577cd907d07e34746b5763c17bf",
+  "probeEvidence": [
+    {
+      "probe": "armory_spec/tasks/T1/probes/cli-hello.mjs",
+      "probeHash": "f448ef3c25c2032c",
+      "exitCode": 1,
+      "klass": "fail"
+    }
+  ],
+  "acceptCursor": null,
+  "updatedAt": "2026-12-21T12:03:53.252Z"
+}

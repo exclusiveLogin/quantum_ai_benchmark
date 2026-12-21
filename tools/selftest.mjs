@@ -59,7 +59,9 @@ async function fetchCode(url) {
   step('раздача и артефакт', /DASH:SELFTEST — PASS/.test(out) ? 'ok' : 'НЕТ', (out.match(/DASH:SELFTEST —.*/) || [''])[0]);
 }
 
-// 3b. журнал прогона: plan + brief лида для свежего исполнителя + check
+// Движок Armory здесь не гоняется: его проверяет отдельная команда node tools/armory-selftest.mjs и шаг CI.
+
+// 3c. журнал прогона: plan + brief лида для исполнителя + doing guard + check
 {
   const tmpRun = fs.mkdtempSync(path.join(os.tmpdir(), 'qnc-factory-brief-'));
   try {

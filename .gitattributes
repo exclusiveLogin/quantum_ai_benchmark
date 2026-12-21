@@ -7,3 +7,5 @@
 *.ico binary
 *.woff binary
 *.woff2 binary
+armory_spec/history/*.jsonl merge=union
+armory_spec/adoption/*.jsonl merge=union

@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "1",
+  "id": "T3.r2",
+  "title": "Печатать Hello с заглавной (итерация 2)",
+  "phase": "archived",
+  "readiness": "hot",
+  "paused": false,
+  "dropped": false,
+  "featureRefs": [
+    "F-hello"
+  ],
+  "dodIds": [
+    "DOD-T3-TITLE"
+  ],
+  "scope": [
+    "src/hello.mjs"
+  ],
+  "canonRefs": [
+    "CANON-HELLO"
+  ],
+  "blastRadius": [
+    "DOD-BASE-HELLO",
+    "DOD-T1-CLI"
+  ],
+  "investigatedSources": [],
+  "openQuestions": [],
+  "slices": [
+    {
+      "id": "S1",
+      "title": "helloTitle рядом с hello",
+      "scope": [
+        "src/hello.mjs"
+      ],
+      "dodIds": [
+        "DOD-T3-TITLE"
+      ],
+      "parallelizable": true,
+      "isolated": false,
+      "handoff": false,
+      "dependsOn": [],
+      "status": "done",
+      "assigneeRole": "dev",
+      "goal": "helloTitle() возвращает Hello",
+      "anchors": [
+        "src/hello.mjs#hello"
+      ],
+      "contracts": [
+        "hello() не меняется"
+      ],
+      "pitfalls": [],
+      "steps": [
+        {
+          "order": 1,
+          "target": "src/hello.mjs",
+          "action": "Добавить export function helloTitle",
+          "check": "node armory_spec/tasks/T3.r2/probes/hello-title.mjs"
+        }
+      ],
+      "verifyCmd": "",
+      "briefFile": "armory_spec/tasks/T3.r2/slices/S1.md"
+    }
+  ],
+  "hitlDecisions": [],
+  "shadowedReport": [],
+  "parentTask": "T3",
+  "sourceDraft": null,
+  "readyAt": "94ef6567ff66964a641fa5147c978c4e5fa5f714",
+  "probeEvidence": [
+    {
+      "probe": "armory_spec/tasks/T3.r2/probes/hello-title.mjs",
+      "probeHash": "356e583eb378b092",
+      "exitCode": 1,
+      "klass": "fail"
+    }
+  ],
+  "acceptCursor": null,
+  "updatedAt": "2026-12-21T12:35:11.757Z"
+}

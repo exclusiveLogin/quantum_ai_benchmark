@@ -1,0 +1,3 @@
+{"ts":"2026-12-21T12:20:40.613Z","fromRole":"coordinator","toRole":"dev","done":"T2.r2 hot: DoD DOD-T2-BYE-ENTRY, план S1 из 1 шага","need":"Создать src/bye.mjs, прогнать run","questions":[]}
+{"ts":"2026-12-21T12:20:51.139Z","fromRole":"dev","toRole":"diffuser","done":"S1: src/bye.mjs печатает bye; run PASS 1/1","need":"diffuse --confirm-review","questions":[]}
+{"ts":"2026-12-21T12:21:27.759Z","fromRole":"diffuser","toRole":"coordinator","done":"diffuse T2.r2 PASS: DOD-T2-BYE-ENTRY подтверждён пробой и вычиткой, CANON-HELLO не нарушен","need":"archive","questions":[]}

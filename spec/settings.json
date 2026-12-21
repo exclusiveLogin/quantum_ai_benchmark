@@ -192,7 +192,7 @@
       "kind": "equalizer",
       "bandsFrom": "nodes",
       "barsPerNode": 6,
-      "colorFrom": "node.hue",
+      "colorFrom": "accent",
       "levelFrom": "engine.clusterDepthHistograms(6)",
       "binMeaning": "бин 0 — ближние к камере ноты, дальше по возрастанию глубины",
       "live": [
@@ -219,7 +219,7 @@
       ],
       "energyFrom": "node.load * node.voltage * clusterCount",
       "sizeFrom": "sqrt(energy)",
-      "colorFrom": "node.hue",
+      "colorFrom": "accent",
       "uniformScale": true,
       "highlightSelected": true,
       "note": "математическая модель распределения: моменты облака частиц текущего кадра"
@@ -305,13 +305,13 @@
       "scene-rest-links",
       "scene-wave",
       "scene-cursor-ring",
-      "scene-background-glow"
+      "scene-background-glow",
+      "eq-groups",
+      "locus-points"
     ],
     "doesNotBindTo": [
       "node.hue",
       "inspector-node-id",
-      "eq-groups",
-      "locus-points",
       "selected-cluster"
     ],
     "priority": "manual-overrides-preset-until-auto"
@@ -379,9 +379,9 @@
     "restScene": "accent",
     "nodeIdentity": "node.hue",
     "selection": "node.hue",
-    "instruments": "node.hue",
+    "instruments": "accent",
     "logSource": "telemetry-role",
-    "note": "покой сцены — акцент; оттенок узла — инспектор и приборы; выбор красит только кластер"
+    "note": "покой сцены и приборы — акцент; оттенок узла — инспектор; выбор красит только кластер"
   },
   "data": {
     "dir": "src/data",

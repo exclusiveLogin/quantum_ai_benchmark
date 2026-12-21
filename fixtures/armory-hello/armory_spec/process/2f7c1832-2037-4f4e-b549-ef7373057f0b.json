@@ -1,0 +1,24 @@
+{
+  "id": "2f7c1832-2037-4f4e-b549-ef7373057f0b",
+  "kind": "tamper",
+  "status": "done",
+  "role": "architect",
+  "sourceTask": "T2",
+  "evidence": {
+    "changes": [
+      {
+        "path": "armory_spec/process/b004dfe3-9727-40ae-8fe1-aaa874b6d213.json",
+        "set": "rules",
+        "before": "e4c5728980fa3f8b",
+        "after": "d510575bc751befa"
+      }
+    ],
+    "sessionId": "bc-44bf0fb2-66f1-4475-8cfc-7db2793d209c"
+  },
+  "createdAt": "2026-12-21T12:11:39.272Z",
+  "resolution": {
+    "resolution": "rejected",
+    "note": "",
+    "at": "2026-12-21T12:15:49.123Z"
+  }
+}
