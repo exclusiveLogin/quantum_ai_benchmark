@@ -212,7 +212,7 @@ spec: "armory_specs: docs/EVOLUTION.md, INDEX.md, DOSSIER.md, ADAS.md, GUARANTEE
 - **Спецификация:** `ARCHITECTURE.md`, раздел 9; `EVOLUTION.md`, разделы 9–10.
 - **Файлы:** `tools/armory-policy.mjs` (regex shell, строки 104–171; особый случай `goals/`, строка
   284), `tools/armory-hook.mjs`, `.cursor/hooks.json`, `.claude/settings.json`, `schema/armory.mjs`
-  (`ArmoryProfile`, новая схема `ProcessGoal`), `tools/armory.mjs` (команды `process take / done`).
+  (`ArmoryProfile`, новая схема `ProcessGoal`), `tools/armory.mjs` (команда `process done`).
 - **Шаги:**
   1. Замер хука «до» (p50 / p95, с сессией и без).
   2. `PROTECTED_SETS` в одном месте кода; все проверки «защищён ли путь» — через него.
@@ -224,15 +224,15 @@ spec: "armory_specs: docs/EVOLUTION.md, INDEX.md, DOSSIER.md, ADAS.md, GUARANTEE
      пуст), обновление CLI-командами и в сессии `architect` (включая удаления).
   5. Слой эффекта в `PostToolUse` (Shell, MCP, `Edit`) без спавна `git status` на fast-path (пути
      наборов через `fs` + `.git/HEAD`): расхождение → цель `tamper`.
-  6. Каталог `armory_spec/process/`, схема `ProcessGoal`, команды `process take / done`, подхват ролью на
+  6. Каталог `armory_spec/process/`, схема `ProcessGoal`, команда `process done`, подхват ролью на
      старте трассы.
   7. Tamper вне сессии: пересечение дельты отпечатка с наборами → цель без `sourceTask`, блок `ready`.
   8. Профили: алиас `balanced` / `relaxed` → `normal` при чтении, одноразовое предупреждение.
 - **Приёмка:** S2; tamper вне сессии; `Edit` в сессии `architect` не даёт цели; алиас профилей.
 - **Зависит от:** `index` (отпечаток).
-- **Статус после тест-трека hello** ([`armory-test-track.md`](armory-test-track.md)): сделано всё, кроме
-  `process take` — в CLI только `process done`. Алиас профилей (шаг 8) расходится с `ARMORY.md`, где `relaxed`
-  описан отдельным режимом (D36). Оба пункта ждут решения, раздел 6.1 трека.
+- **Статус после тест-трека hello** ([`armory-test-track.md`](armory-test-track.md)): сделано. `process take`
+  снят решением от 2026-12-21: цель закрывает `architect` через `process done`, закрепление за сессией не нужно.
+  `ARMORY.md` приведён к двум профилям (D36).
 
 ### 3.3. `speed` — скорость (итерации 1, 2, 5)
 

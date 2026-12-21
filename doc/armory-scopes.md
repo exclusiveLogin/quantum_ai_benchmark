@@ -93,7 +93,7 @@ node tools/armory.mjs config set --profile strict --override true
 
 | Ключ | Что задаёт |
 |---|---|
-| `defaultProfile` | Профиль старта: `strict`, `balanced` или `relaxed` |
+| `defaultProfile` | Профиль старта: `strict` или `normal` (`balanced` и `relaxed` читаются как `normal`) |
 | `defaultGates` | Набор гейтов; `null` — гейты профиля |
 | `override` | `true` запирает профиль и гейты: чат и `session profile` их не перебивают |
 | `requireDevPlan` | Когда `ready` требует план слайса: `strict`, `always` или `off` |
@@ -200,9 +200,10 @@ node tools/armory.mjs session end                                           # ф
 - `archive` и `drop` снимают задачу со всех сессий, которые на ней стоят. Чужая сессия получает сообщение
   «задача … ушла в архив / отменена» и становится `coordinator`.
 - Сессия живёт в своём скоупе. Сессия родителя не действует в дочернем скоупе: у дочернего свои сессии
-  и свой `config.json`.
+  и свой `config.json`. Так задумано: вложенный скоуп независим. Strict родителя дочерний скоуп не защищает —
+  нужна защита, заведи в дочернем свою сессию или поставь `defaultProfile: strict` с `override: true`.
 
 ### Профили
 
-`strict` и `balanced` различаются гейтами (таблица — `doc/armory-test-track.md`, раздел 8). `relaxed` сейчас
-читается как `balanced`: оба — алиас `normal`. Описание `relaxed` в `ARMORY.md` пока опережает код.
+Профилей два: `strict` и `normal`, они различаются гейтами (таблица — `doc/armory-test-track.md`, раздел 8).
+`balanced` и `relaxed` — старые имена, читаются как `normal`.

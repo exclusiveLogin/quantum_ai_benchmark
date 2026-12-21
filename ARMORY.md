@@ -57,10 +57,10 @@
   - **Приоритет выбора профиля:**
     1. Если в `armory_spec/config.json` выставлено `"override": true` — активна жёсткая блокировка (`defaultProfile` и `defaultGates` из конфига нельзя перекрыть ни просьбой в чате, ни `--profile`, ни `session profile --to ...`, а правка `armory_spec/config.json` и `armory config set` из активной сессии запрещены). Предназначено для слабых моделей.
     2. Если `"override": false` (по умолчанию) — конфиг `armory_spec/config.json` **перебивает дефолты хуков**, но **явная просьба пользователя** (при старте по триггеру, командой «переключи режим на …» или через `session profile --to ...`) **перебивает конфиг**.
-  - **`balanced` (дефолт — для умных моделей):** единый регламент, но без «тыканья» по мелким шлагбаумам — допускает параллельную пакетную постановку (`new ... --scope ... --dod ... --slice ... --impact --ready --go`), при смене роли или касании смежного файла вне `scope` выдаёт `warn`, а перед `archive` всё так же требует зелёные пробы, подтверждённые `DoD` и закрытые в `done` слайсы.
+  - **Профилей два: `normal` и `strict`.** `balanced` и `relaxed` — старые имена, читаются как `normal`.
+  - **`normal` (дефолт — для умных моделей):** единый регламент, но без «тыканья» по мелким шлагбаумам — допускает параллельную пакетную постановку (`new ... --scope ... --dod ... --slice ... --impact --ready --go`), при смене роли или касании смежного файла вне `scope` выдаёт `warn`, а перед `archive` всё так же требует зелёные пробы, подтверждённые `DoD` и закрытые в `done` слайсы.
   - **`strict` (предохранитель от катастрофы для слабых/длинных задач):** тот же регламент, но с жёстким `deny` до `hot`, строгим `scope guard`, запретом `dev` править `probes/tests` и запретом `diffuser` править `src/` в обход `armory reject`.
-  - **`relaxed` (быстрый эксперимент):** только защита `Canon`, `failures.json` (`pain`) и пробы Такта 1 перед `archive`. Сейчас код читает `relaxed` как `balanced` (алиас `normal`); оживить или убрать — открытое решение (`doc/armory-test-track.md`, D36).
-  - Управление: `node tools/armory.mjs config show`, `node tools/armory.mjs config set --profile strict --override true` (до старта или из роли `architect` при `override=false`), переключение при `override=false`: `node tools/armory.mjs session profile --to <strict|balanced|relaxed>`.
+  - Управление: `node tools/armory.mjs config show`, `node tools/armory.mjs config set --profile strict --override true` (до старта или из роли `architect` при `override=false`), переключение при `override=false`: `node tools/armory.mjs session profile --to <strict|normal>`.
 
 ## Правила команды, оптика, prune и визуализатор
 
