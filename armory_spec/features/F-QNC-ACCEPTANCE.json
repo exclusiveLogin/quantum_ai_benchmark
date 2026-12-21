@@ -1,0 +1,206 @@
+{
+  "schemaVersion": "1",
+  "id": "F-QNC-ACCEPTANCE",
+  "title": "Приёмка: каскад verify, аудит и судья",
+  "domain": "acceptance",
+  "status": "baseline",
+  "origin": "adopted",
+  "summary": "Как прогон принимают: audit/, verify, слои аудитора и судьи, selftest стенда",
+  "canonRefs": [
+    "CANON-AUDIT-ISOLATION"
+  ],
+  "docs": [
+    "doc/roles.md",
+    "doc/verify.md",
+    "audit/README.md"
+  ],
+  "dodIds": [
+    "DOD-QNC-ACCEPTANCE"
+  ],
+  "codeRefs": [
+    {
+      "file": "audit/attack.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "83fd3e9549ac560a"
+    },
+    {
+      "file": "audit/checks/spec-coherence.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "c51d126b294e3c32"
+    },
+    {
+      "file": "audit/clickthrough.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "461e44bc07d84642"
+    },
+    {
+      "file": "audit/datasets/edge-scene.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "ab1c2dccf42c1fdd"
+    },
+    {
+      "file": "audit/datasets/stress-fullstack.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "7502d9c7b22d848a"
+    },
+    {
+      "file": "audit/fixtures/broken/data.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "8dea0661332265f3"
+    },
+    {
+      "file": "audit/fixtures/broken/index.html",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "ec5e47f4badacd82"
+    },
+    {
+      "file": "audit/fixtures/control/data.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "6bfc078bce603a9a"
+    },
+    {
+      "file": "audit/fixtures/control/index.html",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "1aa6acdf2c43261b"
+    },
+    {
+      "file": "audit/fixtures/protocol-broken/index.html",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "af3c093ef7fcb0d3"
+    },
+    {
+      "file": "audit/fixtures/protocol-broken/steps.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "5a29ea8ba19af8ea"
+    },
+    {
+      "file": "audit/fixtures/protocol/index.html",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "5cfef465984b9147"
+    },
+    {
+      "file": "audit/fixtures/protocol/steps.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "a2586f172f031059"
+    },
+    {
+      "file": "audit/probes/behavior.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "1e115926d00621b4"
+    },
+    {
+      "file": "audit/probes/cleanup.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "ea6aa0439719378d"
+    },
+    {
+      "file": "audit/probes/credentials.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "28881d80dca047e1"
+    },
+    {
+      "file": "audit/probes/extension.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "24a6b3b765cc8585"
+    },
+    {
+      "file": "audit/probes/foreign-runs.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "d4f163bf560a7079"
+    },
+    {
+      "file": "audit/probes/quality.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "0fa95345b6f3c81d"
+    },
+    {
+      "file": "audit/probes/visual.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "931e738587a81cff"
+    },
+    {
+      "file": "audit/run.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "eaca80774ec9b50e"
+    },
+    {
+      "file": "audit/score.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "95c3e7e9731a45a4"
+    },
+    {
+      "file": "audit/selfcheck.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "c9412126442839b8"
+    },
+    {
+      "file": "audit/steps.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "ac65ec3fee5e5bc3"
+    },
+    {
+      "file": "tools/verify.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "ddfbedd571fb034b"
+    },
+    {
+      "file": "tools/run.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "e9b25e767b4e3385"
+    },
+    {
+      "file": "tools/audit-layer.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "68b8f3d64092dfb9"
+    },
+    {
+      "file": "tools/judge-layer.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "51527b8a002214c0"
+    },
+    {
+      "file": "tools/selftest.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "682dfb291a1c74ae"
+    },
+    {
+      "file": "schema/verify.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "7605255ee2e75221"
+    }
+  ],
+  "dependsOn": [],
+  "signals": [],
+  "hash": "484dd693a4e0b098",
+  "updatedAt": "2026-12-17T17:42:08.286Z"
+}

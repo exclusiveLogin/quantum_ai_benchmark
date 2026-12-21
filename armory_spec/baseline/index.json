@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "1",
+  "updatedAt": "2026-12-15T15:56:03.077Z",
+  "criteria": [
+    {
+      "id": "DOD-QNC-TASK",
+      "featureId": "F-QNC-TASK",
+      "statement": "ТЗ согласовано само с собой: settings.json, PROMPT/MATH/ACCEPTANCE фронта и бека не противоречат друг другу",
+      "coverage": "full",
+      "reviewScope": [
+        "spec/settings.json"
+      ],
+      "scope": [
+        "spec/settings.json"
+      ],
+      "probeRef": "audit/checks/spec-coherence.mjs",
+      "shadowedBy": null,
+      "origin": "investigated"
+    },
+    {
+      "id": "DOD-QNC-RUN",
+      "featureId": "F-QNC-RUN",
+      "statement": "Журнал прогона (factory-log) требует brief для slice/task и держит целую цепочку; мета прогона и обход scan валидны",
+      "coverage": "full",
+      "reviewScope": [
+        "tools/factory-log.mjs"
+      ],
+      "scope": [
+        "tools/factory-log.mjs"
+      ],
+      "probeRef": "tools/probes/dod-qnc-run.mjs",
+      "shadowedBy": null,
+      "origin": "investigated"
+    },
+    {
+      "id": "DOD-QNC-ACCEPTANCE",
+      "featureId": "F-QNC-ACCEPTANCE",
+      "statement": "Каскад verify и слои аудитора/судьи соблюдают матрицу видимости ролей и двери ТЗ",
+      "coverage": "full",
+      "reviewScope": [
+        "tools/verify.mjs"
+      ],
+      "scope": [
+        "tools/verify.mjs"
+      ],
+      "probeRef": "tools/probes/dod-qnc-acceptance.mjs",
+      "shadowedBy": null,
+      "origin": "investigated"
+    },
+    {
+      "id": "DOD-QNC-REPORTING",
+      "featureId": "F-QNC-REPORTING",
+      "statement": "Каскад отчётов собирает валидный reports/index.json, дашборд читает его в рантайме",
+      "coverage": "full",
+      "reviewScope": [
+        "tools/reports.mjs"
+      ],
+      "scope": [
+        "tools/reports.mjs"
+      ],
+      "probeRef": "tools/probes/dod-qnc-reporting.mjs",
+      "shadowedBy": null,
+      "origin": "investigated"
+    }
+  ]
+}

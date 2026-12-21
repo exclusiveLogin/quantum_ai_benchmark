@@ -1,0 +1,675 @@
+{
+  "schemaVersion": "1",
+  "domain": "acceptance",
+  "updatedAt": "2026-12-15T15:56:01.828Z",
+  "hash": "0db5ad3323818ee0",
+  "nodes": [
+    {
+      "id": "CODE:audit/attack.mjs",
+      "slice": "code_scope",
+      "title": "audit/attack.mjs",
+      "status": "baseline",
+      "scope": [
+        "audit/attack.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/checks/spec-coherence.mjs",
+      "slice": "code_scope",
+      "title": "audit/checks/spec-coherence.mjs",
+      "status": "baseline",
+      "scope": [
+        "audit/checks/spec-coherence.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/clickthrough.mjs",
+      "slice": "code_scope",
+      "title": "audit/clickthrough.mjs",
+      "status": "baseline",
+      "scope": [
+        "audit/clickthrough.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/datasets/edge-scene.json",
+      "slice": "code_scope",
+      "title": "audit/datasets/edge-scene.json",
+      "status": "baseline",
+      "scope": [
+        "audit/datasets/edge-scene.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/datasets/stress-fullstack.json",
+      "slice": "code_scope",
+      "title": "audit/datasets/stress-fullstack.json",
+      "status": "baseline",
+      "scope": [
+        "audit/datasets/stress-fullstack.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/fixtures/broken/data.json",
+      "slice": "code_scope",
+      "title": "audit/fixtures/broken/data.json",
+      "status": "baseline",
+      "scope": [
+        "audit/fixtures/broken/data.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/fixtures/broken/index.html",
+      "slice": "code_scope",
+      "title": "audit/fixtures/broken/index.html",
+      "status": "baseline",
+      "scope": [
+        "audit/fixtures/broken/index.html"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/fixtures/control/data.json",
+      "slice": "code_scope",
+      "title": "audit/fixtures/control/data.json",
+      "status": "baseline",
+      "scope": [
+        "audit/fixtures/control/data.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/fixtures/control/index.html",
+      "slice": "code_scope",
+      "title": "audit/fixtures/control/index.html",
+      "status": "baseline",
+      "scope": [
+        "audit/fixtures/control/index.html"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/fixtures/protocol-broken/index.html",
+      "slice": "code_scope",
+      "title": "audit/fixtures/protocol-broken/index.html",
+      "status": "baseline",
+      "scope": [
+        "audit/fixtures/protocol-broken/index.html"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/fixtures/protocol-broken/steps.json",
+      "slice": "code_scope",
+      "title": "audit/fixtures/protocol-broken/steps.json",
+      "status": "baseline",
+      "scope": [
+        "audit/fixtures/protocol-broken/steps.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/fixtures/protocol/index.html",
+      "slice": "code_scope",
+      "title": "audit/fixtures/protocol/index.html",
+      "status": "baseline",
+      "scope": [
+        "audit/fixtures/protocol/index.html"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/fixtures/protocol/steps.json",
+      "slice": "code_scope",
+      "title": "audit/fixtures/protocol/steps.json",
+      "status": "baseline",
+      "scope": [
+        "audit/fixtures/protocol/steps.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/probes/behavior.mjs",
+      "slice": "code_scope",
+      "title": "audit/probes/behavior.mjs",
+      "status": "baseline",
+      "scope": [
+        "audit/probes/behavior.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/probes/cleanup.mjs",
+      "slice": "code_scope",
+      "title": "audit/probes/cleanup.mjs",
+      "status": "baseline",
+      "scope": [
+        "audit/probes/cleanup.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/probes/credentials.mjs",
+      "slice": "code_scope",
+      "title": "audit/probes/credentials.mjs",
+      "status": "baseline",
+      "scope": [
+        "audit/probes/credentials.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/probes/extension.mjs",
+      "slice": "code_scope",
+      "title": "audit/probes/extension.mjs",
+      "status": "baseline",
+      "scope": [
+        "audit/probes/extension.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/probes/foreign-runs.mjs",
+      "slice": "code_scope",
+      "title": "audit/probes/foreign-runs.mjs",
+      "status": "baseline",
+      "scope": [
+        "audit/probes/foreign-runs.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/probes/quality.mjs",
+      "slice": "code_scope",
+      "title": "audit/probes/quality.mjs",
+      "status": "baseline",
+      "scope": [
+        "audit/probes/quality.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/probes/visual.mjs",
+      "slice": "code_scope",
+      "title": "audit/probes/visual.mjs",
+      "status": "baseline",
+      "scope": [
+        "audit/probes/visual.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/run.mjs",
+      "slice": "code_scope",
+      "title": "audit/run.mjs",
+      "status": "baseline",
+      "scope": [
+        "audit/run.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/score.mjs",
+      "slice": "code_scope",
+      "title": "audit/score.mjs",
+      "status": "baseline",
+      "scope": [
+        "audit/score.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/selfcheck.mjs",
+      "slice": "code_scope",
+      "title": "audit/selfcheck.mjs",
+      "status": "baseline",
+      "scope": [
+        "audit/selfcheck.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:audit/steps.json",
+      "slice": "code_scope",
+      "title": "audit/steps.json",
+      "status": "baseline",
+      "scope": [
+        "audit/steps.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:schema/verify.mjs",
+      "slice": "code_scope",
+      "title": "schema/verify.mjs",
+      "status": "baseline",
+      "scope": [
+        "schema/verify.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/audit-layer.mjs",
+      "slice": "code_scope",
+      "title": "tools/audit-layer.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/audit-layer.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/judge-layer.mjs",
+      "slice": "code_scope",
+      "title": "tools/judge-layer.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/judge-layer.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/run.mjs",
+      "slice": "code_scope",
+      "title": "tools/run.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/run.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/selftest.mjs",
+      "slice": "code_scope",
+      "title": "tools/selftest.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/selftest.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/verify.mjs",
+      "slice": "code_scope",
+      "title": "tools/verify.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/verify.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "acceptance",
+      "anchor": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/attack.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/checks/spec-coherence.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/clickthrough.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/datasets/edge-scene.json",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/datasets/stress-fullstack.json",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/fixtures/broken/data.json",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/fixtures/broken/index.html",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/fixtures/control/data.json",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/fixtures/control/index.html",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/fixtures/protocol-broken/index.html",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/fixtures/protocol-broken/steps.json",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/fixtures/protocol/index.html",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/fixtures/protocol/steps.json",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/probes/behavior.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/probes/cleanup.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/probes/credentials.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/probes/extension.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/probes/foreign-runs.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/probes/quality.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/probes/visual.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/run.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/score.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/selfcheck.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-AUDIT-ISOLATION",
+      "to": "CODE:audit/steps.json",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-QNC-ACCEPTANCE",
+      "to": "CODE:tools/verify.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/attack.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/checks/spec-coherence.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/clickthrough.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/datasets/edge-scene.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/datasets/stress-fullstack.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/fixtures/broken/data.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/fixtures/broken/index.html",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/fixtures/control/data.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/fixtures/control/index.html",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/fixtures/protocol-broken/index.html",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/fixtures/protocol-broken/steps.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/fixtures/protocol/index.html",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/fixtures/protocol/steps.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/probes/behavior.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/probes/cleanup.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/probes/credentials.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/probes/extension.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/probes/foreign-runs.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/probes/quality.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/probes/visual.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/run.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/score.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/selfcheck.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:audit/steps.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:schema/verify.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:tools/audit-layer.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:tools/judge-layer.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:tools/run.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:tools/selftest.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-ACCEPTANCE",
+      "to": "CODE:tools/verify.mjs",
+      "kind": "implements"
+    }
+  ]
+}

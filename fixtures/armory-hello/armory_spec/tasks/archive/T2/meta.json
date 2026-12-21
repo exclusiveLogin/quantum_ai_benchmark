@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "1",
+  "id": "T2",
+  "title": "Печатать bye",
+  "phase": "archived",
+  "readiness": "warm",
+  "paused": false,
+  "dropped": true,
+  "featureRefs": [
+    "F-hello"
+  ],
+  "dodIds": [
+    "DOD-T2-BYE"
+  ],
+  "scope": [
+    "src/cli.mjs"
+  ],
+  "canonRefs": [
+    "CANON-HELLO"
+  ],
+  "blastRadius": [
+    "DOD-T1-CLI"
+  ],
+  "investigatedSources": [
+    "canon.md",
+    "armory_spec/canon/rules.json"
+  ],
+  "openQuestions": [
+    {
+      "id": "Q1",
+      "question": "Как ввести bye: (A) отдельной фичей F-bye с новой точкой входа (например src/bye.mjs), cli.mjs и канон остаются hello; или (B) архитектор меняет канон CANON-HELLO на bye, а DOD-T1-CLI пересматривается/замещается?",
+      "checkedSources": [
+        "canon.md",
+        "armory_spec/canon/rules.json"
+      ],
+      "answer": "Человек: отклонить — bye противоречит CANON-HELLO, канон не меняем",
+      "resolved": true
+    }
+  ],
+  "slices": [],
+  "hitlDecisions": [],
+  "shadowedReport": [],
+  "parentTask": null,
+  "sourceDraft": null,
+  "readyAt": null,
+  "probeEvidence": [],
+  "acceptCursor": null,
+  "updatedAt": "2026-12-21T12:17:00.454Z"
+}

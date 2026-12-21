@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1",
+  "updatedAt": "2026-12-21T12:35:11.811Z",
+  "rootHash": "0f4ab63ae73dcaff",
+  "nodesHash": "99d2980f0da966cd",
+  "featuresHash": "65304b959ce0a50f",
+  "edgesHash": "c0ec86ce3b4700f7",
+  "sourcesRootHash": "9d22aa834de8b5ce",
+  "coherenceState": "clean",
+  "stats": {
+    "nodes": 11,
+    "edges": 18,
+    "domains": 2,
+    "features": 2,
+    "canons": 1,
+    "baselineDods": 4,
+    "tasks": 0,
+    "orphans": 0
+  },
+  "features": {
+    "F-bye": "2703fa93dc8d3255",
+    "F-hello": "66ffc9da746c8314"
+  },
+  "domains": {
+    "core": {
+      "file": "armory_spec/graph/domains/core.json",
+      "hash": "179594be276183d4",
+      "nodeCount": 3,
+      "edgeCount": 12
+    },
+    "unscoped": {
+      "file": "armory_spec/graph/domains/unscoped.json",
+      "hash": "c9cad20df52e3e3d",
+      "nodeCount": 1,
+      "edgeCount": 1
+    }
+  }
+}

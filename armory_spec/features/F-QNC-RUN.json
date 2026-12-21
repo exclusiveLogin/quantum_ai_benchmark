@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "1",
+  "id": "F-QNC-RUN",
+  "title": "Прогон: песочницы, оркестрация, журнал и мета",
+  "domain": "run",
+  "status": "baseline",
+  "origin": "adopted",
+  "summary": "Как идёт прогон: RUN.md, шаблон прогона, песочницы, factory-log, meta, scan",
+  "canonRefs": [
+    "CANON-SKILLS-META"
+  ],
+  "docs": [
+    "RUN.md",
+    "AGENTS.md",
+    "runs/_template/README.md",
+    "runs/_template/verdict.md",
+    "sandboxes/README.md",
+    "orchestrators/README.md",
+    "orchestrators/rules.md",
+    "doc/run-log.md",
+    "doc/run-meta.md",
+    "doc/run-modes.md"
+  ],
+  "dodIds": [
+    "DOD-QNC-RUN"
+  ],
+  "codeRefs": [
+    {
+      "file": "sandboxes/_template/sandbox.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "f6ce95b8c01f7183"
+    },
+    {
+      "file": "sandboxes/claude/sandbox.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "86b3c86b4d15d316"
+    },
+    {
+      "file": "sandboxes/codex/sandbox.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "eb43495731b47d9f"
+    },
+    {
+      "file": "sandboxes/cursor/sandbox.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "016a74c57c419578"
+    },
+    {
+      "file": "sandboxes/hermes/sandbox.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "61aca65d05779713"
+    },
+    {
+      "file": "sandboxes/opencode/sandbox.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "2f6f6bf66d2e4eac"
+    },
+    {
+      "file": "sandboxes/pi/sandbox.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "4b233c4ccc0782a6"
+    },
+    {
+      "file": "tools/factory-log.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "5b5c4c48d3fa1d26"
+    },
+    {
+      "file": "tools/meta.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "168332b3c1560c06"
+    },
+    {
+      "file": "tools/scan.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "fc519b1d61cc4974"
+    },
+    {
+      "file": "package.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "e9a4fef074b81ed0"
+    }
+  ],
+  "dependsOn": [],
+  "signals": [],
+  "hash": "556bdd2ffa1094e8",
+  "updatedAt": "2026-12-17T17:44:03.969Z"
+}

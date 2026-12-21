@@ -1,0 +1,16 @@
+{
+  "id": "8403d065-fcf5-42f3-b1d8-00d014ba6c6e",
+  "kind": "zombie",
+  "status": "done",
+  "role": "architect",
+  "sourceTask": null,
+  "evidence": {
+    "path": "probes/base-hello.mjs"
+  },
+  "createdAt": "2026-12-21T11:52:37.964Z",
+  "resolution": {
+    "resolution": "rejected",
+    "note": "ложный зомби: проба Baseline в корневом probes/ (D11)",
+    "at": "2026-12-21T11:53:47.344Z"
+  }
+}

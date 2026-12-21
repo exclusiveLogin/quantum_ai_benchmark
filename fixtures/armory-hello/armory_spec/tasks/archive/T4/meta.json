@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "1",
+  "id": "T4",
+  "title": "Флаг --title в cli",
+  "phase": "archived",
+  "readiness": "cold",
+  "paused": false,
+  "dropped": true,
+  "featureRefs": [
+    "F-hello"
+  ],
+  "dodIds": [],
+  "scope": [
+    "src/cli.mjs"
+  ],
+  "canonRefs": [],
+  "blastRadius": [],
+  "investigatedSources": [],
+  "openQuestions": [],
+  "slices": [],
+  "hitlDecisions": [],
+  "shadowedReport": [],
+  "parentTask": null,
+  "sourceDraft": null,
+  "readyAt": null,
+  "probeEvidence": [],
+  "acceptCursor": null,
+  "updatedAt": "2026-12-21T12:35:38.917Z"
+}

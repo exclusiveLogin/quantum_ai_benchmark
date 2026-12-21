@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1",
+  "updatedAt": "2026-12-21T12:35:11.822Z",
+  "coherenceState": "clean",
+  "sourcesRootHash": "9d22aa834de8b5ce",
+  "featuresRootHash": "65304b959ce0a50f",
+  "edgesHash": "c0ec86ce3b4700f7",
+  "roleMergeHash": null,
+  "files": {},
+  "driftedFiles": []
+}
