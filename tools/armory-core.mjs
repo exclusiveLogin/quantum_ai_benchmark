@@ -688,9 +688,39 @@ export function listSessions(root) {
   return out.sort((a, b) => a.sessionId.localeCompare(b.sessionId));
 }
 
+/**
+ * Снимает задачу со всех сессий, которые на ней стоят: задача ушла в архив или отменена,
+ * и роль на ней больше ничего не засчитывает. Чужой сессии — сообщение на шину с причиной.
+ *
+ * @param {string} root
+ * @param {string} taskId
+ * @param {{ bySessionId?: string, reason: string }} opts
+ * @returns {string[]} id освобождённых сессий
+ */
+export function releaseTaskSessions(root, taskId, { bySessionId = '', reason }) {
+  const released = [];
+  for (const s of listSessions(root)) {
+    if (s.taskId !== taskId) continue;
+    writeSession(root, { ...s, role: 'coordinator', taskId: null, phase: null, activeSkill: 'armory-coordinator', editsSinceLastRun: 0, seq: (s.seq || 0) + 1, seenCanon: [] });
+    released.push(s.sessionId);
+    if (s.sessionId === bySessionId) continue;
+    appendJsonl(path.join(armoryPaths(root).busDir, 'armory.jsonl'), {
+      ts: nowIso(), fromWorker: 'armory', fromRole: 'coordinator', toRole: 'all', toSession: s.sessionId, taskId,
+      text: `задача ${taskId} ${reason}; сессия снята с задачи и стоит координатором`, readBy: [],
+    });
+  }
+  return released;
+}
+
 /** Поиск других сессий в статусе `busy` (исключая `excludeSessionId`). */
 export function findOtherBusySessions(root, excludeSessionId = '') {
   return listSessions(root).filter((s) => s.sessionId !== excludeSessionId && (s.status || 'busy') === 'busy');
+}
+
+/** Адресное сообщение (`toSession`) видит только адресат; без адреса — роль или все. */
+export function busAddressed(m, sessionId, role) {
+  if (m.toSession) return m.toSession === sessionId;
+  return m.toRole === 'all' || m.toRole === role;
 }
 
 /** Чтение только новых сообщений из `.armory/bus/*.jsonl` для роли/сессии после `session.lastBusAt`. */
@@ -702,7 +732,7 @@ export function readUnreadBus(root, session) {
   for (const f of fs.readdirSync(p.busDir)) {
     if (!f.endsWith('.jsonl')) continue;
     for (const m of readJsonl(path.join(p.busDir, f))) {
-      const targetOk = m.toRole === 'all' || m.toRole === session.role || m.toSession === session.sessionId;
+      const targetOk = busAddressed(m, session.sessionId, session.role);
       if (!targetOk) continue;
       if (m.fromWorker === session.sessionId) continue;
       if (session.lastBusAt && m.ts <= session.lastBusAt) continue;

@@ -1887,6 +1887,22 @@ try {
       assert.equal(cli('main', ['session', 'unblock', '--all']).status, 0);
       assert.equal(peerStatus(), 'busy');
 
+      // Адресное сообщение видит только адресат.
+      assert.equal(cli('other', ['session', 'start', '--role', 'explorer']).status, 0);
+      assert.doesNotMatch(cli('other', ['inbox']).stdout, /стоп до решения человека/);
+
+      // Отмена задачи снимает с неё и чужую сессию, с сообщением на шину.
+      assert.equal(cli('main', ['new', 'T-GONE', '--title', 'уйдёт в отмену', '--scope', 'src/gone.mjs']).status, 0);
+      const bound = cli('peer', ['session', 'start', '--role', 'explorer', '--task', 'T-GONE']);
+      assert.equal(bound.status, 0, bound.stderr + bound.stdout);
+      const peerSession = () => JSON.parse(fs.readFileSync(path.join(repo, '.armory', 'sessions', 'peer.json'), 'utf8'));
+      assert.equal(peerSession().taskId, 'T-GONE');
+      assert.equal(cli('main', ['drop', 'T-GONE']).status, 0);
+      assert.equal(peerSession().taskId, null, 'чужая сессия не остаётся на отменённой задаче');
+      assert.equal(peerSession().role, 'coordinator');
+      assert.match(cli('peer', ['inbox']).stdout, /задача T-GONE отменена/);
+      assert.doesNotMatch(cli('other', ['inbox']).stdout, /T-GONE/);
+
       // level: известные сигналы считаются, опечатка и --task отвергаются явно.
       assert.match(cli('main', ['level', '--signals', 'api,config']).stdout, /^level=L\d sum=2/m);
       const typo = cli('main', ['level', '--signals', 'apii']);

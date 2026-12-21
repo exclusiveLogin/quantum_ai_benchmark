@@ -50,6 +50,7 @@ import {
   readArmoryConfig,
   readJson,
   readSession,
+  releaseTaskSessions,
   readSourcesIndex,
   readTaskMeta,
   resolveArmoryRoot,
@@ -781,9 +782,7 @@ export function cmdArchive(args) {
   }
   const pruneRes = rebuildGraph(root);
   if (pruneRes.removed.length || pruneRes.drafted.length) console.log(formatPruneLine(pruneRes));
-  if (s && s.taskId === taskId) {
-    writeSession(root, { ...s, role: 'coordinator', taskId: null, phase: null, activeSkill: 'armory-coordinator', editsSinceLastRun: 0, seq: (s.seq || 0) + 1, seenCanon: [] });
-  }
+  releaseTaskSessions(root, taskId, { bySessionId: s?.sessionId, reason: 'ушла в архив' });
   syncFactoryEvent(root, 'armory.phase', s?.role || 'diffuser', taskId, {
     phase: 'archived',
     goalFile: `armory_spec/goals/${taskId}.md`,

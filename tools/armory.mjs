@@ -44,6 +44,8 @@ import {
   listChildArmoryScopes,
   listFeatures,
   listSessions,
+  busAddressed,
+  releaseTaskSessions,
   matchScope,
   normPath,
   nowIso,
@@ -1071,7 +1073,9 @@ function cmdPauseOrDrop(kind, args) {
   // Сброс роли и активной задачи в runtime-сессии при паузе/отмене (как требует регламент).
   const sid = resolveSessionId(args.session);
   const cur = readSession(root, sid);
-  if (cur && cur.taskId === id) {
+  if (kind === 'drop') {
+    releaseTaskSessions(root, id, { bySessionId: sid, reason: 'отменена' });
+  } else if (cur && cur.taskId === id) {
     writeSession(root, { ...cur, role: 'coordinator', taskId: null, phase: null, activeSkill: 'armory-coordinator', editsSinceLastRun: 0, seq: (cur.seq || 0) + 1, seenCanon: [] });
   }
   syncFactoryEvent(root, 'armory.phase', cur?.role || 'coordinator', id, { [kind]: true, summary: `${kind} ${id}` });
@@ -1468,10 +1472,11 @@ function cmdInbox(args) {
   for (const f of fs.readdirSync(p.busDir)) {
     if (!f.endsWith('.jsonl')) continue;
     for (const m of readJsonl(path.join(p.busDir, f))) {
-      if (m.toRole === 'all' || m.toRole === myRole || m.toSession === sid) msgs.push(m);
+      if (busAddressed(m, sid, myRole)) msgs.push(m);
     }
   }
   if (!msgs.length) { console.log('inbox: пусто'); return; }
+  msgs.sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
   console.log(formatArmoryXml('comms', { role: myRole, count: msgs.length, look: '.armory/bus/' },
     msgs.slice(-10).map((m) => `- [${m.ts}] ${m.fromRole}(${m.fromWorker}) -> ${m.toSession || m.toRole}: ${m.text}`).join('\n')));
 }
