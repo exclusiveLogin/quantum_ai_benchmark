@@ -2,7 +2,7 @@ import { nodes } from './nodes';
 import { presets } from './presets';
 import { channels } from './channels';
 import { specs } from './specs';
-import { logTemplates } from './log-templates';
+import { logTemplates } from './logTemplates';
 import { core } from './core';
 
 // Eager load data files for lite mode

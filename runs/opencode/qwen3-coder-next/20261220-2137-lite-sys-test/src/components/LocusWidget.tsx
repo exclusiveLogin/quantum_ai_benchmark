@@ -1,6 +1,5 @@
 import { useRef, useEffect } from 'react';
-import type { Simulation } from '../domain/simulation';
-import { useSimulation } from '../hooks/useSimulation';
+import { useScene } from '../state/SceneContext';
 import { nodes } from '../data/nodes';
 
 interface Moment {
@@ -19,10 +18,12 @@ interface Moment {
  * (→ 1σ ellipse with the principal-axis tilt), plus the node energy
  * (load × voltage × particles). Colour is the node colour, selected nodes
  * glow. The locus curve runs through the centroids in node order.
+ *
+ * Reads only the SceneView abstraction from context — never the engine.
  */
-export const LocusWidget = ({ simRef }: { simRef: React.RefObject<Simulation | null> }) => {
+export const LocusWidget = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { nodeSelection } = useSimulation();
+  const { getSnapshot, nodeSelection } = useScene().view;
   const animationRef = useRef<number>();
 
   useEffect(() => {
@@ -35,11 +36,9 @@ export const LocusWidget = ({ simRef }: { simRef: React.RefObject<Simulation | n
     const centerX = canvas.width / 2;
     const centerY = canvas.height / 2;
     const maxRadius = Math.min(canvas.width, canvas.height) / 2 - 16;
-    // Larger radius so the clusters fill the plot and the ellipses read clearly.
-    const R = Math.min(canvas.width, canvas.height) * 0.42;
 
     const computeMoments = (): Moment[] => {
-      const pts = simRef.current?.projectedPoints(canvas.width, canvas.height) ?? [];
+      const pts = getSnapshot(canvas.width, canvas.height);
       const result: Moment[] = [];
       for (let n = 0; n < nodesCount; n++) {
         const group = pts.filter((p) => p.nodeIndex === n);
@@ -109,9 +108,8 @@ export const LocusWidget = ({ simRef }: { simRef: React.RefObject<Simulation | n
       ctx.strokeStyle = 'rgba(255,255,255,0.5)';
       ctx.lineWidth = 0.6;
       ctx.beginPath();
-      moments.forEach((m, i) => {
-        if (i === 0) ctx.moveTo(m.cx, m.cy);
-        else ctx.lineTo(m.cx, m.cy);
+      moments.forEach((m) => {
+        ctx.lineTo(m.cx, m.cy);
       });
       ctx.closePath();
       ctx.stroke();
@@ -153,7 +151,7 @@ export const LocusWidget = ({ simRef }: { simRef: React.RefObject<Simulation | n
     return () => {
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
     };
-  }, [nodeSelection, simRef]);
+  }, [getSnapshot, nodeSelection]);
 
   return (
     <canvas

@@ -1,41 +1,32 @@
-import { useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
+import { useRef, useEffect, forwardRef } from 'react';
 
 interface CanvasProps {
   width: number;
   height: number;
-  onMount: (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) => void;
-  onUpdate?: (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
   onClick?: (x: number, y: number) => void;
 }
 
+/**
+ * The scene canvas. Owns only the drawing buffer (width/height) and click
+ * → world-coord normalisation. The animation loop lives in the engine hook,
+ * which draws into this same canvas via the forwarded ref — so there is a
+ * single rAF loop, not two.
+ */
 export const SimulationCanvas = forwardRef<HTMLCanvasElement, CanvasProps>(
-  ({ width, height, onMount, onUpdate, onClick }, ref) => {
+  ({ width, height, onClick }, ref) => {
     const localCanvasRef = useRef<HTMLCanvasElement>(null);
-
-    useImperativeHandle(ref, () => localCanvasRef.current as HTMLCanvasElement, []);
 
     useEffect(() => {
       const canvas = localCanvasRef.current;
       if (canvas) {
         canvas.width = width;
         canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          onMount(canvas, ctx);
-          if (onUpdate) {
-            const animate = () => {
-              onUpdate(ctx, width, height);
-              requestAnimationFrame(animate);
-            };
-            requestAnimationFrame(animate);
-          }
-        }
       }
-    }, [width, height, onMount, onUpdate]);
+    }, [width, height]);
 
     return (
       <canvas
-        ref={localCanvasRef}
+        ref={ref ?? localCanvasRef}
         style={{ width: '100%', height: '100%', display: 'block', cursor: onClick ? 'crosshair' : 'default' }}
         onClick={(e) => {
           if (!onClick) return;

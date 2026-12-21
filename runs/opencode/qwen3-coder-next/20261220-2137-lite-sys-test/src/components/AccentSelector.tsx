@@ -1,7 +1,7 @@
-import { useSimulation } from '../hooks/useSimulation';
+import { useScene } from '../state/SceneContext';
 
 export const AccentSelector = () => {
-  const { core, accentColor, setAccentColor } = useSimulation();
+  const { core, accentColor, setAccentColor } = useScene();
 
   return (
     <div className="accent-selector">

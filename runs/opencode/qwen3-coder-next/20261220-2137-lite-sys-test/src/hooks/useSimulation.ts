@@ -1,12 +1,13 @@
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { Simulation } from '../domain/simulation';
+import type { TopologyId } from '../domain/types';
 import { nodes } from '../data/nodes';
 import { presets } from '../data/presets';
 import { channels } from '../data/channels';
 import { logTemplates } from '../data/logTemplates';
 import { core } from '../data/core';
 
-interface LogEntry {
+export interface LogEntry {
   id: string;
   timestamp: string;
   source: string;
@@ -15,9 +16,14 @@ interface LogEntry {
   hue: number;
 }
 
-export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => {
-  const [particleCount, setParticleCount] = useState(150);
-  const [topology, setTopology] = useState('sphere');
+/**
+ * The scene engine hook. Owns the single Simulation instance, the animation
+ * loop and the canvas, and lifts every control + the SceneView snapshot into
+ * React state. This is the single source of truth the SceneContext exposes.
+ */
+export const useSimulation = () => {
+  const [particleCount, setParticleCountState] = useState(150);
+  const [topology, setTopology] = useState<TopologyId>('sphere');
   const [rotationSpeed, setRotationSpeed] = useState(1.0);
   const [linkDensity, setLinkDensity] = useState(0.55);
   const [pulseHz, setPulseHz] = useState(1.2);
@@ -33,73 +39,63 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const addLog = useCallback((source: string, level: string, message: string, hue: number) => {
-    const id = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-    const timestamp = new Date().toISOString().replace('T', ' ').substr(0, 12);
-    setLogs((prev) => {
-      const newLogs = [...prev, { id, timestamp, source, level, message, hue }];
-      return newLogs.slice(-240);
-    });
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+    const timestamp = new Date().toISOString().replace('T', ' ').slice(0, 12);
+    setLogs((prev) => [...prev, { id, timestamp, source, level, message, hue }].slice(-240));
   }, []);
 
+  // Create the engine once.
   useEffect(() => {
-    // Initialize simulation once
     simRef.current = new Simulation(particleCount, topology);
+    simRef.current.setNodeHues(nodes.map((n) => n.hue));
     setEngineReady(true);
-
-    // Initial log entry
     addLog('CORE', 'INFO', 'System initialized', 270);
     addLog('CORE', 'INFO', `Topology: ${topology}`, 270);
     addLog('CORE', 'INFO', `Particles: ${particleCount}`, 270);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Apply parameter changes to existing engine
+  // Push control changes into the live engine (never recreate it).
   useEffect(() => {
-    if (!engineReady || !simRef.current) return;
-    simRef.current.setTopology(topology);
-    simRef.current.setRotationSpeed(rotationSpeed);
-    simRef.current.setLinkDensity(linkDensity);
-    simRef.current.setPulseHz(pulseHz);
-    simRef.current.setActiveNodes(nodeSelection);
+    const sim = simRef.current;
+    if (!engineReady || !sim) return;
+    sim.setTopology(topology);
+    sim.setRotationSpeed(rotationSpeed);
+    sim.setLinkDensity(linkDensity);
+    sim.setPulseHz(pulseHz);
+    sim.setActiveNodes(nodeSelection);
   }, [topology, rotationSpeed, linkDensity, pulseHz, nodeSelection, engineReady]);
 
-  // Animation loop - uses canvasRef from ref prop
+  // Animation loop.
   useEffect(() => {
-    if (!engineReady || !canvasRef.current || !simRef.current) return;
-
     const canvas = canvasRef.current;
+    const sim = simRef.current;
+    if (!engineReady || !canvas || !sim) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const animate = (time: number) => {
-      simRef.current?.update();
-      simRef.current?.draw(ctx, canvas.width, canvas.height, accentColor);
+    const animate = () => {
+      sim.update();
+      sim.draw(ctx, canvas.width, canvas.height, accentColor);
       setCurrentTime(new Date());
       setUptime((prev) => prev + 0.05);
       requestRef.current = requestAnimationFrame(animate);
     };
-
     requestRef.current = requestAnimationFrame(animate);
-
     return () => {
-      if (requestRef.current) {
-        cancelAnimationFrame(requestRef.current);
-      }
+      if (requestRef.current) cancelAnimationFrame(requestRef.current);
     };
   }, [engineReady, accentColor]);
 
   const handleNodeSelect = useCallback((index: number) => {
-    setNodeSelection((prev) => {
-      if (prev.includes(index)) {
-        return prev.filter((i) => i !== index);
-      }
-      return [...prev, index];
-    });
+    setNodeSelection((prev) =>
+      prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index]
+    );
   }, []);
 
-  // Auto-scroll terminal to bottom when logs change
+  // Auto-scroll terminal to bottom when new logs arrive.
   const terminalRef = useRef<HTMLDivElement>(null);
   const [terminalScrolled, setTerminalScrolled] = useState(false);
-
   useEffect(() => {
     if (terminalRef.current && !terminalScrolled) {
       terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
@@ -107,9 +103,8 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
   }, [logs, terminalScrolled]);
 
   const handleTerminalScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
-    const element = e.currentTarget;
-    const threshold = 50;
-    const isAtBottom = element.scrollHeight - element.scrollTop - element.clientHeight < threshold;
+    const el = e.currentTarget;
+    const isAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 50;
     setTerminalScrolled(!isAtBottom);
   }, []);
 
@@ -122,17 +117,14 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
     addLog('CORE', 'INFO', `Preset applied: ${preset.label}`, 270);
   }, [addLog]);
 
-  const setParticleCountInternal = useCallback((count: number) => {
-    if (simRef.current) {
-      simRef.current.setParticleCount(count);
-    }
-    setParticleCount(count);
+  const setParticleCount = useCallback((count: number) => {
+    simRef.current?.setParticleCount(count);
+    setParticleCountState(count);
   }, []);
 
-  // Auto-log generator based on pulseHz
+  // Auto-log generator paced by pulseHz.
   useEffect(() => {
     if (!engineReady) return;
-    
     let lastLogTime = Date.now();
     const interval = setInterval(() => {
       if (Date.now() - lastLogTime > 1000 / pulseHz) {
@@ -141,13 +133,24 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
         lastLogTime = Date.now();
       }
     }, 100);
-
     return () => clearInterval(interval);
   }, [engineReady, pulseHz, addLog]);
 
+  // Presentation-facing snapshot of the scene (widgets read this, not the engine).
+  // getSnapshot is stable (reads the stable engine ref), so the widgets' rAF
+  // loops don't restart on every render.
+  const getSnapshot = useCallback(
+    (width: number, height: number) => simRef.current?.projectedPoints(width, height) ?? [],
+    []
+  );
+  const view = useMemo(
+    () => ({ getSnapshot, nodeSelection, pulseHz }),
+    [getSnapshot, nodeSelection, pulseHz]
+  );
+
   return {
     particleCount,
-    setParticleCount: setParticleCountInternal,
+    setParticleCount,
     topology,
     setTopology,
     rotationSpeed,
@@ -167,10 +170,11 @@ export const useSimulation = (containerRef: React.RefObject<HTMLDivElement>) => 
     addLog,
     engineReady,
     canvasRef,
-    simRef,
     terminalRef,
     terminalScrolled,
     handleTerminalScroll,
+    view,
+    simRef,
     nodes,
     presets,
     channels,

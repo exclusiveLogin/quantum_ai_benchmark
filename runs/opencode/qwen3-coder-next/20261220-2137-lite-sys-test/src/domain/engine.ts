@@ -1,38 +1,22 @@
-// src/domain/engine.ts - математика и геометрия
+// src/domain/engine.ts — математика и геометрия сцены.
+// Типы (TopologyId, Particle, Link) — в ./types, единый источник.
+import type { TopologyId, Particle, Link } from './types';
 
-export type TopologyId = 'sphere' | 'torus' | 'disc' | 'helix' | 'bundle' | 'bundle-broken' | 'fractal-tree' | 'fractal-shell' | 'fractal-snowflake' | 'fractal-tetra' | 'shard-field' | 'vortex' | 'lattice-cube' | 'nebula';
+export { type TopologyId, type Particle, type Link } from './types';
 
-export interface Particle {
-  baseX: number;
-  baseY: number;
-  baseZ: number;
-  x: number;
-  y: number;
-  z: number;
-  nodeIndex: number;
-  hue: number;
-  size: number;
-  alpha: number;
-  waveOffset: number;
-  waveSpeed: number;
-}
-
-export interface Link {
-  a: number;
-  b: number;
-  baseDist: number;
-  phase: number;
-  flicker: number;
-}
-
-export interface TopologyConfig {
-  id: TopologyId;
-  particleCount: number;
-  nodeCount: number;
-  nodeClusters: number[];
-}
-
-export const TOPOLOGY_CONFIGS: Record<TopologyId, { cameraTiltX: number; cameraTiltY: number; radius?: number; segments?: number; depth?: number; layers?: number; clusters?: number[] }> = {
+export const TOPOLOGY_CONFIGS: Record<TopologyId, {
+  cameraTiltX: number;
+  cameraTiltY: number;
+  radius?: number;
+  segments?: number;
+  depth?: number;
+  layers?: number;
+  segmentSpacing?: number;
+  arms?: number;
+  grid?: number;
+  core?: number;
+  clusters?: number;
+}> = {
   sphere: { cameraTiltX: 0.2, cameraTiltY: 0.1, radius: 1.0 },
   torus: { cameraTiltX: 0.5, cameraTiltY: 0, radius: 1.0, segments: 32 },
   disc: { cameraTiltX: 1.4, cameraTiltY: 0, radius: 1.0, segments: 100 },
@@ -79,7 +63,7 @@ export function generateTorus(count: number, radius: number = 1.0, tube: number 
 }
 
 // Disc (flat spiral)
-export function generateDisc(count: number, radius: number = 1.0, segments: number = 100): Particle[] {
+export function generateDisc(count: number, radius: number = 1.0): Particle[] {
   const particles: Particle[] = [];
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2 * 3;
@@ -202,7 +186,7 @@ export function generateFractalSnowflake(count: number, arms: number = 6, radius
 }
 
 // Sierpinski tetra
-export function generateFractalTetra(count: number, depth: number = 4, radius: number = 1.0): Particle[] {
+export function generateFractalTetra(count: number, radius: number = 1.0): Particle[] {
   const particles: Particle[] = [];
   const vertices = [
     [1, 1, 1], [-1, -1, 1], [1, -1, -1], [-1, 1, -1],
@@ -220,7 +204,7 @@ export function generateFractalTetra(count: number, depth: number = 4, radius: n
 }
 
 // Shard field
-export function generateShardField(count: number, clusters: number = 5, radius: number = 0.8): Particle[] {
+export function generateShardField(count: number, clusters: number = 5): Particle[] {
   const particles: Particle[] = [];
   const perCluster = Math.floor(count / clusters);
   const clusterCenters: [number, number, number][] = [];
@@ -332,15 +316,15 @@ export function generateTopology(topology: TopologyId, particleCount: number): P
   switch (topology) {
     case 'sphere': particles = generateFibonacciSphere(particleCount); break;
     case 'torus': particles = generateTorus(particleCount, config.radius, 0.4, config.segments || 32); break;
-    case 'disc': particles = generateDisc(particleCount, config.radius, config.segments || 100); break;
+    case 'disc': particles = generateDisc(particleCount, config.radius); break;
     case 'helix': particles = generateHelix(particleCount, config.radius, config.depth); break;
     case 'bundle': particles = generateBundle(particleCount, config.radius); break;
     case 'bundle-broken': particles = generateBrokenBundle(particleCount, config.radius, config.segments || 8, config.segmentSpacing || 0.5); break;
     case 'fractal-tree': particles = generateFractalTree(particleCount, config.depth || 5, config.radius); break;
     case 'fractal-shell': particles = generateFractalShell(particleCount, config.layers || 4, config.radius); break;
     case 'fractal-snowflake': particles = generateFractalSnowflake(particleCount, config.arms || 6, config.radius); break;
-    case 'fractal-tetra': particles = generateFractalTetra(particleCount, config.depth || 4, config.radius); break;
-    case 'shard-field': particles = generateShardField(particleCount, config.clusters || 5, config.radius); break;
+    case 'fractal-tetra': particles = generateFractalTetra(particleCount, config.radius); break;
+    case 'shard-field': particles = generateShardField(particleCount, config.clusters || 5); break;
     case 'vortex': particles = generateVortex(particleCount, config.radius, config.depth); break;
     case 'lattice-cube': particles = generateLattice(particleCount, config.radius, config.grid || 5); break;
     case 'nebula': particles = generateNebula(particleCount, config.radius, config.core || 0.2); break;
@@ -368,13 +352,8 @@ export function rotateZ(x: number, y: number, z: number, angle: number) {
   return { x: x * cos - y * sin, y: x * sin + y * cos, z: z };
 }
 
-// Perspective projection
-export function project(x: number, y: number, z: number, fov: number = 800, viewDistance: number = 3) {
-  const scale = fov / (viewDistance - z);
-  return { x: x * scale, y: y * scale, scale };
-}
-
-// Morphing - linear interpolation
+// Morphing - linear interpolation between two particle sets.
+// (Kept for callers that animate a topology transition; pure function.)
 export function morph(p1: Particle, p2: Particle, t: number): Particle {
   return {
     ...p1,
@@ -388,7 +367,6 @@ export function morph(p1: Particle, p2: Particle, t: number): Particle {
 export function generateLinks(particles: Particle[], cutoff: number = 0.42, maxLinks: number = 5): Link[] {
   const links: Link[] = [];
   const count = particles.length;
-  const usedLinks: number[] = new Array(count).fill(0);
 
   for (let i = 0; i < count; i++) {
     const p1 = particles[i];

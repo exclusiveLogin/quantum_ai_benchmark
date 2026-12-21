@@ -47,7 +47,6 @@ export class Simulation {
   private camRotY = 0;
   private camRotZ = 0;
   private camTargetX = 0;
-  private camTargetY = 0;
   private camTargetZ = 0;
 
   // Node hues (from data) so a selected cluster lights in its node's colour.
@@ -89,7 +88,6 @@ export class Simulation {
   private applyCamera(id: TopologyId): void {
     const cfg = (TOPOLOGY_CONFIGS as Record<TopologyId, { cameraTiltX?: number; cameraTiltY?: number }>)[id] || {};
     this.camTargetX = cfg.cameraTiltX ?? 0;
-    this.camTargetY = cfg.cameraTiltY ?? 0;
     this.camTargetZ = 0;
   }
 
@@ -309,10 +307,6 @@ export class Simulation {
       });
     }
     return out;
-  }
-
-  setParams(newParams: Partial<SimulationParams>): void {
-    this.params = { ...this.params, ...newParams };
   }
 
   setTopology(topology: TopologyId): void {

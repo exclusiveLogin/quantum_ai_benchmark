@@ -1,8 +1,12 @@
-import { useEffect, useRef } from 'react';
-import { useSimulation } from '../hooks/useSimulation';
+import { useEffect } from 'react';
+import { useScene } from '../state/SceneContext';
 
-export const Telemetry = ({ terminalRef, onTerminalScroll, terminalScrolled }: { terminalRef: React.RefObject<HTMLDivElement>, onTerminalScroll?: (e: React.UIEvent<HTMLDivElement>) => void, terminalScrolled: boolean }) => {
-  const { logs, currentTime } = useSimulation();
+/**
+ * Telemetry terminal — the live log stream. Auto-scrolls to the newest line
+ * unless the user scrolled up to read history.
+ */
+export const Telemetry = () => {
+  const { logs, terminalRef, terminalScrolled, handleTerminalScroll } = useScene();
 
   useEffect(() => {
     if (terminalRef.current && !terminalScrolled) {
@@ -14,10 +18,10 @@ export const Telemetry = ({ terminalRef, onTerminalScroll, terminalScrolled }: {
     <div className="telemetry">
       <div className="terminal">
         <h3>TERMINAL</h3>
-        <div 
+        <div
           className="log-container"
           ref={terminalRef}
-          onScroll={onTerminalScroll}
+          onScroll={handleTerminalScroll}
         >
           {logs.map((log) => (
             <div

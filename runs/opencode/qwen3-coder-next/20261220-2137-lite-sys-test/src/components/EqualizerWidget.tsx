@@ -1,16 +1,17 @@
 import { useRef, useEffect } from 'react';
-import type { Simulation } from '../domain/simulation';
-import { useSimulation } from '../hooks/useSimulation';
+import { useScene } from '../state/SceneContext';
 
 /**
  * Equalizer-spectrograph. Bars = nodes × 6. For each node the bars are its
  * particles distributed over depth layers (closer to the camera → taller), so
  * rotation, tilt and morphing move the bars live. Selected nodes breathe in
  * their own colour. Colour and count come from the scene, not from time.
+ *
+ * Reads only the SceneView abstraction from context — never the engine.
  */
-export const EqualizerWidget = ({ simRef }: { simRef: React.RefObject<Simulation | null> }) => {
+export const EqualizerWidget = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { nodeSelection } = useSimulation();
+  const { getSnapshot, nodeSelection } = useScene().view;
   const animationRef = useRef<number>();
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export const EqualizerWidget = ({ simRef }: { simRef: React.RefObject<Simulation
     const draw = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      const pts = simRef.current?.projectedPoints(canvas.width, canvas.height) ?? [];
+      const pts = getSnapshot(canvas.width, canvas.height);
 
       // Depth histogram per node: bin z ∈ [-1.5, 1.5] into barsPerNode layers.
       const bins: number[][] = [];
@@ -69,7 +70,7 @@ export const EqualizerWidget = ({ simRef }: { simRef: React.RefObject<Simulation
     return () => {
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
     };
-  }, [nodeSelection, simRef]);
+  }, [getSnapshot, nodeSelection]);
 
   return (
     <canvas

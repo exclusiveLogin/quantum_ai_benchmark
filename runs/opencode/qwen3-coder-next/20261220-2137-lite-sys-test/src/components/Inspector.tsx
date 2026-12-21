@@ -1,21 +1,16 @@
 import { useRef, useEffect } from 'react';
-import { useSimulation } from '../hooks/useSimulation';
+import { useScene } from '../state/SceneContext';
 
-interface NodeProp {
-  id: number;
-  label: string;
-  selected: boolean;
-  hue: number;
-  channel: string;
-  voltage: number;
-}
-
-export const Inspector = ({ nodes, onNodeSelect }: { nodes: NodeProp[], onNodeSelect: (index: number) => void }) => {
-  const { addLog } = useSimulation();
+/**
+ * Node inspector — the node list doubles as the selection matrix. Clicking a
+ * row toggles that node. Reads the node table + selection from the scene.
+ */
+export const Inspector = () => {
+  const { nodes, nodeSelection, toggleNode, addLog } = useScene();
   const selectedCountRef = useRef(0);
 
   useEffect(() => {
-    const selected = nodes.filter(n => n.selected).length;
+    const selected = nodeSelection.length;
     if (selected !== selectedCountRef.current) {
       selectedCountRef.current = selected;
       if (selected === 0) {
@@ -24,28 +19,31 @@ export const Inspector = ({ nodes, onNodeSelect }: { nodes: NodeProp[], onNodeSe
         addLog('CORE', 'INFO', `${selected} node(s) selected`, 270);
       }
     }
-  }, [nodes, addLog]);
+  }, [nodeSelection, addLog]);
 
   return (
     <div className="inspector">
       <h3>Nodes</h3>
       <div className="node-list">
-        {nodes.map((node, index) => (
-          <div
-            key={node.id}
-            className={`node ${node.selected ? 'selected' : ''}`}
-            onClick={() => onNodeSelect(index)}
-          >
-            <div className="node-left">
-              <span className="node-id">{node.channel}</span>
-              <span className="node-label">{node.label}</span>
+        {nodes.map((node) => {
+          const selected = nodeSelection.includes(node.id);
+          return (
+            <div
+              key={node.id}
+              className={`node ${selected ? 'selected' : ''}`}
+              onClick={() => toggleNode(node.id)}
+            >
+              <div className="node-left">
+                <span className="node-id">{node.channel}</span>
+                <span className="node-label">{node.label}</span>
+              </div>
+              <div className="node-right">
+                <span className="node-voltage">{node.voltage.toFixed(2)} V</span>
+                <span className="node-status">{selected ? '●' : '○'}</span>
+              </div>
             </div>
-            <div className="node-right">
-              <span className="node-voltage">{node.voltage.toFixed(2)} V</span>
-              <span className="node-status">{node.selected ? '●' : '○'}</span>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

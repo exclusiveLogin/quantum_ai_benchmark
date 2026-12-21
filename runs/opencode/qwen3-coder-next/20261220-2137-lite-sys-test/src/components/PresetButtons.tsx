@@ -1,11 +1,12 @@
-import { presets } from '../data/presets';
+import { useScene } from '../state/SceneContext';
 
-interface PresetButtonsProps {
-  topology: string;
-  applyPreset: (preset: (typeof presets)[0]) => void;
-}
+/**
+ * Preset buttons — one tap applies a full preset (topology + speed + density +
+ * pulse + accent). The active button tracks the current topology.
+ */
+export const PresetButtons = () => {
+  const { presets, topology, applyPreset } = useScene();
 
-export const PresetButtons = ({ topology, applyPreset }: PresetButtonsProps) => {
   return (
     <div className="preset-buttons">
       {presets.map((preset) => (

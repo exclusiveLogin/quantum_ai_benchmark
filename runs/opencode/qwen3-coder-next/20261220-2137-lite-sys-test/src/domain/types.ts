@@ -1,44 +1,46 @@
-// src/domain/types.ts
-export type TopologyId = 
-  | 'sphere' 
-  | 'torus' 
-  | 'disc' 
-  | 'helix' 
-  | 'bundle' 
-  | 'bundle-broken' 
-  | 'fractal-tree' 
-  | 'fractal-shell' 
-  | 'fractal-snowflake' 
-  | 'fractal-tetra' 
-  | 'shard-field' 
-  | 'vortex' 
-  | 'lattice-cube' 
+// src/domain/types.ts — единый источник типов домена.
+// Все слои (engine, simulation, presentation) импортируют типы отсюда,
+// а не определяют свои копии.
+
+export type TopologyId =
+  | 'sphere'
+  | 'torus'
+  | 'disc'
+  | 'helix'
+  | 'bundle'
+  | 'bundle-broken'
+  | 'fractal-tree'
+  | 'fractal-shell'
+  | 'fractal-snowflake'
+  | 'fractal-tetra'
+  | 'shard-field'
+  | 'vortex'
+  | 'lattice-cube'
   | 'nebula';
 
+/** One particle of the scene cloud. base* = topology anchor, x/y/z = live position. */
 export interface Particle {
-  id: number;
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
   baseX: number;
   baseY: number;
   baseZ: number;
-  color: string;
+  x: number;
+  y: number;
+  z: number;
   nodeIndex: number;
+  hue: number;
   size: number;
+  alpha: number;
+  waveOffset: number;
+  waveSpeed: number;
 }
 
+/** A link between two particles (indices into the particle array). */
 export interface Link {
-  id: number;
-  a: number; // index of particle A
-  b: number; // index of particle B
-  length: number;
-  alpha: number;
+  a: number;
+  b: number;
+  baseDist: number;
   phase: number;
-  flickerOffset: number;
+  flicker: number;
 }
 
 export interface SimulationParams {
@@ -52,14 +54,4 @@ export interface SimulationParams {
   cursorDistance: number;
   nodeSelection: number[]; // indices of selected nodes
   selectedOnlyGlow: boolean;
-}
-
-export interface SimulationState {
-  particles: Particle[];
-  links: Link[];
-  params: SimulationParams;
-  frameCount: number;
-  rotationX: number;
-  rotationY: number;
-  rotationZ: number;
 }
