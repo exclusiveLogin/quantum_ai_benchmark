@@ -181,6 +181,9 @@ function cmdProcess(args) {
   const res = closeTamper(root, id, { resolution, note: args.note && args.note !== true ? String(args.note) : '', role: sess?.role || 'architect' });
   if (!res.ok) die(res.reason);
   console.log(`process done: ${id} ${resolution}`);
+  if (resolution === 'rejected') {
+    console.log('снимок не переснят: если правка ещё в дереве, откати её (`git checkout -- <file>`), иначе цель откроется снова; оставить правку — `--resolution accepted`');
+  }
 }
 
 function cmdInit(args) {
@@ -1082,6 +1085,13 @@ function cmdPauseOrDrop(kind, args) {
   console.log(`${kind}: ${next.id} (paused=${next.paused}, dropped=${next.dropped}); сессия сброшена в coordinator`);
 }
 
+/** Где лежит итог родительской задачи: цель `goals/<id>.md`, если её написали, иначе архив задачи. */
+function parentOutcomeRef(root, parentId) {
+  const p = armoryPaths(root);
+  if (isFile(path.join(p.goalsDir, `${parentId}.md`))) return `armory_spec/goals/${parentId}.md`;
+  return `armory_spec/tasks/archive/${parentId}/`;
+}
+
 /**
  * Бриф прогрева: всё, что модели нужно дочитать перед доработкой задачи, одним блоком.
  * Источники — только уже существующие артефакты оверлея задачи и Триады.
@@ -1089,7 +1099,7 @@ function cmdPauseOrDrop(kind, args) {
 function buildWarmBrief(root, meta) {
   const p = armoryPaths(root);
   const taskDir = path.join(meta.phase === 'archived' ? p.archiveDir : p.tasksDir, meta.id);
-  const lines = [`phase=${meta.phase} | readiness=${meta.readiness} | paused=${meta.paused} | scope=${meta.scope.join(', ') || '—'} | features=[${meta.featureRefs.join(', ')}]${meta.parentTask ? ` | parent=${meta.parentTask} (armory_spec/goals/${meta.parentTask}.md)` : ''}`];
+  const lines = [`phase=${meta.phase} | readiness=${meta.readiness} | paused=${meta.paused} | scope=${meta.scope.join(', ') || '—'} | features=[${meta.featureRefs.join(', ')}]${meta.parentTask ? ` | parent=${meta.parentTask} (${parentOutcomeRef(root, meta.parentTask)})` : ''}`];
 
   const decisionsFile = path.join(taskDir, 'decisions.md');
   if (isFile(decisionsFile)) {
@@ -1198,7 +1208,7 @@ function cmdReopen(args) {
     '',
     '## Договорённости (живой контекст до archive)',
     '',
-    `- Итерация поверх ${id}${parent.dropped ? ' (отменённой)' : `: итог в armory_spec/goals/${id}.md, принятые DoD [${parent.dodIds.join(', ')}] в baseline`}.`,
+    `- Итерация поверх ${id}${parent.dropped ? ' (отменённой)' : `: итог в ${parentOutcomeRef(root, id)}, принятые DoD [${parent.dodIds.join(', ')}] в baseline`}.`,
     `- Причина: ${why}`,
     '',
   ].join('\n'), 'utf8');
@@ -1224,6 +1234,9 @@ function cmdSlice(args) {
     if (!id || !rawTarget || !nextStatus) die('slice status: нужны --task, --slice <S1|S1,S2|all> и --status <todo|doing|review|done|blocked>');
     const meta = readTaskMeta(root, id);
     if (!meta) die(`slice status: задача ${id} не найдена`);
+    if ((meta.paused || meta.dropped) && ['doing', 'review', 'done'].includes(nextStatus)) {
+      die(`slice status: задача ${id} ${meta.dropped ? 'отменена' : `на паузе — сначала \`armory warm ${id}\``}`);
+    }
     const slices = [...meta.slices];
     const targets = rawTarget.toLowerCase() === 'all'
       ? slices.filter((s) => s.status !== 'done' && s.status !== 'blocked').map((s) => s.id)

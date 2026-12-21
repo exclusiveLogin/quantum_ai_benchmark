@@ -979,6 +979,9 @@ try {
     // Пауза -> run запрещён -> warm снимает паузу и выдаёт бриф прогрева.
     assert.equal(runNode(ARMORY, ['pause', 'T_DRAFT', ...S], { cwd: tmp }).status, 0);
     assert.notEqual(runNode(ARMORY, ['diffuse', '--task', 'T_DRAFT', ...S], { cwd: tmp }).status, 0);
+    const slicePaused = runNode(ARMORY, ['slice', 'status', '--task', 'T_DRAFT', '--slice', 'S1', '--status', 'doing', ...S], { cwd: tmp });
+    assert.notEqual(slicePaused.status, 0, 'слайс задачи на паузе не уходит в работу');
+    assert.match(slicePaused.stderr, /на паузе/);
     const warmRes = runNode(ARMORY, ['warm', 'T_DRAFT', ...S], { cwd: tmp });
     assert.equal(warmRes.status, 0, warmRes.stderr + warmRes.stdout);
     assert.match(warmRes.stdout, /<armory kind="warm"/);
@@ -1008,6 +1011,7 @@ try {
     const reopenRes = runNode(ARMORY, ['reopen', 'T_FSM', '--reason', 'нужна доработка', ...S], { cwd: tmp });
     assert.equal(reopenRes.status, 0, reopenRes.stderr + reopenRes.stdout);
     assert.match(reopenRes.stdout, /<armory kind="reopen" task="T_FSM\.r2"/);
+    assert.match(reopenRes.stdout, /parent=T_FSM \(armory_spec\/goals\/T_FSM\.md\)/);
     const r2 = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'tasks', 'T_FSM.r2', 'meta.json'), 'utf8'));
     assert.equal(r2.parentTask, 'T_FSM');
     assert.equal(r2.readiness, 'cold');
@@ -1311,6 +1315,26 @@ try {
       runNode(HOOK, ['after-tool', '--harness', 'cursor'], { cwd: repo, env: { ARMORY_SESSION_ID: 'arch' }, stdin: {} });
       const still = fs.readdirSync(path.join(repo, 'armory_spec', 'process')).filter((name) => name.endsWith('.json'));
       assert.equal(still.length, 1, 'architect обновляет снимок и не заводит вторую цель');
+
+      // process done: rejected не переснимает снимок и говорит, что делать с правкой; accepted переснимает.
+      const processDir = path.join(repo, 'armory_spec', 'process');
+      const openGoals = () => fs.readdirSync(processDir).filter((n) => n.endsWith('.json'))
+        .map((n) => JSON.parse(fs.readFileSync(path.join(processDir, n), 'utf8'))).filter((g) => g.status === 'open');
+      const devTick = () => runNode(HOOK, ['after-tool', '--harness', 'cursor'], { cwd: repo, env: { ARMORY_SESSION_ID: 'dev1' }, stdin: { command: 'node -v' } });
+      fs.appendFileSync(path.join(repo, 'armory_spec', 'canon', 'rules.json'), '\n');
+      devTick();
+      const [first] = openGoals();
+      assert.ok(first, 'новая правка из dev снова открывает цель');
+      const rejected = runNode(ARMORY, ['process', 'done', first.id, '--resolution', 'rejected', '--session', 'arch'], { cwd: repo });
+      assert.equal(rejected.status, 0, rejected.stderr + rejected.stdout);
+      assert.match(rejected.stdout, /снимок не переснят[\s\S]*--resolution accepted/);
+      assert.equal(openGoals().length, 0);
+      devTick();
+      const [again] = openGoals();
+      assert.ok(again, 'отклонённая правка, оставшаяся в дереве, открывается снова');
+      assert.equal(runNode(ARMORY, ['process', 'done', again.id, '--resolution', 'accepted', '--session', 'arch'], { cwd: repo }).status, 0);
+      devTick();
+      assert.equal(openGoals().length, 0, 'принятая правка вошла в снимок');
       const off = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-s2-off-'));
       try {
         ensureArmoryLayout(off);
@@ -1845,6 +1869,17 @@ try {
         const res = shell(bad);
         assert.notEqual(res.status, 0, `запись мимо гейта: ${bad}`);
       }
+
+      // git push — команда, а не слово в тексте: поиск и сообщение коммита не гейтятся.
+      for (const ok of ['rg -n "git push" tools', 'git commit -qm "docs: зачем гейт на git push"', 'echo git push']) {
+        const res = shell(ok);
+        assert.equal(res.status, 0, `ложный гейт git push: ${ok}\n${res.stdout}`);
+      }
+      for (const bad of ['git push -u origin main', 'git add . && git commit -qm x && git push', 'git -C sub push', 'bash -c "git push"', 'GIT_TRACE=1 git push --force']) {
+        const res = shell(bad);
+        assert.notEqual(res.status, 0, `git push мимо гейта: ${bad}`);
+        assert.match(res.stdout, /git push/);
+      }
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
     }
@@ -1902,6 +1937,11 @@ try {
       assert.equal(peerSession().role, 'coordinator');
       assert.match(cli('peer', ['inbox']).stdout, /задача T-GONE отменена/);
       assert.doesNotMatch(cli('other', ['inbox']).stdout, /T-GONE/);
+      // У отменённой задачи нет цели: итерация ссылается на её архив.
+      const reGone = cli('main', ['reopen', 'T-GONE']);
+      assert.equal(reGone.status, 0, reGone.stderr + reGone.stdout);
+      assert.match(reGone.stdout, /parent=T-GONE \(armory_spec\/tasks\/archive\/T-GONE\/\)/);
+      assert.doesNotMatch(reGone.stdout, /goals\/T-GONE\.md/);
 
       // level: известные сигналы считаются, опечатка и --task отвергаются явно.
       assert.match(cli('main', ['level', '--signals', 'api,config']).stdout, /^level=L\d sum=2/m);

@@ -114,6 +114,21 @@ export function shellWriteTargets(root, command, cwd = process.cwd()) {
   return out;
 }
 
+const SHELL_WRAPPER = /^(?:["'\s]+|\w+=\S*\s+|(?:sudo|env|nohup|command|exec|time)\s+|timeout\s+\S+\s+|xargs(?:\s+-\S+)*\s+|(?:ba|z|da)?sh\s+-\w*c\s+|eval\s+)/;
+
+/**
+ * `git push` как команда, а не как текст в аргументе (`rg "git push"`, сообщение коммита).
+ * Обёртки (`bash -c`, `eval`, `env`, `sudo`, `xargs`) снимаются: пуш через них тоже пуш.
+ */
+export function isGitPushCommand(command) {
+  for (const raw of String(command).split(/[;&|\n()`]|\$\(/)) {
+    let seg = raw;
+    for (let prev = ''; prev !== seg;) { prev = seg; seg = seg.replace(SHELL_WRAPPER, ''); }
+    if (/^git(?:\s+-[Cc]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push\b/.test(seg)) return true;
+  }
+  return false;
+}
+
 /** Цель задевает путь `prefix`: сама внутри него или (для удаления) его предок. */
 function targetTouches(t, prefix) {
   if (t.rel === prefix || t.rel.startsWith(`${prefix}/`)) return true;
@@ -287,7 +302,7 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
   }
 
   if (action.kind === 'shell') {
-    if (profile !== 'relaxed' && /git\s+push\b/i.test(targetRaw)) {
+    if (profile !== 'relaxed' && isGitPushCommand(targetRaw)) {
       return {
         decision: 'deny',
         reason: `${profile}: git push в активной Armory-сессии требует явного решения пользователя.`,
