@@ -40,9 +40,12 @@ import {
   readJson,
   readJsonl,
   readRolesMerge,
+  openHitlAsk,
+  operatorSealEvidence,
   readSession,
   readSourcesIndex,
   readTaskMeta,
+  recordHitlDecision,
   readTriad,
   resolveArmoryRoot,
   resolveSessionId,
@@ -70,7 +73,7 @@ import { refreshIndex } from './armory-index.mjs';
 import { guardProbeTouch } from './armory-honesty.mjs';
 import { assertFeatureSignals, unknownSignal } from './armory-optics.mjs';
 import { noteZombies, scanDocs, writeDocGraph } from './armory-docs.mjs';
-import { chainBroken, diagnoseDrift, formatDriftReport, slicePaths } from './armory-drift.mjs';
+import { chainBroken, diagnoseDrift, featureSealEvidence, featureSealQuestion, formatDriftReport, slicePaths } from './armory-drift.mjs';
 import { writeSnapshot } from './armory-protect.mjs';
 import { appendPruneLog, pruneArmory } from './armory-prune.mjs';
 
@@ -886,6 +889,12 @@ export function cmdGround(args) {
     }
     console.error(`WARN (SLAM wild): ${why} — усыновлён с меткой origin="wild" (рекомендуется допроверить).`);
   }
+  if (slamMode === 'wild' && slamCtx.inProtectedZone && hitlApproved) {
+    const taskId = args.task && args.task !== true ? String(args.task) : null;
+    recordHitlDecision(root, {
+      kind: 'slam_wild', decision: 'allow', target: file, note: String(args.reason && args.reason !== true ? args.reason : ''),
+    }, { role: curSess?.role || 'explorer', taskId });
+  }
 
   if (args.task && args.task !== true) {
     const taskId = String(args.task);
@@ -1369,6 +1378,55 @@ function analyzeTriadHeal(root, prevTriad, codeFiles, liveAnchors) {
   return { reattached, ambiguous, missing };
 }
 
+/**
+ * Сверка фичи вне задачи — только по решению оператора (`seal_accept` в сессии).
+ * Атомарно: если хоть один путь сдвинулся после решения или решения нет, печать не трогается.
+ * Без решения команда сама заводит вопрос Армори в сессии: оператору остаётся ответить «да».
+ * Пропавшие звенья сверкой не лечатся: это `feature unref` / `feature remove`.
+ */
+function alignFeatureSeals(root, featureIds, args) {
+  const session = readSession(root, resolveSessionId(args.session));
+  const only = [];
+  const problems = [];
+  const asking = [];
+  const notes = [];
+  for (const id of featureIds) {
+    const { evidence, missing } = featureSealEvidence(root, id);
+    const granted = operatorSealEvidence(session, id);
+    const paths = Object.keys(evidence);
+    if (missing.length) notes.push(`${id}: звено исчезло [${missing.join(', ')}] — сверкой не лечится, нужен \`feature unref\` или \`feature remove\``);
+    if (!paths.length) { notes.push(`${id}: расхождений со сверкой нет`); continue; }
+    if (!Object.keys(granted).length) { problems.push(`${id}: оператор не подтверждал сверку в этой сессии`); asking.push(id); continue; }
+    const stale = paths.filter((rel) => granted[rel] !== evidence[rel]);
+    if (stale.length) { problems.push(`${id}: после ответа оператора изменились [${stale.join(', ')}]`); asking.push(id); continue; }
+    only.push(...paths);
+  }
+  if (problems.length) {
+    const q = session && asking.length ? featureSealQuestion(root, asking) : null;
+    const opened = q?.targets.length
+      ? openHitlAsk(root, session, { kind: 'seal_accept', targets: q.targets, evidence: q.evidence, question: q.question }).ask
+      : null;
+    if (opened) console.log(`\n${opened.question}\n`);
+    die({
+      blocked: `coherence --align --feature ${featureIds.join(',')}`,
+      why: problems.join('; '),
+      purpose: 'сверка — утверждение, что фича всё ещё про то же требование; это решает человек, агент его не пишет',
+      instruction: opened
+        ? `Армори задал вопрос #${opened.n} (текст выше). Покажи его оператору дословно и закончи ход: ответ цифрой (\`1\`) или «да» он пишет обычным сообщением в чат, на несколько вопросов — блиц по порядку (\`1 1\`); кнопка формы мимо хука не проходит`
+        : `покажи оператору, что изменилось, и попроси строку с начала строки: \`armory: принимаю сверку ${featureIds.join(', ')}\``,
+      resume: `повтори \`coherence --align --feature ${featureIds.join(',')}\` после ответа оператора`,
+    }, 1);
+  }
+  if (only.length) syncSourcesSnapshot(root, { rehash: true, only });
+  for (const n of notes) console.log(n);
+  console.log(`сверка фич [${featureIds.join(', ')}]: ${only.length} путей отмечены сверенными по решению оператора. Остальные фичи и Baseline не переписывались.`);
+  if (only.length) {
+    syncFactoryEvent(root, 'armory.feature', session?.role || 'lead', session?.taskId || null, {
+      summary: `seal aligned [${featureIds.join(', ')}]: ${only.join(', ')}`,
+    });
+  }
+}
+
 export function cmdCoherence(args) {
   const root = resolveArmoryRoot(process.cwd(), args.dir);
   const p = armoryPaths(root);
@@ -1563,8 +1621,13 @@ export function cmdCoherence(args) {
   const align = Boolean(args.align);
   const phase = args.phase && args.phase !== true ? String(args.phase) : null;
   const driftTask = args.task && args.task !== true ? String(args.task) : null;
-  if (align) {
-    if (!driftTask) die('coherence --align: нужен --task <id> — выравнивается только срез задачи');
+  const sealFeatures = [...(args.multi?.feature || []), ...(args.feature && args.feature !== true ? [args.feature] : [])]
+    .flatMap((v) => String(v).split(',')).map((v) => v.trim()).filter(Boolean);
+  if (align && sealFeatures.length) {
+    if (driftTask) die('coherence --align: либо --task <id> (срез задачи), либо --feature <F-ID> (сверка фичи по решению оператора)');
+    alignFeatureSeals(root, [...new Set(sealFeatures)], args);
+  } else if (align) {
+    if (!driftTask) die('coherence --align: нужен --task <id> (срез задачи) или --feature <F-ID> (сверка фичи по решению оператора)');
     const only = slicePaths(root, driftTask, diagnoseDrift(root, { taskId: driftTask, phase }));
     syncSourcesSnapshot(root, { rehash: true, only });
     console.log(`выровнен срез ${driftTask}: ${only.length} путей. Остальные фичи и Baseline не переписывались.`);
@@ -1830,6 +1893,27 @@ export function cmdFeature(args) {
     const pr = rebuildGraph(root);
     syncFactoryEvent(root, 'armory.feature', 'explorer', null, { id: saved.id, hash: saved.hash, summary: `feature ${saved.id} (${saved.codeRefs.length} files, #${saved.hash})` });
     console.log(`feature ${saved.id}: hash=${saved.hash} files=${saved.codeRefs.length} dods=${saved.dodIds.length}`);
+    if (pr.removed.length || pr.drafted.length) console.log(formatPruneLine(pr));
+    return;
+  }
+
+  // Снять с фичи отдельные файлы, не пересоздавая её: история и DoD остаются.
+  if (sub === 'unref') {
+    const id = String(args.id && args.id !== true ? args.id : (args._[1] || '')).trim();
+    const files = [...(args.multi.file || []), ...(args.file && args.file !== true ? [args.file] : [])].map(normPath);
+    if (!id || !files.length) die('feature unref: нужны --id <F-ID> и --file <path>');
+    const feat = readFeature(root, id);
+    if (!feat) die(`feature unref: фича ${id} не найдена`);
+    const missing = files.filter((rel) => !feat.codeRefs.some((c) => normPath(c.file) === rel));
+    if (missing.length) die(`feature unref: у ${id} нет codeRef [${missing.join(', ')}]`);
+    const codeRefs = feat.codeRefs.filter((c) => !files.includes(normPath(c.file)));
+    if (!codeRefs.length) die(`feature unref: у ${id} не останется файлов — сними фичу целиком: \`feature remove --id ${id}\``);
+    appendPruneLog(root, { kind: 'coderef_removed', target: id, reason: 'feature unref', hash: feat.hash || null, data: { files } });
+    const saved = writeFeature(root, { ...feat, codeRefs });
+    syncSourcesSnapshot(root, { rehash: true });
+    const pr = rebuildGraph(root);
+    syncFactoryEvent(root, 'armory.feature', 'explorer', null, { id: saved.id, hash: saved.hash, summary: `feature unref ${saved.id}: -[${files.join(', ')}]` });
+    console.log(`feature ${saved.id}: hash=${saved.hash} files=${saved.codeRefs.length} (снято: ${files.join(', ')})`);
     if (pr.removed.length || pr.drafted.length) console.log(formatPruneLine(pr));
     return;
   }

@@ -12,7 +12,7 @@
  *   7. Система боли (`run` -> `failures.json` только со сбоями, `pain`);
  *   8. Двухтактная `diffuse` (Такт 1 fail на конфликте, Такт 2 global+reviewScope, `--shadow` + `HITL` на `DoD vs DoD`);
  *   9. `archive` -> `baseline/` + `history/` + сжатие в `goals/<id>.md`, `coherence`, и QNC-мост `.factory/journal.jsonl`.
- *   Полный список — заголовки шагов `// 1.` … `// 26.` ниже; номер шага в документе трека ссылается на них.
+ *   Полный список — заголовки шагов `// 1.` … `// 28.` ниже; номер шага в документе трека ссылается на них.
  */
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -21,7 +21,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { ensureArmoryLayout, REFUSALS, renderRefusal, sha256File, writeFeature, writeSession, writeTaskMeta } from './armory-core.mjs';
+import { ensureArmoryLayout, readSourcesIndex, REFUSALS, renderRefusal, sha256File, writeFeature, writeSession, writeTaskMeta } from './armory-core.mjs';
 import { diffSnapshot, effectAfterTool, readSnapshot, tamperBlock, writeSnapshot } from './armory-protect.mjs';
 import { syncSourcesSnapshot } from './armory-graph.mjs';
 import {
@@ -487,6 +487,8 @@ try {
     const diffOk = runNode(ARMORY, ['diffuse', '--task', 'T1', '--shadow', 'DOD-BASE-1:DOD-1', '--hitl-approve', '--reason', 'поглощено', '--confirm-review', '--session', 'worker-A'], { cwd: tmp });
     assert.equal(diffOk.status, 0, diffOk.stderr + diffOk.stdout);
     assert.match(diffOk.stdout, /status="ready_to_archive"/);
+    const t1Hitl = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'tasks', 'T1', 'meta.json'), 'utf8')).hitlDecisions;
+    assert.deepEqual(t1Hitl.map((d) => `${d.kind}:${d.target}:${d.source}`), ['shadow_approve:DOD-BASE-1:DOD-1:agent'], '--hitl-approve пишется в мету');
     const archived = runNode(ARMORY, ['archive', '--task', 'T1', '--session', 'worker-A'], { cwd: tmp });
     assert.equal(archived.status, 0, archived.stderr);
     const signals = fs.readFileSync(path.join(tmp, 'armory_spec', 'history', 'signals.jsonl'), 'utf8');
@@ -1026,6 +1028,7 @@ try {
     assert.match(reopenRes.stdout, /parent=T_FSM \(armory_spec\/goals\/T_FSM\.md\)/);
     const r2 = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'tasks', 'T_FSM.r2', 'meta.json'), 'utf8'));
     assert.equal(r2.parentTask, 'T_FSM');
+    assert.deepEqual(r2.scope, ['src/fsm.mjs'], 'без --scope итерация наследует скоуп родителя');
     assert.equal(r2.readiness, 'cold');
     assert.ok(r2.blastRadius.includes('DOD-F1'), 'принятые DoD родителя должны попасть в blastRadius');
     assert.ok(fs.existsSync(path.join(tmp, 'armory_spec', 'tasks', 'archive', 'T_FSM', 'meta.json')), 'архив родителя не трогается');
@@ -1927,6 +1930,51 @@ try {
         assert.notEqual(res.status, 0, `git push мимо гейта: ${bad}`);
         assert.match(res.stdout, /git push/);
       }
+
+      // D39: решение оператора по push приходит только текстом промпта и действует на названную ветку.
+      const sessFile = path.join(repo, '.armory', 'sessions', `${conv}.json`);
+      const sessNow = () => JSON.parse(fs.readFileSync(sessFile, 'utf8'));
+      const forged = runNode(HOOK_FAST, ['before-edit', '--harness', 'cursor'], { cwd: repo, env: noEnv, stdin: payload({ file_path: sessFile }) });
+      assert.notEqual(forged.status, 0, 'агент не правит файл сессии: решение оператора не подделать');
+      assert.notEqual(shell(`echo '{}' > .armory/sessions/${conv}.json`).status, 0, 'shell-запись в файл сессии тоже под гейтом');
+      const notGrant = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
+        cwd: repo, env: noEnv, stdin: payload({ prompt: 'как разрешить? пример: armory: разрешаю push feat/x' }),
+      });
+      assert.equal(notGrant.status, 0);
+      assert.equal(sessNow().hitlDecisions.length, 0, 'команда оператора — только с начала строки');
+      const grant = runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
+        cwd: repo, env: noEnv, stdin: payload({ prompt: 'пушь\narmory: разрешаю push feat/x, feat/y' }),
+      });
+      assert.equal(grant.status, 0, grant.stderr + grant.stdout);
+      assert.match(grant.stdout, /hitl: оператор разрешил push веток \[feat\/x, feat\/y\]/);
+      assert.deepEqual(sessNow().hitlDecisions.map((d) => `${d.kind}:${d.target}:${d.source}`), ['push:feat/x:operator', 'push:feat/y:operator']);
+      for (const ok of ['git push -u origin feat/x', 'git push origin feat/x feat/y', 'git push --force-with-lease origin HEAD:feat/y', 'cd sub && git push -u origin refs/heads/feat/x 2>&1']) {
+        const res = shell(ok);
+        assert.equal(res.status, 0, `разрешённый оператором push отбит: ${ok}\n${res.stdout}`);
+      }
+      for (const bad of ['git push origin main', 'git push origin feat/x main', 'git push', 'git push origin', 'git push --force origin feat/x',
+        'git push -uf origin feat/x', 'git push origin +feat/x', 'git push origin :feat/x', 'git push --all origin', 'git push origin $(git branch --show-current)']) {
+        const res = shell(bad);
+        assert.notEqual(res.status, 0, `push мимо решения оператора: ${bad}`);
+        assert.match(res.stdout, /armory: разрешаю push/);
+      }
+
+      // Событие без id сессии при живой сессии скоупа: строжайшая политика, а не общий `default`.
+      const anon = (extra) => ({ cursor_version: '1.0.0', cwd: repo, workspace_roots: [repo], ...extra });
+      const anonEdit = runNode(HOOK_FAST, ['before-edit', '--harness', 'cursor'], {
+        cwd: repo, env: noEnv, stdin: anon({ file_path: path.join(repo, 'src', 'app.mjs') }),
+      });
+      assert.notEqual(anonEdit.status, 0, 'правка без id не проходит мимо гейтов');
+      assert.match(anonEdit.stdout, /без id сессии/);
+      const anonShell = (command) => runNode(HOOK, ['before-shell', '--harness', 'cursor'], { cwd: repo, env: noEnv, stdin: anon({ tool_input: { command } }) });
+      assert.notEqual(anonShell('printf "" >> src/app.mjs').status, 0, 'shell-запись без id под strict');
+      assert.equal(anonShell('cat src/app.mjs').status, 0, 'чтение без id не запрещено');
+      assert.equal(fs.existsSync(path.join(repo, '.armory', 'sessions', 'default.json')), false, 'мерка без id не пишет сессию');
+      assert.equal(runNode(ARMORY, ['session', 'end'], { cwd: repo, env: { ARMORY_SESSION_ID: '', CURSOR_CONVERSATION_ID: conv } }).status, 0);
+      const anonFree = runNode(HOOK_FAST, ['before-edit', '--harness', 'cursor'], {
+        cwd: repo, env: noEnv, stdin: anon({ file_path: path.join(repo, 'src', 'app.mjs') }),
+      });
+      assert.equal(anonFree.status, 0, 'без живых сессий Armory выключен и правка без id свободна');
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
     }
@@ -1956,6 +2004,16 @@ try {
       assert.notEqual(blockedEdit.status, 0);
       assert.match(blockedEdit.stdout, /заблокирована/);
       assert.doesNotMatch(blockedEdit.stdout, /architect/, 'отказ блокировки не отправляет к architect');
+      // Заблокированная сессия читает статус, inbox и доску, но не больше.
+      const blockedShell = (command) => runNode(HOOK, ['before-shell', '--harness', 'cursor'], {
+        cwd: repo, env: { ARMORY_SESSION_ID: '' }, stdin: { conversation_id: 'peer', cwd: repo, workspace_roots: [repo], tool_input: { command } },
+      });
+      for (const ok of ['node tools/armory.mjs status', 'node ../../tools/armory.mjs inbox 2>&1', 'node tools/armory.mjs board', 'node tools/armory.mjs session status']) {
+        assert.equal(blockedShell(ok).status, 0, `заблокированной сессии нужно чтение: ${ok}`);
+      }
+      for (const bad of ['node tools/armory.mjs status; rm -rf src', 'node tools/armory.mjs session unblock --target peer', 'node tools/armory.mjs inbox > /tmp/x', 'node tools/armory.mjs board $(touch x)']) {
+        assert.notEqual(blockedShell(bad).status, 0, `заблокированной сессии лишнее: ${bad}`);
+      }
       for (const argv of [['session', 'unblock', '--target', 'peer'], ['session', 'resume', '--force'], ['session', 'stop'], ['session', 'block', '--target', 'main']]) {
         const res = cli('peer', argv);
         assert.notEqual(res.status, 0, `заблокированная сессия не должна выполнить ${argv.join(' ')}`);
@@ -1988,8 +2046,9 @@ try {
       assert.match(cli('peer', ['inbox']).stdout, /задача T-GONE отменена/);
       assert.doesNotMatch(cli('other', ['inbox']).stdout, /T-GONE/);
       // У отменённой задачи нет цели: итерация ссылается на её архив.
-      const reGone = cli('main', ['reopen', 'T-GONE']);
+      const reGone = cli('main', ['reopen', 'T-GONE', '--scope', 'src/narrow.mjs']);
       assert.equal(reGone.status, 0, reGone.stderr + reGone.stdout);
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'tasks', 'T-GONE.r2', 'meta.json'), 'utf8')).scope, ['src/narrow.mjs'], 'reopen --scope заменяет скоуп родителя');
       assert.match(reGone.stdout, /parent=T-GONE \(armory_spec\/tasks\/archive\/T-GONE\/\)/);
       assert.doesNotMatch(reGone.stdout, /goals\/T-GONE\.md/);
 
@@ -2004,12 +2063,204 @@ try {
       assert.equal(declined.status, 0, declined.stderr + declined.stdout);
       assert.match(declined.stdout, /adopt decline: src\/legacy\.mjs/);
       assert.ok(fs.existsSync(path.join(repo, 'armory_spec', 'adoption', 'declined.jsonl')));
+
+      // feature unref снимает отдельный codeRef, не пересоздавая фичу.
+      fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = 1;\n', 'utf8');
+      fs.writeFileSync(path.join(repo, 'src', 'b.mjs'), 'export const b = 1;\n', 'utf8');
+      const added = cli('main', ['feature', 'add', '--id', 'F-U', '--file', 'src/a.mjs', '--file', 'src/b.mjs', '--dod', 'DOD-U']);
+      assert.equal(added.status, 0, added.stderr + added.stdout);
+      const featU = () => JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'features', 'F-U.json'), 'utf8'));
+      const unref = cli('main', ['feature', 'unref', '--id', 'F-U', '--file', 'src/b.mjs']);
+      assert.equal(unref.status, 0, unref.stderr + unref.stdout);
+      assert.deepEqual(featU().codeRefs.map((c) => c.file), ['src/a.mjs']);
+      assert.deepEqual(featU().dodIds, ['DOD-U'], 'DoD фичи остаются');
+      assert.match(fs.readFileSync(path.join(repo, 'armory_spec', 'history', 'prune.jsonl'), 'utf8'), /"kind":"coderef_removed","target":"F-U"/);
+      assert.notEqual(cli('main', ['feature', 'unref', '--id', 'F-U', '--file', 'src/b.mjs']).status, 0, 'снять несуществующий codeRef нельзя');
+      assert.notEqual(cli('main', ['feature', 'unref', '--id', 'F-U', '--file', 'src/a.mjs']).status, 0, 'последний файл снимает feature remove');
+
+      // Молчащая дольше порога busy-сессия замок architect не держит, но под --lock-sessions попадает.
+      const otherFile = path.join(repo, '.armory', 'sessions', 'other.json');
+      const twoHoursAgo = new Date(Date.now() - 2 * 3600 * 1000);
+      fs.writeFileSync(otherFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(otherFile, 'utf8')), startedAt: twoHoursAgo.toISOString() }, null, 2));
+      fs.utimesSync(otherFile, twoHoursAgo, twoHoursAgo);
+      const toArch = cli('main', ['session', 'role', '--to', 'architect']);
+      assert.notEqual(toArch.status, 0, 'живой peer держит замок');
+      assert.match(toArch.stderr, /peer\(/);
+      assert.doesNotMatch(toArch.stderr, /other\(/, 'сирота без активности замок не держит');
+      assert.equal(cli('main', ['session', 'role', '--to', 'architect', '--lock-sessions']).status, 0);
+      const statusOf = (id) => JSON.parse(fs.readFileSync(path.join(repo, '.armory', 'sessions', `${id}.json`), 'utf8')).status;
+      assert.equal(statusOf('other'), 'blocked', '--lock-sessions блокирует и молчащую сессию');
+      assert.equal(statusOf('peer'), 'blocked');
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
     }
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base + evolve + drift + nested scope + harness session + session block + graph serve + handoff)');
+  // 27. Сверка фичи вне задачи выравнивается только по решению оператора и только для того, что он видел.
+  {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-seal-'));
+    try {
+      fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+      fs.mkdirSync(path.join(repo, 'docs'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'src', 's.mjs'), 'export const s = 1;\n', 'utf8');
+      fs.writeFileSync(path.join(repo, 'docs', 'spec.md'), '# S\n', 'utf8');
+      assert.equal(spawnSync('git', ['init'], { cwd: repo, encoding: 'utf8' }).status, 0);
+      assert.equal(runNode(ARMORY, ['init'], { cwd: repo }).status, 0);
+      const conv = 'bc-seal-1';
+      const env = { ARMORY_SESSION_ID: '', CURSOR_CONVERSATION_ID: conv };
+      const cli = (argv) => runNode(ARMORY, argv, { cwd: repo, env });
+      const added = cli(['feature', 'add', '--id', 'F-S', '--title', 'S', '--file', 'src/s.mjs', '--doc', 'docs/spec.md']);
+      assert.equal(added.status, 0, added.stderr + added.stdout);
+      assert.equal(cli(['session', 'start', '--role', 'coordinator']).status, 0);
+      assert.ok(readSourcesIndex(repo)?.files['docs/spec.md']?.sha256 && readSourcesIndex(repo)?.files['src/s.mjs']?.sha256, 'feature add снял печать');
+      const prompt = (text) => runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
+        cwd: repo, env: { ARMORY_SESSION_ID: '', CURSOR_CONVERSATION_ID: '' },
+        stdin: { conversation_id: conv, session_id: conv, cwd: repo, workspace_roots: [repo], prompt: text },
+      });
+      const sess = () => JSON.parse(fs.readFileSync(path.join(repo, '.armory', 'sessions', `${conv}.json`), 'utf8'));
+      const sealOf = (rel) => readSourcesIndex(repo)?.files[rel]?.sha256;
+      const shaOf = (rel) => sha256File(path.join(repo, rel));
+
+      fs.writeFileSync(path.join(repo, 'docs', 'spec.md'), '# S\nновое требование\n', 'utf8');
+      fs.writeFileSync(path.join(repo, 'src', 's.mjs'), 'export const s = 2;\n', 'utf8');
+      const noGrant = cli(['coherence', '--align', '--feature', 'F-S']);
+      assert.equal(noGrant.status, 1, 'без решения оператора печать фичи не выравнивается');
+      assert.match(noGrant.stdout, /Отметить как сверенные\?/, 'без решения Армори сам задаёт вопрос');
+      assert.notEqual(sealOf('docs/spec.md'), shaOf('docs/spec.md'));
+
+      assert.equal(prompt('пример: armory: принимаю печать F-S').status, 0);
+      assert.equal((sess().hitlDecisions || []).length, 0, 'строка оператора — только с начала строки');
+      const granted = prompt('сверил\narmory: принимаю печать F-S, F-NONE');
+      assert.equal(granted.status, 0, granted.stderr + granted.stdout);
+      assert.match(granted.stdout, /оператор принял сверку — F-S: принято 2 путей/);
+      assert.match(granted.stdout, /F-NONE: расхождений со сверкой нет/);
+      const dec = sess().hitlDecisions;
+      assert.deepEqual(dec.map((d) => `${d.kind}:${d.target}:${d.source}`), ['seal_accept:F-S:operator']);
+      assert.deepEqual(Object.keys(dec[0].evidence).sort(), ['docs/spec.md', 'src/s.mjs']);
+
+      fs.writeFileSync(path.join(repo, 'src', 's.mjs'), 'export const s = 3;\n', 'utf8');
+      const late = cli(['coherence', '--align', '--feature', 'F-S']);
+      assert.equal(late.status, 1, 'правка после решения оператора этим решением не принята');
+      assert.match(late.stderr, /изменились \[src\/s\.mjs\]/);
+      assert.notEqual(sealOf('docs/spec.md'), shaOf('docs/spec.md'), 'отказ атомарен: печать не тронута');
+
+      assert.equal(prompt('armory: принимаю печать F-S').status, 0);
+      const ok = cli(['coherence', '--align', '--feature', 'F-S']);
+      assert.equal(ok.status, 0, ok.stderr + ok.stdout);
+      assert.match(ok.stdout, /сверка фич \[F-S\]: 2 путей отмечены сверенными/);
+      assert.equal(sealOf('docs/spec.md'), shaOf('docs/spec.md'));
+      assert.equal(sealOf('src/s.mjs'), shaOf('src/s.mjs'));
+      assert.doesNotMatch(cli(['coherence']).stdout, /<armory kind="drift"/, 'после выравнивания дрейфа по фиче нет');
+      assert.notEqual(cli(['coherence', '--align', '--feature', 'F-S', '--task', 'T1']).status, 0, '--task и --feature вместе — отказ');
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  // 28. Вопрос Армори: движок сам спрашивает «отметить как сверенные?» / «разрешить push?», человек отвечает «да».
+  {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-ask-'));
+    try {
+      fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = 1;\n', 'utf8');
+      const git = (...a) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: repo, encoding: 'utf8' });
+      assert.equal(git('init', '-q', '-b', 'main').status, 0);
+      assert.equal(runNode(ARMORY, ['init'], { cwd: repo }).status, 0);
+      const conv = 'bc-ask-1';
+      const env = { ARMORY_SESSION_ID: '', CURSOR_CONVERSATION_ID: conv };
+      const cli = (argv) => runNode(ARMORY, argv, { cwd: repo, env });
+      assert.equal(cli(['feature', 'add', '--id', 'F-A', '--title', 'A', '--file', 'src/a.mjs']).status, 0);
+      assert.equal(cli(['session', 'start', '--role', 'coordinator']).status, 0);
+      assert.equal(git('add', '-A').status, 0);
+      assert.equal(git('commit', '-qm', 'base').status, 0);
+      const payload = (extra) => ({ conversation_id: conv, session_id: conv, cwd: repo, workspace_roots: [repo], ...extra });
+      const noEnv = { ARMORY_SESSION_ID: '', CURSOR_CONVERSATION_ID: '' };
+      const prompt = (text) => runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], { cwd: repo, env: noEnv, stdin: payload({ prompt: text }) });
+      const shell = (command) => runNode(HOOK, ['before-shell', '--harness', 'cursor'], { cwd: repo, env: noEnv, stdin: payload({ tool_input: { command } }) });
+      const sess = () => JSON.parse(fs.readFileSync(path.join(repo, '.armory', 'sessions', `${conv}.json`), 'utf8'));
+      const sealOf = (rel) => readSourcesIndex(repo)?.files[rel]?.sha256;
+      const shaOf = (rel) => sha256File(path.join(repo, rel));
+
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = 2;\nexport const b = 3;\n', 'utf8');
+      const ask = cli(['coherence', '--align', '--feature', 'F-A']);
+      assert.equal(ask.status, 1);
+      assert.match(ask.stdout, /файлы фичи изменились с последней сверки \(\w+\)\. Отметить как сверенные\?/);
+      assert.match(ask.stdout, /`src\/a\.mjs` \+2\/−1/, 'в вопросе дифф от коммита сверки');
+      assert.match(ask.stdout, /проб у фичи нет/, 'в вопросе риски');
+      assert.match(ask.stderr, /вопрос #1/);
+      assert.deepEqual(sess().hitlAsks.map((a) => `${a.n}:${a.kind}:${a.targets}`), ['1:seal_accept:F-A']);
+      assert.equal(sess().hitlAsks[0].evidence['F-A']['src/a.mjs'], shaOf('src/a.mjs'));
+
+      // «Да» внутри фразы — не ответ: вопрос снимается, решения нет.
+      assert.equal(prompt('да, но сначала покажи дифф целиком').status, 0);
+      assert.equal(sess().hitlAsks.length, 0);
+      assert.equal((sess().hitlDecisions || []).length, 0);
+
+      assert.equal(cli(['coherence', '--align', '--feature', 'F-A']).status, 1);
+      const yes = prompt('да');
+      assert.equal(yes.status, 0, yes.stderr + yes.stdout);
+      assert.match(yes.stdout, /оператор подтвердил сверку \[F-A\]/);
+      assert.equal(sess().hitlAsks.length, 0, 'ответ закрывает вопрос');
+      const dec = sess().hitlDecisions;
+      assert.deepEqual(dec.map((d) => `${d.kind}:${d.target}:${d.source}:${d.decision}`), ['seal_accept:F-A:operator:accept']);
+      assert.equal(dec[0].evidence['src/a.mjs'], shaOf('src/a.mjs'), 'принято ровно то, что было в вопросе');
+      const ok = cli(['coherence', '--align', '--feature', 'F-A']);
+      assert.equal(ok.status, 0, ok.stderr + ok.stdout);
+      assert.equal(sealOf('src/a.mjs'), shaOf('src/a.mjs'));
+
+      // Два вопроса: «да» без номера ничего не решает, «да 2» — только второй.
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = 4;\n', 'utf8');
+      assert.equal(cli(['coherence', '--align', '--feature', 'F-A']).status, 1);
+      assert.equal(git('checkout', '-qb', 'feat').status, 0);
+      const push = shell('git push -u origin feat');
+      assert.notEqual(push.status, 0, 'push без решения закрыт');
+      assert.match(push.stdout, /вопрос #2/);
+      assert.match(push.stdout, /разрешить push этих веток до конца сессии\?/);
+      assert.match(push.stdout, /на origin её ещё нет — будет создана/);
+      assert.notEqual(shell('git push --force origin feat').status, 0);
+      assert.equal(sess().hitlAsks.length, 2, 'опасный push вопроса не открывает, повтор не плодит вопросы');
+      assert.match(push.stdout, /Ответ: `1` — да · `2` — нет · `3` — покажи коммиты/);
+      assert.match(prompt('да').stdout, /вопросов несколько, а номера нет; открыты \[#1, #2\]/);
+      assert.match(prompt('1').stdout, /вариантов 1, а открытых вопросов 2/);
+      assert.equal(sess().hitlAsks.length, 2, 'неразобранный ответ вопросы не снимает');
+
+      // Блиц по порядку вопросов: «3» — подробности (вопрос открыт), «1» — да.
+      const blitz = prompt('3 1');
+      assert.match(blitz.stdout, /#1: оператор просит подробности/);
+      assert.match(blitz.stdout, /#2: оператор разрешил push \[feat\]/);
+      assert.deepEqual(sess().hitlAsks.map((a) => a.n), [1]);
+      assert.deepEqual(sess().hitlDecisions.slice(1).map((d) => `${d.kind}:${d.target}:${d.source}`), ['push:feat:operator']);
+      assert.equal(shell('git push -u origin feat').status, 0, 'после ответа push ветки открыт');
+      assert.notEqual(sealOf('src/a.mjs'), shaOf('src/a.mjs'), '«3» сверку не дал');
+      assert.match(prompt('1').stdout, /#1: оператор подтвердил сверку \[F-A\]/);
+      assert.equal(cli(['coherence', '--align', '--feature', 'F-A']).status, 0);
+      assert.equal(sealOf('src/a.mjs'), shaOf('src/a.mjs'));
+
+      // «Нет» пишется в журнал как отказ оператора.
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = 5;\n', 'utf8');
+      const reask = cli(['coherence', '--align', '--feature', 'F-A']);
+      assert.equal(reask.status, 1);
+      assert.match(reask.stdout, /Ответ: `1` — да · `2` — нет · `3` — покажи дифф/);
+      const no = prompt('нет 1');
+      assert.match(no.stdout, /оператор ответил «нет»/);
+      assert.equal(sess().hitlDecisions.at(-1).decision, 'decline');
+      assert.equal(cli(['coherence', '--align', '--feature', 'F-A']).status, 1, 'отказ не открывает сверку');
+
+      // Факты push берутся из того репозитория, куда идёт push.
+      prompt('ок, дальше');
+      const other = path.join(repo, 'other');
+      fs.mkdirSync(other);
+      assert.equal(spawnSync('git', ['init', '-q', '-b', 'side'], { cwd: other }).status, 0);
+      assert.equal(spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x'], { cwd: other }).status, 0);
+      const elsewhere = shell(`cd ${other} && git push -u origin side`);
+      assert.match(elsewhere.stdout, /`side`: на origin её ещё нет/);
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base + evolve + drift + nested scope + harness session + session block + graph serve + handoff + operator seal + armory ask)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

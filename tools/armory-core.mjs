@@ -712,9 +712,38 @@ export function releaseTaskSessions(root, taskId, { bySessionId = '', reason }) 
   return released;
 }
 
-/** Поиск других сессий в статусе `busy` (исключая `excludeSessionId`). */
-export function findOtherBusySessions(root, excludeSessionId = '') {
-  return listSessions(root).filter((s) => s.sessionId !== excludeSessionId && (s.status || 'busy') === 'busy');
+/** Сколько молчит `busy`-сессия, прежде чем перестать держать замок `architect` (сирота субагента и т.п.). */
+export const SESSION_IDLE_MS = 30 * 60 * 1000;
+
+/**
+ * Последняя активность сессии: запись её файла или последний тик хука с её id.
+ * Читается только хвост журнала тиков — он растёт весь срок жизни `.armory/`.
+ */
+export function sessionLastActivity(root, session) {
+  const p = armoryPaths(root, session.sessionId);
+  let last = Date.parse(session.startedAt || '') || 0;
+  try { last = Math.max(last, fs.statSync(p.sessionFile).mtimeMs); } catch { /* файла нет */ }
+  try {
+    const size = fs.statSync(p.tickEvents).size;
+    const len = Math.min(size, 256 * 1024);
+    const buf = Buffer.alloc(len);
+    const fd = fs.openSync(p.tickEvents, 'r');
+    try { fs.readSync(fd, buf, 0, len, size - len); } finally { fs.closeSync(fd); }
+    for (const line of buf.toString('utf8').split('\n').reverse()) {
+      if (!line.includes(`"sessionId":"${session.sessionId}"`)) continue;
+      try { last = Math.max(last, Date.parse(JSON.parse(line).ts) || 0); break; } catch { /* обрезанная строка */ }
+    }
+  } catch { /* тиков нет */ }
+  return last;
+}
+
+/**
+ * Поиск других сессий в статусе `busy` (исключая `excludeSessionId`).
+ * Сессия, молчащая дольше `SESSION_IDLE_MS`, замок не держит; `includeIdle` возвращает и её (для `--lock-sessions`).
+ */
+export function findOtherBusySessions(root, excludeSessionId = '', { includeIdle = false, now = Date.now() } = {}) {
+  return listSessions(root).filter((s) => s.sessionId !== excludeSessionId && (s.status || 'busy') === 'busy'
+    && (includeIdle || now - sessionLastActivity(root, s) < SESSION_IDLE_MS));
 }
 
 /** Адресное сообщение (`toSession`) видит только адресат; без адреса — роль или все. */
@@ -1237,6 +1266,60 @@ export function syncFactoryEvent(root, kind, role, taskId = null, payload = {}) 
   argv.push('--json', JSON.stringify(taskId ? { task: taskId, ...payload } : payload));
   const r = spawnSync(process.execPath, argv, { encoding: 'utf8', timeout: 15000 });
   return r.status === 0;
+}
+
+/**
+ * Запись решения человека (HITL): в мету задачи (если `taskId` есть и задача найдена) и в журнал фабрики.
+ * Мета пишется, только если её не передали (`meta`): вызывающий сам кладёт решение в свою запись меты.
+ *
+ * @param {string} root
+ * @param {{ kind: string, decision: string, target?: string|null, note?: string, source?: 'operator'|'agent' }} d
+ * @param {{ role?: string, taskId?: string|null, writeMeta?: boolean }} [opts]
+ * @returns {object} нормализованное решение
+ */
+export function recordHitlDecision(root, d, { role = 'lead', taskId = null, writeMeta = true } = {}) {
+  const entry = { at: nowIso(), target: null, note: '', source: 'agent', ...d };
+  if (writeMeta && taskId) {
+    const meta = readTaskMeta(root, taskId);
+    if (meta) writeTaskMeta(root, { ...meta, hitlDecisions: [...(meta.hitlDecisions || []), entry] });
+  }
+  syncFactoryEvent(root, 'armory.hitl', role, taskId, {
+    ...entry,
+    summary: `HITL ${entry.kind}${entry.target ? ` ${entry.target}` : ''}: ${entry.decision} (${entry.source})`,
+  });
+  return entry;
+}
+
+/**
+ * Хеши путей фичи, которые оператор принял в этой сессии ответом «да» на вопрос Армори или строкой `armory: принимаю сверку <F-ID>`.
+ * Позднее решение по тому же пути перекрывает раннее.
+ * @returns {Record<string, string>}
+ */
+export function operatorSealEvidence(session, featureId) {
+  const out = {};
+  for (const d of session?.hitlDecisions || []) {
+    if (d.kind === 'seal_accept' && d.source === 'operator' && d.decision === 'accept' && d.target === featureId) {
+      Object.assign(out, d.evidence || {});
+    }
+  }
+  return out;
+}
+
+/**
+ * Завести вопрос Армори оператору в сессии. Вопрос того же вида по тем же целям заменяется, номер сохраняется.
+ * @param {string} root
+ * @param {object} session  живая сессия
+ * @param {{ kind: 'seal_accept'|'push', targets: string[], evidence?: object, question: string }} ask
+ * @returns {{ session: object, ask: object }}
+ */
+export function openHitlAsk(root, session, ask) {
+  const key = (a) => `${a.kind}:${[...a.targets].sort().join(',')}`;
+  const asks = session.hitlAsks || [];
+  const same = asks.find((a) => key(a) === key(ask));
+  const n = same ? same.n : Math.max(0, ...asks.map((a) => a.n)) + 1;
+  const entry = { ...ask, n, at: nowIso() };
+  const next = writeSession(root, { ...session, hitlAsks: [...asks.filter((a) => a !== same), entry] });
+  return { session: next, ask: entry };
 }
 
 /** Синхронизация статуса задачи/слайса в `.factory/journal.jsonl`, если он присутствует. */

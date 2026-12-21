@@ -15,6 +15,7 @@ import {
   listFeatures,
   matchScope,
   normPath,
+  readCanon,
   readJson,
   readSourcesIndex,
   readTaskMeta,
@@ -146,6 +147,72 @@ export function formatDriftReport(rows, { phase = null, taskId = null } = {}) {
     count: rows.length,
     broken: chainBroken(rows) ? 'true' : 'false',
   }, body);
+}
+
+/**
+ * Сдвинутая печать одной фичи: живой sha256 каждого пути и пропавшие звенья.
+ * Улика для решения оператора `seal_accept` и сверка при `coherence --align --feature`.
+ * @returns {{ evidence: Record<string, string>, missing: string[] }}
+ */
+export function featureSealEvidence(root, featureId) {
+  const evidence = {};
+  const missing = [];
+  for (const row of diagnoseDrift(root, {})) {
+    if (row.feature !== featureId || !row.seal) continue;
+    if (row.missing) { missing.push(row.path); continue; }
+    const live = sha256File(path.join(root, row.path));
+    if (live) evidence[row.path] = live;
+  }
+  return { evidence, missing };
+}
+
+/** `+N/−M` пути от коммита последней сверки до рабочего дерева; пусто, если git не знает. */
+function diffStat(root, sinceCommit, rel) {
+  if (!sinceCommit) return '';
+  const run = spawnSync('git', ['-C', root, 'diff', '--numstat', sinceCommit, '--', rel], { encoding: 'utf8' });
+  const [add, del] = String(run.stdout || '').trim().split(/\s+/);
+  return add && del && add !== '-' ? ` +${add}/−${del}` : '';
+}
+
+/**
+ * Вопрос оператору «файлы фичи изменились с последней сверки — отметить как сверенные?».
+ * Факты считает движок: пути и их sha256, ±строк от коммита сверки, задетый Canon, пробы фичи.
+ * Улики — ровно те хеши, что увидит оператор: сдвиг после ответа сверку не пройдёт.
+ * @param {string} root
+ * @param {string[]} featureIds
+ * @returns {{ targets: string[], evidence: Record<string, Record<string, string>>, question: string, notes: string[] }}
+ */
+export function featureSealQuestion(root, featureIds) {
+  const p = armoryPaths(root);
+  const sealCommit = gitLines(root, ['log', '-1', '--format=%h', '--', normPath(path.relative(root, p.sourcesJsonl))])[0] || null;
+  const canonRules = readCanon(root).rules.filter((r) => !r.scope.includes('global'));
+  const criteria = readJson(p.baselineIndex, { criteria: [] }).criteria || [];
+  const titles = new Map(listFeatures(root).map((f) => [f.id, f.title]));
+  const targets = [];
+  const evidence = {};
+  const notes = [];
+  const lines = [];
+  for (const id of featureIds) {
+    const { evidence: ev, missing } = featureSealEvidence(root, id);
+    if (missing.length) notes.push(`${id}: звено исчезло [${missing.join(', ')}] — сверкой не лечится, нужен \`feature unref\` или \`feature remove\``);
+    const paths = Object.keys(ev);
+    if (!paths.length) continue;
+    targets.push(id);
+    evidence[id] = ev;
+    const canon = canonRules.filter((r) => paths.some((rel) => matchScope(rel, r.scope))).map((r) => r.id);
+    const probes = [...new Set(criteria.filter((c) => c.featureId === id && c.probeRef).map((c) => normPath(c.probeRef)))];
+    lines.push(`- **${id}**${titles.get(id) ? ` (${titles.get(id)})` : ''}: ${paths.map((rel) => `\`${rel}\`${diffStat(root, sealCommit, rel)}`).join(', ')}`);
+    lines.push(`  Риски: ${canon.length ? `задет Canon [${canon.join(', ')}] — проверь, что правило соблюдено` : 'Canon не задет'}; ${probes.length
+      ? `пробы фичи [${probes.join(', ')}] — их прогон покажет, держится ли поведение`
+      : 'проб у фичи нет — изменения автоматически не проверены'}.`);
+  }
+  const question = targets.length ? [
+    `Армори: файлы ${targets.length > 1 ? 'фич' : 'фичи'} изменились с последней сверки${sealCommit ? ` (${sealCommit})` : ''}. Отметить как сверенные?`,
+    ...lines,
+    'Да — запомню текущее состояние этих файлов как сверенное: фича та же. Нет — расхождение останется видимым.',
+    'Ответ: `1` — да · `2` — нет · `3` — покажи дифф',
+  ].join('\n') : '';
+  return { targets, evidence, question, notes };
 }
 
 /** Пути среза задачи, которые можно выровнять после сверки цепочки. Baseline и чужие задачи не входят. */

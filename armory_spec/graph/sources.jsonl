@@ -1,5 +1,5 @@
 {"path":".agents/skills/bench-dev/SKILL.md","sha256":"fda39dd5daaf4d8d","kind":"role","refs":["ROLE_MERGE"]}
-{"path":".github/workflows/pages.yml","sha256":"17aa2109a55ecf92","kind":"code","refs":["F-QNC-REPORTING"]}
+{"path":".github/workflows/pages.yml","sha256":"55e8b78ccfea0b93","kind":"code","refs":["F-QNC-REPORTING"]}
 {"path":"AGENTS.md","sha256":"e35ba353bae400e2","kind":"doc","refs":["CANON-BRANCH","F-QNC-RUN"]}
 {"path":"armory_spec/overrides/roles/dev.md","sha256":"81560645f2118992","kind":"override","refs":["OVERRIDES"]}
 {"path":"armory_spec/overrides/traversal.md","sha256":"5e389c7692ad52c7","kind":"override","refs":["OVERRIDES"]}
@@ -68,11 +68,11 @@
 {"path":"spec-fullstack/ACCEPTANCE.md","sha256":"0b0aafa71def1e76","kind":"doc","refs":["F-QNC-TASK"]}
 {"path":"spec-fullstack/PROMPT.md","sha256":"455ff48d419e294f","kind":"doc","refs":["F-QNC-TASK"]}
 {"path":"spec-fullstack/README.md","sha256":"5a878739360b5881","kind":"doc","refs":["F-QNC-TASK"]}
-{"path":"spec/ACCEPTANCE.md","sha256":"6ad065d4166f4aed","kind":"doc","refs":["F-QNC-TASK"]}
-{"path":"spec/CLICK-MAP.md","sha256":"e161315cd0cb0dad","kind":"doc","refs":["F-QNC-TASK"]}
-{"path":"spec/DESIGN.md","sha256":"fd154c973e104acd","kind":"doc","refs":["F-QNC-TASK"]}
+{"path":"spec/ACCEPTANCE.md","sha256":"841ebe8a1069ed1c","kind":"doc","refs":["F-QNC-TASK"]}
+{"path":"spec/CLICK-MAP.md","sha256":"57eefd2860260857","kind":"doc","refs":["F-QNC-TASK"]}
+{"path":"spec/DESIGN.md","sha256":"d3c6199d334f9933","kind":"doc","refs":["F-QNC-TASK"]}
 {"path":"spec/MATH.md","sha256":"9ac883d90e8cc822","kind":"doc","refs":["F-QNC-TASK"]}
-{"path":"spec/PROMPT.md","sha256":"f937ecf37fd6a371","kind":"doc","refs":["F-QNC-TASK"]}
+{"path":"spec/PROMPT.md","sha256":"a7486fc97780312b","kind":"doc","refs":["F-QNC-TASK"]}
 {"path":"spec/README.md","sha256":"79d84cb7171e4052","kind":"doc","refs":["F-QNC-TASK"]}
 {"path":"spec/settings.json","sha256":"d2c447dd32260dd4","kind":"code","refs":["DOD-QNC-TASK","F-QNC-TASK"]}
 {"path":"tools/audit-layer.mjs","sha256":"68b8f3d64092dfb9","kind":"code","refs":["F-QNC-ACCEPTANCE"]}

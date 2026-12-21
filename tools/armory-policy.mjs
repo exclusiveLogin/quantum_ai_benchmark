@@ -121,12 +121,74 @@ const SHELL_WRAPPER = /^(?:["'\s]+|\w+=\S*\s+|(?:sudo|env|nohup|command|exec|tim
  * Обёртки (`bash -c`, `eval`, `env`, `sudo`, `xargs`) снимаются: пуш через них тоже пуш.
  */
 export function isGitPushCommand(command) {
+  return pushSegments(command).length > 0;
+}
+
+const GIT_PUSH_HEAD = /^git(?:\s+-[Cc]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push\b/;
+
+/** Хвосты сегментов команды после `git … push` (обёртки сняты). */
+function pushSegments(command) {
+  const out = [];
   for (const raw of String(command).split(/[;&|\n()`]|\$\(/)) {
     let seg = raw;
     for (let prev = ''; prev !== seg;) { prev = seg; seg = seg.replace(SHELL_WRAPPER, ''); }
-    if (/^git(?:\s+-[Cc]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push\b/.test(seg)) return true;
+    const m = seg.match(GIT_PUSH_HEAD);
+    if (m) out.push(seg.slice(m[0].length));
   }
-  return false;
+  return out;
+}
+
+/**
+ * Ветки, в которые пушит команда. `null` — цель не названа явно или push опасный:
+ * голый `git push`, `--all`, `--mirror`, `--tags`, удаление, `--force`/`-f`/`+refspec`, подстановка shell.
+ * Такой push разрешением оператора на ветку не покрывается.
+ *
+ * @param {string} command
+ * @returns {string[]|null}
+ */
+export function gitPushBranches(command) {
+  const branches = [];
+  for (const tail of pushSegments(command)) {
+    const tokens = tail.trim().split(/\s+/).filter(Boolean).map((t) => t.replace(/^['"]|['"]$/g, ''));
+    const positional = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      if (/^\d*[<>]/.test(t)) {
+        if (/^\d*[<>]+$/.test(t)) i += 1;
+        continue;
+      }
+      if (/^--(?:all|mirror|tags|delete|force|prune)$/.test(t) || /^-[a-zA-Z]*[fd]/.test(t)) return null;
+      if (/^(?:-o|--push-option|--repo|--receive-pack|--exec)$/.test(t)) { i += 1; continue; }
+      if (t.startsWith('-')) continue;
+      positional.push(t);
+    }
+    const refspecs = positional.slice(1);
+    if (!refspecs.length) return null;
+    for (const r of refspecs) {
+      if (r.startsWith('+') || r.startsWith(':')) return null;
+      const branch = r.split(':').pop().replace(/^refs\/heads\//, '');
+      if (!/^[\w./-]+$/.test(branch)) return null;
+      branches.push(branch);
+    }
+  }
+  return branches.length ? [...new Set(branches)] : null;
+}
+
+/** Ветки, которые оператор разрешил пушить в этой сессии (`armory: разрешаю push <ветка>`). */
+export function operatorPushBranches(session) {
+  return (session?.hitlDecisions || [])
+    .filter((d) => d.kind === 'push' && d.source === 'operator' && d.decision === 'allow' && d.target)
+    .map((d) => d.target);
+}
+
+/**
+ * Что заблокированной сессии можно: одна команда чтения CLI (`status`, `session status`, `inbox`, `board`),
+ * без цепочек, подстановок и записи — узнать причину блока и его снятие.
+ */
+export function isBlockedReadCommand(command) {
+  const cmd = String(command).replace(/\s2>&1\s*$/, '').trim();
+  if (/[;&|<>`\n]|\$\(/.test(cmd)) return false;
+  return /^node\s+(?:\S*\/)?tools\/armory\.mjs\s+(?:status|session\s+status|inbox|board)(?:\s|$)/.test(cmd);
 }
 
 /** Цель задевает путь `prefix`: сама внутри него или (для удаления) его предок. */
@@ -181,6 +243,9 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
 
   // 0. Принудительная блокировка сессии сверху (координатор / canon_lock / bus): стоп-кран на все действия.
   if (session && session.status === 'blocked') {
+    if (action.kind === 'shell' && isBlockedReadCommand(targetRaw)) {
+      return { decision: 'allow', reason: 'чтение статуса заблокированной сессией', canonHints };
+    }
     const by = session.blockedBy || 'coordinator';
     const why = session.statusReason || 'сессия поставлена на паузу до разблокировки';
     return {
@@ -302,12 +367,20 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
   }
 
   if (action.kind === 'shell') {
-    if (profile !== 'relaxed' && isGitPushCommand(targetRaw)) {
-      return {
-        decision: 'deny',
-        reason: `${profile}: git push в активной Armory-сессии требует явного решения пользователя.`,
-        canonHints,
-      };
+    if (isGitPushCommand(targetRaw)) {
+      const branches = gitPushBranches(targetRaw);
+      const allowed = operatorPushBranches(session);
+      const pending = branches ? branches.filter((b) => !allowed.includes(b)) : null;
+      if (!pending || pending.length) {
+        const what = pending
+          ? `ветки [${pending.join(', ')}] оператор не разрешал`
+          : 'ветка не названа явно или push опасный (--all, --mirror, --tags, удаление, --force)';
+        return {
+          decision: 'deny',
+          reason: `${profile}: git push в активной Armory-сессии требует явного решения пользователя: ${what}. Решение оператор даёт сообщением в чат — ответом на вопрос Армори или строкой \`armory: разрешаю push <ветка>\`; агент его не записывает.`,
+          canonHints,
+        };
+      }
     }
     // Запись shell в файл проходит ту же матрицу ролей, что и правка инструментом.
     for (const t of writeTargets) {
@@ -316,6 +389,11 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
       if (res.decision === 'deny') return { ...res, reason: `shell-запись: ${res.reason}` };
     }
     return { decision: 'allow', reason: 'shell allowed', canonHints };
+  }
+
+  // Файл сессии пишут только хуки и CLI: правкой агента подделывались бы решения оператора и статус блокировки.
+  if (rel.startsWith('.armory/sessions/')) {
+    return { decision: 'deny', reason: `файл сессии ${rel} пишут только хуки и CLI Armory, не правка агента.`, canonHints };
   }
 
   // Правки локального `.armory/` разрешены CLI/рантайму всегда (для handoff/bus/state).

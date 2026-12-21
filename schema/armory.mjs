@@ -143,6 +143,37 @@ export const OpenQuestion = z.object({
   resolved: z.boolean().default(false),
 });
 
+/**
+ * Решение человека (HITL) в мете задачи и в сессии.
+ * `source=operator` пишет только хук промпта по тексту сообщения оператора; флаги CLI агента пишут `agent`.
+ * Гейт push и выравнивание печати фичи верят только `operator`: запись агента — след, а не разрешение.
+ * `evidence` у `seal_accept` — sha256 путей фичи на момент решения: принято ровно то, что видел оператор.
+ */
+export const HitlDecision = z.object({
+  at: z.string().min(1),
+  kind: z.enum(['gate_implement', 'dod_conflict', 'shadow_approve', 'canon_escalation', 'question_answer', 'slam_wild', 'push', 'seal_accept']),
+  decision: z.string().min(1),
+  target: z.string().nullable().default(null),
+  note: z.string().default(''),
+  source: z.enum(['operator', 'agent']).default('agent'),
+  evidence: z.record(z.string(), z.string()).optional(),
+});
+
+/**
+ * Открытый вопрос Армори оператору («отметить как сверенные?», «разрешить push?»).
+ * Факты и улики считает движок, а не агент. Ответ «да» принимает только хук промпта,
+ * и только следующим сообщением: любой другой ответ снимает вопрос.
+ * `evidence` у сверки: фича → путь → sha256 на момент вопроса.
+ */
+export const HitlAsk = z.object({
+  n: z.number().int().min(1),
+  kind: z.enum(['seal_accept', 'push']),
+  targets: z.array(z.string().min(1)).min(1),
+  evidence: z.record(z.string(), z.record(z.string(), z.string())).optional(),
+  question: z.string().min(1),
+  at: z.string().min(1),
+});
+
 /** Метаданные задачи (`armory_spec/tasks/<id>/meta.json`). */
 export const TaskMeta = z.object({
   schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
@@ -160,12 +191,7 @@ export const TaskMeta = z.object({
   investigatedSources: z.array(z.string().min(1)).default([]),
   openQuestions: z.array(OpenQuestion).default([]),
   slices: z.array(TaskSlice).default([]),
-  hitlDecisions: z.array(z.object({
-    at: z.string().min(1),
-    kind: z.enum(['gate_implement', 'dod_conflict', 'shadow_approve', 'canon_escalation']),
-    decision: z.string().min(1),
-    note: z.string().default(''),
-  })).default([]),
+  hitlDecisions: z.array(HitlDecision).default([]),
   shadowedReport: z.array(ShadowReportEntry).default([]),
   /** Родительская задача для итерации `reopen` (`T1.r2` -> `T1`). */
   parentTask: z.string().min(1).nullable().default(null),
@@ -215,6 +241,10 @@ export const ArmorySession = z.object({
   lastCheckAt: z.string().nullable().default(null),
   lastJournalAt: z.string().nullable().default(null),
   lastCompactAt: z.string().nullable().default(null),
+  /** Решения оператора, живущие до `session end` (разрешённые ветки push). */
+  hitlDecisions: z.array(HitlDecision).default([]),
+  /** Вопросы Армори, ждущие ответа оператора следующим сообщением. */
+  hitlAsks: z.array(HitlAsk).default([]),
 });
 
 /** Каскадный кодовый якорь `idom entry` (без дублирования словаря по всему поддереву). */

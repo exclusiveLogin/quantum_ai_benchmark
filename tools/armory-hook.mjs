@@ -10,11 +10,12 @@
  *      защищает `armory_spec/canon/**` (fail-closed и от одновременной правки при чужих `busy`-сессиях),
  *      пресекает нарушения роли/scope с понятным объяснением, что нужно разрулить.
  */
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { ARMORY_SCHEMA_VERSION } from '../schema/armory.mjs';
-import { driftSummary } from './armory-drift.mjs';
+import { diagnoseDrift, driftSummary, featureSealEvidence } from './armory-drift.mjs';
 import {
   appendJsonl,
   armoryPaths,
@@ -25,9 +26,11 @@ import {
   hasArmoryOverlay,
   isDir,
   listActiveTasks,
+  listSessions,
   markFailuresStale,
   normPath,
   nowIso,
+  openHitlAsk,
   parseCliArgs,
   readArmoryConfig,
   readCanon,
@@ -36,6 +39,7 @@ import {
   readSession,
   readTaskMeta,
   readUnreadBus,
+  recordHitlDecision,
   resolveArmoryRoot,
   resolveArmoryRootForTarget,
   resolveEffectiveProfile,
@@ -44,7 +48,7 @@ import {
   syncCanonHashes,
   writeSession,
 } from './armory-core.mjs';
-import { evaluatePolicy } from './armory-policy.mjs';
+import { evaluatePolicy, gitPushBranches, isGitPushCommand, operatorPushBranches } from './armory-policy.mjs';
 import { effectAfterTool } from './armory-protect.mjs';
 import { overridesBrief, overridesHash } from './armory-overrides.mjs';
 import { formatNextStep, nextStep } from './armory-fsm.mjs';
@@ -67,6 +71,106 @@ function parseSwitchProfileIntent(text) {
   if (tok.startsWith('relaxed') || tok.startsWith('мягк')) return 'relaxed';
   if (tok.startsWith('balanced') || tok.startsWith('сбалансирован')) return 'balanced';
   return null;
+}
+
+/** Строка оператора `armory: разрешаю push <ветка>[, <ветка>…]` (или `армори:`, `allow push`) — с начала строки. */
+const operatorPushRx = () => /^\s*(?:armory|армори)\s*:\s*(?:разрешаю|allow)\s+push\s+(.+)$/i;
+
+function parseOperatorPushGrants(text) {
+  const out = [];
+  for (const line of String(text || '').split('\n')) {
+    const m = line.match(operatorPushRx());
+    if (!m) continue;
+    for (const tok of m[1].split(/[\s,]+/)) {
+      const b = tok.replace(/^[`'"]+|[`'".;]+$/g, '');
+      if (b && b !== 'и' && b !== 'and' && /^[\w./-]+$/.test(b)) out.push(b);
+    }
+  }
+  return [...new Set(out)];
+}
+
+/** Строка оператора `armory: принимаю сверку <F-ID>[, <F-ID>…]` (или `печать`, `армори:`, `accept seal`) — с начала строки. */
+const operatorSealRx = () => /^\s*(?:armory|армори)\s*:\s*(?:принимаю|accept)\s+(?:сверку|печать|seal)\s+(.+)$/i;
+
+function parseOperatorSealGrants(text) {
+  const out = [];
+  for (const line of String(text || '').split('\n')) {
+    const m = line.match(operatorSealRx());
+    if (!m) continue;
+    for (const tok of m[1].split(/[\s,]+/)) {
+      const id = tok.replace(/^[`'"]+|[`'".;]+$/g, '');
+      if (id && id !== 'и' && id !== 'and' && /^[\w.-]+$/.test(id)) out.push(id);
+    }
+  }
+  return [...new Set(out)];
+}
+
+/** Варианты ответа на вопрос Армори: `1` — да, `2` — нет, `3` — подробности (вопрос остаётся открытым). */
+const ASK_CHOICE = { 1: 'yes', 2: 'no', 3: 'more' };
+
+/**
+ * Ответ оператора на открытые вопросы Армори. Ответом считается только всё сообщение целиком:
+ * цифры вариантов (`1`; блиц `1 3` — по порядку вопросов) или «да» / «нет» (с номером вопроса — «да 2»).
+ * Длинный текст ответом не считается: «да» внутри фразы ничего не разрешает.
+ * @param {string} text
+ * @param {Array<{ n: number }>} asks  открытые вопросы
+ * @returns {null | { picks: Map<number, 'yes'|'no'|'more'>, ambiguous: string|null }}
+ */
+function parseAskReply(text, asks) {
+  const s = String(text || '').trim();
+  if (!s || s.length > 40 || s.includes('\n')) return null;
+  const order = asks.map((a) => a.n).sort((a, b) => a - b);
+  if (/^[1-3](?:[\s,;]+[1-3])*[\s.!]*$/.test(s)) {
+    const digits = s.match(/[1-3]/g);
+    if (digits.length !== order.length) {
+      return { picks: new Map(), ambiguous: `вариантов ${digits.length}, а открытых вопросов ${order.length}` };
+    }
+    return { picks: new Map(order.map((n, i) => [n, ASK_CHOICE[digits[i]]])), ambiguous: null };
+  }
+  const tail = String.raw`(?:[\s,]+(?:да|давай|можно|выровняй|сверяй|пушь|разрешаю))?(?:[\s,]*(?:#|№)?\s*(\d+))?[\s.!)]*$`;
+  const yes = s.match(new RegExp(String.raw`^(?:да|ага|ок|окей|ok|okay|yes|давай|согласен|подтверждаю|разрешаю|выровняй|сверяй)${tail}`, 'i'));
+  const no = yes ? null : s.match(/^(?:нет|no|не надо|не нужно|отмена|отказ)(?:[\s,]*(?:#|№)?\s*(\d+))?[\s.!)]*$/i);
+  const m = yes || no;
+  if (!m) return null;
+  const choice = yes ? 'yes' : 'no';
+  if (m[1]) {
+    const n = Number(m[1]);
+    return order.includes(n) ? { picks: new Map([[n, choice]]), ambiguous: null } : { picks: new Map(), ambiguous: `вопроса #${n} нет` };
+  }
+  return order.length === 1
+    ? { picks: new Map([[order[0], choice]]), ambiguous: null }
+    : { picks: new Map(), ambiguous: 'вопросов несколько, а номера нет' };
+}
+
+function gitOut(root, args) {
+  const run = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' });
+  return run.status === 0 ? String(run.stdout || '').trim() : null;
+}
+
+/** Репозиторий, куда идёт push: `cd <dir> && … git push` или `git -C <dir> push`, иначе каталог shell. */
+function pushRepoDir(command, base) {
+  const m = String(command).match(/(?:^|&&|;)\s*cd\s+("[^"]+"|'[^']+'|[^\s;&]+)\s*&&[^;]*\bgit\b/)
+    || String(command).match(/\bgit\s+-C\s+("[^"]+"|'[^']+'|\S+)\s+push\b/);
+  return m ? path.resolve(base, m[1].replace(/^['"]|['"]$/g, '')) : base;
+}
+
+/** Вопрос «разрешить push?» с фактами из git: сколько коммитов уходит и нет ли на origin чужих. */
+function pushQuestion(root, branches) {
+  const lines = branches.map((b) => {
+    if (!gitOut(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${b}`])) return `- \`${b}\`: такой ветки в этом репозитории нет — проверь, куда идёт push`;
+    if (!gitOut(root, ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${b}`])) return `- \`${b}\`: на origin её ещё нет — будет создана`;
+    const ahead = gitOut(root, ['rev-list', '--count', `origin/${b}..${b}`]) || '?';
+    const behind = gitOut(root, ['rev-list', '--count', `${b}..origin/${b}`]) || '0';
+    const subj = (gitOut(root, ['log', '--format=%s', '-3', `origin/${b}..${b}`]) || '').split('\n').filter(Boolean);
+    return `- \`${b}\`: коммитов поверх origin — ${ahead}${subj.length ? ` (${subj.join('; ')}${Number(ahead) > 3 ? '; …' : ''})` : ''}${behind !== '0' ? `; на origin есть ${behind} коммитов, которых нет локально — push отобьётся без rebase` : ''}`;
+  });
+  return [
+    'Армори: разрешить push этих веток до конца сессии?',
+    ...lines,
+    'Риски: коммиты увидят все, запустится CI. Push с --force, --all, --tags и удалением так не разрешается.',
+    'Да — push этих веток будет открыт до конца сессии. Нет — останется закрыт.',
+    'Ответ: `1` — да · `2` — нет · `3` — покажи коммиты',
+  ].join('\n');
 }
 
 function roleCommandsBrief(role) {
@@ -172,6 +276,20 @@ const root = resolveHookRoot();
 const sid = resolveSessionId(args.session || payload.session_id || payload.conversation_id);
 const activeOverlay = hasArmoryOverlay(root);
 let session = activeOverlay ? readSession(root, sid) : null;
+
+/**
+ * Клиент без id сессии при живых сессиях скоупа: гейты считает строжайшая политика (strict coordinator).
+ * Сессия не пишется на диск — это только мерка для `before-edit` / `before-shell`.
+ */
+const anonymousGate = !session && sid === 'default' && activeOverlay && listSessions(root).length > 0
+  ? {
+    schemaVersion: ARMORY_SCHEMA_VERSION, sessionId: 'default', harness, role: 'coordinator', status: 'busy', statusReason: '',
+    blockedBy: null, taskId: null, phase: null, profile: 'strict', strict: true, gates: 'confirm',
+    activeSkill: 'armory-coordinator', seq: 0, injectedSeq: 0, canonHash: null, seenCanon: [], overridesHash: null,
+    lastBusAt: null, tickCount: 0, editsSinceLastRun: 0, startedAt: nowIso(), lastCheckAt: null, lastJournalAt: null, lastCompactAt: null,
+  }
+  : null;
+const anonymousNote = (reason) => (anonymousGate ? `событие без id сессии (строжайшая политика): ${reason}` : reason);
 
 if (event === 'after-tool') {
   const { goal, changes } = effectAfterTool(root, session);
@@ -292,6 +410,89 @@ if (event === 'prompt-submit') {
     process.exit(2);
   }
 
+  let hitlNote = null;
+
+  // Ответ на вопрос Армори живёт ровно одно сообщение: «да» принимает то, что посчитал движок,
+  // «нет» и любой другой текст снимают вопрос. Неоднозначное «да» (вопросов несколько, номера нет) ничего не решает.
+  const openAsks = session.hitlAsks || [];
+  if (openAsks.length) {
+    const reply = parseAskReply(promptText, openAsks);
+    if (reply?.ambiguous) {
+      hitlNote = `hitl: ответ «${promptText.trim()}» не разобран — ${reply.ambiguous}; открыты [${openAsks.map((a) => `#${a.n}`).join(', ')}]. Попроси блиц по порядку вопросов («1 1») или «да N».`;
+    } else {
+      const entries = [];
+      const notes = [];
+      const keep = [];
+      const allowed = operatorPushBranches(session);
+      for (const ask of openAsks) {
+        const choice = reply?.picks.get(ask.n);
+        const note = `ответ «${promptText.trim().slice(0, 40)}» на вопрос #${ask.n}`;
+        if (choice === 'yes' && ask.kind === 'push') {
+          const fresh = ask.targets.filter((b) => !allowed.includes(b));
+          entries.push(...fresh.map((branch) => recordHitlDecision(root,
+            { kind: 'push', decision: 'allow', target: branch, note, source: 'operator' },
+            { role: session.role, taskId: session.taskId })));
+          notes.push(`#${ask.n}: оператор разрешил push [${ask.targets.join(', ')}] до конца сессии — повтори push`);
+        } else if (choice === 'yes') {
+          entries.push(...ask.targets.map((featureId) => recordHitlDecision(root,
+            { kind: 'seal_accept', decision: 'accept', target: featureId, note, source: 'operator', evidence: ask.evidence?.[featureId] || {} },
+            { role: session.role, taskId: session.taskId })));
+          notes.push(`#${ask.n}: оператор подтвердил сверку [${ask.targets.join(', ')}] — выполни \`node tools/armory.mjs coherence --align --feature ${ask.targets.join(',')}\``);
+        } else if (choice === 'no') {
+          entries.push(...ask.targets.map((target) => recordHitlDecision(root,
+            { kind: ask.kind, decision: 'decline', target, note, source: 'operator' },
+            { role: session.role, taskId: session.taskId })));
+          notes.push(`#${ask.n}: оператор ответил «нет» — ${ask.kind === 'push' ? 'push остаётся закрыт' : 'расхождение остаётся видимым'}, не повторяй вопрос без новых фактов`);
+        } else if (choice === 'more') {
+          keep.push(ask);
+          notes.push(`#${ask.n}: оператор просит подробности — покажи ${ask.kind === 'push' ? 'коммиты веток' : '`git diff` путей вопроса'} и напомни варианты; вопрос открыт до следующего сообщения`);
+        } else {
+          notes.push(`#${ask.n}: вопрос снят — следующее сообщение оператора не было ответом на него`);
+        }
+      }
+      session = writeSession(root, { ...session, hitlAsks: keep, hitlDecisions: [...(session.hitlDecisions || []), ...entries] });
+      logTick(root, sid, 'hitl-ask', { picks: Object.fromEntries(reply?.picks || []), closed: openAsks.filter((a) => !keep.includes(a)).map((a) => a.n) });
+      hitlNote = `hitl: ${notes.join('; ')}.`;
+    }
+  }
+
+  // Решение оператора по push: только из текста промпта, агент CLI его не пишет. Действует на ветку до `session end`.
+  const pushGrants = parseOperatorPushGrants(promptText)
+    .filter((b) => !operatorPushBranches(session).includes(b));
+  if (pushGrants.length) {
+    const quote = promptText.split('\n').find((l) => operatorPushRx().test(l))?.trim().slice(0, 200) || '';
+    const entries = pushGrants.map((branch) => recordHitlDecision(root,
+      { kind: 'push', decision: 'allow', target: branch, note: quote, source: 'operator' },
+      { role: session.role, taskId: session.taskId }));
+    session = writeSession(root, { ...session, hitlDecisions: [...(session.hitlDecisions || []), ...entries] });
+    logTick(root, sid, 'hitl', { kind: 'push', targets: pushGrants });
+    hitlNote = [hitlNote, `hitl: оператор разрешил push веток [${pushGrants.join(', ')}] до конца сессии${session.taskId ? ` (записано в meta ${session.taskId})` : ''}.`].filter(Boolean).join('\n');
+  }
+
+  // Решение оператора по сверке фичи (явная строка): улика — хеши путей сейчас; что сдвинется позже, этим решением не принято.
+  const sealIds = parseOperatorSealGrants(promptText);
+  if (sealIds.length) {
+    const quote = promptText.split('\n').find((l) => operatorSealRx().test(l))?.trim().slice(0, 200) || '';
+    const notes = [];
+    const entries = [];
+    for (const featureId of sealIds) {
+      const { evidence, missing } = featureSealEvidence(root, featureId);
+      const paths = Object.keys(evidence);
+      if (missing.length) notes.push(`${featureId}: звено исчезло [${missing.join(', ')}] — сверкой не принимается, нужен \`feature unref\` или \`feature remove\``);
+      if (!paths.length) {
+        if (!missing.length) notes.push(`${featureId}: расхождений со сверкой нет — принимать нечего`);
+        continue;
+      }
+      entries.push(recordHitlDecision(root,
+        { kind: 'seal_accept', decision: 'accept', target: featureId, note: quote, source: 'operator', evidence },
+        { role: session.role, taskId: session.taskId }));
+      notes.push(`${featureId}: принято ${paths.length} путей [${paths.join(', ')}] — выровняй \`node tools/armory.mjs coherence --align --feature ${featureId}\``);
+    }
+    if (entries.length) session = writeSession(root, { ...session, hitlDecisions: [...(session.hitlDecisions || []), ...entries] });
+    logTick(root, sid, 'hitl', { kind: 'seal_accept', targets: entries.map((e) => e.target) });
+    hitlNote = [hitlNote, `hitl: оператор принял сверку — ${notes.join('; ')}.`].filter(Boolean).join('\n');
+  }
+
   // Применяем конфиг: если в config.json включён override=true, не даём переключить профиль и выравниваем текущую сессию.
   const cfg = readArmoryConfig(root);
   const switchReq = parseSwitchProfileIntent(promptText);
@@ -356,7 +557,7 @@ if (event === 'prompt-submit') {
   session = writeSession(root, { ...session, ...patch });
 
   // В штатном ходе без событий — полная тишина (не тратим контекст).
-  const hasEvent = needBrief || canonChanged || hasUnreadBus || Boolean(configNote) || profileBumped || hasSourceDrift || overridesChanged;
+  const hasEvent = needBrief || canonChanged || hasUnreadBus || Boolean(configNote) || profileBumped || hasSourceDrift || overridesChanged || Boolean(hitlNote);
   logTick(root, sid, 'prompt-tick', { ticks, seq: curSeq, delta: hasEvent, needBrief, canonChanged, unreadBus: bus.messages.length, sourceDrift: hasSourceDrift });
   if (!hasEvent) {
     emitHarnessResponse(harness, { allow: true });
@@ -372,6 +573,10 @@ if (event === 'prompt-submit') {
   if (configNote) {
     look = 'armory_spec/config.json';
     lines.push(configNote);
+  }
+  if (hitlNote) {
+    look = `.armory/sessions/${sid}.json`;
+    lines.push(hitlNote);
   }
   if (needBrief) {
     lines.push(`role=${session.role} profile=${session.profile} task=${session.taskId || '—'} phase=${session.phase || '—'} seq=${curSeq}`);
@@ -397,6 +602,10 @@ if (event === 'prompt-submit') {
   if (hasSourceDrift) {
     look = 'armory_spec/graph/sources.jsonl';
     lines.push(liveDrift);
+    if (!session.taskId) {
+      const feats = [...new Set(diagnoseDrift(root, {}).filter((r) => r.seal && !r.missing && r.feature).map((r) => r.feature))];
+      if (feats.length) lines.push(`сверка вне задачи: \`node tools/armory.mjs coherence --align --feature ${feats.join(',')}\` — Армори сам задаст оператору вопрос «отметить как сверенные?», ответ «да» пишет человек.`);
+    }
   }
   if (canonChanged) {
     look = 'armory_spec/canon/rules.json';
@@ -435,7 +644,8 @@ if (event === 'before-edit') {
     emitHarnessResponse(harness, { allow: true });
     process.exit(0);
   }
-  const res = evaluatePolicy(root, session, { kind: 'edit', target: absFileTarget || fileTarget });
+  const res = evaluatePolicy(root, session || anonymousGate, { kind: 'edit', target: absFileTarget || fileTarget });
+  res.reason = anonymousNote(res.reason);
   logTick(root, sid, 'before-edit', { file: fileTarget, decision: res.decision });
   if (res.decision === 'deny') {
     const denyLook = session?.status === 'blocked'
@@ -443,7 +653,7 @@ if (event === 'before-edit') {
       : (String(fileTarget).replace(/\\/g, '/').includes('armory_spec/canon')
         ? 'armory_spec/canon/rules.json'
         : (session?.taskId ? `armory_spec/tasks/${session.taskId}/meta.json` : 'ARMORY.md'));
-    const xml = formatArmoryXml('policy', { decision: 'deny', role: session?.role || 'none', look: denyLook }, res.reason);
+    const xml = formatArmoryXml('policy', { decision: 'deny', role: (session || anonymousGate)?.role || 'none', look: denyLook }, res.reason);
     emitHarnessResponse(harness, { allow: false, context: xml, message: renderRefusal({ code: 'hook-deny', reason: res.reason, why: res.reason }) });
     process.exit(2);
   }
@@ -499,11 +709,22 @@ if (event === 'before-shell') {
     emitHarnessResponse(harness, { allow: true });
     process.exit(0);
   }
-  const res = evaluatePolicy(root, session, { kind: 'shell', target: shellTarget, cwd: startDir });
+  const res = evaluatePolicy(root, session || anonymousGate, { kind: 'shell', target: shellTarget, cwd: startDir });
+  res.reason = anonymousNote(res.reason);
   logTick(root, sid, 'before-shell', { decision: res.decision });
   if (res.decision === 'deny') {
+    // Push закрыт только отсутствием решения оператора — Армори сам заводит вопрос «разрешить?».
+    // Опасный push (--force, --all, удаление) и ветки без имени вопросом не открываются.
+    const pushBranches = session && session.status !== 'blocked' && isGitPushCommand(shellTarget) ? gitPushBranches(shellTarget) : null;
+    const pending = pushBranches ? pushBranches.filter((b) => !operatorPushBranches(session).includes(b)) : [];
+    if (pending.length) {
+      const { ask } = openHitlAsk(root, session, { kind: 'push', targets: pending, question: pushQuestion(pushRepoDir(shellTarget, startDir), pending) });
+      const others = (readSession(root, sid)?.hitlAsks || []).length;
+      res.reason = `${res.reason}\nАрмори задал вопрос #${ask.n} — покажи оператору дословно и закончи ход; ответ цифрой (\`1\`) или «да» он пишет обычным сообщением в чат${others > 1 ? `, открыто вопросов: ${others} — блиц по порядку номеров («1 1»)` : ''}:\n${ask.question}`;
+      logTick(root, sid, 'hitl-ask-open', { n: ask.n, kind: 'push', targets: pending });
+    }
     const denyLook = session?.status === 'blocked' ? `.armory/sessions/${sid}.json` : 'ARMORY.md';
-    const xml = formatArmoryXml('policy', { decision: 'deny', role: session?.role || 'none', look: denyLook }, res.reason);
+    const xml = formatArmoryXml('policy', { decision: 'deny', role: (session || anonymousGate)?.role || 'none', look: denyLook }, res.reason);
     emitHarnessResponse(harness, { allow: false, context: xml, message: renderRefusal({ code: 'hook-deny', reason: res.reason, why: res.reason }) });
     process.exit(2);
   }

@@ -58,6 +58,7 @@ import {
   readRolesMerge,
   readSession,
   readTaskMeta,
+  recordHitlDecision,
   readTriad,
   resolveArmoryRoot,
   resolveEffectiveProfile,
@@ -390,8 +391,8 @@ function cmdSession(args) {
         const list = busy.map((s) => `${s.sessionId}(${s.role}${s.taskId ? `:${s.taskId}` : ''})`).join(', ');
         die(`нельзя стартовать сразу в architect, пока работают busy-сессии [${list}]. Дождись их остановки или добавь \`--lock-sessions\`.`);
       }
-      if (busy.length > 0 && args['lock-sessions']) {
-        for (const b of busy) blockSessionEntry(root, b, `architect:${sid}`, 'canon_lock: правка Canon архитектором');
+      if (args['lock-sessions']) {
+        for (const b of findOtherBusySessions(root, sid, { includeIdle: true })) blockSessionEntry(root, b, `architect:${sid}`, 'canon_lock: правка Canon архитектором');
       }
     }
     const next = writeSession(root, {
@@ -506,8 +507,8 @@ function cmdSession(args) {
         const list = busy.map((s) => `${s.sessionId}(${s.role}${s.taskId ? `:${s.taskId}` : ''})`).join(', ');
         die(`нельзя надеть роль architect, пока в работе есть busy-сессии [${list}]. Дождись их перехода в stopped/end или осознанно поставь на паузу: \`node tools/armory.mjs session role --to architect --lock-sessions\`.`);
       }
-      if (busy.length > 0 && args['lock-sessions']) {
-        for (const b of busy) {
+      if (args['lock-sessions']) {
+        for (const b of findOtherBusySessions(root, sid, { includeIdle: true })) {
           blockSessionEntry(root, b, `architect:${sid}`, 'canon_lock: правка Canon архитектором');
           lockedList.push(b.sessionId);
         }
@@ -803,6 +804,7 @@ function applyInvestigationArgs(root, meta, args) {
   const questions = (meta.openQuestions || []).map((q) => ({ ...q }));
   const decisionLines = [];
   const notes = [];
+  const hitl = [];
 
   for (const rawQ of qInputs) {
     const idxBar = rawQ.indexOf('|');
@@ -842,6 +844,8 @@ function applyInvestigationArgs(root, meta, args) {
     const idx = questions.findIndex((q) => q.id === qId);
     if (idx < 0) die(`investigate: вопрос ${qId} не найден в задаче ${meta.id}`);
     questions[idx] = { ...questions[idx], answer: ans, resolved: true };
+    hitl.push(recordHitlDecision(root, { kind: 'question_answer', decision: ans, target: qId, note: questions[idx].question },
+      { role: readSession(root, resolveSessionId(args.session))?.role || 'proposer', taskId: meta.id, writeMeta: false }));
     decisionLines.push(`- [ответ ${qId}] ${questions[idx].question} -> ${ans}`);
     notes.push(`закрыт вопрос ${qId}`);
   }
@@ -860,7 +864,9 @@ function applyInvestigationArgs(root, meta, args) {
     fs.appendFileSync(decPath, `${decisionLines.join('\n')}\n`, 'utf8');
   }
 
-  const next = writeTaskMeta(root, { ...meta, investigatedSources, openQuestions: questions });
+  const next = writeTaskMeta(root, {
+    ...meta, investigatedSources, openQuestions: questions, hitlDecisions: [...(meta.hitlDecisions || []), ...hitl],
+  });
   return { meta: next, changed: true, notes };
 }
 
@@ -1177,6 +1183,7 @@ function cmdReopen(args) {
   while (taken.has(`${base}.r${n}`)) n += 1;
   const newId = `${base}.r${n}`;
   const title = args.title && args.title !== true ? String(args.title) : `${parent.title} (итерация ${n})`;
+  const scopeOverride = parseScopeList(args);
 
   const meta = writeTaskMeta(root, {
     schemaVersion: ARMORY_SCHEMA_VERSION,
@@ -1188,7 +1195,8 @@ function cmdReopen(args) {
     dropped: false,
     featureRefs: [...parent.featureRefs],
     dodIds: [],
-    scope: [...new Set([...parent.scope, ...parseScopeList(args)])],
+    // `--scope` заменяет скоуп родителя: итерация может уйти в другой файл, а не только расшириться.
+    scope: scopeOverride.length ? scopeOverride : [...parent.scope],
     canonRefs: [...parent.canonRefs],
     blastRadius: parent.dropped ? [...parent.blastRadius] : [...new Set([...parent.dodIds, ...parent.blastRadius])],
     investigatedSources: [],
