@@ -59,7 +59,7 @@ const FRONT_SERVICE_HINTS = ['front', 'web', 'client', 'ui', 'app-front'];
 export function detectModes(runDir) {
   const build = frontBuild(runDir);
   const hasData = isFile(path.join(runDir, 'data.json'));
-  const compose = ['docker-compose.yml', 'docker-compose.yaml'].map((f) => path.join(runDir, f)).find(isFile) || null;
+  const compose = ['docker-compose.yml', 'docker-compose.yaml', 'compose.yaml'].map((f) => path.join(runDir, f)).find(isFile) || null;
   const services = compose ? composeServices(compose) : [];
   const missing = compose ? REQUIRED_SERVICES.filter((s) => !services.includes(s)) : [];
   const noFrontService = Boolean(compose) && !services.some((s) => FRONT_SERVICE_HINTS.includes(s));
@@ -159,7 +159,7 @@ async function preflight(runDir, modes) {
   const freeGb = os.freemem() / 1024 ** 3;
   const memOk = freeGb >= 2;
 
-  const composePath = ['docker-compose.yml', 'docker-compose.yaml'].map((f) => path.join(runDir, f)).find(isFile);
+  const composePath = ['docker-compose.yml', 'docker-compose.yaml', 'compose.yaml'].map((f) => path.join(runDir, f)).find(isFile);
   const ports = [];
   if (composePath) {
     const txt = fs.readFileSync(composePath, 'utf8');

@@ -56,7 +56,7 @@ export function scanRuns(runsDir) {
 export function detectTest(dir, name) {
   const l = name.toLowerCase();
   if (l.includes('fullstack')) return 'fullstack';
-  if (l.includes('backend') || isFile(path.join(dir, 'docker-compose.yml')) || isFile(path.join(dir, 'docker-compose.yaml'))) return 'backend';
+  if (l.includes('backend') || composeFile(dir)) return 'backend';
   return 'demo';
 }
 
@@ -79,7 +79,7 @@ export function newestMtime(dir, skip = new Set(['node_modules', 'dist', '.git',
 
 /** Файл compose, если он есть. */
 export function composeFile(dir) {
-  return ['docker-compose.yml', 'docker-compose.yaml'].map((f) => path.join(dir, f)).find(isFile) || null;
+  return ['docker-compose.yml', 'docker-compose.yaml', 'compose.yaml'].map((f) => path.join(dir, f)).find(isFile) || null;
 }
 
 /**
