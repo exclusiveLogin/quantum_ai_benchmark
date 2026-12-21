@@ -1886,6 +1886,18 @@ try {
       assert.notEqual(cli('peer', ['session', 'resume']).status, 0);
       assert.equal(cli('main', ['session', 'unblock', '--all']).status, 0);
       assert.equal(peerStatus(), 'busy');
+
+      // level: известные сигналы считаются, опечатка и --task отвергаются явно.
+      assert.match(cli('main', ['level', '--signals', 'api,config']).stdout, /^level=L\d sum=2/m);
+      const typo = cli('main', ['level', '--signals', 'apii']);
+      assert.notEqual(typo.status, 0, 'опечатка в сигнале не считается молча');
+      assert.notEqual(cli('main', ['level', '--task', 'T1']).status, 0, 'level не делает вид, что считает задачу');
+
+      // adopt decline идёт в свой обработчик, а не в полное усыновление.
+      const declined = cli('main', ['adopt', 'decline', '--file', 'src/legacy.mjs', '--reason', 'не наш код']);
+      assert.equal(declined.status, 0, declined.stderr + declined.stdout);
+      assert.match(declined.stdout, /adopt decline: src\/legacy\.mjs/);
+      assert.ok(fs.existsSync(path.join(repo, 'armory_spec', 'adoption', 'declined.jsonl')));
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
     }

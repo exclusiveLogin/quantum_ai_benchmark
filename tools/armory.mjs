@@ -1775,7 +1775,10 @@ function cmdDossier(args) {
 
 function cmdLevel(args) {
   const root = resolveArmoryRoot(process.cwd(), args.dir);
+  if (args.task) die('level: уровень считается по сигналам, а не по задаче; передай `--signals <s1,s2>`');
   const names = String(args.signals && args.signals !== true ? args.signals : '').split(',').map((s) => s.trim()).filter(Boolean);
+  const badSignal = unknownSignal(root, names);
+  if (badSignal) die(badSignal);
   const profile = args.profile && args.profile !== true ? String(args.profile) : 'normal';
   const picked = selectLevel({ signals: names.map((name) => ({ name })), profile });
   console.log(`level=${picked.level} sum=${picked.sum} verified=${picked.verified}`);
@@ -1786,7 +1789,7 @@ function cmdAdopt(args) {
   ensureArmoryLayout(root);
   const sub = String(args._[0] || '');
   if (sub !== 'decline') die('adopt: нужна подкоманда decline --file <path> --task <id> --reason "..."');
-  const file = args.file && args.file !== true ? String(args.file) : '';
+  const file = String(args.multi.file?.[0] || (args.file && args.file !== true ? args.file : ''));
   if (!file) die('adopt decline: укажи --file <path>');
   const taskId = args.task && args.task !== true ? String(args.task) : '';
   const reason = args.reason && args.reason !== true ? String(args.reason) : '';
@@ -1832,7 +1835,6 @@ const handlers = {
   msg: cmdMsg,
   inbox: cmdInbox,
   trace: cmdTrace,
-  adopt: cmdAdopt,
   dossier: cmdDossier,
   level: cmdLevel,
   prune: cmdPrune,
@@ -1847,7 +1849,7 @@ const handlers = {
   canon: (a) => delegate('armory-graph.mjs', 'cmdCanon', a),
   feature: (a) => delegate('armory-graph.mjs', 'cmdFeature', a),
   roles: (a) => delegate('armory-graph.mjs', 'cmdRoles', a),
-  adopt: (a) => delegate('armory-graph.mjs', 'cmdAdopt', a),
+  adopt: (a) => (a._[0] === 'decline' ? cmdAdopt(a) : delegate('armory-graph.mjs', 'cmdAdopt', a)),
   run: (a) => delegate('armory-diffuse.mjs', 'cmdRun', a),
   pain: (a) => delegate('armory-diffuse.mjs', 'cmdPain', a),
   diffuse: (a) => delegate('armory-diffuse.mjs', 'cmdDiffuse', a),
