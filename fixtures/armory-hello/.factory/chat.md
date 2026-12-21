@@ -179,3 +179,23 @@
 **2026-12-21 12:35:00 · explorer** — armory.slice_plan [T3.r2]: T3.r2/S1: план для dev (1 шагов)
 
 **2026-12-21 12:35:00 · coordinator** — роль: explorer -> coordinator, инициатор self (armory role switch)
+
+**2026-12-21 12:35:00 · proposer** — armory.phase [T3.r2]: task T3.r2 -> hot
+
+**2026-12-21 12:35:05 · coordinator** — armory.comms [T3.r2]: coordinator->dev: T3.r2 hot
+
+**2026-12-21 12:35:05 · dev** — роль: coordinator -> dev, инициатор self (armory role switch)
+
+**2026-12-21 12:35:05 · dev** — задача T3.r2:S1: — -> doing
+
+**2026-12-21 12:35:10 · dev** — armory.pain [T3.r2]: run T3.r2: pass=4 fail=0
+
+**2026-12-21 12:35:10 · dev** — задача T3.r2:S1: doing -> review
+
+**2026-12-21 12:35:11 · diffuser** — роль: dev -> diffuser, инициатор self (armory role switch)
+
+**2026-12-21 12:35:11 · diffuser** — задача T3.r2:S1: review -> done
+
+**2026-12-21 12:35:11 · diffuser** — armory.diffuse [T3.r2]: diffuse T3.r2: tact1 PASS (4), tact2 review items=0
+
+**2026-12-21 12:35:11 · coordinator** — роль: diffuser -> coordinator, инициатор self (armory role switch)

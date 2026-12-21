@@ -2,8 +2,8 @@
   "schemaVersion": "1",
   "id": "T3.r2",
   "title": "Печатать Hello с заглавной (итерация 2)",
-  "phase": "propose",
-  "readiness": "warm",
+  "phase": "diffuse",
+  "readiness": "hot",
   "paused": false,
   "dropped": false,
   "featureRefs": [
@@ -38,7 +38,7 @@
       "isolated": false,
       "handoff": false,
       "dependsOn": [],
-      "status": "todo",
+      "status": "done",
       "assigneeRole": "dev",
       "goal": "helloTitle() возвращает Hello",
       "anchors": [
@@ -64,8 +64,15 @@
   "shadowedReport": [],
   "parentTask": "T3",
   "sourceDraft": null,
-  "readyAt": null,
-  "probeEvidence": [],
+  "readyAt": "94ef6567ff66964a641fa5147c978c4e5fa5f714",
+  "probeEvidence": [
+    {
+      "probe": "armory_spec/tasks/T3.r2/probes/hello-title.mjs",
+      "probeHash": "356e583eb378b092",
+      "exitCode": 1,
+      "klass": "fail"
+    }
+  ],
   "acceptCursor": null,
-  "updatedAt": "2026-12-21T12:35:00.019Z"
+  "updatedAt": "2026-12-21T12:35:11.341Z"
 }
