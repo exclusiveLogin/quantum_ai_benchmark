@@ -201,6 +201,9 @@ export function scopeGitPath(rel, prefix) {
 /**
  * Определение идентификатора сессии для исключения гонок между параллельными воркерами.
  *
+ * `CURSOR_CONVERSATION_ID` — id чата Cursor в shell агента. Хук получает тот же id в payload
+ * (`conversation_id`), поэтому CLI из shell и хук правки попадают в одну сессию.
+ *
  * @param {string|null} [explicit]
  * @returns {string}
  */
@@ -210,6 +213,7 @@ export function resolveSessionId(explicit = null) {
     || process.env.ORCA_TERMINAL_HANDLE
     || process.env.HERDR_PANE_ID
     || process.env.CURSOR_SESSION_ID
+    || process.env.CURSOR_CONVERSATION_ID
     || 'default';
   return raw.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 80) || 'default';
 }

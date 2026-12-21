@@ -43,13 +43,15 @@ import { buildDossier, featureKey, noteCacheMiss, selectLevel } from './armory-o
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ARMORY = path.join(ROOT, 'tools', 'armory.mjs');
 const HOOK = path.join(ROOT, 'tools', 'armory-hook.mjs');
+const HOOK_FAST = path.join(ROOT, 'tools', 'armory-hook-fast.mjs');
 const POLICY = path.join(ROOT, 'tools', 'armory-policy.mjs');
 const FACTORY = path.join(ROOT, 'tools', 'factory-log.mjs');
 
 function runNode(script, argv, { cwd, env = {}, stdin = null, warm = false } = {}) {
   // GitHub Actions ставит CI=true, и кеш вердиктов тогда холодный. Проверка попадания в кеш
   // снимает этот флаг только у своего дочернего процесса.
-  const childEnv = { ...process.env, ...env };
+  // id чата Cursor из shell запускающего агента не должен протекать в сессии теста.
+  const childEnv = { ...process.env, CURSOR_CONVERSATION_ID: '', ...env };
   if (warm) {
     delete childEnv.CI;
     delete childEnv.GITHUB_ACTIONS;
@@ -1780,7 +1782,63 @@ try {
     }
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base + evolve + drift + nested scope)');
+  // 26. Харнесс как в Cursor: id сессии из payload, дубль `.claude/settings.json`, цели записи shell.
+  {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-harness-'));
+    try {
+      fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'src', 'app.mjs'), 'export const app = 1;\n', 'utf8');
+      assert.equal(spawnSync('git', ['init'], { cwd: repo, encoding: 'utf8' }).status, 0);
+      assert.equal(runNode(ARMORY, ['init'], { cwd: repo }).status, 0);
+      const conv = 'bc-conv-1';
+      const noEnv = { ARMORY_SESSION_ID: '', CURSOR_CONVERSATION_ID: '' };
+      // CLI в shell Cursor видит сессию хука по CURSOR_CONVERSATION_ID.
+      const started = runNode(ARMORY, ['session', 'start', '--role', 'coordinator', '--profile', 'strict'], {
+        cwd: repo, env: { ARMORY_SESSION_ID: '', CURSOR_CONVERSATION_ID: conv },
+      });
+      assert.equal(started.status, 0, started.stderr + started.stdout);
+      assert.ok(fs.existsSync(path.join(repo, '.armory', 'sessions', `${conv}.json`)), 'сессия CLI названа id чата Cursor');
+      const payload = (extra) => ({ conversation_id: conv, session_id: conv, cursor_version: '1.0.0', cwd: repo, workspace_roots: [repo], ...extra });
+
+      // Быстрый хук находит сессию по payload, а не по env, и пускает правку в полный гейт.
+      const fastEdit = runNode(HOOK_FAST, ['before-edit', '--harness', 'cursor'], {
+        cwd: repo, env: noEnv, stdin: payload({ file_path: path.join(repo, 'src', 'app.mjs') }),
+      });
+      assert.notEqual(fastEdit.status, 0, 'strict coordinator не правит src: быстрый хук обязан передать правку в гейт');
+      assert.match(fastEdit.stdout, /"permission":"deny"/);
+
+      // Под Cursor вызов с `--harness claude` — дубль, тихий выход без учёта.
+      const dupFast = runNode(HOOK_FAST, ['before-edit', '--harness', 'claude'], {
+        cwd: repo, env: noEnv, stdin: payload({ file_path: path.join(repo, 'src', 'app.mjs') }),
+      });
+      assert.equal(dupFast.status, 0);
+      assert.equal(dupFast.stdout.trim(), '');
+      const ticksBefore = fs.readFileSync(path.join(repo, '.armory', 'tick', 'events.jsonl'), 'utf8').trim().split('\n').length;
+      const dupAfter = runNode(HOOK, ['after-edit', '--harness', 'claude'], {
+        cwd: repo, env: noEnv, stdin: payload({ file_path: path.join(repo, 'src', 'app.mjs') }),
+      });
+      assert.equal(dupAfter.status, 0);
+      const ticksAfter = fs.readFileSync(path.join(repo, '.armory', 'tick', 'events.jsonl'), 'utf8').trim().split('\n').length;
+      assert.equal(ticksAfter, ticksBefore, 'дубль под Cursor не пишет тик и не двигает счётчики');
+
+      // Shell: чтение и `2>&1` не запись; запись и удаление предка Canon — запись.
+      const shell = (command) => runNode(HOOK, ['before-shell', '--harness', 'cursor'], {
+        cwd: repo, env: noEnv, stdin: payload({ tool_input: { command } }),
+      });
+      for (const ok of ['node tools/armory.mjs status 2>&1 | head -3', 'cat armory_spec/canon/rules.json', 'node -e "[1].map((a) => a)"']) {
+        const res = shell(ok);
+        assert.equal(res.status, 0, `ложный отказ shell: ${ok}\n${res.stdout}`);
+      }
+      for (const bad of ['echo x > armory_spec/canon/rules.json', 'rm -rf armory_spec', 'cd src && rm -rf ../armory_spec/canon', 'git clean -fdx .', 'cp /tmp/x tools/armory.mjs']) {
+        const res = shell(bad);
+        assert.notEqual(res.status, 0, `запись мимо гейта: ${bad}`);
+      }
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base + evolve + drift + nested scope + harness session)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

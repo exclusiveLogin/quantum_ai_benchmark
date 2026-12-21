@@ -11,7 +11,8 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 const event = process.argv[2] || '';
-const sid = String(process.env.ARMORY_SESSION_ID || 'default').replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 80) || 'default';
+const harnessIdx = process.argv.indexOf('--harness');
+const harness = harnessIdx > 0 ? String(process.argv[harnessIdx + 1] || '') : '';
 let stdin = '';
 try { stdin = fs.readFileSync(0, 'utf8'); } catch { stdin = ''; }
 
@@ -42,6 +43,21 @@ function parsePayload(raw) {
 }
 
 const payload = parsePayload(stdin);
+// Дубль под Cursor: `.claude/settings.json` исполняется рядом с `.cursor/hooks.json` (см. armory-hook.mjs).
+if (harness === 'claude' && payload.cursor_version) {
+  process.exit(0);
+}
+// Тот же порядок, что у полного хука и `resolveSessionId`: id из payload харнесса важнее env.
+const sid = String(
+  payload.session_id
+  || payload.conversation_id
+  || process.env.ARMORY_SESSION_ID
+  || process.env.ORCA_TERMINAL_HANDLE
+  || process.env.HERDR_PANE_ID
+  || process.env.CURSOR_SESSION_ID
+  || process.env.CURSOR_CONVERSATION_ID
+  || 'default',
+).replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 80) || 'default';
 const toolInput = payload.tool_input || payload.input || {};
 const fileTarget = payload.file_path || toolInput.file_path || toolInput.path || toolInput.target_file || '';
 const cwd = payload.cwd || process.cwd();

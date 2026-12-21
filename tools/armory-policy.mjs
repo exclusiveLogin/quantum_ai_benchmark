@@ -35,6 +35,91 @@ const isArmoryMetaPath = (rel) => {
 };
 const isProbeOrTest = (rel) => /(?:^|\/)(?:probes|tests?|__tests__)\/|(?:\.probe|\.test|\.spec)\./i.test(normPath(rel));
 
+/** Корни защищённых наборов: удаление предка (`rm -rf armory_spec`) задевает их целиком. */
+const PROTECTED_ROOTS = [
+  'armory_spec/canon', 'armory_spec/config.json', 'armory_spec/overrides', 'armory_spec/process',
+  'armory_spec/codemode', 'ARMORY.md', 'schema/armory.mjs', 'tools', '.cursor/hooks.json',
+  '.claude/settings.json', '.cursor/skills', '.agents/skills',
+];
+const WRITE_VERBS = new Set(['rm', 'rmdir', 'unlink', 'shred', 'mv', 'cp', 'install', 'tee', 'touch', 'truncate', 'ln',
+  'del', 'erase', 'rd', 'Remove-Item', 'Move-Item', 'Copy-Item', 'New-Item', 'Set-Content', 'Out-File', 'Add-Content']);
+const DESTRUCTIVE_VERBS = new Set(['rm', 'rmdir', 'unlink', 'shred', 'del', 'erase', 'rd', 'Remove-Item', 'mv', 'Move-Item']);
+const DEST_ONLY_VERBS = new Set(['cp', 'install', 'Copy-Item']);
+
+/**
+ * Цели записи shell-команды в координатах скоупа.
+ *
+ * Пишет команда туда, куда смотрит редирект (`> file`, `2> file`), и в аргументы пишущих команд
+ * (`rm`, `mv`, `cp`, `tee`, `sed -i`, `git checkout|restore|clean`, PowerShell-аналоги). Упоминание пути
+ * без записи (`node tools/armory.mjs status 2>&1`, `cat armory_spec/canon/rules.json`) целью не считается.
+ * `cd <dir>` в цепочке сдвигает базу относительных путей. Разбор консервативный: `node -e` с записью
+ * в fs не виден — это ловит слой эффекта (`tamper`).
+ *
+ * @param {string} root
+ * @param {string} command
+ * @param {string} [cwd]
+ * @returns {{ rel: string, destructive: boolean }[]}
+ */
+export function shellWriteTargets(root, command, cwd = process.cwd()) {
+  const out = [];
+  let base = path.resolve(cwd || process.cwd());
+  const push = (raw, destructive) => {
+    const clean = String(raw || '').replace(/^['"]|['"]$/g, '');
+    if (!clean || clean.startsWith('-') || clean.startsWith('$')) return;
+    const globAt = clean.search(/[*?[]/);
+    const literal = globAt >= 0 ? clean.slice(0, globAt).replace(/[^/\\]*$/, '') : clean;
+    const abs = path.resolve(base, literal || '.');
+    const rel = normPath(path.relative(root, abs));
+    if (rel.startsWith('..') || path.isAbsolute(rel)) return;
+    out.push({ rel: rel === '' ? '.' : rel, destructive: destructive || globAt >= 0 });
+  };
+  const segments = String(command || '').split(/&&|\|\||;|\||\n/);
+  for (const seg of segments) {
+    const redirRx = /(^|[^=\-<>&\d])(?:\d|&)?>>?(?!&)\s*([^\s;|&<>()]+)/g;
+    let m;
+    while ((m = redirRx.exec(seg))) push(m[2], false);
+    const tokens = seg.replace(/\\/g, '/').split(/[\s'"]+/).filter(Boolean);
+    if (tokens[0] === 'cd' && tokens[1]) {
+      base = path.resolve(base, tokens[1]);
+      continue;
+    }
+    for (let i = 0; i < tokens.length; i += 1) {
+      const verb = tokens[i].split('/').pop();
+      let args = null;
+      let destructive = false;
+      let destOnly = false;
+      if (WRITE_VERBS.has(verb)) {
+        args = tokens.slice(i + 1);
+        destructive = DESTRUCTIVE_VERBS.has(verb);
+        destOnly = DEST_ONLY_VERBS.has(verb);
+      } else if (verb === 'sed' && tokens.slice(i + 1).some((t) => /^-i/.test(t) || t === '--in-place')) {
+        const rest = tokens.slice(i + 1).filter((t) => !t.startsWith('-'));
+        args = tokens.slice(i + 1).includes('-e') ? rest : rest.slice(1);
+      } else if (verb === 'git' && ['checkout', 'restore', 'clean'].includes(tokens[i + 1])) {
+        const rest = tokens.slice(i + 2);
+        const dash = rest.indexOf('--');
+        args = tokens[i + 1] === 'checkout' ? (dash >= 0 ? rest.slice(dash + 1) : rest) : rest;
+        destructive = tokens[i + 1] === 'clean';
+        if (destructive && !args.some((t) => !t.startsWith('-'))) args = [...args, '.'];
+      } else if (verb === 'find' && tokens.includes('-delete')) {
+        args = tokens.slice(i + 1, tokens.findIndex((t, k) => k > i && t.startsWith('-')));
+        destructive = true;
+      }
+      if (!args) continue;
+      const paths = args.filter((t) => t !== '--' && !t.startsWith('-'));
+      for (const p of (destOnly ? paths.slice(-1) : paths)) push(p, destructive);
+      break;
+    }
+  }
+  return out;
+}
+
+/** Цель задевает путь `prefix`: сама внутри него или (для удаления) его предок. */
+function targetTouches(t, prefix) {
+  if (t.rel === prefix || t.rel.startsWith(`${prefix}/`)) return true;
+  return t.destructive && (t.rel === '.' || prefix.startsWith(`${t.rel}/`));
+}
+
 /** Путь правки в координатах выбранного скоупа: абсолютный или относительный от cwd. */
 function scopeRel(root, targetRaw) {
   const raw = String(targetRaw || '');
@@ -50,7 +135,7 @@ function scopeRel(root, targetRaw) {
  *
  * @param {string} root
  * @param {import('../schema/armory.mjs').ArmorySession | null} session
- * @param {{ kind: 'edit'|'shell', target: string }} action
+ * @param {{ kind: 'edit'|'shell', target: string, cwd?: string }} action  `cwd` — каталог shell-команды
  * @returns {{ decision: 'allow'|'warn'|'deny', reason: string, canonHints: string[] }}
  */
 export function evaluatePolicy(root, session, action) {
@@ -111,9 +196,9 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
     return { decision: 'allow', reason: 'architect: правка Canon разрешена (чужих busy-сессий нет)', canonHints };
   }
 
-  if (action.kind === 'shell' && /armory_spec\/canon|armory_spec\\canon/i.test(targetRaw)) {
-    const looksLikeWrite = /(?:>|>>|Set-Content|Out-File|Add-Content|sed\s+-i|tee\b|rm\b|del\b|mv\b)/i.test(targetRaw);
-    if (looksLikeWrite) {
+  const writeTargets = action.kind === 'shell' ? shellWriteTargets(root, targetRaw, action.cwd) : [];
+  if (action.kind === 'shell' && writeTargets.some((t) => targetTouches(t, 'armory_spec/canon'))) {
+    {
       if (session?.role !== 'architect') {
         return {
           decision: 'deny',
@@ -149,9 +234,10 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
       };
     }
   }
-  if (action.kind === 'shell' && /armory_spec\/config\.json|armory_spec\\config\.json/i.test(targetRaw)) {
-    const looksLikeWrite = /(?:>|>>|Set-Content|Out-File|Add-Content|sed\s+-i|tee\b|rm\b|del\b|mv\b|config\s+set)/i.test(targetRaw);
-    if (looksLikeWrite) {
+  if (action.kind === 'shell') {
+    const configWrite = writeTargets.some((t) => targetTouches(t, 'armory_spec/config.json'))
+      || (/armory_spec[\\/]config\.json/i.test(targetRaw) && /config\s+set/i.test(targetRaw));
+    if (configWrite) {
       const cfg = readArmoryConfig(root);
       if (cfg.override || session.role !== 'architect') {
         return {
@@ -171,8 +257,8 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
       canonHints,
     };
   }
-  if (action.kind === 'shell' && session.role !== 'architect' && /armory_spec[\\/](?:overrides|tasks[\\/][^\\/\s]+[\\/]overrides)/i.test(targetRaw)) {
-    if (/(?:>|>>|Set-Content|Out-File|Add-Content|sed\s+-i|tee\b|rm\b|del\b|mv\b)/i.test(targetRaw)) {
+  if (action.kind === 'shell' && session.role !== 'architect') {
+    if (writeTargets.some((t) => isOverridePath(t.rel) || targetTouches(t, 'armory_spec/overrides'))) {
       return {
         decision: 'deny',
         reason: `Fail-closed: shell-правка оверрайдов трасс запрещена для роли ${session.role}. Переключись в architect.`,
@@ -188,13 +274,13 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
   const meta = session.taskId ? readTaskMeta(root, session.taskId) : null;
 
   if (action.kind === 'shell' && session.role !== 'architect') {
-    const looksLikeWrite = /(?:>|>>|Set-Content|Out-File|Add-Content|sed\s+-i|tee\b|rm\b|del\b|mv\b|cp\b|git\s+checkout)/i.test(targetRaw);
-    const mentioned = String(targetRaw).replace(/\\/g, '/').split(/[\s'"]+/).map((part) => normPath(part));
-    const hit = mentioned.find((part) => protectedSetOf(part));
-    if (looksLikeWrite && hit) {
+    const hit = writeTargets.find((t) => protectedSetOf(t.rel)
+      || (t.destructive && PROTECTED_ROOTS.some((r) => t.rel === '.' || t.rel === r || r.startsWith(`${t.rel}/`))));
+    if (hit) {
+      const set = protectedSetOf(hit.rel) || 'protected';
       return {
         decision: 'deny',
-        reason: `Fail-closed: запись в защищённый набор ${protectedSetOf(hit)} (${hit}) запрещена для роли ${session.role}. Переключись в architect.`,
+        reason: `Fail-closed: запись в защищённый набор ${set} (${hit.rel}) запрещена для роли ${session.role}. Переключись в architect.`,
         canonHints,
       };
     }

@@ -139,6 +139,12 @@ const args = parseCliArgs(argv.slice(1));
 const harness = String(args.harness && args.harness !== true ? args.harness : 'cli');
 const payload = readStdinJson();
 
+// Cursor исполняет и свой `.cursor/hooks.json`, и `.claude/settings.json`. Второй вызов под Cursor —
+// дубль: гейт уже решён записью `--harness cursor`, а счётчики сессии удвоились бы.
+if (harness === 'claude' && payload.cursor_version) {
+  process.exit(0);
+}
+
 const startDir = payload.cwd || payload.workspace_roots?.[0] || process.cwd();
 const toolInputEarly = payload.tool_input || payload.input || {};
 const fileTargetEarly = payload.file_path || toolInputEarly.file_path || toolInputEarly.path || toolInputEarly.target_file || args.file || '';
@@ -493,7 +499,7 @@ if (event === 'before-shell') {
     emitHarnessResponse(harness, { allow: true });
     process.exit(0);
   }
-  const res = evaluatePolicy(root, session, { kind: 'shell', target: shellTarget });
+  const res = evaluatePolicy(root, session, { kind: 'shell', target: shellTarget, cwd: startDir });
   logTick(root, sid, 'before-shell', { decision: res.decision });
   if (res.decision === 'deny') {
     const denyLook = session?.status === 'blocked' ? `.armory/sessions/${sid}.json` : 'ARMORY.md';
