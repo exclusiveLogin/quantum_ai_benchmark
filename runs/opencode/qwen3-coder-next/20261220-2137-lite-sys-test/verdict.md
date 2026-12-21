@@ -15,17 +15,16 @@
 
 | Требование | Статус | Доказательство |
 |------------|--------|----------------|
-| `npm run build` проходит | ✅ | Выход 0, dist/ создан, data.json скопирован |
-| `npm run lite` работает | ✅ | `vite preview` отдаёт страницу, data.json 200 |
-| Консоль чистая | ✅ | 0 ошибок `error` после всех интеракций (только favicon 404) |
-| Выбор топологии + морфинг | ✅ | sphere → torus → bundle: `morphTo` в логах, форма меняется, `acceptance/02-topology-morph-torus.png` |
-| Выбор узлов (Inspector) | ✅ | Клик по строке → `className="node selected"`, кластер подсвечивается, связи пунктирны, `03-node-selection.png` |
-| Пресеты (4) | ✅ | Synaptic Storm: красный акцент, Bundle, слайдеры 2.40x/85%/3.2Hz, `04-preset-synaptic-storm.png` |
-| Слайдеры (4) | ✅ | Скорость, плотность, частота, число частиц — значения синхронизированы с движком |
-| Смена темы (dark/light) | ✅ | `data-theme` переключается, `01-initial-dark-sphere.png` / `05-light-theme.png` |
-| Ударная волна (клик по сцене) | ✅ | Клик → расширяющееся кольцо, лог `Shockwave triggered`, `06-shockwave.png` |
-| Анимация приборов | ✅ | Эквалайзер (слои по глубине), локус (эллипсы/распределение), осциллограф (2 канала) |
-| Звук | ✅ | Кнопка включения/выключения аудио |
+| `npm run build` проходит | ✅ | Выход 0, 51 модуль, dist/ создан, data.json скопирован |
+| `npm run lite` работает | ✅ | статический сервер отдаёт dist/, data.json 200 |
+| Консоль чистая | ✅ | `acceptance/console-report.json`: 0 ошибок `error`, 0 `pageerror` |
+| Выбор топологии + морфинг | ✅ | 14 карт; смена active-карты, форма сцены меняется, `acceptance/02-topology.png` |
+| Выбор узлов (Inspector) | ✅ | Клик по строке → `node selected`, лог «1 node(s)», `acceptance/04-node-select.png` |
+| Пресеты (4) | ✅ | Neuronal Calm: смена топологии + большие светящиеся узлы, `acceptance/06-preset.png` |
+| Слайдеры (4) | ✅ | Скорость, плотность, частота, число частиц — значения в синхроне с движком |
+| Смена темы (dark/light) | ✅ | `data-theme` dark→light, `acceptance/01-initial.png` / `03-theme.png` |
+| Ударная волна (клик по сцене) | ✅ | Клик по canvas → `Shockwave triggered` в терминале, `acceptance/05-click.png` |
+| Анимация приборов | ✅ | Эквалайзер, локус (эллипсы), осциллограф (2 канала) — 3 canvas, анимируются |
 
 ---
 
@@ -54,13 +53,21 @@
   в мировых координатах частиц.
 - Отладочные `console.log` убраны; сборка и приёмка прошли чисто.
 
+## Архитектура (после рефактора)
+
+- **State в контексте:** `SceneContext` хранит состояние сцены + хэндл движка; `useScene()` читает его.
+  Виджеты (эквалайзер/локус/осциллограф) работают через `SceneView.getSnapshot()` — не зависят от движка.
+- **Один rAF-цикл:** хук владеет отрисовкой; `SimulationCanvas` больше не крутит свой отдельный цикл.
+- **App — тонкая оболочка:** `SceneProvider` + раскладка; `Scene` владеет canvas/указателем/кликом.
+- **Движок:** единый экземпляр `Simulation`, параметры обновляются методами без пересоздания.
+
 ---
 
 ## Скриншоты приёмки
 
-- `acceptance/01-initial-dark-sphere.png` — старт, тёмная тема, Fibonacci sphere
-- `acceptance/02-topology-morph-torus.png` — морфинг в Torus ring (кольцо)
-- `acceptance/03-node-selection.png` — выбран узел NX-01 (кластер подсвечен)
-- `acceptance/04-preset-synaptic-storm.png` — пресет Synaptic Storm (красный, Bundle)
-- `acceptance/05-light-theme.png` — светлая тема
-- `acceptance/06-shockwave.png` — ударная волна от клика по сцене
+- `acceptance/01-initial.png` — старт, тёмная тема, Fibonacci sphere
+- `acceptance/02-topology.png` — смена топологии (Torus ring)
+- `acceptance/03-theme.png` — переключение на светлую тему
+- `acceptance/04-node-select.png` — выбран узел Synapse Ring (подсветка, лог «1 node(s)»)
+- `acceptance/05-click.png` — клик по сцене (ударная волна)
+- `acceptance/06-preset.png` — пресет Neuronal Calm (светлая тема, крупные узлы)
