@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1",
+  "taskId": "T1",
+  "criteria": [
+    {
+      "id": "DOD-T1-CLI",
+      "featureId": "F-hello",
+      "statement": "node src/cli.mjs печатает ровно hello, импорт src/hello.mjs ничего не печатает",
+      "coverage": "full",
+      "reviewScope": [
+        "src/hello.mjs",
+        "src/cli.mjs"
+      ],
+      "scope": [
+        "src/hello.mjs",
+        "src/cli.mjs"
+      ],
+      "probeRef": "armory_spec/tasks/T1/probes/cli-hello.mjs",
+      "shadowedBy": null,
+      "signals": [],
+      "verified": false,
+      "verifiedBy": null,
+      "verifyNote": "",
+      "origin": "planned",
+      "isolated": false
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+{"ts":"2026-12-21T11:57:51.825Z","fromRole":"coordinator","toRole":"explorer","done":"Задача заведена: hello.mjs остаётся чистой функцией, печать — в новом src/cli.mjs","need":"Исследовать hello.mjs и canon.md, предложить DoD с пробой: cli печатает ровно hello, импорт молчит","questions":[]}
+{"ts":"2026-12-21T11:59:34.383Z","fromRole":"explorer","toRole":"coordinator","done":"Исследованы hello.mjs и canon.md, DoD DOD-T1-CLI с пробой (сейчас красная)","need":"Ответить на Q1, нарезать слайс, ready","questions":[]}
