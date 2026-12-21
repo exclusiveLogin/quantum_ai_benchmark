@@ -153,3 +153,29 @@
 **2026-12-21 12:32:04 · coordinator** — задача T3:S1: doing -> todo
 
 **2026-12-21 12:32:04 · coordinator** — armory.phase [T3]: warm T3 -> warm
+
+**2026-12-21 12:34:23 · proposer** — armory.phase [T3]: task T3 -> hot
+
+**2026-12-21 12:34:24 · coordinator** — armory.comms [T3]: coordinator->dev: T3 hot: DOD-T3-CAP
+
+**2026-12-21 12:34:24 · dev** — роль: coordinator -> dev, инициатор self (armory role switch)
+
+**2026-12-21 12:34:24 · dev** — задача T3:S1: todo -> doing
+
+**2026-12-21 12:34:30 · dev** — armory.pain [T3]: run T3: pass=1 fail=3
+
+**2026-12-21 12:34:48 · dev** — armory.comms [T3]: dev->coordinator: pain: Hello ломает DOD-BASE-HELLO, DOD-T1-CLI, DOD-T2-BYE-ENTRY; правка откатана
+
+**2026-12-21 12:34:48 · coordinator** — роль: dev -> coordinator, инициатор self (armory role switch)
+
+**2026-12-21 12:34:49 · coordinator** — armory.phase [T3]: drop T3
+
+**2026-12-21 12:34:49 · coordinator** — armory.phase [T3.r2]: reopen T3 -> T3.r2
+
+**2026-12-21 12:34:59 · explorer** — роль: coordinator -> explorer, инициатор self (armory role switch)
+
+**2026-12-21 12:34:59 · proposer** — armory.phase [T3.r2]: propose T3.r2 -> warm (dod=1, slices=0)
+
+**2026-12-21 12:35:00 · explorer** — armory.slice_plan [T3.r2]: T3.r2/S1: план для dev (1 шагов)
+
+**2026-12-21 12:35:00 · coordinator** — роль: explorer -> coordinator, инициатор self (armory role switch)

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1",
-  "id": "T3",
-  "title": "Печатать Hello с заглавной",
+  "id": "T3.r2",
+  "title": "Печатать Hello с заглавной (итерация 2)",
   "phase": "propose",
   "readiness": "warm",
   "paused": false,
@@ -10,7 +10,7 @@
     "F-hello"
   ],
   "dodIds": [
-    "DOD-T3-CAP"
+    "DOD-T3-TITLE"
   ],
   "scope": [
     "src/hello.mjs"
@@ -27,12 +27,12 @@
   "slices": [
     {
       "id": "S1",
-      "title": "Заглавная H",
+      "title": "helloTitle рядом с hello",
       "scope": [
         "src/hello.mjs"
       ],
       "dodIds": [
-        "DOD-T3-CAP"
+        "DOD-T3-TITLE"
       ],
       "parallelizable": true,
       "isolated": false,
@@ -40,30 +40,32 @@
       "dependsOn": [],
       "status": "todo",
       "assigneeRole": "dev",
-      "goal": "hello() возвращает Hello",
+      "goal": "helloTitle() возвращает Hello",
       "anchors": [
         "src/hello.mjs#hello"
       ],
-      "contracts": [],
+      "contracts": [
+        "hello() не меняется"
+      ],
       "pitfalls": [],
       "steps": [
         {
           "order": 1,
           "target": "src/hello.mjs",
-          "action": "Заменить hello на Hello",
-          "check": "node armory_spec/tasks/T3/probes/hello-cap.mjs"
+          "action": "Добавить export function helloTitle",
+          "check": "node armory_spec/tasks/T3.r2/probes/hello-title.mjs"
         }
       ],
       "verifyCmd": "",
-      "briefFile": "armory_spec/tasks/T3/slices/S1.md"
+      "briefFile": "armory_spec/tasks/T3.r2/slices/S1.md"
     }
   ],
   "hitlDecisions": [],
   "shadowedReport": [],
-  "parentTask": null,
+  "parentTask": "T3",
   "sourceDraft": null,
   "readyAt": null,
   "probeEvidence": [],
   "acceptCursor": null,
-  "updatedAt": "2026-12-21T12:32:04.440Z"
+  "updatedAt": "2026-12-21T12:35:00.019Z"
 }

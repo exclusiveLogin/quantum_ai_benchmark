@@ -1,0 +1,2 @@
+{"ts":"2026-12-21T12:34:23.989Z","fromRole":"coordinator","toRole":"dev","done":"T3 hot: DOD-T3-CAP","need":"hello() -> Hello, run","questions":[]}
+{"ts":"2026-12-21T12:34:48.730Z","fromRole":"dev","toRole":"coordinator","done":"pain: Hello ломает DOD-BASE-HELLO, DOD-T1-CLI, DOD-T2-BYE-ENTRY; правка откатана","need":"решение: отдельная helloTitle() итерацией .r2","questions":[]}
