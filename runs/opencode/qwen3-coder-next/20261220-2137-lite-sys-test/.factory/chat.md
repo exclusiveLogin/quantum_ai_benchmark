@@ -49,3 +49,5 @@
 **2026-12-20 20:41:56 · developer** — проверка `npm run verify --check` -> 0
 
 **2026-12-20 20:42:01 · lead** — финиш: done
+
+**2026-12-21 18:39:53 · developer** — проверка `node acceptance-test.mjs` -> 0
