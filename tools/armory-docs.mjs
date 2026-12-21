@@ -254,7 +254,10 @@ export function scanZombies(root) {
   const cfg = readArmoryConfig(root);
   const days = cfg.zombie?.windowDays || 180;
   const files = walk(root).filter((rel) => /\.(m?js|cjs)$/.test(rel) && !rel.startsWith('armory_spec/') && !rel.startsWith('tools/'));
-  const probes = walk(root).filter((rel) => rel.includes('/probes/') && /\.(m?js|cjs)$/.test(rel));
+  const probes = walk(root).filter((rel) => /(^|\/)probes\//.test(rel) && /\.(m?js|cjs)$/.test(rel));
+  const baselineProbes = (readJson(path.join(root, 'armory_spec', 'baseline', 'index.json'), { criteria: [] }).criteria || [])
+    .map((c) => c.probeRef).filter(Boolean);
+  probes.push(...baselineProbes);
   const extra = (cfg.entryPoints || []).flatMap((pat) => files.filter((rel) => matchScope(rel, [pat])));
   const entries = new Set([...packageEntries(root), ...probes, ...extra].map(normPath));
   const incoming = new Map();

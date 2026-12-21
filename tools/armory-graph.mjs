@@ -458,7 +458,7 @@ export function syncTriadGraph(root) {
   const allScopes = [
     ...canon.rules.filter((r) => !r.scope.includes('global')).map((r) => ({ id: r.id, scope: r.scope, domain: null })),
     ...features.map((f) => ({ id: f.id, scope: (f.codeRefs || []).map((c) => normPath(c.file)).filter(Boolean), domain: f.domain || 'core', viaImplements: true })),
-    ...(baseline.criteria || []).map((c) => ({ id: c.id, scope: c.scope || [], domain: null })),
+    ...(baseline.criteria || []).map((c) => ({ id: c.id, scope: [...(c.scope || []), ...(c.probeRef ? [normPath(c.probeRef)] : [])], domain: null })),
     ...tasks.map((t) => ({ id: `TASK:${t.id}`, scope: t.scope, domain: null })),
   ];
 

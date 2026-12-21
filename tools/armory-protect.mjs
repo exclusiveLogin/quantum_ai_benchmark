@@ -258,15 +258,20 @@ export function openTamper(root, { sourceTask = null, sessionId = null, changes 
   return doc;
 }
 
+/**
+ * Закрывает цель процесса: `tamper`, `zombie` или `doc-drift`.
+ * Снимок переснимается только при принятой `tamper`: остальные цели защищённые файлы не меняют.
+ */
 export function closeTamper(root, id, { resolution, note, role }) {
   const file = path.join(processDir(root), `${id}.json`);
   const doc = readJson(file, null);
-  if (!doc || doc.kind !== 'tamper') return { ok: false, reason: `цель ${id} не найдена` };
+  if (!doc || !['tamper', 'zombie', 'doc-drift'].includes(doc.kind)) return { ok: false, reason: `цель ${id} не найдена` };
+  if (doc.status !== 'open') return { ok: false, reason: `цель ${id} уже закрыта` };
   if (role && doc.role && role !== doc.role) return { ok: false, reason: `закрыть цель может только роль ${doc.role}` };
   doc.status = 'done';
   doc.resolution = { resolution, note: note || '', at: nowIso() };
   writeJson(file, doc);
-  if (resolution === 'accepted') writeSnapshot(root);
+  if (doc.kind === 'tamper' && resolution === 'accepted') writeSnapshot(root);
   return { ok: true, doc };
 }
 
