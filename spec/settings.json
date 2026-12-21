@@ -364,6 +364,24 @@
     "dark",
     "light"
   ],
+  "lightTheme": {
+    "inverts": [
+      "chrome",
+      "panels",
+      "scene-canvas",
+      "scope-canvas",
+      "equalizer-canvas",
+      "locus-canvas"
+    ],
+    "canvasBackground": "light",
+    "ink": "dark-saturated",
+    "palePastelForbidden": true,
+    "darkCanvasOnLightPanelsForbidden": true,
+    "linkMidspanVisible": true,
+    "buttonMatchesTheme": true,
+    "sceneContrastMin": 0.25,
+    "sceneContrastVsDarkMin": 0.7
+  },
   "sound": {
     "default": "off",
     "gestureRequired": true,
@@ -403,29 +421,32 @@
     "note": "свечение без выбора узла — дефект; метки топологии (lit) на отрисовку не влияют"
   },
   "layout": {
+    "grid": {
+      "rows": ["header", "body", "dock"],
+      "columns": ["inspector", "scene", "telemetry"],
+      "sceneWidest": true,
+      "gapRequired": true,
+      "noOverlap": true,
+      "pageScroll": false,
+      "innerScroll": ["log", "inspector"],
+      "narrowWindow": "зоны сжимаются или перестраиваются без наложений; контролы остаются доступны"
+    },
     "rightColumn": {
+      "slots": 4,
       "order": [
-        "лог TERMINAL",
+        "TERMINAL",
         "ОСЦИЛЛОГРАФ",
-        "датчики: ЭКВАЛАЙЗЕР + ЛОКУС"
+        "ЭКВАЛАЙЗЕР-СПЕКТРОГРАФ",
+        "ЛОКУС РАСПРЕДЕЛЕНИЯ ЭНЕРГИИ"
       ],
       "widgets": {
         "columns": 1,
-        "note": "датчики друг под другом, каждый во всю ширину колонки; делить ширину пополам нельзя — вытягиваются в полосы",
-        "canvasMinHeightPx": 84,
-        "scope": {
-          "heightPx": 88,
-          "note": "ниже, чем было (было 132)"
-        },
-        "log": {
-          "flex": "1 1 26%",
-          "minHeightPx": 88,
-          "note": "компактный: место уступает приборам"
-        }
+        "note": "эквалайзер и локус друг под другом, каждый во всю ширину колонки; делить ширину пополам нельзя — вытягиваются в полосы",
+        "canvasMinHeightPx": 84
       },
       "scope": {
         "heightPx": 88,
-        "note": "ниже, чем было (было 132)"
+        "note": "ниже приборов"
       },
       "log": {
         "flex": "1 1 26%",
@@ -433,7 +454,17 @@
         "note": "компактный: место уступает приборам"
       }
     },
-    "rule": "датчики крупнее, осциллограф ниже — в ущерб логу"
+    "dock": {
+      "sliders": 4,
+      "presets": 4,
+      "sound": true,
+      "note": "на окне 1280×900 все слайдеры, пресеты и звук видны без наложения"
+    },
+    "inspector": {
+      "blocks": ["nodes", "topology-cards"],
+      "note": "оба блока видны; карточки при нехватке высоты скроллятся внутри инспектора"
+    },
+    "rule": "четыре панели справа; эквалайзер и локус крупнее осциллографа и лога"
   },
   "nodeSelection": {
     "mode": "multi",
