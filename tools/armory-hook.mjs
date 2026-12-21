@@ -25,6 +25,7 @@ import {
   hasArmoryOverlay,
   isDir,
   listActiveTasks,
+  listSessions,
   markFailuresStale,
   normPath,
   nowIso,
@@ -172,6 +173,20 @@ const root = resolveHookRoot();
 const sid = resolveSessionId(args.session || payload.session_id || payload.conversation_id);
 const activeOverlay = hasArmoryOverlay(root);
 let session = activeOverlay ? readSession(root, sid) : null;
+
+/**
+ * Клиент без id сессии при живых сессиях скоупа: гейты считает строжайшая политика (strict coordinator).
+ * Сессия не пишется на диск — это только мерка для `before-edit` / `before-shell`.
+ */
+const anonymousGate = !session && sid === 'default' && activeOverlay && listSessions(root).length > 0
+  ? {
+    schemaVersion: ARMORY_SCHEMA_VERSION, sessionId: 'default', harness, role: 'coordinator', status: 'busy', statusReason: '',
+    blockedBy: null, taskId: null, phase: null, profile: 'strict', strict: true, gates: 'confirm',
+    activeSkill: 'armory-coordinator', seq: 0, injectedSeq: 0, canonHash: null, seenCanon: [], overridesHash: null,
+    lastBusAt: null, tickCount: 0, editsSinceLastRun: 0, startedAt: nowIso(), lastCheckAt: null, lastJournalAt: null, lastCompactAt: null,
+  }
+  : null;
+const anonymousNote = (reason) => (anonymousGate ? `событие без id сессии (строжайшая политика): ${reason}` : reason);
 
 if (event === 'after-tool') {
   const { goal, changes } = effectAfterTool(root, session);
@@ -435,7 +450,8 @@ if (event === 'before-edit') {
     emitHarnessResponse(harness, { allow: true });
     process.exit(0);
   }
-  const res = evaluatePolicy(root, session, { kind: 'edit', target: absFileTarget || fileTarget });
+  const res = evaluatePolicy(root, session || anonymousGate, { kind: 'edit', target: absFileTarget || fileTarget });
+  res.reason = anonymousNote(res.reason);
   logTick(root, sid, 'before-edit', { file: fileTarget, decision: res.decision });
   if (res.decision === 'deny') {
     const denyLook = session?.status === 'blocked'
@@ -443,7 +459,7 @@ if (event === 'before-edit') {
       : (String(fileTarget).replace(/\\/g, '/').includes('armory_spec/canon')
         ? 'armory_spec/canon/rules.json'
         : (session?.taskId ? `armory_spec/tasks/${session.taskId}/meta.json` : 'ARMORY.md'));
-    const xml = formatArmoryXml('policy', { decision: 'deny', role: session?.role || 'none', look: denyLook }, res.reason);
+    const xml = formatArmoryXml('policy', { decision: 'deny', role: (session || anonymousGate)?.role || 'none', look: denyLook }, res.reason);
     emitHarnessResponse(harness, { allow: false, context: xml, message: renderRefusal({ code: 'hook-deny', reason: res.reason, why: res.reason }) });
     process.exit(2);
   }
@@ -499,11 +515,12 @@ if (event === 'before-shell') {
     emitHarnessResponse(harness, { allow: true });
     process.exit(0);
   }
-  const res = evaluatePolicy(root, session, { kind: 'shell', target: shellTarget, cwd: startDir });
+  const res = evaluatePolicy(root, session || anonymousGate, { kind: 'shell', target: shellTarget, cwd: startDir });
+  res.reason = anonymousNote(res.reason);
   logTick(root, sid, 'before-shell', { decision: res.decision });
   if (res.decision === 'deny') {
     const denyLook = session?.status === 'blocked' ? `.armory/sessions/${sid}.json` : 'ARMORY.md';
-    const xml = formatArmoryXml('policy', { decision: 'deny', role: session?.role || 'none', look: denyLook }, res.reason);
+    const xml = formatArmoryXml('policy', { decision: 'deny', role: (session || anonymousGate)?.role || 'none', look: denyLook }, res.reason);
     emitHarnessResponse(harness, { allow: false, context: xml, message: renderRefusal({ code: 'hook-deny', reason: res.reason, why: res.reason }) });
     process.exit(2);
   }

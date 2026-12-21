@@ -69,7 +69,11 @@ const root = process.env.ARMORY_SCOPE
   : walkUp(start);
 const sessionFile = path.join(root, '.armory', 'sessions', `${sid}.json`);
 const protectedHit = /armory_spec\/(?:canon|config\.json|overrides|process|codemode)|tools\/armory|\.cursor\/hooks\.json|\.claude\/settings\.json|ARMORY\.md/.test(stdin);
-const fast = !fs.existsSync(sessionFile) && !protectedHit && event === 'before-edit';
+// Событие без id при живых сессиях скоупа ядро проверяет строжайшей политикой.
+const anonymousLive = sid === 'default' && (() => {
+  try { return fs.readdirSync(path.join(root, '.armory', 'sessions')).some((n) => n.endsWith('.json')); } catch { return false; }
+})();
+const fast = !fs.existsSync(sessionFile) && !anonymousLive && !protectedHit && event === 'before-edit';
 if (fast) {
   process.stdout.write(`${JSON.stringify({ continue: true })}\n`);
   process.exit(0);

@@ -1927,6 +1927,23 @@ try {
         assert.notEqual(res.status, 0, `git push мимо гейта: ${bad}`);
         assert.match(res.stdout, /git push/);
       }
+
+      // Событие без id сессии при живой сессии скоупа: строжайшая политика, а не общий `default`.
+      const anon = (extra) => ({ cursor_version: '1.0.0', cwd: repo, workspace_roots: [repo], ...extra });
+      const anonEdit = runNode(HOOK_FAST, ['before-edit', '--harness', 'cursor'], {
+        cwd: repo, env: noEnv, stdin: anon({ file_path: path.join(repo, 'src', 'app.mjs') }),
+      });
+      assert.notEqual(anonEdit.status, 0, 'правка без id не проходит мимо гейтов');
+      assert.match(anonEdit.stdout, /без id сессии/);
+      const anonShell = (command) => runNode(HOOK, ['before-shell', '--harness', 'cursor'], { cwd: repo, env: noEnv, stdin: anon({ tool_input: { command } }) });
+      assert.notEqual(anonShell('printf "" >> src/app.mjs').status, 0, 'shell-запись без id под strict');
+      assert.equal(anonShell('cat src/app.mjs').status, 0, 'чтение без id не запрещено');
+      assert.equal(fs.existsSync(path.join(repo, '.armory', 'sessions', 'default.json')), false, 'мерка без id не пишет сессию');
+      assert.equal(runNode(ARMORY, ['session', 'end'], { cwd: repo, env: { ARMORY_SESSION_ID: '', CURSOR_CONVERSATION_ID: conv } }).status, 0);
+      const anonFree = runNode(HOOK_FAST, ['before-edit', '--harness', 'cursor'], {
+        cwd: repo, env: noEnv, stdin: anon({ file_path: path.join(repo, 'src', 'app.mjs') }),
+      });
+      assert.equal(anonFree.status, 0, 'без живых сессий Armory выключен и правка без id свободна');
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
     }
