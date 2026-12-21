@@ -95,3 +95,7 @@
 **2026-12-21 12:19:51 · proposer** — armory.phase [T2.r2]: propose T2.r2 -> warm (dod=1, slices=0)
 
 **2026-12-21 12:19:56 · explorer** — armory.slice_plan [T2.r2]: T2.r2/S1: план для dev (1 шагов)
+
+**2026-12-21 12:20:23 · architect** — роль: explorer -> architect, инициатор self (armory role switch)
+
+**2026-12-21 12:20:29 · coordinator** — роль: architect -> coordinator, инициатор self (armory role switch)
