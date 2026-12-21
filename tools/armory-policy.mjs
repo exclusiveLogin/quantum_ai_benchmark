@@ -377,7 +377,7 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
           : 'ветка не названа явно или push опасный (--all, --mirror, --tags, удаление, --force)';
         return {
           decision: 'deny',
-          reason: `${profile}: git push в активной Armory-сессии требует явного решения пользователя: ${what}. Решение оператор пишет в чат строкой \`armory: разрешаю push <ветка>\`; агент его не записывает.`,
+          reason: `${profile}: git push в активной Armory-сессии требует явного решения пользователя: ${what}. Решение оператор даёт сообщением в чат — ответом на вопрос Армори или строкой \`armory: разрешаю push <ветка>\`; агент его не записывает.`,
           canonHints,
         };
       }
