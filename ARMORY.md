@@ -51,6 +51,7 @@
 - **Статусы сессий (`busy` | `stopped` | `blocked`):**
   - `busy` — идёт работа; `stopped` — штатная остановка (`session stop` или чистый `stop`); `blocked` — принудительный стоп-кран сверху (`session block` / `msg --block` / `canon_lock`).
   - Вход в `architect` и правка `armory_spec/canon/**` запрещены, пока есть чужие `busy`-сессии; при осознанном переключении `--lock-sessions` ставит их в `blocked`, а выход `--unlock-sessions` или `session unblock --canon-lock` возвращает в работу.
+  - Заблокированная сессия сама блок не снимает (`unblock`, `block`, `resume --force` — отказ): снимает другая сессия или человек. `archive` и `drop` снимают задачу со всех сессий на ней. Откуда берётся id сессии и как живут несколько сессий — [`doc/armory-scopes.md`](doc/armory-scopes.md), раздел 8.
 - **Профили строгости и проектный конфиг (`armory_spec/config.json`):**
   > Регламент ведения задачи **единый для всех моделей** (`new → propose → slice → ready → implement → diffuse → archive`). Профили не отменяют этапы (нарезку `slices`, `DoD` и вычитку перед `archive`), а определяют шлагбаумы на `Edit` и возможность пакетного прохождения этапов:
   - **Приоритет выбора профиля:**
@@ -58,7 +59,7 @@
     2. Если `"override": false` (по умолчанию) — конфиг `armory_spec/config.json` **перебивает дефолты хуков**, но **явная просьба пользователя** (при старте по триггеру, командой «переключи режим на …» или через `session profile --to ...`) **перебивает конфиг**.
   - **`balanced` (дефолт — для умных моделей):** единый регламент, но без «тыканья» по мелким шлагбаумам — допускает параллельную пакетную постановку (`new ... --scope ... --dod ... --slice ... --impact --ready --go`), при смене роли или касании смежного файла вне `scope` выдаёт `warn`, а перед `archive` всё так же требует зелёные пробы, подтверждённые `DoD` и закрытые в `done` слайсы.
   - **`strict` (предохранитель от катастрофы для слабых/длинных задач):** тот же регламент, но с жёстким `deny` до `hot`, строгим `scope guard`, запретом `dev` править `probes/tests` и запретом `diffuser` править `src/` в обход `armory reject`.
-  - **`relaxed` (быстрый эксперимент):** только защита `Canon`, `failures.json` (`pain`) и пробы Такта 1 перед `archive`.
+  - **`relaxed` (быстрый эксперимент):** только защита `Canon`, `failures.json` (`pain`) и пробы Такта 1 перед `archive`. Сейчас код читает `relaxed` как `balanced` (алиас `normal`); оживить или убрать — открытое решение (`doc/armory-test-track.md`, D36).
   - Управление: `node tools/armory.mjs config show`, `node tools/armory.mjs config set --profile strict --override true` (до старта или из роли `architect` при `override=false`), переключение при `override=false`: `node tools/armory.mjs session profile --to <strict|balanced|relaxed>`.
 
 ## Правила команды, оптика, prune и визуализатор

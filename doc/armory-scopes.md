@@ -155,3 +155,54 @@ node tools/armory.mjs inbox --role dev
 - без активной сессии воркфлоу Armory выключен: `node tools/armory.mjs status`.
 
 Проверка учебного скоупа: `node tools/armory-hello-trials.mjs`. Проверка движка: `node tools/armory-selftest.mjs`.
+
+## 8. Сессии
+
+Сессия — это клиент Armory в одном скоупе: файл `.armory/sessions/<id>.json` с ролью, задачей, профилем и
+статусом. Харнесс (Cursor, Claude Code, OpenCode, терминал) только приносит id. Воркфлоу действует, пока файл
+сессии есть.
+
+### Откуда берётся id
+
+Хук берёт id из payload события: `session_id`, затем `conversation_id`. CLI и хук без payload идут по цепочке:
+
+1. `--session <id>`;
+2. `ARMORY_SESSION_ID`;
+3. `ORCA_TERMINAL_HANDLE`, `HERDR_PANE_ID`;
+4. `CURSOR_SESSION_ID`, `CURSOR_CONVERSATION_ID`;
+5. `default`.
+
+В Cursor payload и shell дают один и тот же `bc-…`: CLI в терминале чата видит сессию хука без `--session`.
+Субагент Cursor получает свой id, поэтому у него своя сессия. Клиент без id попадает в общую `default`
+(поведение без id — открытый вопрос, см. `doc/armory-test-track.md`, раздел 6.1).
+
+### Жизненный цикл
+
+```bash
+node tools/armory.mjs session start --role coordinator --profile strict   # или триггер «используй армори»
+node tools/armory.mjs session role --to dev --task T1                       # смена шапки
+node tools/armory.mjs session stop                                          # stopped: гейты те же, что у busy
+node tools/armory.mjs session resume                                        # снова busy
+node tools/armory.mjs session end                                           # файл сессии удалён, Armory выключен
+```
+
+- `busy` — идёт работа. `stopped` — штатная остановка, права не шире, чем у `busy`.
+- `blocked` — стоп-кран сверху: `msg --block`, `session block --target <id>`, `architect --lock-sessions`.
+  Заблокированная сессия не снимает блок сама: `unblock`, `block`, `resume --force` ей отвечают отказом.
+  Снимает другая сессия или человек: `session unblock --target <id>` или `--all`.
+- `session end` не ставит каркас `armory_spec/`: выход ничего не пишет в скоуп.
+- После `session end` быстрый хук пропускает правки без ядра, кроме защищённых путей: агент снова обычный.
+
+### Несколько сессий в одном скоупе
+
+- `architect` и правка Canon ждут, пока чужие `busy`-сессии не остановятся или не будут заблокированы.
+- `msg --target <id>` видит только адресат; `msg --to <роль>` — все сессии этой роли.
+- `archive` и `drop` снимают задачу со всех сессий, которые на ней стоят. Чужая сессия получает сообщение
+  «задача … ушла в архив / отменена» и становится `coordinator`.
+- Сессия живёт в своём скоупе. Сессия родителя не действует в дочернем скоупе: у дочернего свои сессии
+  и свой `config.json`.
+
+### Профили
+
+`strict` и `balanced` различаются гейтами (таблица — `doc/armory-test-track.md`, раздел 8). `relaxed` сейчас
+читается как `balanced`: оба — алиас `normal`. Описание `relaxed` в `ARMORY.md` пока опережает код.

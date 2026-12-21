@@ -230,6 +230,9 @@ spec: "armory_specs: docs/EVOLUTION.md, INDEX.md, DOSSIER.md, ADAS.md, GUARANTEE
   8. Профили: алиас `balanced` / `relaxed` → `normal` при чтении, одноразовое предупреждение.
 - **Приёмка:** S2; tamper вне сессии; `Edit` в сессии `architect` не даёт цели; алиас профилей.
 - **Зависит от:** `index` (отпечаток).
+- **Статус после тест-трека hello** ([`armory-test-track.md`](armory-test-track.md)): сделано всё, кроме
+  `process take` — в CLI только `process done`. Алиас профилей (шаг 8) расходится с `ARMORY.md`, где `relaxed`
+  описан отдельным режимом (D36). Оба пункта ждут решения, раздел 6.1 трека.
 
 ### 3.3. `speed` — скорость (итерации 1, 2, 5)
 
