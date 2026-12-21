@@ -9,7 +9,6 @@
 {"op":"link","from":"DOD-T2-BYE-ENTRY","to":"CODE:src/bye.mjs","kind":"scope","source":"triad"}
 {"op":"link","from":"DOD-T2-BYE-ENTRY","to":"CODE:src/cli.mjs","kind":"scope","source":"triad"}
 {"op":"link","from":"F-bye","to":"CODE:src/bye.mjs","kind":"implements","source":"triad"}
-{"op":"link","from":"F-bye","to":"CODE:src/cli.mjs","kind":"implements","source":"triad"}
 {"op":"link","from":"F-bye","to":"DOD-T2-BYE-ENTRY","kind":"verifies","source":"triad"}
 {"op":"link","from":"F-hello","to":"CODE:src/cli.mjs","kind":"implements","source":"triad"}
 {"op":"link","from":"F-hello","to":"CODE:src/hello.mjs","kind":"implements","source":"triad"}

@@ -131,3 +131,23 @@
 **2026-12-21 12:21:30 · diffuser** — armory.comms [T2.r2]: T2.r2: diffuse PASS, ждёт archive
 
 **2026-12-21 12:22:04 · coordinator** — armory.phase [T2.r2]: archived T2.r2 -> baseline + goals/T2.r2.md
+
+**2026-12-21 12:31:11 · architect** — роль: coordinator -> architect, инициатор self (armory role switch)
+
+**2026-12-21 12:31:14 · explorer** — armory.feature: feature F-bye (1 files, #2703fa93dc8d3255)
+
+**2026-12-21 12:31:26 · coordinator** — роль: explorer -> coordinator, инициатор self (armory role switch)
+
+**2026-12-21 12:31:36 · coordinator** — armory.phase [T3]: new T3: Печатать Hello с заглавной
+
+**2026-12-21 12:31:36 · explorer** — роль: coordinator -> explorer, инициатор self (armory role switch)
+
+**2026-12-21 12:31:48 · proposer** — armory.phase [T3]: propose T3 -> warm (dod=1, slices=0)
+
+**2026-12-21 12:31:48 · explorer** — armory.slice_plan [T3]: T3/S1: план для dev (1 шагов)
+
+**2026-12-21 12:31:55 · explorer** — armory.phase [T3]: pause T3
+
+**2026-12-21 12:31:55 · coordinator** — задача T3:S1: — -> doing
+
+**2026-12-21 12:32:04 · coordinator** — задача T3:S1: doing -> todo

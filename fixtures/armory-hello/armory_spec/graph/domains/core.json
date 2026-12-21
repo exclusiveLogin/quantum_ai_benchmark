@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1",
   "domain": "core",
-  "updatedAt": "2026-12-21T12:22:04.272Z",
-  "hash": "f03c41351223016e",
+  "updatedAt": "2026-12-21T12:31:14.923Z",
+  "hash": "9b3040872f16f93b",
   "nodes": [
     {
       "id": "CODE:src/bye.mjs",
@@ -88,11 +88,6 @@
     {
       "from": "F-bye",
       "to": "CODE:src/bye.mjs",
-      "kind": "implements"
-    },
-    {
-      "from": "F-bye",
-      "to": "CODE:src/cli.mjs",
       "kind": "implements"
     },
     {

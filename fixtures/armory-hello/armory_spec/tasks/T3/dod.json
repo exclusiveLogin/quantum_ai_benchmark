@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1",
+  "taskId": "T3",
+  "criteria": [
+    {
+      "id": "DOD-T3-CAP",
+      "featureId": "F-hello",
+      "statement": "hello() возвращает Hello с заглавной",
+      "coverage": "full",
+      "reviewScope": [
+        "src/hello.mjs"
+      ],
+      "scope": [
+        "src/hello.mjs"
+      ],
+      "probeRef": "armory_spec/tasks/T3/probes/hello-cap.mjs",
+      "shadowedBy": null,
+      "signals": [],
+      "verified": false,
+      "verifiedBy": null,
+      "verifyNote": "",
+      "origin": "planned",
+      "isolated": false
+    }
+  ]
+}

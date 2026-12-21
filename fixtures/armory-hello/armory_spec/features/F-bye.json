@@ -17,16 +17,10 @@
       "anchorId": null,
       "symbol": null,
       "fileHash": "bc25622c672c5931"
-    },
-    {
-      "file": "src/cli.mjs",
-      "anchorId": null,
-      "symbol": null,
-      "fileHash": "da405a3d8ffea7ee"
     }
   ],
   "dependsOn": [],
   "signals": [],
-  "hash": "ae962e4045258e6d",
-  "updatedAt": "2026-12-21T12:22:04.251Z"
+  "hash": "2703fa93dc8d3255",
+  "updatedAt": "2026-12-21T12:31:14.891Z"
 }

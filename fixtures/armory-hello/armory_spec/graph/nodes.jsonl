@@ -6,5 +6,5 @@
 {"id":"DOD-BASE-HELLO","slice":"features_dod","title":"hello() возвращает ровно hello","status":"baseline","scope":["src/hello.mjs"],"docs":["src/hello.mjs"],"parentId":"F-hello","domain":"core","anchor":null}
 {"id":"DOD-T1-CLI","slice":"features_dod","title":"node src/cli.mjs печатает ровно hello, импорт src/hello.mjs ничего не печатает","status":"baseline","scope":["src/hello.mjs","src/cli.mjs"],"docs":["src/hello.mjs","src/cli.mjs"],"parentId":"F-hello","domain":"core","anchor":null}
 {"id":"DOD-T2-BYE-ENTRY","slice":"features_dod","title":"node src/bye.mjs печатает ровно bye, cli.mjs остаётся hello","status":"baseline","scope":["src/cli.mjs","src/bye.mjs"],"docs":["src/bye.mjs"],"parentId":"F-bye","domain":"core","anchor":null}
-{"id":"F-bye","slice":"features_dod","title":"Печать bye отдельной точкой входа","status":"baseline","scope":["src/bye.mjs","src/cli.mjs"],"docs":[],"parentId":null,"domain":"core","anchor":null}
+{"id":"F-bye","slice":"features_dod","title":"Печать bye отдельной точкой входа","status":"baseline","scope":["src/bye.mjs"],"docs":[],"parentId":null,"domain":"core","anchor":null}
 {"id":"F-hello","slice":"features_dod","title":"Печать hello","status":"baseline","scope":["src/hello.mjs","src/cli.mjs"],"docs":["canon.md"],"parentId":null,"domain":"core","anchor":null}
