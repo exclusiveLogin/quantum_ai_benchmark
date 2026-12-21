@@ -18,7 +18,7 @@ disable-model-invocation: true
 
 0. **Правила команды и оптика.** `node tools/armory.mjs trace show armory-init` — итоговая трасса с оверрайдами. Оптика траверса — `armory_spec/overrides/traversal.md`: `exclude`/`include` (глобы) и текст (что в этом проекте домен, что генерируется, куда не смотреть). Нет файла — встроенный дефолт: скрытые сегменты пути, `node_modules`/`dist`/`build`/`coverage`/`vendor`, `.gitignore`, сам движок Armory. Карта строится только по файлам, прошедшим оптику. <!-- step: overrides locked -->
 1. **Сессия и роль.** `node tools/armory.mjs status` (нет сессии — `session start --role explorer`). <!-- step: session locked -->
-2. **Каркас и сверка хешей.** `node tools/armory.mjs init`. Вложенный скоуп в подпапке — `init --nested` (границы: `armory scope`). <!-- step: init locked -->
+2. **Каркас и сверка хешей.** `node tools/armory.mjs init`. Вложенный скоуп в подпапке — `init --nested` (границы: `armory scope`). Как пользоваться скоупом и настройками — `doc/armory-scopes.md`. <!-- step: init locked -->
    - Повтор безопасен: обработанное с тем же хешем пропускается, расхождения встают в `armory_spec/drafts/*.jsonl` (не ошибка, а очередь на проверку).
    - Prune идёт сам: открытая строка init, расхождение которой ушло (rehash, файл выпал из `codeRefs`, сменились Canon или конфиг), закрывается как `done` с причиной `prune: …` (счётчик `pruned=`). Твои строки (`draft add`) не трогаются.
    - Пересборка карты завершается prune (`prune_removed=`/`prune_drafted=`): `codeRefs` на файлы вне оптики, рёбра с мёртвым концом и закрытые драфты уходят с записью в `armory_spec/history/prune.jsonl`; смысловые хвосты (DoD без фичи, Canon без файлов, фича без кода и доки) встают драфтами `origin: prune` — разбери их на шаге 6.
