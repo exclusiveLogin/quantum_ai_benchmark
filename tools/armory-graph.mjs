@@ -27,6 +27,7 @@ import {
   formatArmoryXml,
   isDir,
   isFile,
+  linkDodsToFeature,
   listActiveTasks,
   listFeatures,
   matchScope,
@@ -934,6 +935,7 @@ export function cmdGround(args) {
   }
   baseline.updatedAt = nowIso();
   writeJson(p.baselineIndex, baseline);
+  linkDodsToFeature(root, featureId, [dodId]);
   rebuildGraph(root);
   syncFactoryEvent(root, 'armory.slam', curSess?.role || 'explorer', null, {
     file, dodId, origin, inProtectedZone: slamCtx.inProtectedZone, summary: `SLAM ground (${origin}): ${file} -> ${dodId}`,

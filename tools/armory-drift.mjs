@@ -81,11 +81,11 @@ function expectedNote(phase, row, task) {
   if (!phase || !task) return 'noted';
   if (row.neighbor || row.link === 'baseline') return 'outside';
   if (phase === 'warm') return row.link === 'overlay' || row.link === 'probe' ? 'expected' : 'outside';
-  if (phase === 'implement') {
-    const inScope = (task.scope || []).some((pat) => matchScope(row.path, [pat]));
-    return row.link === 'code' && inScope ? 'expected' : 'outside';
-  }
-  if (phase === 'diffuse') return row.link === 'probe' ? 'expected' : 'outside';
+  const inScopeCode = row.link === 'code' && (task.scope || []).some((pat) => matchScope(row.path, [pat]));
+  // Overlay своей задачи на implement и diffuse пишет сам движок (статусы слайсов, verified, handoff).
+  const ownOverlay = row.link === 'overlay' && row.owner === task.id;
+  if (phase === 'implement') return inScopeCode || ownOverlay ? 'expected' : 'outside';
+  if (phase === 'diffuse') return row.link === 'probe' || inScopeCode || ownOverlay ? 'expected' : 'outside';
   return 'noted';
 }
 

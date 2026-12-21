@@ -40,6 +40,7 @@ import {
   formatArmoryXml,
   isDir,
   isFile,
+  linkDodsToFeature,
   matchScope,
   normPath,
   nowIso,
@@ -63,6 +64,7 @@ import {
 import { computeImpact, formatPruneLine, rebuildGraph, syncSourcesSnapshot, syncTriadGraph } from './armory-graph.mjs';
 import { attachDeltaToFeature, computeDelta, markIndexedAtHead, readIndex } from './armory-index.mjs';
 import { tamperBlock } from './armory-protect.mjs';
+import { makeTraversalFilter } from './armory-overrides.mjs';
 import { docDrift, noteDocDrift } from './armory-docs.mjs';
 import { checkTransition } from './armory-fsm.mjs';
 
@@ -717,6 +719,11 @@ export function cmdArchive(args) {
   }
   baseline.updatedAt = nowIso();
   writeJson(p.baselineIndex, baseline);
+  const dodsByFeature = new Map();
+  for (const c of dodDoc.criteria || []) {
+    if (c.featureId) dodsByFeature.set(c.featureId, [...(dodsByFeature.get(c.featureId) || []), c.id]);
+  }
+  for (const [featureId, ids] of dodsByFeature) linkDodsToFeature(root, featureId, ids);
 
   // 3. Сжимаем контекст задачи в HLD-итог armory_spec/goals/<taskId>.md.
   const decisionsPath = path.join(taskDir, 'decisions.md');
@@ -754,11 +761,14 @@ export function cmdArchive(args) {
     const delta = computeDelta(root);
     const known = readIndex(root).indexedAt;
     if (delta.ok && known && !delta.full) {
-      const paths = delta.entries.filter((entry) => entry.type !== 'D').map((entry) => entry.path);
+      const keep = makeTraversalFilter(root);
+      const paths = delta.entries.filter((entry) => entry.type !== 'D').map((entry) => entry.path).filter((rel) => keep(rel));
       syncSourcesSnapshot(root, { rehash: true, only: paths });
       const featureId = (dodDoc.criteria || []).map((c) => c.featureId).find(Boolean);
-      if (featureId && paths.length) {
-        try { attachDeltaToFeature(root, featureId, paths); } catch { /* фичи нет — архив не останавливаем */ }
+      // К фиче идёт только дельта задачи: служебные файлы оверлея и чужие правки в скоупе нет.
+      const taskPaths = paths.filter((rel) => matchScope(rel, meta.scope || []));
+      if (featureId && taskPaths.length) {
+        try { attachDeltaToFeature(root, featureId, taskPaths); } catch { /* фичи нет — архив не останавливаем */ }
       }
     } else {
       syncSourcesSnapshot(root, { rehash: true });

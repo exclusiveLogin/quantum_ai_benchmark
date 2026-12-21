@@ -944,6 +944,24 @@ export function writeFeature(root, feat) {
   return finalDoc;
 }
 
+/**
+ * Дописывает критерии Baseline в `dodIds` их фичи. Без этой связи prune считает критерий
+ * «без фичи», хотя `featureId` у него есть. Фичи нет — ничего не делает.
+ *
+ * @param {string} root
+ * @param {string} featureId
+ * @param {string[]} dodIds
+ * @returns {object|null} сохранённая фича или `null`
+ */
+export function linkDodsToFeature(root, featureId, dodIds) {
+  const feat = featureId ? readFeature(root, featureId) : null;
+  if (!feat) return null;
+  const have = new Set(feat.dodIds || []);
+  const add = dodIds.filter((id) => id && !have.has(id));
+  if (!add.length) return feat;
+  return writeFeature(root, { ...feat, dodIds: [...(feat.dodIds || []), ...add] });
+}
+
 /** Список всех Merkle-фич в `armory_spec/features/*.json`. */
 export function listFeatures(root) {
   const p = armoryPaths(root);
