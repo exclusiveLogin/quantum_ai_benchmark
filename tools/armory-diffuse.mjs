@@ -50,6 +50,7 @@ import {
   readArmoryConfig,
   readJson,
   readSession,
+  readSourcesIndex,
   readTaskMeta,
   resolveArmoryRoot,
   resolveSessionId,
@@ -763,10 +764,13 @@ export function cmdArchive(args) {
     if (delta.ok && known && !delta.full) {
       const keep = makeTraversalFilter(root);
       const paths = delta.entries.filter((entry) => entry.type !== 'D').map((entry) => entry.path).filter((rel) => keep(rel));
+      // Git-дельта от indexedAt тянет и правки, закоммиченные после прошлого archive; меняла файл задача или нет, видно только по хешу снимка.
+      const sealedBefore = readSourcesIndex(root)?.files || {};
       syncSourcesSnapshot(root, { rehash: true, only: paths });
       const featureId = (dodDoc.criteria || []).map((c) => c.featureId).find(Boolean);
       // К фиче идёт только дельта задачи: служебные файлы оверлея и чужие правки в скоупе нет.
-      const taskPaths = paths.filter((rel) => matchScope(rel, meta.scope || []));
+      const taskPaths = paths.filter((rel) => matchScope(rel, meta.scope || [])
+        && sealedBefore[rel]?.sha256 !== sha256File(path.join(root, rel)));
       if (featureId && taskPaths.length) {
         try { attachDeltaToFeature(root, featureId, taskPaths); } catch { /* фичи нет — архив не останавливаем */ }
       }

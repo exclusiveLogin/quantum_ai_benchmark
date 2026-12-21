@@ -75,13 +75,16 @@ const SEED_SRC = {
  * @param {{ cold?: boolean }} [opts]
  */
 function copyFixture(dest, { cold = true } = {}) {
-  const ls = spawnSync('git', ['-C', FIXTURE_DIR, 'ls-files', '-z', '--', '.'], { encoding: 'utf8' });
+  // Источник — HEAD, а не рабочая копия: живой прогон в фикстуре не должен менять trials.
+  const ls = spawnSync('git', ['-C', FIXTURE_DIR, 'ls-tree', '-r', '-z', '--name-only', 'HEAD', '--', '.'], { encoding: 'utf8' });
   assert.equal(ls.status, 0, ls.stderr);
   const coldKeep = new Set(['canon.md', 'dataset.json', 'armory_spec/.gitkeep']);
   const files = ls.stdout.split('\0').filter(Boolean).filter((rel) => !cold || coldKeep.has(rel));
   for (const rel of files) {
+    const blob = spawnSync('git', ['-C', FIXTURE_DIR, 'show', `HEAD:./${rel}`], { maxBuffer: 64 * 1024 * 1024 });
+    assert.equal(blob.status, 0, String(blob.stderr));
     fs.mkdirSync(path.dirname(path.join(dest, rel)), { recursive: true });
-    fs.copyFileSync(path.join(FIXTURE_DIR, rel), path.join(dest, rel));
+    fs.writeFileSync(path.join(dest, rel), blob.stdout);
   }
   if (!cold) return;
   for (const [rel, text] of Object.entries(SEED_SRC)) {
@@ -237,12 +240,16 @@ function pass(id, detail) {
     assert.equal(runArmory(['ready', '--task', 'T-LIFE', '--session', 's-life'], { cwd: repo }).status, 0);
     assert.equal(runArmory(['session', 'role', '--to', 'dev', '--task', 'T-LIFE', '--session', 's-life'], { cwd: repo }).status, 0);
     assert.equal(runArmory(['slice', 'status', '--task', 'T-LIFE', '--slice', 'S1', '--status', 'doing', '--session', 's-life'], { cwd: repo }).status, 0);
+    // Правка задачи остаётся незакоммиченной до archive и уходит в гит уже после него.
+    fs.appendFileSync(path.join(repo, 'src', 'hello.mjs'), '// T-LIFE\n', 'utf8');
     assert.equal(runArmory(['run', '--task', 'T-LIFE', '--session', 's-life'], { cwd: repo }).status, 0);
     const implDrift = runArmory(['coherence', '--task', 'T-LIFE', '--phase', 'implement'], { cwd: repo });
     assert.doesNotMatch(implDrift.stdout, /overlay armory_spec\/tasks\/T-LIFE\/\S+ git=yes seal=\w+ outside/, 'overlay своей задачи на implement пишет движок: это expected');
     assert.equal(runArmory(['slice', 'status', '--task', 'T-LIFE', '--slice', 'S1', '--status', 'review', '--session', 's-life'], { cwd: repo }).status, 0);
     assert.equal(runArmory(['session', 'role', '--to', 'diffuser', '--task', 'T-LIFE', '--session', 's-life'], { cwd: repo }).status, 0);
     assert.equal(runArmory(['diffuse', '--task', 'T-LIFE', '--confirm-review', '--session', 's-life'], { cwd: repo }).status, 0);
+    const disc = runArmory(['discover'], { cwd: repo });
+    assert.equal(disc.status, 0, disc.stderr + disc.stdout);
     assert.equal(runArmory(['archive', '--task', 'T-LIFE', '--session', 's-life'], { cwd: repo }).status, 0);
     assert.ok(fs.existsSync(path.join(repo, 'armory_spec', 'goals', 'T-LIFE.md')));
     const featAfter = JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'features', 'F-hello.json'), 'utf8'));
@@ -250,7 +257,31 @@ function pass(id, detail) {
     assert.ok(featAfter.dodIds.includes('DOD-H1'), 'archive дописывает DoD в dodIds фичи');
     const sealed = fs.readFileSync(path.join(repo, 'armory_spec', 'graph', 'sources.jsonl'), 'utf8');
     assert.doesNotMatch(sealed, /"path":"(armory_spec|\.factory)\//, 'печать источников после archive не включает служебные файлы');
-    pass('task-lifecycle', 'warm -> ready -> run -> diffuse -> archive пройден; overlay на warm и implement expected, фича без служебной дельты');
+    commitAll(repo, 'T-LIFE archived');
+
+    // Следующая задача другой фичи покрывает hello.mjs скоупом, но не меняет его.
+    assert.equal(runArmory(['feature', 'add', '--id', 'F-next', '--title', 'Вторая точка входа', '--file', 'src/next.mjs'], { cwd: repo }).status, 0);
+    assert.equal(runArmory(['new', 'T-NEXT', '--title', 'Вторая точка входа', '--scope', 'src/hello.mjs,src/next.mjs', '--feature', 'F-next', '--session', 's-life'], { cwd: repo }).status, 0);
+    const probeNext = writeHelloProbe(repo, 'T-NEXT', 'next.mjs', 'hello');
+    assert.equal(runArmory(['propose', '--task', 'T-NEXT', '--dod', `DOD-N1|F-next|hello не сломан|full|src/next.mjs|${probeNext}`, '--session', 's-life'], { cwd: repo }).status, 0);
+    assert.equal(runArmory(['slice', '--task', 'T-NEXT', '--slice', 'S1|Вторая точка|src/next.mjs|DOD-N1|parallel|'], { cwd: repo }).status, 0);
+    assert.equal(runArmory(['slice', 'plan', '--task', 'T-NEXT', '--slice', 'S1', '--goal', 'Добавить src/next.mjs', '--anchor', 'canon.md', '--step', `src/next.mjs|Создать файл|node ${probeNext}`, '--session', 's-life'], { cwd: repo }).status, 0);
+    commitAll(repo, 'T-NEXT warm');
+    assert.equal(runArmory(['ready', '--task', 'T-NEXT', '--session', 's-life'], { cwd: repo }).status, 0);
+    assert.equal(runArmory(['session', 'role', '--to', 'dev', '--task', 'T-NEXT', '--session', 's-life'], { cwd: repo }).status, 0);
+    fs.writeFileSync(path.join(repo, 'src', 'next.mjs'), "console.log('next');\n", 'utf8');
+    assert.equal(runArmory(['run', '--task', 'T-NEXT', '--session', 's-life'], { cwd: repo }).status, 0);
+    assert.equal(runArmory(['slice', 'status', '--task', 'T-NEXT', '--slice', 'S1', '--status', 'review', '--session', 's-life'], { cwd: repo }).status, 0);
+    assert.equal(runArmory(['session', 'role', '--to', 'diffuser', '--task', 'T-NEXT', '--session', 's-life'], { cwd: repo }).status, 0);
+    assert.equal(runArmory(['diffuse', '--task', 'T-NEXT', '--confirm-review', '--session', 's-life'], { cwd: repo }).status, 0);
+    const metaNext = JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'tasks', 'T-NEXT', 'meta.json'), 'utf8'));
+    assert.deepEqual(metaNext.scope, ['src/hello.mjs', 'src/next.mjs'], 'new --scope a,b делит список по запятой');
+    const { indexedAt } = JSON.parse(fs.readFileSync(path.join(repo, '.armory', 'cache', 'index', 'state.json'), 'utf8'));
+    assert.match(runGit(repo, ['diff', '--name-only', indexedAt, 'HEAD']).stdout, /^src\/hello\.mjs$/m, 'предусловие: правка T-LIFE в git-дельте T-NEXT');
+    assert.equal(runArmory(['archive', '--task', 'T-NEXT', '--session', 's-life'], { cwd: repo }).status, 0);
+    const featNext = JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'features', 'F-next.json'), 'utf8'));
+    assert.deepEqual(featNext.codeRefs.map((c) => c.file), ['src/next.mjs'], 'неизменённый с прошлого снимка файл скоупа не уходит к чужой фиче');
+    pass('task-lifecycle', 'warm -> ready -> run -> diffuse -> archive пройден; overlay на warm и implement expected, фича без служебной дельты и без чужих неизменённых файлов');
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

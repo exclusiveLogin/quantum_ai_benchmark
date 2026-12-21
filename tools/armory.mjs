@@ -589,10 +589,9 @@ function cmdSession(args) {
 // ---------- task / new / propose / pause / drop / slice / board ----------
 
 function parseScopeList(args) {
-  const arr = [...(args.multi.scope || [])];
-  if (args.scope && args.scope !== true) {
-    arr.push(...String(args.scope).split(',').map((s) => s.trim()).filter(Boolean));
-  }
+  const raw = [...(args.multi.scope || [])];
+  if (args.scope && args.scope !== true) raw.push(args.scope);
+  const arr = raw.flatMap((s) => String(s).split(',')).map((s) => s.trim()).filter(Boolean);
   return [...new Set(arr.map(normPath))];
 }
 
