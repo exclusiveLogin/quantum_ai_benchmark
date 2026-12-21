@@ -146,15 +146,17 @@ export const OpenQuestion = z.object({
 /**
  * Решение человека (HITL) в мете задачи и в сессии.
  * `source=operator` пишет только хук промпта по тексту сообщения оператора; флаги CLI агента пишут `agent`.
- * Гейт push верит только `operator`: запись агента — след, а не разрешение.
+ * Гейт push и выравнивание печати фичи верят только `operator`: запись агента — след, а не разрешение.
+ * `evidence` у `seal_accept` — sha256 путей фичи на момент решения: принято ровно то, что видел оператор.
  */
 export const HitlDecision = z.object({
   at: z.string().min(1),
-  kind: z.enum(['gate_implement', 'dod_conflict', 'shadow_approve', 'canon_escalation', 'question_answer', 'slam_wild', 'push']),
+  kind: z.enum(['gate_implement', 'dod_conflict', 'shadow_approve', 'canon_escalation', 'question_answer', 'slam_wild', 'push', 'seal_accept']),
   decision: z.string().min(1),
   target: z.string().nullable().default(null),
   note: z.string().default(''),
   source: z.enum(['operator', 'agent']).default('agent'),
+  evidence: z.record(z.string(), z.string()).optional(),
 });
 
 /** Метаданные задачи (`armory_spec/tasks/<id>/meta.json`). */

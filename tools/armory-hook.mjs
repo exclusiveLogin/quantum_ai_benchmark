@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { ARMORY_SCHEMA_VERSION } from '../schema/armory.mjs';
-import { driftSummary } from './armory-drift.mjs';
+import { driftSummary, featureSealEvidence } from './armory-drift.mjs';
 import {
   appendJsonl,
   armoryPaths,
@@ -82,6 +82,22 @@ function parseOperatorPushGrants(text) {
     for (const tok of m[1].split(/[\s,]+/)) {
       const b = tok.replace(/^[`'"]+|[`'".;]+$/g, '');
       if (b && b !== 'и' && b !== 'and' && /^[\w./-]+$/.test(b)) out.push(b);
+    }
+  }
+  return [...new Set(out)];
+}
+
+/** Строка оператора `armory: принимаю печать <F-ID>[, <F-ID>…]` (или `армори:`, `accept seal`) — с начала строки. */
+const operatorSealRx = () => /^\s*(?:armory|армори)\s*:\s*(?:принимаю|accept)\s+(?:печать|seal)\s+(.+)$/i;
+
+function parseOperatorSealGrants(text) {
+  const out = [];
+  for (const line of String(text || '').split('\n')) {
+    const m = line.match(operatorSealRx());
+    if (!m) continue;
+    for (const tok of m[1].split(/[\s,]+/)) {
+      const id = tok.replace(/^[`'"]+|[`'".;]+$/g, '');
+      if (id && id !== 'и' && id !== 'and' && /^[\w.-]+$/.test(id)) out.push(id);
     }
   }
   return [...new Set(out)];
@@ -336,6 +352,30 @@ if (event === 'prompt-submit') {
     session = writeSession(root, { ...session, hitlDecisions: [...(session.hitlDecisions || []), ...entries] });
     logTick(root, sid, 'hitl', { kind: 'push', targets: pushGrants });
     hitlNote = `hitl: оператор разрешил push веток [${pushGrants.join(', ')}] до конца сессии${session.taskId ? ` (записано в meta ${session.taskId})` : ''}.`;
+  }
+
+  // Решение оператора по печати фичи: улика — хеши путей сейчас; что сдвинется позже, этим решением не принято.
+  const sealIds = parseOperatorSealGrants(promptText);
+  if (sealIds.length) {
+    const quote = promptText.split('\n').find((l) => operatorSealRx().test(l))?.trim().slice(0, 200) || '';
+    const notes = [];
+    const entries = [];
+    for (const featureId of sealIds) {
+      const { evidence, missing } = featureSealEvidence(root, featureId);
+      const paths = Object.keys(evidence);
+      if (missing.length) notes.push(`${featureId}: звено исчезло [${missing.join(', ')}] — печатью не принимается, нужен \`feature unref\` или \`feature remove\``);
+      if (!paths.length) {
+        if (!missing.length) notes.push(`${featureId}: печать не сдвинута — принимать нечего`);
+        continue;
+      }
+      entries.push(recordHitlDecision(root,
+        { kind: 'seal_accept', decision: 'accept', target: featureId, note: quote, source: 'operator', evidence },
+        { role: session.role, taskId: session.taskId }));
+      notes.push(`${featureId}: принято ${paths.length} путей [${paths.join(', ')}] — выровняй \`node tools/armory.mjs coherence --align --feature ${featureId}\``);
+    }
+    if (entries.length) session = writeSession(root, { ...session, hitlDecisions: [...(session.hitlDecisions || []), ...entries] });
+    logTick(root, sid, 'hitl', { kind: 'seal_accept', targets: entries.map((e) => e.target) });
+    hitlNote = [hitlNote, `hitl: оператор принял печать — ${notes.join('; ')}.`].filter(Boolean).join('\n');
   }
 
   // Применяем конфиг: если в config.json включён override=true, не даём переключить профиль и выравниваем текущую сессию.

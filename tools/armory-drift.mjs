@@ -148,6 +148,23 @@ export function formatDriftReport(rows, { phase = null, taskId = null } = {}) {
   }, body);
 }
 
+/**
+ * Сдвинутая печать одной фичи: живой sha256 каждого пути и пропавшие звенья.
+ * Улика для решения оператора `seal_accept` и сверка при `coherence --align --feature`.
+ * @returns {{ evidence: Record<string, string>, missing: string[] }}
+ */
+export function featureSealEvidence(root, featureId) {
+  const evidence = {};
+  const missing = [];
+  for (const row of diagnoseDrift(root, {})) {
+    if (row.feature !== featureId || !row.seal) continue;
+    if (row.missing) { missing.push(row.path); continue; }
+    const live = sha256File(path.join(root, row.path));
+    if (live) evidence[row.path] = live;
+  }
+  return { evidence, missing };
+}
+
 /** Пути среза задачи, которые можно выровнять после сверки цепочки. Baseline и чужие задачи не входят. */
 export function slicePaths(root, taskId, rows) {
   const task = readTaskMeta(root, taskId);

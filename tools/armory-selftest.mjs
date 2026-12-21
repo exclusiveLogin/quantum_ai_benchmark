@@ -12,7 +12,7 @@
  *   7. Система боли (`run` -> `failures.json` только со сбоями, `pain`);
  *   8. Двухтактная `diffuse` (Такт 1 fail на конфликте, Такт 2 global+reviewScope, `--shadow` + `HITL` на `DoD vs DoD`);
  *   9. `archive` -> `baseline/` + `history/` + сжатие в `goals/<id>.md`, `coherence`, и QNC-мост `.factory/journal.jsonl`.
- *   Полный список — заголовки шагов `// 1.` … `// 26.` ниже; номер шага в документе трека ссылается на них.
+ *   Полный список — заголовки шагов `// 1.` … `// 27.` ниже; номер шага в документе трека ссылается на них.
  */
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -21,7 +21,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { ensureArmoryLayout, REFUSALS, renderRefusal, sha256File, writeFeature, writeSession, writeTaskMeta } from './armory-core.mjs';
+import { ensureArmoryLayout, readSourcesIndex, REFUSALS, renderRefusal, sha256File, writeFeature, writeSession, writeTaskMeta } from './armory-core.mjs';
 import { diffSnapshot, effectAfterTool, readSnapshot, tamperBlock, writeSnapshot } from './armory-protect.mjs';
 import { syncSourcesSnapshot } from './armory-graph.mjs';
 import {
@@ -2097,7 +2097,68 @@ try {
     }
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base + evolve + drift + nested scope + harness session + session block + graph serve + handoff)');
+  // 27. Печать фичи вне задачи выравнивается только по строке оператора и только для того, что он видел.
+  {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-seal-'));
+    try {
+      fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+      fs.mkdirSync(path.join(repo, 'docs'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'src', 's.mjs'), 'export const s = 1;\n', 'utf8');
+      fs.writeFileSync(path.join(repo, 'docs', 'spec.md'), '# S\n', 'utf8');
+      assert.equal(spawnSync('git', ['init'], { cwd: repo, encoding: 'utf8' }).status, 0);
+      assert.equal(runNode(ARMORY, ['init'], { cwd: repo }).status, 0);
+      const conv = 'bc-seal-1';
+      const env = { ARMORY_SESSION_ID: '', CURSOR_CONVERSATION_ID: conv };
+      const cli = (argv) => runNode(ARMORY, argv, { cwd: repo, env });
+      const added = cli(['feature', 'add', '--id', 'F-S', '--title', 'S', '--file', 'src/s.mjs', '--doc', 'docs/spec.md']);
+      assert.equal(added.status, 0, added.stderr + added.stdout);
+      assert.equal(cli(['session', 'start', '--role', 'coordinator']).status, 0);
+      assert.ok(readSourcesIndex(repo)?.files['docs/spec.md']?.sha256 && readSourcesIndex(repo)?.files['src/s.mjs']?.sha256, 'feature add снял печать');
+      const prompt = (text) => runNode(HOOK, ['prompt-submit', '--harness', 'cursor'], {
+        cwd: repo, env: { ARMORY_SESSION_ID: '', CURSOR_CONVERSATION_ID: '' },
+        stdin: { conversation_id: conv, session_id: conv, cwd: repo, workspace_roots: [repo], prompt: text },
+      });
+      const sess = () => JSON.parse(fs.readFileSync(path.join(repo, '.armory', 'sessions', `${conv}.json`), 'utf8'));
+      const sealOf = (rel) => readSourcesIndex(repo)?.files[rel]?.sha256;
+      const shaOf = (rel) => sha256File(path.join(repo, rel));
+
+      fs.writeFileSync(path.join(repo, 'docs', 'spec.md'), '# S\nновое требование\n', 'utf8');
+      fs.writeFileSync(path.join(repo, 'src', 's.mjs'), 'export const s = 2;\n', 'utf8');
+      const noGrant = cli(['coherence', '--align', '--feature', 'F-S']);
+      assert.equal(noGrant.status, 1, 'без решения оператора печать фичи не выравнивается');
+      assert.match(noGrant.stderr, /armory: принимаю печать F-S/);
+      assert.notEqual(sealOf('docs/spec.md'), shaOf('docs/spec.md'));
+
+      assert.equal(prompt('пример: armory: принимаю печать F-S').status, 0);
+      assert.equal((sess().hitlDecisions || []).length, 0, 'строка оператора — только с начала строки');
+      const granted = prompt('сверил\narmory: принимаю печать F-S, F-NONE');
+      assert.equal(granted.status, 0, granted.stderr + granted.stdout);
+      assert.match(granted.stdout, /оператор принял печать — F-S: принято 2 путей/);
+      assert.match(granted.stdout, /F-NONE: печать не сдвинута/);
+      const dec = sess().hitlDecisions;
+      assert.deepEqual(dec.map((d) => `${d.kind}:${d.target}:${d.source}`), ['seal_accept:F-S:operator']);
+      assert.deepEqual(Object.keys(dec[0].evidence).sort(), ['docs/spec.md', 'src/s.mjs']);
+
+      fs.writeFileSync(path.join(repo, 'src', 's.mjs'), 'export const s = 3;\n', 'utf8');
+      const late = cli(['coherence', '--align', '--feature', 'F-S']);
+      assert.equal(late.status, 1, 'правка после решения оператора этим решением не принята');
+      assert.match(late.stderr, /сдвинулись \[src\/s\.mjs\]/);
+      assert.notEqual(sealOf('docs/spec.md'), shaOf('docs/spec.md'), 'отказ атомарен: печать не тронута');
+
+      assert.equal(prompt('armory: принимаю печать F-S').status, 0);
+      const ok = cli(['coherence', '--align', '--feature', 'F-S']);
+      assert.equal(ok.status, 0, ok.stderr + ok.stdout);
+      assert.match(ok.stdout, /выровнена печать фич \[F-S\]: 2 путей/);
+      assert.equal(sealOf('docs/spec.md'), shaOf('docs/spec.md'));
+      assert.equal(sealOf('src/s.mjs'), shaOf('src/s.mjs'));
+      assert.doesNotMatch(cli(['coherence']).stdout, /<armory kind="drift"/, 'после выравнивания дрейфа по фиче нет');
+      assert.notEqual(cli(['coherence', '--align', '--feature', 'F-S', '--task', 'T1']).status, 0, '--task и --feature вместе — отказ');
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base + evolve + drift + nested scope + harness session + session block + graph serve + handoff + operator seal)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

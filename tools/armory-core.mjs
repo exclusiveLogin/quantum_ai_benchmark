@@ -1290,6 +1290,21 @@ export function recordHitlDecision(root, d, { role = 'lead', taskId = null, writ
   return entry;
 }
 
+/**
+ * Хеши путей фичи, которые оператор принял в этой сессии строкой `armory: принимаю печать <F-ID>`.
+ * Позднее решение по тому же пути перекрывает раннее.
+ * @returns {Record<string, string>}
+ */
+export function operatorSealEvidence(session, featureId) {
+  const out = {};
+  for (const d of session?.hitlDecisions || []) {
+    if (d.kind === 'seal_accept' && d.source === 'operator' && d.decision === 'accept' && d.target === featureId) {
+      Object.assign(out, d.evidence || {});
+    }
+  }
+  return out;
+}
+
 /** Синхронизация статуса задачи/слайса в `.factory/journal.jsonl`, если он присутствует. */
 export function syncFactoryTask(root, id, status, role = 'lead', note = '') {
   const factoryDir = path.join(root, '.factory');
