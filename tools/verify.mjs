@@ -182,7 +182,8 @@ function checkForm(runDir) {
   const hasDist = isDir(path.join(runDir, 'dist')) || isDir(path.join(runDir, 'front', 'dist'));
   if (declared) {
     if (declared.includes('full') && !compose) problems.push('full заказан, но compose в папке нет — заявленный режим не доставлен');
-    if (declared.includes('lite') && !hasDist) problems.push('lite заказан, но сборки фронта нет — заявленный режим не доставлен');
+    const hasFront = isFile(path.join(runDir, 'index.html')) || isFile(path.join(runDir, 'front', 'index.html')) || hasDist;
+    if (declared.includes('lite') && !hasFront) problems.push('lite заказан, но фронта нет — заявленный режим не доставлен');
     if (info.test === 'backend' && (declared.includes('lite') || declared.includes('full'))) facts.push('в мете серверного теста названы режимы доставки — текущий канон их не заказывает, мету старых прогонов не переписываем');
     if (info.test === 'fullstack' && !declared.includes('lite')) problems.push('связка заказана без lite — по канону обязательны оба режима');
     if (info.test === 'fullstack' && !declared.includes('full')) problems.push('связка заказана без full — по канону обязательны оба режима');
@@ -241,12 +242,13 @@ function checkModes(runDir, skipAll) {
   if (skipAll) return step('modes', 'режимы по факту', 'tools/run.mjs --check', facts, problems, 'отключено флагом --fast');
   const info = runInfo(runDir);
   const hasDist = isDir(path.join(runDir, 'dist')) || (isDir(path.join(runDir, 'front')) && isDir(path.join(runDir, 'front', 'dist')));
+  const hasFront = isFile(path.join(runDir, 'index.html')) || isFile(path.join(runDir, 'front', 'index.html')) || hasDist;
   const compose = Boolean(composePath(runDir));
   const wantsFull = info.test === 'fullstack';
   const docker = hasDocker();
   let skipReason = null;
-  if (hasDist) {
-    const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'run.mjs'), runDir, '--mode', 'lite', '--check'], { encoding: 'utf8', timeout: 120000 });
+  if (hasFront) {
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'run.mjs'), runDir, '--mode', 'lite', '--check'], { encoding: 'utf8', timeout: 300000 });
     const tail = ((r.stdout || '') + (r.stderr || '')).split('\n').filter(Boolean).pop() || '';
     facts.push('lite: ' + tail.slice(0, 160));
     if (r.status !== 0) problems.push('lite не работает: ' + tail.slice(0, 160));

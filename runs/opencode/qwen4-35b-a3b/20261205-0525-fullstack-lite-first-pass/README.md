@@ -27,16 +27,13 @@ meta.json              автор, модель, провайдер, режим�
 ## Двери (все — из корня прогона)
 
 ```sh
-npm run lite       # статика + data.json, без сервера (сервис serve-lite.mjs)
-npm run build      # собрать всё: front (tsc + vite) и back (tsc)
-npm run full       # полный стек одной командой: docker compose up -d --build
+npm run lite       # одна команда: статика + data.json, без сервера (сама соберёт фронт, если нужно)
+npm run full       # одна команда: docker compose up -d --build --force-recreate
 npm run down       # парный снос: docker compose down -v --remove-orphans
+npm run build      # явная пересборка front+back (для запуска lite/full не обязательна)
 npm run verify     # каскад приёмки (статика + живые пробы, если стек поднят)
 npm run rollout    # процесс раскатки: сборка → up → готовность → smoke (F1)
 ```
-
-Зависимости ставятся локально (`cd front && npm install`, `cd back && npm install`);
-`npm run build`/`npm run full` работают и после чистой установки.
 
 ## Раскатка (F1 — процесс, а не «вручную по шагам»)
 

@@ -6,9 +6,8 @@
 ## Как запустить (из корня этой папки)
 
 ```bash
-npm install                 # зависимости локально, в гит не идут
-npm run build               # tsc --noEmit && vite build -> dist/
-npm run lite                # build + data.json + статический сервер на :5199
+npm run lite                # одна команда: install+build при необходимости, статика + data.json на :5178
+npm run build               # явная пересборка (для запуска lite не обязательна)
 npm run verify              # детерминивные факты -> .verify/verify_*.json, verify_summary.json
 npm run accept              # проклик Playwright headless 1280x900 -> acceptance/*.png
 ```

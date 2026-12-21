@@ -6,11 +6,15 @@
 
 | режим | команда | что есть |
 |---|---|---|
-| `lite` | `node tools/run.mjs <эта папка> --mode lite` | сборка `dist/` + снимок `data.json`, на экране метка «ОФЛАЙН» |
+| `lite` | `npm run lite` | статика + `data.json`, на экране метка «ОФЛАЙН»; сборка при необходимости сама |
 | `full` | — | нет: это не связка, `docker-compose.yml` нет |
 
-Проверка: `node tools/run.mjs <эта папка> --mode lite --check`.
+```bash
+npm run lite      # одна команда из корня этой папки
+npm run build     # явная пересборка (для запуска lite не обязательна)
+npm run verify    # сборка и прокликивание
+```
 
-Сборка и прокликивание из этой папки: `npm run verify`.
+Проверка стендом: `node tools/run.mjs <эта папка> --mode lite --check`.
 
 `data.json` собирается из `src/data/*.json` скриптом `scripts/snapshot.mjs` перед `dev` и `build` и вшивается в бандл.

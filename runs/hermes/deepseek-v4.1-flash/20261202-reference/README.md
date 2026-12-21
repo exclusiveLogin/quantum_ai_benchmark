@@ -19,8 +19,8 @@ node tools/run.mjs runs/hermes/deepseek-v4.1-flash/20261202-reference --mode lit
 ## Запуск и проверка
 
 ```bash
-npm install        # зависимости приложения (включая playwright-core — он нужен приёмке)
-npm run build      # tsc --noEmit + vite build → dist/ (в сборку кладётся data.json)
+npm run lite       # одна команда: install+build при необходимости, статика + data.json на :5178
+npm run build      # явная пересборка: tsc --noEmit + vite build → dist/
 npm run accept     # приёмка прокликиванием: 55 шагов, кадры в acceptance/
 npm run verify     # build + accept одной командой
 ```

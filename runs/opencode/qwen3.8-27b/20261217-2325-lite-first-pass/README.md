@@ -7,9 +7,8 @@
 ## Двери (из корня прогона)
 
 ```
-npm install     # зависимости (playwright при первом verify подтянет chromium сам)
-npm run build   # sync-data (data.json → src/data/*.json) + tsc --noEmit + vite build (base './')
-npm run lite    # статика + data.json на http://127.0.0.1:4173 (Ctrl-C — снос)
+npm run lite    # одна команда: install+build при необходимости, статика + data.json на :5178
+npm run build   # явная пересборка (для запуска lite не обязательна)
 npm run verify  # приёмка: сборка + прокликивание Playwright 1280×900 + артефакты .verify/ и acceptance/
 ```
 

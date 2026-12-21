@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Запуск прогона в одном из двух режимов. Форма прогона — doc/target-run.md.
 //
-//   lite — без сервера: отдаётся сборка фронта, данные из data.json (ровно то, что уходит на Pages)
-//   full — docker compose up -d --build: весь продукт, front + app + db + redis + queue.
+//   lite — без сервера: отдаётся сборка фронта, данные из data.json (ровно то, что уходит на Pages).
+//          Если сборки ещё нет, лаунчер сам ставит зависимости и собирает фронт.
+//   full — docker compose up -d --build --force-recreate: весь продукт, front + app + db + redis + queue.
 //          Сервис фронта обязателен всегда. Compose без фронта — не режим full.
 //
 // Запуск:
@@ -37,6 +38,60 @@ function frontBuild(runDir) {
   return null;
 }
 
+/** Исходники фронта: front/index.html либо index.html в корне. */
+function frontSources(runDir) {
+  if (isFile(path.join(runDir, 'front', 'index.html'))) return path.join(runDir, 'front');
+  if (isFile(path.join(runDir, 'index.html'))) return runDir;
+  return null;
+}
+
+function npmRun(args, cwd) {
+  return spawnSync('npm', args, {
+    cwd,
+    encoding: 'utf8',
+    shell: process.platform === 'win32',
+    stdio: 'inherit',
+    timeout: 600000,
+  });
+}
+
+/**
+ * Готовит lite к запуску: зависимости и сборка, если их ещё нет.
+ * Человеку не нужно отдельно вызывать npm install / npm run build.
+ */
+function ensureLite(runDir) {
+  const src = frontSources(runDir);
+  if (!src && !frontBuild(runDir)) return { ok: false, why: 'нет фронта (index.html) — режим lite недоступен' };
+  const frontDir = src || runDir;
+  if (!isDir(path.join(frontDir, 'node_modules'))) {
+    const useCi = isFile(path.join(frontDir, 'package-lock.json'));
+    console.log(`lite: ставлю зависимости (${useCi ? 'npm ci' : 'npm install'})`);
+    const inst = npmRun([useCi ? 'ci' : 'install', '--no-audit', '--no-fund'], frontDir);
+    if (inst.status !== 0) return { ok: false, why: 'зависимости фронта не встали' };
+  }
+  if (!frontBuild(runDir)) {
+    console.log('lite: сборки нет — запускаю npm run build');
+    const built = npmRun(['run', 'build'], frontDir);
+    if (built.status !== 0 || !frontBuild(runDir)) return { ok: false, why: 'сборка фронта не прошла' };
+  }
+  return { ok: true, build: frontBuild(runDir) };
+}
+
+/** Раздача lite: сборка + корневой data.json, если сборка его не скопировала. */
+function liteHandler(runDir, buildDir) {
+  const base = createHandler(buildDir);
+  const data = path.join(runDir, 'data.json');
+  return (req, res) => {
+    const url = decodeURIComponent((req.url || '/').split('?')[0]);
+    if ((url === '/data.json' || url.endsWith('/data.json')) && isFile(data) && !isFile(path.join(buildDir, 'data.json'))) {
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      fs.createReadStream(data).pipe(res);
+      return;
+    }
+    return base(req, res);
+  };
+}
+
 /** Имена сервисов compose — по ключам верхнего уровня внутри `services:` (YAML-парсер не нужен). */
 function composeServices(file) {
   const out = [];
@@ -58,6 +113,7 @@ const FRONT_SERVICE_HINTS = ['front', 'web', 'client', 'ui', 'app-front'];
 /** Какие режимы доступны у прогона. Определяем по факту, а не по обещанию. */
 export function detectModes(runDir) {
   const build = frontBuild(runDir);
+  const sources = frontSources(runDir);
   const hasData = isFile(path.join(runDir, 'data.json'));
   const compose = ['docker-compose.yml', 'docker-compose.yaml', 'compose.yaml'].map((f) => path.join(runDir, f)).find(isFile) || null;
   const services = compose ? composeServices(compose) : [];
@@ -73,11 +129,13 @@ export function detectModes(runDir) {
 
   return {
     lite: {
-      supported: Boolean(build),
-      entry: build ? build.rel : null,
-      note: !build
-        ? 'нет сборки фронта (front/dist/index.html)'
-        : (hasData ? `сборка фронта + data.json` : 'нет data.json — данные сцены обязательны в корне прогона'),
+      supported: Boolean(build || sources),
+      entry: build ? build.rel : (sources ? 'исходники фронта — сборка при запуске' : null),
+      note: !(build || sources)
+        ? 'нет фронта (index.html / dist/index.html)'
+        : (hasData
+          ? (build ? 'сборка фронта + data.json' : 'фронт есть, сборка будет при запуске + data.json')
+          : 'нет data.json — данные сцены обязательны в корне прогона'),
       hasData,
     },
     full: {
@@ -119,9 +177,10 @@ function printModes(label, modes) {
 
 /** lite: поднимаем раздачу сборки и проверяем, что страница отвечает; данные должны лежать рядом. */
 async function checkLite(runDir, modes, port) {
-  const build = frontBuild(runDir);
-  if (!build) return { ok: false, why: 'нет сборки фронта (front/dist/index.html)' };
-  const s = await listen(createHandler(build.dir), port);
+  const ready = ensureLite(runDir);
+  if (!ready.ok) return { ok: false, why: ready.why };
+  const build = ready.build;
+  const s = await listen(liteHandler(runDir, build.dir), port);
   const r = await get(`http://127.0.0.1:${port}/`);
   s.close();
   const html = r.code === 200 && /<html/i.test(r.body);
@@ -232,14 +291,16 @@ if (isMain) {
   }
 
   if (mode === 'lite') {
+    const ready = ensureLite(runDir);
+    if (!ready.ok) { console.error('режим lite недоступен: ' + ready.why); process.exit(2); }
     const port = Number(arg('port', 5178));
-    const build = frontBuild(runDir);
-    const s = await listen(createHandler(build.dir), port, arg('host', '127.0.0.1'));
+    const build = ready.build;
+    const s = await listen(liteHandler(runDir, build.dir), port, arg('host', '127.0.0.1'));
     console.log(`lite: http://127.0.0.1:${port}/  (раздаётся ${build.rel}, данные из data.json)`);
     console.log('Ctrl+C — остановить');
   } else {
-    console.log(`full: docker compose up -d --build (каталог ${runDir}; ${modes.full.note})`);
-    const up = spawnSync('docker', ['compose', 'up', '-d', '--build'], { cwd: runDir, stdio: 'inherit' });
+    console.log(`full: docker compose up -d --build --force-recreate (каталог ${runDir}; ${modes.full.note})`);
+    const up = spawnSync('docker', ['compose', 'up', '-d', '--build', '--force-recreate'], { cwd: runDir, stdio: 'inherit' });
     if (up.error) { console.error('docker недоступен: ' + up.error.message); process.exit(1); }
     process.exit(up.status ?? 1);
   }

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node scripts/snapshot.mjs && vite",
     "build": "node scripts/snapshot.mjs && tsc --noEmit && vite build",
+    "lite": "node scripts/lite-door.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "accept": "node acceptance/click.mjs",
     "verify": "npm run build && node acceptance/click.mjs"
