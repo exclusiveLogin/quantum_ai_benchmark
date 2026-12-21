@@ -38,7 +38,7 @@ disable-model-invocation: true
    - `design` -> `armory-ground` (`ground --file ... --investigate|--wild`) или `graph link`;
    - `features` -> `feature add --id F-<ID> --title ... --doc ... --file ... --dod ...`, связи — `feature link`;
    - `tasks` -> `armory-task-create`: `new --from-draft T-<ID>` (задача встанет в `cold`, драфт закроется сам).
-   - Ошибочно нарезанную фичу снимай целиком: `feature remove --id F-<ID>` (уйдёт с её DoD и ручными рёбрами, след — в `history/prune.jsonl`).
+   - Ошибочно нарезанную фичу снимай целиком: `feature remove --id F-<ID>` (уйдёт с её DoD и ручными рёбрами, след — в `history/prune.jsonl`). Лишний файл у верной фичи снимай `feature unref --id F-<ID> --file <path>`.
    - Разобранное вне `new --from-draft` закрой явно: `draft done --slice <slice> --key <key>`.
 7. **Снять хеши.** `node tools/armory.mjs coherence --rehash-sources` (или `adopt --level all --rehash` при первом усыновлении), затем повтор `discover`. <!-- step: rehash locked -->
 8. **Сдать координатору.** `node tools/armory.mjs msg --to coordinator --text "init: N фич, M задач в cold, K драфтов pending"` и `session role --to coordinator`. Дальше `board` покажет `next:` по каждой задаче. <!-- step: handoff -->

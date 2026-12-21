@@ -1026,6 +1026,7 @@ try {
     assert.match(reopenRes.stdout, /parent=T_FSM \(armory_spec\/goals\/T_FSM\.md\)/);
     const r2 = JSON.parse(fs.readFileSync(path.join(tmp, 'armory_spec', 'tasks', 'T_FSM.r2', 'meta.json'), 'utf8'));
     assert.equal(r2.parentTask, 'T_FSM');
+    assert.deepEqual(r2.scope, ['src/fsm.mjs'], 'без --scope итерация наследует скоуп родителя');
     assert.equal(r2.readiness, 'cold');
     assert.ok(r2.blastRadius.includes('DOD-F1'), 'принятые DoD родителя должны попасть в blastRadius');
     assert.ok(fs.existsSync(path.join(tmp, 'armory_spec', 'tasks', 'archive', 'T_FSM', 'meta.json')), 'архив родителя не трогается');
@@ -2015,8 +2016,9 @@ try {
       assert.match(cli('peer', ['inbox']).stdout, /задача T-GONE отменена/);
       assert.doesNotMatch(cli('other', ['inbox']).stdout, /T-GONE/);
       // У отменённой задачи нет цели: итерация ссылается на её архив.
-      const reGone = cli('main', ['reopen', 'T-GONE']);
+      const reGone = cli('main', ['reopen', 'T-GONE', '--scope', 'src/narrow.mjs']);
       assert.equal(reGone.status, 0, reGone.stderr + reGone.stdout);
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'tasks', 'T-GONE.r2', 'meta.json'), 'utf8')).scope, ['src/narrow.mjs'], 'reopen --scope заменяет скоуп родителя');
       assert.match(reGone.stdout, /parent=T-GONE \(armory_spec\/tasks\/archive\/T-GONE\/\)/);
       assert.doesNotMatch(reGone.stdout, /goals\/T-GONE\.md/);
 
@@ -2031,6 +2033,21 @@ try {
       assert.equal(declined.status, 0, declined.stderr + declined.stdout);
       assert.match(declined.stdout, /adopt decline: src\/legacy\.mjs/);
       assert.ok(fs.existsSync(path.join(repo, 'armory_spec', 'adoption', 'declined.jsonl')));
+
+      // feature unref снимает отдельный codeRef, не пересоздавая фичу.
+      fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = 1;\n', 'utf8');
+      fs.writeFileSync(path.join(repo, 'src', 'b.mjs'), 'export const b = 1;\n', 'utf8');
+      const added = cli('main', ['feature', 'add', '--id', 'F-U', '--file', 'src/a.mjs', '--file', 'src/b.mjs', '--dod', 'DOD-U']);
+      assert.equal(added.status, 0, added.stderr + added.stdout);
+      const featU = () => JSON.parse(fs.readFileSync(path.join(repo, 'armory_spec', 'features', 'F-U.json'), 'utf8'));
+      const unref = cli('main', ['feature', 'unref', '--id', 'F-U', '--file', 'src/b.mjs']);
+      assert.equal(unref.status, 0, unref.stderr + unref.stdout);
+      assert.deepEqual(featU().codeRefs.map((c) => c.file), ['src/a.mjs']);
+      assert.deepEqual(featU().dodIds, ['DOD-U'], 'DoD фичи остаются');
+      assert.match(fs.readFileSync(path.join(repo, 'armory_spec', 'history', 'prune.jsonl'), 'utf8'), /"kind":"coderef_removed","target":"F-U"/);
+      assert.notEqual(cli('main', ['feature', 'unref', '--id', 'F-U', '--file', 'src/b.mjs']).status, 0, 'снять несуществующий codeRef нельзя');
+      assert.notEqual(cli('main', ['feature', 'unref', '--id', 'F-U', '--file', 'src/a.mjs']).status, 0, 'последний файл снимает feature remove');
 
       // Молчащая дольше порога busy-сессия замок architect не держит, но под --lock-sessions попадает.
       const otherFile = path.join(repo, '.armory', 'sessions', 'other.json');

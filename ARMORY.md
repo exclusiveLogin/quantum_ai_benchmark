@@ -75,10 +75,10 @@
   - **Дочерний скоуп** (вложенный `armory_spec/` или `.armory/`) родитель в оптику не берёт, пока путь не вернули через `include`.
   - **Где действует:** в Триаде, `sources.jsonl` и `discover`. `feature add --file` на файл вне оптики отбивается.
 - **Детерминированный граф.** У рёбер `source: triad` нет `ts`, сортировка стабильная, `updatedAt` и шарды меняются только при смене хеша. Повторная пересборка даёт нулевой diff. `ts` хранят только ручные рёбра (`graph link`).
-- **Prune в конце каждой пересборки.** Запускается в `init`, `coherence --rehash-sources`, `graph init`, `feature add|remove`, `canon add`, `ground`, `archive`; вручную — `prune [--dry-run]`.
+- **Prune в конце каждой пересборки.** Запускается в `init`, `coherence --rehash-sources`, `graph init`, `feature add|unref|remove`, `canon add`, `ground`, `archive`; вручную — `prune [--dry-run]`.
   - **Механический мусор уходит с записью в `armory_spec/history/prune.jsonl`:** `codeRefs` на файлы вне оптики, ручные рёбра с мёртвым концом, закрытые драфты (в `history/drafts.jsonl`), runtime-состояние закрытых задач.
   - **Смысловые хвосты встают драфтами `origin: prune`:** DoD без фичи, проба без DoD, Canon без файлов, фича без кода и доки.
-  - **Ошибочно нарезанная фича:** `feature remove --id <F-ID>` снимает её вместе с DoD и ручными рёбрами.
+  - **Ошибочно нарезанная фича:** `feature remove --id <F-ID>` снимает её вместе с DoD и ручными рёбрами. Лишний файл фичи снимает `feature unref --id <F-ID> --file <path>`: DoD и история фичи остаются.
 - **Визуализатор:** `node tools/armory.mjs graph serve [--port 7420] [--open]`. Read-only сервер на `127.0.0.1` (cytoscape + fcose с CDN): фильтры по срезу и домену, поиск, карточка узла (рёбра, артефакт, драфты, prune), подсветка соседей на 1 шаг (Shift — на 2). Перерисовывается сам при смене `rootHash`.
 
 ## 3-уровневая сетка скиллов (JIT)

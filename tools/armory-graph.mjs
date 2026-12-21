@@ -1834,6 +1834,27 @@ export function cmdFeature(args) {
     return;
   }
 
+  // Снять с фичи отдельные файлы, не пересоздавая её: история и DoD остаются.
+  if (sub === 'unref') {
+    const id = String(args.id && args.id !== true ? args.id : (args._[1] || '')).trim();
+    const files = [...(args.multi.file || []), ...(args.file && args.file !== true ? [args.file] : [])].map(normPath);
+    if (!id || !files.length) die('feature unref: нужны --id <F-ID> и --file <path>');
+    const feat = readFeature(root, id);
+    if (!feat) die(`feature unref: фича ${id} не найдена`);
+    const missing = files.filter((rel) => !feat.codeRefs.some((c) => normPath(c.file) === rel));
+    if (missing.length) die(`feature unref: у ${id} нет codeRef [${missing.join(', ')}]`);
+    const codeRefs = feat.codeRefs.filter((c) => !files.includes(normPath(c.file)));
+    if (!codeRefs.length) die(`feature unref: у ${id} не останется файлов — сними фичу целиком: \`feature remove --id ${id}\``);
+    appendPruneLog(root, { kind: 'coderef_removed', target: id, reason: 'feature unref', hash: feat.hash || null, data: { files } });
+    const saved = writeFeature(root, { ...feat, codeRefs });
+    syncSourcesSnapshot(root, { rehash: true });
+    const pr = rebuildGraph(root);
+    syncFactoryEvent(root, 'armory.feature', 'explorer', null, { id: saved.id, hash: saved.hash, summary: `feature unref ${saved.id}: -[${files.join(', ')}]` });
+    console.log(`feature ${saved.id}: hash=${saved.hash} files=${saved.codeRefs.length} (снято: ${files.join(', ')})`);
+    if (pr.removed.length || pr.drafted.length) console.log(formatPruneLine(pr));
+    return;
+  }
+
   if (sub === 'remove') {
     const id = String(args.id && args.id !== true ? args.id : (args._[1] || '')).trim();
     if (!id) die('feature remove: нужен --id <F-ID>');
