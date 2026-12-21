@@ -1177,6 +1177,7 @@ function cmdReopen(args) {
   while (taken.has(`${base}.r${n}`)) n += 1;
   const newId = `${base}.r${n}`;
   const title = args.title && args.title !== true ? String(args.title) : `${parent.title} (итерация ${n})`;
+  const scopeOverride = parseScopeList(args);
 
   const meta = writeTaskMeta(root, {
     schemaVersion: ARMORY_SCHEMA_VERSION,
@@ -1188,7 +1189,8 @@ function cmdReopen(args) {
     dropped: false,
     featureRefs: [...parent.featureRefs],
     dodIds: [],
-    scope: [...new Set([...parent.scope, ...parseScopeList(args)])],
+    // `--scope` заменяет скоуп родителя: итерация может уйти в другой файл, а не только расшириться.
+    scope: scopeOverride.length ? scopeOverride : [...parent.scope],
     canonRefs: [...parent.canonRefs],
     blastRadius: parent.dropped ? [...parent.blastRadius] : [...new Set([...parent.dodIds, ...parent.blastRadius])],
     investigatedSources: [],

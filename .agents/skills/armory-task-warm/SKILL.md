@@ -34,7 +34,7 @@ disable-model-invocation: true
 ## Повторное открытие (`archived` -> `<id>.rN`)
 
 1. `node tools/armory.mjs reopen <id> --reason "что дорабатываем"`. <!-- step: reopen locked -->
-2. <!-- step: reopen-iteration --> Появится `<id>.r2` (`.r3`, …) в `cold` с `parentTask=<id>`: scope и фичи скопированы, принятые DoD родителя лежат в `blastRadius`, архив и `goals/<id>.md` не тронуты.
+2. <!-- step: reopen-iteration --> Появится `<id>.r2` (`.r3`, …) в `cold` с `parentTask=<id>`: scope и фичи скопированы (`--scope <a,b>` заменяет scope родителя, если итерация уходит в другие файлы), принятые DoD родителя лежат в `blastRadius`, архив и `goals/<id>.md` не тронуты.
 3. <!-- step: reopen-goal --> Прочитай `armory_spec/goals/<id>.md` и продолжай с шага 3 прогрева. Новые DoD не дублируют принятые: если поведение меняется, проба baseline затеняется на диффузии (`--shadow`).
 
 ## Границы
