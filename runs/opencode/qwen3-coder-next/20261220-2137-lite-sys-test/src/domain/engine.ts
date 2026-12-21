@@ -310,6 +310,27 @@ function assignNodes(particles: Particle[]): Particle[] {
   });
 }
 
+/**
+ * Some generators (broken-bundle, fractal-shell, fractal-tetra) build
+ * `segments * floor(count/segments)` points, which is short of `count`.
+ * A length mismatch makes the morph loop read `to[i]` past the end.
+ * Pad/trim every topology to exactly `particleCount` so all morphs are safe.
+ */
+function ensureExactCount(particles: Particle[], count: number): Particle[] {
+  const out = particles.slice(0, count);
+  let i = particles.length;
+  while (out.length < count) {
+    const y = ((i * 2.399963229728653) % 2) - 1;
+    const r = Math.sqrt(Math.max(0, 1 - y * y));
+    const theta = i * 2.399963229728653;
+    const x = Math.cos(theta) * r;
+    const z = Math.sin(theta) * r;
+    out.push({ baseX: x, baseY: y, baseZ: z, x, y, z, nodeIndex: 0, hue: 180, size: 2, alpha: 1, waveOffset: Math.random() * 100, waveSpeed: 0.5 + Math.random() * 0.5 });
+    i++;
+  }
+  return out;
+}
+
 export function generateTopology(topology: TopologyId, particleCount: number): Particle[] {
   const config = TOPOLOGY_CONFIGS[topology];
   let particles: Particle[];
@@ -330,7 +351,7 @@ export function generateTopology(topology: TopologyId, particleCount: number): P
     case 'nebula': particles = generateNebula(particleCount, config.radius, config.core || 0.2); break;
     default: particles = generateFibonacciSphere(particleCount);
   }
-  return assignNodes(particles);
+  return assignNodes(ensureExactCount(particles, particleCount));
 }
 
 // Rotation matrices
