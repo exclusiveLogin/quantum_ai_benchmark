@@ -1333,7 +1333,7 @@ export const REFUSALS = [
   { code: 'archive-failed', blocked: 'archive', why: 'есть непройденные пробы', purpose: 'нельзя принять красную задачу', instruction: 'почини код или отклони приёмку', resume: 'повтори archive после зелёного прогона' },
   { code: 'archive-stale', blocked: 'archive', why: 'отчёт проб устарел', purpose: 'вердикт должен смотреть свежий прогон', proposal: 'node tools/armory.mjs diffuse --task <id>', resume: 'затем повтори archive' },
   { code: 'archive-unverified', blocked: 'archive', why: 'не подтверждена вычитка DoD', purpose: 'обещание без вычитки не считается принятым', proposal: 'diffuse --confirm-review', resume: 'затем повтори archive' },
-  { code: 'hook-deny', blocked: 'hook', why: 'роль или Canon не пускают запись', purpose: 'правка правил не из architect не засчитывается', instruction: 'смени роль на architect или откажись от правки', resume: 'повтори действие после исправления' },
+  { code: 'hook-deny', blocked: 'hook', why: 'роль, задача, блок сессии или Canon не пускают действие', purpose: 'действие засчитывается только роли и фазе, которым его отдал воркфлоу', instruction: 'выполни то, что названо в строке «почему», или откажись от действия', resume: 'повтори действие после исправления' },
   { code: 'fsm-illegal', blocked: 'fsm', why: 'переход фазы запрещён', purpose: 'задача не перескакивает гейт', instruction: 'выполни команду, которую назвала FSM', resume: 'повтори переход из разрешённой фазы' },
 ];
 

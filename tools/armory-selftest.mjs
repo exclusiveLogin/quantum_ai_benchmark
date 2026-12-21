@@ -1859,6 +1859,14 @@ try {
 
       assert.equal(cli('main', ['msg', '--block', '--target', 'peer', '--text', 'стоп до решения человека']).status, 0);
       assert.equal(peerStatus(), 'blocked');
+      const blockedEdit = runNode(HOOK, ['before-edit', '--harness', 'cursor'], {
+        cwd: repo,
+        env: { ARMORY_SESSION_ID: '' },
+        stdin: { conversation_id: 'peer', cwd: repo, workspace_roots: [repo], file_path: path.join(repo, 'src', 'app.mjs') },
+      });
+      assert.notEqual(blockedEdit.status, 0);
+      assert.match(blockedEdit.stdout, /заблокирована/);
+      assert.doesNotMatch(blockedEdit.stdout, /architect/, 'отказ блокировки не отправляет к architect');
       for (const argv of [['session', 'unblock', '--target', 'peer'], ['session', 'resume', '--force'], ['session', 'stop'], ['session', 'block', '--target', 'main']]) {
         const res = cli('peer', argv);
         assert.notEqual(res.status, 0, `заблокированная сессия не должна выполнить ${argv.join(' ')}`);
