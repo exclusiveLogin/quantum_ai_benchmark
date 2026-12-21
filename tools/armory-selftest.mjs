@@ -2021,6 +2021,20 @@ try {
       assert.equal(declined.status, 0, declined.stderr + declined.stdout);
       assert.match(declined.stdout, /adopt decline: src\/legacy\.mjs/);
       assert.ok(fs.existsSync(path.join(repo, 'armory_spec', 'adoption', 'declined.jsonl')));
+
+      // Молчащая дольше порога busy-сессия замок architect не держит, но под --lock-sessions попадает.
+      const otherFile = path.join(repo, '.armory', 'sessions', 'other.json');
+      const twoHoursAgo = new Date(Date.now() - 2 * 3600 * 1000);
+      fs.writeFileSync(otherFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(otherFile, 'utf8')), startedAt: twoHoursAgo.toISOString() }, null, 2));
+      fs.utimesSync(otherFile, twoHoursAgo, twoHoursAgo);
+      const toArch = cli('main', ['session', 'role', '--to', 'architect']);
+      assert.notEqual(toArch.status, 0, 'живой peer держит замок');
+      assert.match(toArch.stderr, /peer\(/);
+      assert.doesNotMatch(toArch.stderr, /other\(/, 'сирота без активности замок не держит');
+      assert.equal(cli('main', ['session', 'role', '--to', 'architect', '--lock-sessions']).status, 0);
+      const statusOf = (id) => JSON.parse(fs.readFileSync(path.join(repo, '.armory', 'sessions', `${id}.json`), 'utf8')).status;
+      assert.equal(statusOf('other'), 'blocked', '--lock-sessions блокирует и молчащую сессию');
+      assert.equal(statusOf('peer'), 'blocked');
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
     }

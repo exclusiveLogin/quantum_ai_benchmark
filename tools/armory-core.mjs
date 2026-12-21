@@ -712,9 +712,38 @@ export function releaseTaskSessions(root, taskId, { bySessionId = '', reason }) 
   return released;
 }
 
-/** Поиск других сессий в статусе `busy` (исключая `excludeSessionId`). */
-export function findOtherBusySessions(root, excludeSessionId = '') {
-  return listSessions(root).filter((s) => s.sessionId !== excludeSessionId && (s.status || 'busy') === 'busy');
+/** Сколько молчит `busy`-сессия, прежде чем перестать держать замок `architect` (сирота субагента и т.п.). */
+export const SESSION_IDLE_MS = 30 * 60 * 1000;
+
+/**
+ * Последняя активность сессии: запись её файла или последний тик хука с её id.
+ * Читается только хвост журнала тиков — он растёт весь срок жизни `.armory/`.
+ */
+export function sessionLastActivity(root, session) {
+  const p = armoryPaths(root, session.sessionId);
+  let last = Date.parse(session.startedAt || '') || 0;
+  try { last = Math.max(last, fs.statSync(p.sessionFile).mtimeMs); } catch { /* файла нет */ }
+  try {
+    const size = fs.statSync(p.tickEvents).size;
+    const len = Math.min(size, 256 * 1024);
+    const buf = Buffer.alloc(len);
+    const fd = fs.openSync(p.tickEvents, 'r');
+    try { fs.readSync(fd, buf, 0, len, size - len); } finally { fs.closeSync(fd); }
+    for (const line of buf.toString('utf8').split('\n').reverse()) {
+      if (!line.includes(`"sessionId":"${session.sessionId}"`)) continue;
+      try { last = Math.max(last, Date.parse(JSON.parse(line).ts) || 0); break; } catch { /* обрезанная строка */ }
+    }
+  } catch { /* тиков нет */ }
+  return last;
+}
+
+/**
+ * Поиск других сессий в статусе `busy` (исключая `excludeSessionId`).
+ * Сессия, молчащая дольше `SESSION_IDLE_MS`, замок не держит; `includeIdle` возвращает и её (для `--lock-sessions`).
+ */
+export function findOtherBusySessions(root, excludeSessionId = '', { includeIdle = false, now = Date.now() } = {}) {
+  return listSessions(root).filter((s) => s.sessionId !== excludeSessionId && (s.status || 'busy') === 'busy'
+    && (includeIdle || now - sessionLastActivity(root, s) < SESSION_IDLE_MS));
 }
 
 /** Адресное сообщение (`toSession`) видит только адресат; без адреса — роль или все. */

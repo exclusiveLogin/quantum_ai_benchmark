@@ -390,8 +390,8 @@ function cmdSession(args) {
         const list = busy.map((s) => `${s.sessionId}(${s.role}${s.taskId ? `:${s.taskId}` : ''})`).join(', ');
         die(`нельзя стартовать сразу в architect, пока работают busy-сессии [${list}]. Дождись их остановки или добавь \`--lock-sessions\`.`);
       }
-      if (busy.length > 0 && args['lock-sessions']) {
-        for (const b of busy) blockSessionEntry(root, b, `architect:${sid}`, 'canon_lock: правка Canon архитектором');
+      if (args['lock-sessions']) {
+        for (const b of findOtherBusySessions(root, sid, { includeIdle: true })) blockSessionEntry(root, b, `architect:${sid}`, 'canon_lock: правка Canon архитектором');
       }
     }
     const next = writeSession(root, {
@@ -506,8 +506,8 @@ function cmdSession(args) {
         const list = busy.map((s) => `${s.sessionId}(${s.role}${s.taskId ? `:${s.taskId}` : ''})`).join(', ');
         die(`нельзя надеть роль architect, пока в работе есть busy-сессии [${list}]. Дождись их перехода в stopped/end или осознанно поставь на паузу: \`node tools/armory.mjs session role --to architect --lock-sessions\`.`);
       }
-      if (busy.length > 0 && args['lock-sessions']) {
-        for (const b of busy) {
+      if (args['lock-sessions']) {
+        for (const b of findOtherBusySessions(root, sid, { includeIdle: true })) {
           blockSessionEntry(root, b, `architect:${sid}`, 'canon_lock: правка Canon архитектором');
           lockedList.push(b.sessionId);
         }
