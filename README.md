@@ -82,8 +82,8 @@
 | **`lite`** | фронт открывается статикой, данные из `data.json`, бек не поднят | `["lite"]` |
 | **`full`** | compose поднимает фронт, сервис, Postgres, Redis и очередь; фронт ходит в API | `["full"]` |
 
-- **`lite`** (`npm run lite`) — чистая статика фронтенда + `data.json` без сервера. Уходит в дашборд и на GitHub Pages.
-- **`full`** (`npm run full`) — полный стек в Docker Compose (`front`, `app`, `db`, `redis`, `queue`). База и очередь настоящие; при любом выходе команды контейнеры нужно убрать за собой.
+- **`lite`** (`npm run lite`) — одна команда: статика фронтенда + `data.json` без сервера. Если сборки ещё нет, дверь сама ставит зависимости и собирает. Уходит в дашборд и на GitHub Pages.
+- **`full`** (`npm run full`) — одна команда: полный стек в Docker Compose (`front`, `app`, `db`, `redis`, `queue`). Отдельный `npm run build` перед этим не нужен. База и очередь настоящие; при любом выходе команды контейнеры нужно убрать за собой.
 
 **Позвали делать прогон — ты исполнитель (`bench-dev`).** Роль не спрашивается: аудитор и судья приходят отдельной просьбой, это не пункт меню.
 
@@ -93,7 +93,7 @@
 
 ### Что нужно для взрослой оценки
 
-Для `demo` достаточно браузера и Node.js. Чтобы честно гонять `backend`, `fullstack` и независимое судейство, нужны:
+Для `lite` достаточно браузера и Node.js. Чтобы честно гонять `full` и независимое судейство, нужны:
 - **Node >= 20** — сборка фронта и CLI-инструменты стенда;
 - **Docker + Compose v2** — подъём и снос полного стека с настоящими **Postgres 16**, **Redis 7** и **RabbitMQ**;
 - **Chromium / Edge** — прокликивание с кадрами для аудита и приёмки;
@@ -151,9 +151,10 @@ node audit/score.mjs <папка>     # подсчёт зачётки -> .verify
 
 ```bash
 # Двери в корне папки прогона: runs/<песочница>/<модель>/<прогон>/
-npm run build     # собрать статику фронта и/или образ сервиса
-npm run lite      # статика + data.json (без сервера)
-npm run full      # только связка: весь продукт (front, app, db, redis, queue). У серверного теста этой двери нет
+npm run lite      # одна команда: статика + data.json (без сервера; сама соберёт, если нужно)
+npm run full      # одна команда: весь продукт (front, app, db, redis, queue). У lite-прогона этой двери нет
+npm run down      # парный снос full
+npm run build     # явная пересборка; для запуска lite/full не обязательна
 npm run verify    # собственная приёмка прогона
 
 # Проверка со стороны стенда:
@@ -182,7 +183,7 @@ node tools/selftest.mjs --live   # то же + проверка сайта на 
 
 ```text
 spec/, spec-backend/, spec-fullstack/   пакеты DoD: фронт, бек, связка (не задания)
-runs/                                   прогоны моделей (двери по тесту: demo — build/lite, fullstack — ещё full, backend — build и compose)
+runs/                                   прогоны моделей (двери: lite — npm run lite; full — ещё npm run full и npm run down)
 audit/                                  пробы, клики, 21 блок DoD, скрытые датасеты (datasets/) и score.mjs
 .agents/skills/, .cursor/skills/        3 ролевых скилла (bench-dev, bench-auditor, bench-judge)
 schema/, reports/                       Zod-схемы и собранные отчёты (index.json, ranking.json, verify.json)

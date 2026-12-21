@@ -68,10 +68,11 @@
 исправить — не доработка: счётчик и флаг не двигаем.
 
 **Контракт команд (часть ТЗ):** всё стартует **из корня прогона**, у прогона один корневой
-`package.json`. Двери папки — `npm run build`, `npm run lite`, `npm run full`. Этот пакет описывает
-сервис, который поднимает `npm run full`: `docker compose up -d --build --force-recreate`.
-`npm run verify` необязателен. Снос — парная команда в `README.md`.
-`dist/` и `node_modules/` в git не кладём.
+`package.json`. Этот пакет описывает сервис внутри задания `full`: вместе с фронтом его поднимает
+`npm run full` (`docker compose up -d --build --force-recreate`). Отдельный `npm run build` перед
+подъёмом не нужен. `npm run verify` необязателен. Снос — `npm run down`. Каркас дверей —
+`runs/_template/`. Серверный compose без фронта режимом `full` не называется. `dist/` и
+`node_modules/` в git не кладём.
 
 7. **Прогон — одна папка, в ней фронт и бек.** Этот пакет — сервис в `back/` (или в корне, если часть
    одна в старом прогоне) и compose (`app`, `db`, `redis`, `queue`) плюс фронт. Задание `full`

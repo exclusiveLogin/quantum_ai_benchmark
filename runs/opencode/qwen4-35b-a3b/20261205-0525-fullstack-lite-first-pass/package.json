@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "npm --prefix front run build && npm --prefix back run build",
-    "lite": "npm run build && node scripts/serve-lite.mjs",
+    "lite": "node scripts/lite-door.mjs",
     "full": "docker compose up -d --build --force-recreate",
     "down": "docker compose down -v --remove-orphans",
     "verify": "node acceptance/verify.mjs",

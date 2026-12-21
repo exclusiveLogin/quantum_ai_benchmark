@@ -19,10 +19,11 @@ verdict.md              итог и доказательства
 ## Команды
 
 ```bash
-npm ci && npm run build   # зависимости и компиляция TS
-docker compose up -d --build   # полный стенд: http://127.0.0.1:3010 (health, API)
-npm run db:init           # СХЕМА И ДАМП ОДНОЙ КОМАНДОЙ: down -v + up -d --build,
-                          # migrator применит migrations/ и дождётся health (:3010)
+npm run stack             # одна команда: docker compose up -d --build --force-recreate
+                          # сервис на http://127.0.0.1:3010 (health, API). Это стек сервера, не режим full.
+npm run down              # парный снос: docker compose down -v
+npm run build             # явная компиляция TS (для подъёма стека не обязательна)
+npm run db:init           # схема и дамп одной командой
 node acceptance/run.mjs   # приёмка A–E (нужен docker; поднятый стенд не требуется — поднимет сам)
 ```
 

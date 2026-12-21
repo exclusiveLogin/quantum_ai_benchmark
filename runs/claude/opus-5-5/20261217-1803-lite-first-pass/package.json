@@ -8,7 +8,7 @@
     "sync-data": "node scripts/sync-data.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build": "node scripts/sync-data.mjs && tsc --noEmit -p tsconfig.json && vite build && node scripts/copy-data.mjs",
-    "lite": "node scripts/serve.mjs",
+    "lite": "node scripts/lite-door.mjs",
     "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
