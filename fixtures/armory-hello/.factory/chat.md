@@ -201,3 +201,15 @@
 **2026-12-21 12:35:11 · coordinator** — роль: diffuser -> coordinator, инициатор self (armory role switch)
 
 **2026-12-21 12:35:11 · coordinator** — armory.phase [T3.r2]: archived T3.r2 -> baseline + goals/T3.r2.md
+
+**2026-12-21 12:35:24 · coordinator** — armory.phase [T4]: new T4: Флаг --title в cli
+
+**2026-12-21 12:35:24 · explorer** — роль: coordinator -> explorer, инициатор self (armory role switch)
+
+**2026-12-21 12:35:38 · coordinator** — роль: explorer -> coordinator, инициатор self (armory role switch)
+
+**2026-12-21 12:35:38 · coordinator** — armory.phase [T4]: drop T4
+
+**2026-12-21 12:35:54 · architect** — роль: coordinator -> architect, инициатор self (armory role switch)
+
+**2026-12-21 12:36:29 · coordinator** — роль: architect -> coordinator, инициатор self (armory role switch)
