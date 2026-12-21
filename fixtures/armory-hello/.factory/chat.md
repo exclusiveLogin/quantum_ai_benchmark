@@ -199,3 +199,5 @@
 **2026-12-21 12:35:11 · diffuser** — armory.diffuse [T3.r2]: diffuse T3.r2: tact1 PASS (4), tact2 review items=0
 
 **2026-12-21 12:35:11 · coordinator** — роль: diffuser -> coordinator, инициатор self (armory role switch)
+
+**2026-12-21 12:35:11 · coordinator** — armory.phase [T3.r2]: archived T3.r2 -> baseline + goals/T3.r2.md

@@ -2,7 +2,7 @@
   "schemaVersion": "1",
   "id": "T3.r2",
   "title": "Печатать Hello с заглавной (итерация 2)",
-  "phase": "diffuse",
+  "phase": "archived",
   "readiness": "hot",
   "paused": false,
   "dropped": false,
@@ -74,5 +74,5 @@
     }
   ],
   "acceptCursor": null,
-  "updatedAt": "2026-12-21T12:35:11.341Z"
+  "updatedAt": "2026-12-21T12:35:11.757Z"
 }

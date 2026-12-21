@@ -1,32 +1,32 @@
 {
   "schemaVersion": "1",
-  "updatedAt": "2026-12-21T12:31:14.923Z",
-  "rootHash": "402e4f42f43b1816",
-  "nodesHash": "b06651766816fd2b",
-  "featuresHash": "66e94c00e9810a8a",
-  "edgesHash": "450105befaebafd3",
-  "sourcesRootHash": "5a2378115f981a9f",
+  "updatedAt": "2026-12-21T12:35:11.811Z",
+  "rootHash": "0f4ab63ae73dcaff",
+  "nodesHash": "99d2980f0da966cd",
+  "featuresHash": "65304b959ce0a50f",
+  "edgesHash": "c0ec86ce3b4700f7",
+  "sourcesRootHash": "9d22aa834de8b5ce",
   "coherenceState": "clean",
   "stats": {
-    "nodes": 10,
-    "edges": 16,
+    "nodes": 11,
+    "edges": 18,
     "domains": 2,
     "features": 2,
     "canons": 1,
-    "baselineDods": 3,
+    "baselineDods": 4,
     "tasks": 0,
     "orphans": 0
   },
   "features": {
     "F-bye": "2703fa93dc8d3255",
-    "F-hello": "df287decdb4f55aa"
+    "F-hello": "66ffc9da746c8314"
   },
   "domains": {
     "core": {
       "file": "armory_spec/graph/domains/core.json",
-      "hash": "9b3040872f16f93b",
+      "hash": "179594be276183d4",
       "nodeCount": 3,
-      "edgeCount": 11
+      "edgeCount": 12
     },
     "unscoped": {
       "file": "armory_spec/graph/domains/unscoped.json",

@@ -14,14 +14,15 @@
   ],
   "dodIds": [
     "DOD-BASE-HELLO",
-    "DOD-T1-CLI"
+    "DOD-T1-CLI",
+    "DOD-T3-TITLE"
   ],
   "codeRefs": [
     {
       "file": "src/hello.mjs",
       "anchorId": null,
       "symbol": null,
-      "fileHash": "73f805052979dd61"
+      "fileHash": "fa9a892642a968e1"
     },
     {
       "file": "src/cli.mjs",
@@ -32,6 +33,6 @@
   ],
   "dependsOn": [],
   "signals": [],
-  "hash": "df287decdb4f55aa",
-  "updatedAt": "2026-12-21T12:05:54.855Z"
+  "hash": "66ffc9da746c8314",
+  "updatedAt": "2026-12-21T12:35:11.788Z"
 }

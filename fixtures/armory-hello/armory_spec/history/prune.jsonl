@@ -34,3 +34,5 @@
 {"at":"2026-12-21T12:05:54.741Z","kind":"shard_removed","target":"armory_spec/graph/domains/core.json","reason":"в домене не осталось узлов кода","hash":"b0f1314cd776bce6"}
 {"at":"2026-12-21T12:22:04.278Z","kind":"task_state","target":".armory/state/T2.r2","reason":"задачи нет среди активных"}
 {"at":"2026-12-21T12:31:14.741Z","kind":"feature_removed","target":"F-bye","reason":"feature remove","hash":"ae962e4045258e6d","data":{"schemaVersion":"1","id":"F-bye","title":"Печать bye отдельной точкой входа","domain":"core","status":"baseline","origin":"adopted","summary":"","canonRefs":[],"docs":[],"dodIds":["DOD-T2-BYE-ENTRY"],"codeRefs":[{"file":"src/bye.mjs","anchorId":null,"symbol":null,"fileHash":"bc25622c672c5931"},{"file":"src/cli.mjs","anchorId":null,"symbol":null,"fileHash":"da405a3d8ffea7ee"}],"dependsOn":[],"signals":[],"hash":"ae962e4045258e6d","updatedAt":"2026-12-21T12:22:04.251Z"}}
+{"at":"2026-12-21T12:35:11.816Z","kind":"task_state","target":".armory/state/T3","reason":"задачи нет среди активных"}
+{"at":"2026-12-21T12:35:11.817Z","kind":"task_state","target":".armory/state/T3.r2","reason":"задачи нет среди активных"}

@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1",
   "domain": "core",
-  "updatedAt": "2026-12-21T12:31:14.923Z",
-  "hash": "9b3040872f16f93b",
+  "updatedAt": "2026-12-21T12:35:11.811Z",
+  "hash": "179594be276183d4",
   "nodes": [
     {
       "id": "CODE:src/bye.mjs",
@@ -83,6 +83,11 @@
     {
       "from": "DOD-T2-BYE-ENTRY",
       "to": "CODE:src/cli.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-T3-TITLE",
+      "to": "CODE:src/hello.mjs",
       "kind": "scope"
     },
     {
