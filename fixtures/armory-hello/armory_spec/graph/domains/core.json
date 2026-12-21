@@ -1,9 +1,22 @@
 {
   "schemaVersion": "1",
   "domain": "core",
-  "updatedAt": "2026-12-21T12:19:15.130Z",
-  "hash": "12edb0c967c85a54",
+  "updatedAt": "2026-12-21T12:22:04.272Z",
+  "hash": "f03c41351223016e",
   "nodes": [
+    {
+      "id": "CODE:src/bye.mjs",
+      "slice": "code_scope",
+      "title": "src/bye.mjs",
+      "status": "baseline",
+      "scope": [
+        "src/bye.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "core",
+      "anchor": null
+    },
     {
       "id": "CODE:src/cli.mjs",
       "slice": "code_scope",
@@ -34,6 +47,11 @@
   "edges": [
     {
       "from": "CANON-HELLO",
+      "to": "CODE:src/bye.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-HELLO",
       "to": "CODE:src/cli.mjs",
       "kind": "scope"
     },
@@ -58,6 +76,26 @@
       "kind": "scope"
     },
     {
+      "from": "DOD-T2-BYE-ENTRY",
+      "to": "CODE:src/bye.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-T2-BYE-ENTRY",
+      "to": "CODE:src/cli.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "F-bye",
+      "to": "CODE:src/bye.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-bye",
+      "to": "CODE:src/cli.mjs",
+      "kind": "implements"
+    },
+    {
       "from": "F-hello",
       "to": "CODE:src/cli.mjs",
       "kind": "implements"
@@ -66,11 +104,6 @@
       "from": "F-hello",
       "to": "CODE:src/hello.mjs",
       "kind": "implements"
-    },
-    {
-      "from": "TASK:T2.r2",
-      "to": "CODE:src/cli.mjs",
-      "kind": "scope"
     }
   ]
 }

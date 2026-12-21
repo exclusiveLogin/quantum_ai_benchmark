@@ -17,8 +17,8 @@
       "probeRef": "armory_spec/tasks/T2.r2/probes/bye.mjs",
       "shadowedBy": null,
       "signals": [],
-      "verified": false,
-      "verifiedBy": null,
+      "verified": true,
+      "verifiedBy": "probe",
       "verifyNote": "",
       "origin": "planned",
       "isolated": false

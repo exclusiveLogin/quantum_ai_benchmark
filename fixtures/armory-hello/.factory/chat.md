@@ -99,3 +99,35 @@
 **2026-12-21 12:20:23 · architect** — роль: explorer -> architect, инициатор self (armory role switch)
 
 **2026-12-21 12:20:29 · coordinator** — роль: architect -> coordinator, инициатор self (armory role switch)
+
+**2026-12-21 12:20:31 · proposer** — armory.phase [T2.r2]: task T2.r2 -> hot
+
+**2026-12-21 12:20:40 · coordinator** — armory.comms [T2.r2]: coordinator->dev: T2.r2 hot: DoD DOD-T2-BYE-ENTRY, план S1 из 1 шага
+
+**2026-12-21 12:20:40 · dev** — роль: coordinator -> dev, инициатор self (armory role switch)
+
+**2026-12-21 12:20:40 · dev** — задача T2.r2:S1: — -> doing
+
+**2026-12-21 12:20:46 · dev** — armory.pain [T2.r2]: run T2.r2: pass=1 fail=0
+
+**2026-12-21 12:20:51 · dev** — задача T2.r2:S1: doing -> review
+
+**2026-12-21 12:20:51 · dev** — armory.comms [T2.r2]: dev->diffuser: S1: src/bye.mjs печатает bye; run PASS 1/1
+
+**2026-12-21 12:20:51 · dev** — armory.comms [T2.r2]: T2.r2 готова к диффузии
+
+**2026-12-21 12:20:51 · coordinator** — роль: dev -> coordinator, инициатор self (armory role switch)
+
+**2026-12-21 12:21:12 · diffuser** — роль: coordinator -> diffuser, инициатор self (armory role switch)
+
+**2026-12-21 12:21:22 · diffuser** — armory.diffuse [T2.r2]: diffuse T2.r2: tact1 PASS (3), tact2 review items=0
+
+**2026-12-21 12:21:25 · diffuser** — задача T2.r2:S1: review -> done
+
+**2026-12-21 12:21:25 · diffuser** — armory.diffuse [T2.r2]: diffuse T2.r2: tact1 PASS (3), tact2 review items=0
+
+**2026-12-21 12:21:27 · diffuser** — armory.comms [T2.r2]: diffuser->coordinator: diffuse T2.r2 PASS: DOD-T2-BYE-ENTRY подтверждён пробой и вычиткой, CANON-HELLO не нарушен
+
+**2026-12-21 12:21:30 · diffuser** — armory.comms [T2.r2]: T2.r2: diffuse PASS, ждёт archive
+
+**2026-12-21 12:22:04 · coordinator** — armory.phase [T2.r2]: archived T2.r2 -> baseline + goals/T2.r2.md

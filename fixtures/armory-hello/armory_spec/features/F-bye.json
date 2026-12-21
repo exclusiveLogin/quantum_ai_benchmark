@@ -8,17 +8,25 @@
   "summary": "",
   "canonRefs": [],
   "docs": [],
-  "dodIds": [],
+  "dodIds": [
+    "DOD-T2-BYE-ENTRY"
+  ],
   "codeRefs": [
     {
       "file": "src/bye.mjs",
       "anchorId": null,
       "symbol": null,
-      "fileHash": ""
+      "fileHash": "bc25622c672c5931"
+    },
+    {
+      "file": "src/cli.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "da405a3d8ffea7ee"
     }
   ],
   "dependsOn": [],
   "signals": [],
-  "hash": "aab721654d243daf",
-  "updatedAt": "2026-12-21T12:19:15.097Z"
+  "hash": "ae962e4045258e6d",
+  "updatedAt": "2026-12-21T12:22:04.251Z"
 }

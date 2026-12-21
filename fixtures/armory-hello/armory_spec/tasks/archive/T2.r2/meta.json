@@ -2,8 +2,8 @@
   "schemaVersion": "1",
   "id": "T2.r2",
   "title": "Печатать bye (итерация 2)",
-  "phase": "propose",
-  "readiness": "warm",
+  "phase": "archived",
+  "readiness": "hot",
   "paused": false,
   "dropped": false,
   "featureRefs": [
@@ -39,7 +39,7 @@
       "isolated": false,
       "handoff": false,
       "dependsOn": [],
-      "status": "todo",
+      "status": "done",
       "assigneeRole": "dev",
       "goal": "node src/bye.mjs печатает bye, hello/cli не тронуты",
       "anchors": [
@@ -65,8 +65,15 @@
   "shadowedReport": [],
   "parentTask": "T2",
   "sourceDraft": null,
-  "readyAt": null,
-  "probeEvidence": [],
+  "readyAt": "2d461a1c107fb87c80dbf7c575f523dd12843b63",
+  "probeEvidence": [
+    {
+      "probe": "armory_spec/tasks/T2.r2/probes/bye.mjs",
+      "probeHash": "432084331db0d0b9",
+      "exitCode": 1,
+      "klass": "fail"
+    }
+  ],
   "acceptCursor": null,
-  "updatedAt": "2026-12-21T12:19:56.145Z"
+  "updatedAt": "2026-12-21T12:22:04.214Z"
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1",
-  "updatedAt": "2026-12-21T12:03:53.251Z",
+  "updatedAt": "2026-12-21T12:22:04.212Z",
   "criteria": [
     {
       "id": "DOD-BASE-HELLO",
@@ -30,6 +30,28 @@
         "src/cli.mjs"
       ],
       "probeRef": "armory_spec/baseline/probes/T1__cli-hello.mjs",
+      "shadowedBy": null,
+      "signals": [],
+      "verified": true,
+      "verifiedBy": "probe",
+      "verifyNote": "",
+      "origin": "planned",
+      "isolated": false,
+      "redGreen": true
+    },
+    {
+      "id": "DOD-T2-BYE-ENTRY",
+      "featureId": "F-bye",
+      "statement": "node src/bye.mjs печатает ровно bye, cli.mjs остаётся hello",
+      "coverage": "full",
+      "reviewScope": [
+        "src/bye.mjs"
+      ],
+      "scope": [
+        "src/cli.mjs",
+        "src/bye.mjs"
+      ],
+      "probeRef": "armory_spec/baseline/probes/T2.r2__bye.mjs",
       "shadowedBy": null,
       "signals": [],
       "verified": true,
