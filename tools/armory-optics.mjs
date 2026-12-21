@@ -177,10 +177,14 @@ export function readVerdicts(root) {
  * @param {string} root
  * @param {string} featureId
  * @param {string} key
+ * @param {string} [probe]
  */
-export function lookupVerdict(root, featureId, key) {
+export function lookupVerdict(root, featureId, key, probe = '') {
   if (cacheCold()) return null;
-  const rows = readVerdicts(root).filter((row) => row.featureId === featureId && row.key === key);
+  const wantProbe = probe ? normPath(probe) : '';
+  const rows = readVerdicts(root).filter(
+    (row) => row.featureId === featureId && row.key === key && (!wantProbe || normPath(row.probe || '') === wantProbe),
+  );
   return rows.length ? rows[rows.length - 1] : null;
 }
 

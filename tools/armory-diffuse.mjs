@@ -175,7 +175,7 @@ async function runProbeQueue(root, items) {
   const settle = async (item) => {
     const owner = featureForProbe(root, item.probe);
     const key = owner ? featureKey(root, owner) : null;
-    const cached = owner ? lookupVerdict(root, owner, key) : null;
+    const cached = owner ? lookupVerdict(root, owner, key, item.probe) : null;
     if (cached?.passed) return { item, result: { ok: true, failure: null }, owner, key, cached: true };
     const result = item.isolated
       ? await executeProbeAsync(root, item.probe, item)
@@ -274,7 +274,10 @@ export async function runTaskProbes(root, taskId, { includeBaseline = false } = 
     if (row.result.ok) {
       passed += 1;
       if (row.owner && !row.cached) recordVerdict(root, { featureId: row.owner, key: row.key, passed: true, probe: row.item.probe, exitCode: 0 });
-    } else failures.push(row.result.failure);
+    } else {
+      if (row.owner && !row.cached) recordVerdict(root, { featureId: row.owner, key: row.key, passed: false, probe: row.item.probe, exitCode: 1 });
+      failures.push(row.result.failure);
+    }
   }
   warnProbeHygiene(root, treeBefore, dirtyPaths(root), taskId);
   warnLegacyCoverage(root, dodDoc.criteria || []);
