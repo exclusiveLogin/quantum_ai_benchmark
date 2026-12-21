@@ -12,9 +12,10 @@
  *   7. Система боли (`run` -> `failures.json` только со сбоями, `pain`);
  *   8. Двухтактная `diffuse` (Такт 1 fail на конфликте, Такт 2 global+reviewScope, `--shadow` + `HITL` на `DoD vs DoD`);
  *   9. `archive` -> `baseline/` + `history/` + сжатие в `goals/<id>.md`, `coherence`, и QNC-мост `.factory/journal.jsonl`.
+ *   Полный список — заголовки шагов `// 1.` … `// 26.` ниже; номер шага в документе трека ссылается на них.
  */
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -958,6 +959,9 @@ try {
     const archCold = runNode(ARMORY, ['archive', '--task', 'T_FSM', ...S], { cwd: tmp });
     assert.notEqual(archCold.status, 0, 'archive из cold должен запрещаться FSM');
     assert.match(archCold.stderr, /FSM: переход archive из phase=propose запрещён/);
+    const promoteCold = runNode(ARMORY, ['promote', '--task', 'T_FSM', ...S], { cwd: tmp });
+    assert.notEqual(promoteCold.status, 0, 'promote — тот же archive и тот же FSM');
+    assert.match(promoteCold.stderr, /FSM: переход archive из phase=propose запрещён/);
     const runCold = runNode(ARMORY, ['run', '--task', 'T_FSM', ...S], { cwd: tmp });
     assert.notEqual(runCold.status, 0, 'run из propose/cold должен запрещаться FSM');
     assert.match(runCold.stderr, /ворота ready/);
@@ -1000,6 +1004,13 @@ try {
     const boardFsm = runNode(ARMORY, ['board'], { cwd: tmp });
     assert.match(boardFsm.stdout, /T_FSM[\s\S]*?next: armory-dev/);
     assert.equal(runNode(ARMORY, ['slice', 'status', '--task', 'T_FSM', '--slice', 'all', '--status', 'review', ...S], { cwd: tmp }).status, 0);
+    const handoff = runNode(ARMORY, ['handoff', '--task', 'T_FSM', '--to', 'diffuser', '--done', 'SF1 в review', '--need', 'вычитка DOD-F1', '--question', 'хватит ли одной пробы?', ...S], { cwd: tmp });
+    assert.equal(handoff.status, 0, handoff.stderr + handoff.stdout);
+    assert.match(handoff.stdout, /handoff: T_FSM dev -> diffuser/);
+    const handoffs = fs.readFileSync(path.join(tmp, 'armory_spec', 'tasks', 'T_FSM', 'handoffs.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.deepEqual(handoffs.at(-1).questions, ['хватит ли одной пробы?']);
+    assert.equal(handoffs.at(-1).need, 'вычитка DOD-F1');
+    assert.ok(fs.readFileSync(path.join(tmp, '.factory', 'journal.jsonl'), 'utf8').includes('dev->diffuser: SF1 в review'), 'handoff виден в журнале фабрики');
     const diffFsm = runNode(ARMORY, ['diffuse', '--task', 'T_FSM', '--confirm-review', ...S], { cwd: tmp });
     assert.equal(diffFsm.status, 0, diffFsm.stderr + diffFsm.stdout);
     assert.equal(runNode(ARMORY, ['archive', '--task', 'T_FSM', ...S], { cwd: tmp }).status, 0);
@@ -1178,12 +1189,33 @@ try {
       } finally {
         await new Promise((r) => server.close(r));
       }
+
+      // CLI-дверь `graph serve`: поднимается на свободном порту и гасится по SIGTERM без хвостов.
+      const served = spawn(process.execPath, [ARMORY, 'graph', 'serve', '--port', '0'], { cwd: t16, stdio: ['ignore', 'pipe', 'pipe'] });
+      try {
+        const url = await new Promise((resolve, reject) => {
+          let out = '';
+          const timer = setTimeout(() => reject(new Error(`graph serve не поднялся: ${out}`)), 15000);
+          served.stdout.on('data', (chunk) => {
+            out += chunk;
+            const m = out.match(/graph serve: (http:\/\/127\.0\.0\.1:\d+\/)/);
+            if (m) { clearTimeout(timer); resolve(m[1]); }
+          });
+          served.once('exit', (code) => { clearTimeout(timer); reject(new Error(`graph serve вышел (${code}): ${out}`)); });
+        });
+        assert.ok((await (await fetch(`${url}api/graph`)).json()).nodes.length);
+      } finally {
+        const exited = new Promise((r) => served.once('exit', (code, signal) => r({ code, signal })));
+        served.kill('SIGTERM');
+        const { code } = await exited;
+        assert.equal(code, 0, 'graph serve гасится по SIGTERM штатно');
+      }
     } finally {
       fs.rmSync(t16, { recursive: true, force: true });
     }
   }
 
-  // 16. N1: отпечаток, дельта, одно уведомление, переименование, rehash только дельты.
+  // 17. N1: отпечаток, дельта, одно уведомление, переименование, rehash только дельты.
   {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-n1-'));
     const gitEnv = {
@@ -1258,7 +1290,7 @@ try {
     }
   }
 
-  // 17. S2: shell-обход Canon из dev даёт цель tamper, archive ждёт, architect цель не плодит.
+  // 18. S2: shell-обход Canon из dev даёт цель tamper, archive ждёт, architect цель не плодит.
   {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-s2-'));
     const gitEnv = {
@@ -1352,7 +1384,7 @@ try {
     }
   }
 
-  // 18. S3: слабая проба, коды выхода, redGreen, грязное дерево, тёмная зона.
+  // 19. S3: слабая проба, коды выхода, redGreen, грязное дерево, тёмная зона.
   {
     assert.equal(computeStrength({ kind: 'probe', probeRef: null }), 'none');
     assert.equal(computeStrength({ kind: 'verbal', probeRef: null }), 'weak');
@@ -1445,7 +1477,7 @@ try {
     }
   }
 
-  // 19. S1: соседний Baseline красный, досье называет DoD и файл, кеш соседа сбрасывается, лестница поднимается.
+  // 20. S1: соседний Baseline красный, досье называет DoD и файл, кеш соседа сбрасывается, лестница поднимается.
   {
     const level = selectLevel({ signals: [{ name: 'drift' }, { name: 'api' }, { name: 'data' }] });
     assert.equal(level.level, 'L2');
@@ -1504,7 +1536,7 @@ try {
     }
   }
 
-  // 20. Вход: task / check / accept, снятие isolated, порядок изолированных проб.
+  // 21. Вход: task / check / accept, снятие isolated, порядок изолированных проб.
   {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-entry-'));
     try {
@@ -1570,7 +1602,7 @@ try {
     }
   }
 
-  // 21. Документы в графе и цели doc-drift / zombie. Архив от них не падает.
+  // 22. Документы в графе и цели doc-drift / zombie. Архив от них не падает.
   {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-docs-'));
     try {
@@ -1669,7 +1701,7 @@ try {
     }
   }
 
-  // 22. Эволюция: кандидат miss, порог весов, ядро без модуля, PASS/FAIL не сдвигается.
+  // 23. Эволюция: кандидат miss, порог весов, ядро без модуля, PASS/FAIL не сдвигается.
   {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-evolve-'));
     const git = (args) => spawnSync('git', args, {
@@ -1797,7 +1829,7 @@ try {
     }
   }
 
-  // 25. Вложенный скоуп: родитель не видит дочерний armory_spec, хук резолвит от файла.
+  // 24. Вложенный скоуп: родитель не видит дочерний armory_spec, хук резолвит от файла.
   {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-nest-'));
     const child = path.join(repo, 'packages', 'app');
@@ -1829,7 +1861,7 @@ try {
     }
   }
 
-  // 26. Харнесс как в Cursor: id сессии из payload, дубль `.claude/settings.json`, цели записи shell.
+  // 25. Харнесс как в Cursor: id сессии из payload, дубль `.claude/settings.json`, цели записи shell.
   {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-harness-'));
     try {
@@ -1900,7 +1932,7 @@ try {
     }
   }
 
-  // 27. Блокировки между сессиями: msg --block и session block, сама себе сессия блок не снимает.
+  // 26. Блокировки между сессиями: msg --block и session block, сама себе сессия блок не снимает.
   {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-block-'));
     try {
@@ -1977,7 +2009,7 @@ try {
     }
   }
 
-  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base + evolve + drift + nested scope + harness session + session block)');
+  console.log('ARMORY:SELFTEST — PASS (strict pilot + hooks + policy + diffuse + archive + factory bridge + config override + triad idom heal + slam + 3L adoption + production cycle FSM + trace overrides + optics + deterministic graph + prune + viz API + incremental index N1 + tamper S2 + honesty S3 + optics S1 + entry + docs zombie + snapshot base + evolve + drift + nested scope + harness session + session block + graph serve + handoff)');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
