@@ -22,7 +22,7 @@ import {
   nowIso,
   readArmoryConfig,
   readJson,
-  resolveArmoryRoot,
+  resolveCliRoot,
   scopeGitPath,
   writeJson,
 } from './armory-core.mjs';
@@ -106,7 +106,7 @@ function monotonic(rate) {
  * @param {string} root
  */
 export function cmdEvolve(args) {
-  const root = resolveArmoryRoot(args.root || process.cwd(), args.dir);
+  const root = resolveCliRoot(args, args.root || process.cwd());
   const cfg = readArmoryConfig(root).evolve || {};
   const minOutcomes = cfg.minOutcomes || 30;
   const goals = listGoals(root);
@@ -186,7 +186,7 @@ function calibrate(root, rows) {
  * @param {{ _: string[], reject?: string | boolean, note?: string | boolean, strength?: string | boolean }} args
  */
 export function cmdFix(args) {
-  const root = resolveArmoryRoot(args.root || process.cwd(), args.dir);
+  const root = resolveCliRoot(args, args.root || process.cwd());
   const rejectId = args.reject && args.reject !== true ? String(args.reject) : '';
   const id = rejectId || String(args._[0] || '');
   if (!id) {

@@ -1859,6 +1859,55 @@ try {
         },
       });
       assert.notEqual(hook.status, 0, 'хук должен бить в Canon дочернего скоупа, а не молча пропускать файл');
+      const parentTick = path.join(repo, '.armory', 'tick', 'events.jsonl');
+      const childTick = path.join(child, '.armory', 'tick', 'events.jsonl');
+      const tickCount = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).length : 0);
+      const parentBefore = tickCount(parentTick);
+      const childBefore = tickCount(childTick);
+      const nestedShell = runNode(HOOK, ['before-shell', '--harness', 'cursor'], {
+        cwd: repo,
+        stdin: {
+          cwd: repo,
+          workspace_roots: [repo],
+          command: `node tools/armory.mjs status && cat ${path.join(child, 'src', 'app.mjs')}`,
+          tool_input: { command: `node tools/armory.mjs status && cat ${path.join(child, 'src', 'app.mjs')}` },
+        },
+      });
+      assert.equal(nestedShell.status, 0, nestedShell.stderr + nestedShell.stdout);
+      assert.equal(tickCount(childTick), childBefore + 1, 'команда с путём дочернего файла должна писать тик в дочерний скоуп');
+      assert.equal(tickCount(parentTick), parentBefore, 'команда с путём дочернего файла не должна писать тик в родителя');
+      const rootShell = runNode(HOOK, ['before-shell', '--harness', 'cursor'], {
+        cwd: child,
+        stdin: {
+          cwd: child,
+          workspace_roots: [repo],
+          command: `cat ${path.join(repo, 'src', 'root.mjs')}`,
+          tool_input: { command: `cat ${path.join(repo, 'src', 'root.mjs')}` },
+        },
+      });
+      assert.equal(rootShell.status, 0, rootShell.stderr + rootShell.stdout);
+      assert.equal(tickCount(parentTick), parentBefore + 1, 'команда с корневым файлом должна писать тик в корневой скоуп даже при cwd во вложенном');
+      const bareShell = runNode(HOOK, ['before-shell', '--harness', 'cursor'], {
+        cwd: child,
+        stdin: {
+          cwd: child,
+          workspace_roots: [repo],
+          command: 'git status',
+          tool_input: { command: 'git status' },
+        },
+      });
+      assert.equal(bareShell.status, 0, bareShell.stderr + bareShell.stdout);
+      assert.equal(tickCount(parentTick), parentBefore + 2, 'shell без пути файла должен остаться на workspace, а не уйти во вложенный cwd');
+      const childSid = 'child-live';
+      assert.equal(runNode(ARMORY, ['session', 'start', '--role', 'coordinator', '--session', childSid], { cwd: child }).status, 0);
+      const parentStatus = runNode(ARMORY, ['status'], { cwd: repo });
+      assert.equal(parentStatus.status, 0, parentStatus.stderr + parentStatus.stdout);
+      assert.match(parentStatus.stdout, /child_session scope=packages\/app session=child-live/);
+      const fileStatus = runNode(ARMORY, ['status', '--file', path.join('packages', 'app', 'src', 'app.mjs')], { cwd: repo });
+      assert.equal(fileStatus.status, 0, fileStatus.stderr + fileStatus.stdout);
+      assert.match(fileStatus.stdout, /session=child-live|root=.*packages\/app/);
+      const parentAgain = runNode(ARMORY, ['status'], { cwd: repo });
+      assert.match(parentAgain.stdout, new RegExp(`root=${repo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
     }

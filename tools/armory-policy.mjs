@@ -20,8 +20,9 @@ import {
   readCanon,
   readSession,
   readTaskMeta,
-  resolveArmoryRoot,
-  resolveArmoryRootForTarget,
+  resolveArmoryRootFromAffect,
+  resolveCliRoot,
+  shellAffectPath,
   resolveSessionId,
 } from './armory-core.mjs';
 import { protectedSetOf } from './armory-protect.mjs';
@@ -523,9 +524,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
   const kind = args.shell ? 'shell' : 'edit';
   const fileArg = args.multi?.file?.[0] || (args.file && args.file !== true ? args.file : null);
   const target = String(args.shell && args.shell !== true ? args.shell : (fileArg || args._[0] || ''));
-  const root = kind === 'edit' && target
-    ? resolveArmoryRootForTarget(target, process.cwd(), args.dir)
-    : resolveArmoryRoot(process.cwd(), args.dir);
+  const cwd = process.cwd();
+  let root = null;
+  if (kind === 'edit' && target) root = resolveArmoryRootFromAffect(target, cwd);
+  if (!root && kind === 'shell' && target) {
+    const affect = shellAffectPath(target, cwd);
+    root = affect ? resolveArmoryRootFromAffect(affect, cwd) : null;
+  }
+  if (!root) root = resolveCliRoot(args, cwd);
   const sid = resolveSessionId(args.session);
   const session = readSession(root, sid);
   if (!target) {

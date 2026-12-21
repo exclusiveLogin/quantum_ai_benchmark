@@ -41,7 +41,8 @@ import {
   readUnreadBus,
   recordHitlDecision,
   resolveArmoryRoot,
-  resolveArmoryRootForTarget,
+  resolveArmoryRootFromAffect,
+  shellAffectPath,
   resolveEffectiveProfile,
   resolveSessionId,
   renderRefusal,
@@ -254,22 +255,38 @@ const toolInputEarly = payload.tool_input || payload.input || {};
 const fileTargetEarly = payload.file_path || toolInputEarly.file_path || toolInputEarly.path || toolInputEarly.target_file || args.file || '';
 const shellTargetEarly = toolInputEarly.command || payload.command || args.shell || '';
 
-/** Корень хука: `--dir` → файл правки → пути shell → cwd / workspace. */
+/**
+ * Запасной корень, когда аффекта нет.
+ * workspace сильнее cwd: вложенный cwd не должен выбирать скоуп.
+ * cwd остаётся только если харнесс не передал workspace.
+ */
+function fallbackHookRoot() {
+  const workspace = Array.isArray(payload.workspace_roots) ? payload.workspace_roots[0] : '';
+  const base = workspace || payload.cwd || process.cwd();
+  return resolveArmoryRootFromAffect(base, base) || path.resolve(base);
+}
+
+/**
+ * Корень хука по аффекту.
+ * 1) путь файла правки/чтения; 2) путь действия в команде; 3) флаг `--dir`.
+ * Первый путь shell и cwd скоуп не выбирают. `--dir` только если аффекта нет.
+ */
 function resolveHookRoot() {
+  if (fileTargetEarly) {
+    const fromFile = resolveArmoryRootFromAffect(String(fileTargetEarly), startDir);
+    if (fromFile) return fromFile;
+  }
+  if (event === 'before-shell' && shellTargetEarly) {
+    const affect = shellAffectPath(shellTargetEarly, startDir);
+    const fromAffect = affect ? resolveArmoryRootFromAffect(affect, startDir) : null;
+    if (fromAffect) return fromAffect;
+  }
   if (args.dir && args.dir !== true) return resolveArmoryRoot(startDir, args.dir);
-  if (fileTargetEarly) return resolveArmoryRootForTarget(String(fileTargetEarly), startDir, args.dir);
   if (event === 'before-shell' && shellTargetEarly) {
     const dirFlag = String(shellTargetEarly).match(/--dir\s+(\S+)/);
     if (dirFlag) return resolveArmoryRoot(startDir, dirFlag[1].replace(/^['"]|['"]$/g, ''));
-    const tokens = String(shellTargetEarly).replace(/\\/g, '/').split(/[\s'"]+/);
-    for (const tok of tokens) {
-      if (!tok || tok.startsWith('-')) continue;
-      if (!tok.includes('/') && !tok.includes('armory_spec') && !path.isAbsolute(tok)) continue;
-      const found = resolveArmoryRootForTarget(tok, startDir, null);
-      if (hasArmoryOverlay(found)) return found;
-    }
   }
-  return resolveArmoryRoot(startDir, args.dir);
+  return fallbackHookRoot();
 }
 
 const root = resolveHookRoot();

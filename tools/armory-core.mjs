@@ -73,6 +73,105 @@ export function resolveArmoryRootForTarget(targetPath, fallbackDir = process.cwd
   return resolveArmoryRoot(fallbackDir, explicitDir);
 }
 
+/**
+ * Скоуп по пути аффекта: обход вверх от файла или каталога.
+ * `ARMORY_SCOPE`, `ARMORY_ROOT` и cwd сюда не входят — иначе чужой скоуп перебивает файл действия.
+ *
+ * @param {string} targetPath
+ * @param {string} [baseDir]
+ * @returns {string|null}
+ */
+export function resolveArmoryRootFromAffect(targetPath, baseDir = process.cwd()) {
+  const raw = String(targetPath || '').trim();
+  if (!raw) return null;
+  const abs = path.isAbsolute(raw) ? raw : path.resolve(baseDir, raw);
+  const found = walkUpArmoryRoot(abs);
+  return hasArmoryOverlay(found) ? found : null;
+}
+
+/** Путь похож на файл или каталог действия, а не на ветку git или флаг. */
+export function looksLikeAffectPath(tok, base) {
+  const clean = String(tok || '').replace(/^['"]|['"]$/g, '');
+  if (!clean || clean.startsWith('-') || clean.startsWith('$')) return false;
+  if (path.isAbsolute(clean) || clean.startsWith('./') || clean.startsWith('../')) return true;
+  if (/\.[A-Za-z0-9]{1,8}$/.test(clean)) return true;
+  try { return fs.existsSync(path.resolve(base, clean)); } catch { return false; }
+}
+
+/**
+ * Путь аффекта shell-команды: цель чтения/записи, `cd`, `git -C` или редирект.
+ * Берётся последний путь действия, не первый токен команды. `git diff` не вызывается.
+ */
+export function shellAffectPath(command, baseDir) {
+  let base = path.resolve(baseDir);
+  let affect = null;
+  const segments = String(command || '').split(/&&|\|\||;|\n/);
+  for (const seg of segments) {
+    const tokens = seg.replace(/\\/g, '/').split(/[\s'"]+/).filter(Boolean);
+    if (!tokens.length) continue;
+    if (tokens[0] === 'cd' && tokens[1]) {
+      base = path.resolve(base, tokens[1].replace(/^['"]|['"]$/g, ''));
+      affect = base;
+      continue;
+    }
+    for (let i = 0; i < tokens.length - 2; i += 1) {
+      if ((tokens[i] === 'git' || tokens[i].endsWith('/git')) && tokens[i + 1] === '-C') {
+        affect = path.resolve(base, tokens[i + 2].replace(/^['"]|['"]$/g, ''));
+      }
+    }
+    const redirRx = /(?:^|[^<>])>>?\s*([^\s;|&<>()]+)/g;
+    let m;
+    while ((m = redirRx.exec(seg))) {
+      const dest = m[1].replace(/^['"]|['"]$/g, '');
+      if (looksLikeAffectPath(dest, base)) affect = path.resolve(base, dest);
+    }
+    const paths = [];
+    for (let i = 1; i < tokens.length; i += 1) {
+      const tok = tokens[i].replace(/^['"]|['"]$/g, '');
+      if (looksLikeAffectPath(tok, base)) paths.push(path.resolve(base, tok));
+    }
+    if (paths.length) affect = paths[paths.length - 1];
+  }
+  return affect;
+}
+
+/** Пути аффекта CLI: `--file`, `--files`, `--script`, `--path`. */
+export function cliAffectPaths(args = {}) {
+  const out = [];
+  const push = (value) => {
+    if (!value || value === true) return;
+    for (const part of String(value).split(',')) {
+      const clean = part.trim();
+      if (clean) out.push(clean);
+    }
+  };
+  for (const file of args.multi?.file || []) push(file);
+  push(args.file);
+  push(args.files);
+  push(args.script);
+  push(args.path);
+  return out;
+}
+
+/**
+ * Корень CLI по аффекту.
+ * Файл операции сильнее `--dir` и cwd. Без пути файла — `--dir`, иначе текущий скоуп cwd.
+ * Изменённые файлы через `git diff` не угадываются.
+ */
+export function resolveCliRoot(args = {}, cwd = process.cwd()) {
+  const affects = cliAffectPaths(args);
+  for (let i = affects.length - 1; i >= 0; i -= 1) {
+    const found = resolveArmoryRootFromAffect(affects[i], cwd);
+    if (found) return found;
+  }
+  if (args.shell && args.shell !== true) {
+    const affect = shellAffectPath(String(args.shell), cwd);
+    const found = affect ? resolveArmoryRootFromAffect(affect, cwd) : null;
+    if (found) return found;
+  }
+  return resolveArmoryRoot(cwd, args.dir);
+}
+
 /** Обход вверх до ближайшего `armory_spec/` или `.armory/`. */
 function walkUpArmoryRoot(startDir) {
   let cur = path.resolve(startDir);

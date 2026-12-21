@@ -60,7 +60,7 @@ import {
   readTaskMeta,
   recordHitlDecision,
   readTriad,
-  resolveArmoryRoot,
+  resolveCliRoot,
   resolveEffectiveProfile,
   resolveSessionId,
   syncFactoryEvent,
@@ -171,7 +171,7 @@ function buildJitBrief(root, session, meta) {
 // ---------- init / status ----------
 
 function cmdProcess(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   ensureArmoryLayout(root);
   const sub = args._[0] || '';
   const id = String(args._[1] || (args.id && args.id !== true ? args.id : '')).trim();
@@ -192,7 +192,7 @@ function cmdInit(args) {
   // `--nested` ставит скоуп в текущей папке (или `--dir`), даже если выше уже есть Armory.
   const root = args.nested
     ? path.resolve(process.cwd(), args.dir && args.dir !== true ? String(args.dir) : '.')
-    : resolveArmoryRoot(process.cwd(), args.dir);
+    : resolveCliRoot(args);
   const p = ensureArmoryLayout(root);
   const audit = auditInitHashes(root);
   const pruned = pruneInitDrafts(root, audit);
@@ -223,7 +223,7 @@ function cmdInit(args) {
 }
 
 function cmdScope(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const sid = resolveSessionId(args.session);
   const session = readSession(root, sid);
   const parent = findParentArmoryScope(root);
@@ -242,7 +242,7 @@ function cmdScope(args) {
 }
 
 function cmdDraft(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   ensureArmoryLayout(root);
   const sub = args._[0] || 'list';
   const sliceRaw = (args.multi.slice && args.multi.slice[0]) || (args.slice && args.slice !== true ? args.slice : 'features');
@@ -281,11 +281,24 @@ function pathJoinDraft(root, slice) {
   return path.join(armoryPaths(root).draftsDir, `${name}.jsonl`);
 }
 
+/** Живые сессии дочерних скоупов: корневой status иначе их не видит. */
+function childSessionLines(root) {
+  const rows = [];
+  for (const rel of listChildArmoryScopes(root)) {
+    const childRoot = path.join(root, rel);
+    for (const sess of listSessions(childRoot)) {
+      rows.push(`child_session scope=${rel} session=${sess.sessionId} status=${sess.status || 'busy'} role=${sess.role || 'none'}`);
+    }
+  }
+  return rows;
+}
+
 function cmdStatus(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const sid = resolveSessionId(args.session);
   const s = readSession(root, sid);
   const tasks = listActiveTasks(root);
+  const childLines = childSessionLines(root);
   if (!s) {
     if (hasOrphanedSessionMarker(root, sid)) {
       const taskNames = tasks.map((t) => `${t.id}(${t.phase})`).join(', ') || 'нет';
@@ -294,11 +307,15 @@ function cmdStatus(args) {
           `ВНИМАНИЕ: файл сессии Armory (sessions/${sid}.json) был удалён без штатного выхода (\`session end\`).`,
           `Режим Armory сейчас ОТКЛЮЧЁН (воркфлоу не действует), но остаётся риск нарушения когеренции незавершённых задач: [${taskNames}].`,
           `Для возврата контроля запусти \`node tools/armory.mjs session start --role coordinator\` или скажи «используй армори».`,
+          ...childLines,
         ].join('\n')));
       return;
     }
     console.log(formatArmoryXml('status', { session: sid, active: 'false' },
-      `Активной сессии нет (root=${normPath(root)}). Воркфлоу Armory отключён — работай как обычный агент. Включить: \`node tools/armory.mjs session start --role coordinator\`.`));
+      [
+        `Активной сессии нет (root=${normPath(root)}). Воркфлоу Armory отключён — работай как обычный агент. Включить: \`node tools/armory.mjs session start --role coordinator\`.`,
+        ...childLines,
+      ].join('\n')));
     return;
   }
   const meta = s.taskId ? readTaskMeta(root, s.taskId) : null;
@@ -311,6 +328,7 @@ function cmdStatus(args) {
     `task=${s.taskId || 'none'} phase=${s.phase || 'none'} readiness=${meta?.readiness || '—'} paused=${meta?.paused ?? false}`,
     `active_tasks=${tasks.length} ticks=${s.tickCount} edits_since_run=${s.editsSinceLastRun}`,
     `probe_report=${fail ? `failed:${fail.failed},stale:${Boolean(fail.stale)},layer:${fail.layer}` : 'none'}`,
+    ...childLines,
   ].filter(Boolean);
   console.log(formatArmoryXml('status', {
     role: s.role,
@@ -357,7 +375,7 @@ function unblockSessionEntry(root, targetSess) {
 
 function cmdSession(args) {
   const sub = args._[0] || 'status';
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   // Каркас ставит только старт сессии: выход и чтение не пишут armory_spec/.
   if (sub === 'start') ensureArmoryLayout(root);
   const sid = resolveSessionId(args.session);
@@ -608,7 +626,7 @@ function parseScopeList(args) {
 }
 
 function cmdNew(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = ensureArmoryLayout(root);
   // Вход из драфта: `new --from-draft <key>` берёт title/file из drafts/tasks.jsonl.
   const draftKey = args['from-draft'] && args['from-draft'] !== true ? String(args['from-draft']).trim() : null;
@@ -871,7 +889,7 @@ function applyInvestigationArgs(root, meta, args) {
 }
 
 function cmdInvestigate(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   ensureArmoryLayout(root);
   const id = currentTaskId(root, args) || String(args._[0] || '').trim();
   if (!id) die('investigate: нужен --task <id>');
@@ -897,7 +915,7 @@ function cmdInvestigate(args) {
 }
 
 function cmdPropose(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = ensureArmoryLayout(root);
   const id = String(args.task && args.task !== true ? args.task : (args.id && args.id !== true ? args.id : (args._[0] || ''))).trim();
   if (!id) die('propose: нужен id задачи');
@@ -1028,7 +1046,7 @@ function cmdPropose(args) {
 }
 
 function cmdReady(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const id = String(args.task && args.task !== true ? args.task : (args._[0] || '')).trim();
   const meta = readTaskMeta(root, id);
   if (!meta) die(`ready: задача ${id} не найдена`);
@@ -1056,7 +1074,7 @@ function cmdReady(args) {
 }
 
 function cmdPauseOrDrop(kind, args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const id = String(args.task && args.task !== true ? args.task : (args._[0] || '')).trim();
   if (!id) die(`${kind}: нужен id задачи`);
   const meta = readTaskMeta(root, id);
@@ -1146,7 +1164,7 @@ function buildWarmBrief(root, meta) {
 
 /** `warm <id>`: снять с паузы, пересчитать readiness и выдать бриф прогрева. */
 function cmdWarm(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const id = String(args.task && args.task !== true ? args.task : (args._[0] || '')).trim();
   if (!id) die('warm: нужен id задачи');
   const meta = readTaskMeta(root, id);
@@ -1166,7 +1184,7 @@ function cmdWarm(args) {
 
 /** `reopen <id>`: новая итерация `<id>.rN` поверх принятого baseline; архив исходной задачи не трогается. */
 function cmdReopen(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = ensureArmoryLayout(root);
   const id = String(args.task && args.task !== true ? args.task : (args._[0] || '')).trim();
   if (!id) die('reopen: нужен id задачи');
@@ -1230,7 +1248,7 @@ function cmdReopen(args) {
 }
 
 function cmdSlice(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const sid = resolveSessionId(args.session);
   const cur = readSession(root, sid);
   const sub = args._[0];
@@ -1389,7 +1407,7 @@ function cmdSlice(args) {
 }
 
 function cmdBoard(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = armoryPaths(root);
   const tasks = listActiveTasks(root);
   if (!tasks.length) {
@@ -1424,7 +1442,7 @@ function cmdBoard(args) {
 // ---------- коммуникация: handoff / msg / inbox ----------
 
 function cmdHandoff(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = ensureArmoryLayout(root);
   const sid = resolveSessionId(args.session);
   const s = readSession(root, sid);
@@ -1447,7 +1465,7 @@ function cmdHandoff(args) {
 }
 
 function cmdMsg(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = ensureArmoryLayout(root);
   const sid = resolveSessionId(args.session);
   const s = readSession(root, sid);
@@ -1488,7 +1506,7 @@ function cmdMsg(args) {
 }
 
 function cmdInbox(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = armoryPaths(root);
   const sid = resolveSessionId(args.session);
   const s = readSession(root, sid);
@@ -1511,7 +1529,7 @@ function cmdInbox(args) {
 
 function cmdConfig(args) {
   const sub = args._[0] || 'show';
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   ensureArmoryLayout(root);
   const cfg = readArmoryConfig(root);
 
@@ -1598,7 +1616,7 @@ function probeFingerprint(root, taskId) {
 
 /** `armory task "фраза"`: new, warm, каркас propose, бриф. Подкоманды сюда не попадают. */
 function cmdTaskMacro(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   ensureArmoryLayout(root);
   const title = args._.join(' ').trim();
   if (!title) die('task: нужна фраза описания или известная подкоманда');
@@ -1619,7 +1637,7 @@ function cmdTaskMacro(args) {
 }
 
 async function cmdCheck(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   ensureArmoryLayout(root);
   const id = currentTaskId(root, args);
   if (!id) die('check: нет активной задачи. Укажи --task <id> или запусти armory task.');
@@ -1641,7 +1659,7 @@ async function cmdCheck(args) {
 }
 
 async function cmdAccept(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   ensureArmoryLayout(root);
   const id = currentTaskId(root, args);
   if (!id) die('accept: нет активной задачи');
@@ -1738,7 +1756,7 @@ const SKILL_ROLE = {
 
 /** Итоговая трасса скилла с учётом командных оверрайдов (`trace show|list|check`). */
 function cmdTrace(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const sub = args._[0] || 'list';
   if (sub === 'list') {
     const files = listOverrideFiles(root);
@@ -1786,7 +1804,7 @@ function cmdTrace(args) {
 
 /** Ручной prune карты (`armory prune [--dry-run]`); в штатном ходе он идёт сам в конце пересборки. */
 function cmdDossier(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   ensureArmoryLayout(root);
   const budget = args.budget && args.budget !== true ? Number(args.budget) : undefined;
   let files = [...(args.multi.file || [])];
@@ -1805,7 +1823,7 @@ function cmdDossier(args) {
 }
 
 function cmdLevel(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   if (args.task) die('level: уровень считается по сигналам, а не по задаче; передай `--signals <s1,s2>`');
   const names = String(args.signals && args.signals !== true ? args.signals : '').split(',').map((s) => s.trim()).filter(Boolean);
   const badSignal = unknownSignal(root, names);
@@ -1816,7 +1834,7 @@ function cmdLevel(args) {
 }
 
 function cmdAdopt(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   ensureArmoryLayout(root);
   const sub = String(args._[0] || '');
   if (sub !== 'decline') die('adopt: нужна подкоманда decline --file <path> --task <id> --reason "..."');
@@ -1829,7 +1847,7 @@ function cmdAdopt(args) {
 }
 
 function cmdPrune(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   ensureArmoryLayout(root);
   const res = rebuildGraph(root, { dryRun: Boolean(args['dry-run']), since: nowIso() });
   console.log(formatArmoryXml('prune', { removed: res.removed.length, drafted: res.drafted.length, dry_run: res.dryRun, look: 'armory_spec/history/prune.jsonl' }, formatPruneLine(res)));
