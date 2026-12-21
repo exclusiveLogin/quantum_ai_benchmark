@@ -21,6 +21,7 @@ import {
   readJson,
   writeJson,
 } from './armory-core.mjs';
+import { resealPaths } from './armory-protect.mjs';
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.armory', 'build', 'coverage']);
 
@@ -186,6 +187,7 @@ function openGoal(root, kind, evidence) {
     resolution: null,
   };
   writeJson(path.join(dir, `${id}.json`), doc);
+  resealPaths(root, [`armory_spec/process/${id}.json`]);
   return doc;
 }
 

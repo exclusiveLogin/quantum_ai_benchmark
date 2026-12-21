@@ -21,7 +21,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { ensureArmoryLayout, REFUSALS, renderRefusal, sha256File, writeFeature, writeSession, writeTaskMeta } from './armory-core.mjs';
-import { effectAfterTool, readSnapshot, tamperBlock, writeSnapshot } from './armory-protect.mjs';
+import { diffSnapshot, effectAfterTool, readSnapshot, tamperBlock, writeSnapshot } from './armory-protect.mjs';
 import { syncSourcesSnapshot } from './armory-graph.mjs';
 import {
   attachDeltaToFeature,
@@ -1294,6 +1294,9 @@ try {
       assert.match(hooked.stdout, /почему:/);
       const goals = fs.readdirSync(path.join(repo, 'armory_spec', 'process')).filter((name) => name.endsWith('.json'));
       assert.equal(goals.length, 1);
+      assert.deepEqual(diffSnapshot(repo).map((c) => c.path), ['armory_spec/canon/rules.json'], 'файл цели, записанный движком, не новая правка');
+      runNode(HOOK, ['after-tool', '--harness', 'cursor'], { cwd: repo, env: { ARMORY_SESSION_ID: 'dev1' }, stdin: { command: 'node -v' } });
+      assert.equal(fs.readdirSync(path.join(repo, 'armory_spec', 'process')).filter((name) => name.endsWith('.json')).length, 1, 'цель не порождает каскад целей');
       const blocked = runNode(ARMORY, ['archive', '--task', 'T1', '--session', 'dev1'], { cwd: repo });
       assert.notEqual(blocked.status, 0);
       assert.match(blocked.stderr, /tamper/);

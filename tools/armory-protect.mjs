@@ -203,6 +203,25 @@ export function writeSnapshot(root) {
   return doc;
 }
 
+/**
+ * Перепечатать в снимке только файлы, которые записал сам движок (цели в `armory_spec/process/`).
+ * Остальные расхождения снимка остаются: законная запись цели не легализует чужую правку.
+ * Снимка нет — ничего не делает.
+ *
+ * @param {string} root
+ * @param {string[]} rels
+ */
+export function resealPaths(root, rels) {
+  const snap = readSnapshot(root);
+  if (!snap) return;
+  const entries = { ...(snap.entries || {}) };
+  for (const rel of rels.map(normPath)) {
+    const hash = sha256File(path.join(root, rel));
+    if (hash) entries[rel] = hash; else delete entries[rel];
+  }
+  writeJson(snapshotPath(root), { ...snap, entries });
+}
+
 /** Чем текущие файлы отличаются от снимка. */
 export function diffSnapshot(root, snap = readSnapshot(root)) {
   if (!snap) return [];
@@ -255,6 +274,7 @@ export function openTamper(root, { sourceTask = null, sessionId = null, changes 
   };
   fs.mkdirSync(processDir(root), { recursive: true });
   writeJson(path.join(processDir(root), `${id}.json`), doc);
+  resealPaths(root, [`armory_spec/process/${id}.json`]);
   return doc;
 }
 
@@ -272,6 +292,7 @@ export function closeTamper(root, id, { resolution, note, role }) {
   doc.resolution = { resolution, note: note || '', at: nowIso() };
   writeJson(file, doc);
   if (doc.kind === 'tamper' && resolution === 'accepted') writeSnapshot(root);
+  else resealPaths(root, [`armory_spec/process/${id}.json`]);
   return { ok: true, doc };
 }
 
