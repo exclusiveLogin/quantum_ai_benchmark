@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "1",
+  "id": "F-QNC-TASK",
+  "title": "Задание QNC: ТЗ фронта, бека и связки",
+  "domain": "qnc-task",
+  "status": "baseline",
+  "origin": "adopted",
+  "summary": "Что строит модель: spec*/ и параметры settings.json, двери и уборка прогона",
+  "canonRefs": [
+    "CANON-DOORS",
+    "CANON-CLEANUP"
+  ],
+  "docs": [
+    "spec/PROMPT.md",
+    "spec/MATH.md",
+    "spec/DESIGN.md",
+    "spec/CLICK-MAP.md",
+    "spec/ACCEPTANCE.md",
+    "spec/README.md",
+    "spec-backend/PROMPT.md",
+    "spec-backend/DOMAIN.md",
+    "spec-backend/API.md",
+    "spec-backend/SECURITY.md",
+    "spec-backend/ACCEPTANCE.md",
+    "spec-backend/README.md",
+    "spec-fullstack/PROMPT.md",
+    "spec-fullstack/ACCEPTANCE.md",
+    "spec-fullstack/README.md",
+    "doc/target-run.md",
+    "doc/bench.md"
+  ],
+  "dodIds": [
+    "DOD-QNC-TASK"
+  ],
+  "codeRefs": [
+    {
+      "file": "spec/settings.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "bca2a45df7c56af7"
+    },
+    {
+      "file": "spec-backend/settings.json",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "8716488a4368b55d"
+    }
+  ],
+  "dependsOn": [],
+  "signals": [],
+  "hash": "e574ed87e96f7c96",
+  "updatedAt": "2026-12-21T16:44:24.786Z"
+}

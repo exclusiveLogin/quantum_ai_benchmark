@@ -1,0 +1,213 @@
+{
+  "schemaVersion": "1",
+  "domain": "run",
+  "updatedAt": "2026-12-15T15:56:00.510Z",
+  "hash": "39b2060eff2cfe9a",
+  "nodes": [
+    {
+      "id": "CODE:package.json",
+      "slice": "code_scope",
+      "title": "package.json",
+      "status": "baseline",
+      "scope": [
+        "package.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "run",
+      "anchor": null
+    },
+    {
+      "id": "CODE:sandboxes/_template/sandbox.json",
+      "slice": "code_scope",
+      "title": "sandboxes/_template/sandbox.json",
+      "status": "baseline",
+      "scope": [
+        "sandboxes/_template/sandbox.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "run",
+      "anchor": null
+    },
+    {
+      "id": "CODE:sandboxes/claude/sandbox.json",
+      "slice": "code_scope",
+      "title": "sandboxes/claude/sandbox.json",
+      "status": "baseline",
+      "scope": [
+        "sandboxes/claude/sandbox.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "run",
+      "anchor": null
+    },
+    {
+      "id": "CODE:sandboxes/codex/sandbox.json",
+      "slice": "code_scope",
+      "title": "sandboxes/codex/sandbox.json",
+      "status": "baseline",
+      "scope": [
+        "sandboxes/codex/sandbox.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "run",
+      "anchor": null
+    },
+    {
+      "id": "CODE:sandboxes/cursor/sandbox.json",
+      "slice": "code_scope",
+      "title": "sandboxes/cursor/sandbox.json",
+      "status": "baseline",
+      "scope": [
+        "sandboxes/cursor/sandbox.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "run",
+      "anchor": null
+    },
+    {
+      "id": "CODE:sandboxes/hermes/sandbox.json",
+      "slice": "code_scope",
+      "title": "sandboxes/hermes/sandbox.json",
+      "status": "baseline",
+      "scope": [
+        "sandboxes/hermes/sandbox.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "run",
+      "anchor": null
+    },
+    {
+      "id": "CODE:sandboxes/opencode/sandbox.json",
+      "slice": "code_scope",
+      "title": "sandboxes/opencode/sandbox.json",
+      "status": "baseline",
+      "scope": [
+        "sandboxes/opencode/sandbox.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "run",
+      "anchor": null
+    },
+    {
+      "id": "CODE:sandboxes/pi/sandbox.json",
+      "slice": "code_scope",
+      "title": "sandboxes/pi/sandbox.json",
+      "status": "baseline",
+      "scope": [
+        "sandboxes/pi/sandbox.json"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "run",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/factory-log.mjs",
+      "slice": "code_scope",
+      "title": "tools/factory-log.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/factory-log.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "run",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/meta.mjs",
+      "slice": "code_scope",
+      "title": "tools/meta.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/meta.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "run",
+      "anchor": null
+    },
+    {
+      "id": "CODE:tools/scan.mjs",
+      "slice": "code_scope",
+      "title": "tools/scan.mjs",
+      "status": "baseline",
+      "scope": [
+        "tools/scan.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "run",
+      "anchor": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "DOD-QNC-RUN",
+      "to": "CODE:tools/factory-log.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "F-QNC-RUN",
+      "to": "CODE:package.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-RUN",
+      "to": "CODE:sandboxes/_template/sandbox.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-RUN",
+      "to": "CODE:sandboxes/claude/sandbox.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-RUN",
+      "to": "CODE:sandboxes/codex/sandbox.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-RUN",
+      "to": "CODE:sandboxes/cursor/sandbox.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-RUN",
+      "to": "CODE:sandboxes/hermes/sandbox.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-RUN",
+      "to": "CODE:sandboxes/opencode/sandbox.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-RUN",
+      "to": "CODE:sandboxes/pi/sandbox.json",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-RUN",
+      "to": "CODE:tools/factory-log.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-RUN",
+      "to": "CODE:tools/meta.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-QNC-RUN",
+      "to": "CODE:tools/scan.mjs",
+      "kind": "implements"
+    }
+  ]
+}

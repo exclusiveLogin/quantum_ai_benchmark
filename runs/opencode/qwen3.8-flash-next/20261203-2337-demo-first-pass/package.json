@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "lite": "node scripts/lite-door.mjs",
     "preview": "vite preview --port 4173 --strictPort",
     "accept": "node acceptance/clickthrough.mjs",
     "verify": "npm run build && npm run accept"

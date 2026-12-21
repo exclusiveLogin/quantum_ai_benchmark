@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "1",
+  "updatedAt": "2026-12-21T16:44:24.742Z",
+  "workflowOwner": "armory",
+  "fallbackWorkflow": "project",
+  "forcePromptSwitch": true,
+  "sourceDocs": [
+    {
+      "path": "doc/roles.md",
+      "sha256": "1759edeb18588462"
+    },
+    {
+      "path": "orchestrators/rules.md",
+      "sha256": "c0c5505d5c97290e"
+    },
+    {
+      "path": ".agents/skills/bench-dev/SKILL.md",
+      "sha256": "bdcf62b9fe1e8235"
+    }
+  ],
+  "externalRoles": [
+    "auditor",
+    "judge"
+  ],
+  "mergedRoles": {
+    "coordinator": {
+      "role": "coordinator",
+      "absorbedProjectRoles": [
+        "lead",
+        "analyst"
+      ],
+      "workflowFocus": "Разведка, нарезка slices, брифы slice plan и эскалация ambiguity; при активном Armory ведёт воркфлоу Armory",
+      "injectedRules": [
+        "Не читать audit/ и чужие runs/",
+        "При противоречии ТЗ — escalation ambiguity / HITL, не угадывать",
+        "Детальный план каждого слайса писать через slice plan до ready/doing"
+      ]
+    },
+    "explorer": {
+      "role": "explorer",
+      "absorbedProjectRoles": [
+        "analyst"
+      ],
+      "workflowFocus": "Усыновление L1/L2/L3, поиск orphans/debt и привязка якорей без правки src/",
+      "injectedRules": [
+        "Не читать audit/ и чужие runs/ (только свой прогон или открытые отчёты стенда)"
+      ]
+    },
+    "proposer": {
+      "role": "proposer",
+      "absorbedProjectRoles": [
+        "lead",
+        "analyst"
+      ],
+      "workflowFocus": "Формальные DoD, связь с global Canon, расчёт blast radius до старта кода",
+      "injectedRules": [
+        "Требования из spec*/ нельзя редуцировать или переписывать под реализацию"
+      ]
+    },
+    "dev": {
+      "role": "dev",
+      "absorbedProjectRoles": [
+        "developer",
+        "designer"
+      ],
+      "workflowFocus": "Реализация hot-слайсов строго в scope по брифу, JSDoc и прогон проб",
+      "injectedRules": [
+        "Строго без audit/ и чужих прогонов",
+        "Токены темы, JSDoc по делу, base: \"./\" и data.json без заглушек"
+      ]
+    },
+    "diffuser": {
+      "role": "diffuser",
+      "absorbedProjectRoles": [
+        "tester",
+        "techwriter"
+      ],
+      "workflowFocus": "Двухтактная проверка DoD/Canon, прокликивание, оформление вердикта/меты и archive",
+      "injectedRules": [
+        "Живая приёмка с кадрами/пробами + verdict.md + meta.json с skills: [\"armory\"] + docker down при full"
+      ]
+    },
+    "architect": {
+      "role": "architect",
+      "absorbedProjectRoles": [
+        "architect"
+      ],
+      "workflowFocus": "Единственная роль для изменения armory_spec/canon/** и рехеша при --lock-sessions",
+      "injectedRules": [
+        "Перед правкой Canon убедиться, что нет чужих busy-сессий или заблокировать через --lock-sessions"
+      ]
+    }
+  },
+  "hash": "d119b4dcbd3838b6"
+}

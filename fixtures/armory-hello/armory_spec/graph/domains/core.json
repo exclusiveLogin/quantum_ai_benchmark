@@ -1,0 +1,109 @@
+{
+  "schemaVersion": "1",
+  "domain": "core",
+  "updatedAt": "2026-12-21T12:35:11.811Z",
+  "hash": "179594be276183d4",
+  "nodes": [
+    {
+      "id": "CODE:src/bye.mjs",
+      "slice": "code_scope",
+      "title": "src/bye.mjs",
+      "status": "baseline",
+      "scope": [
+        "src/bye.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "core",
+      "anchor": null
+    },
+    {
+      "id": "CODE:src/cli.mjs",
+      "slice": "code_scope",
+      "title": "src/cli.mjs",
+      "status": "baseline",
+      "scope": [
+        "src/cli.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "core",
+      "anchor": null
+    },
+    {
+      "id": "CODE:src/hello.mjs",
+      "slice": "code_scope",
+      "title": "src/hello.mjs",
+      "status": "baseline",
+      "scope": [
+        "src/hello.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "core",
+      "anchor": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "CANON-HELLO",
+      "to": "CODE:src/bye.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-HELLO",
+      "to": "CODE:src/cli.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-HELLO",
+      "to": "CODE:src/hello.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-BASE-HELLO",
+      "to": "CODE:src/hello.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-T1-CLI",
+      "to": "CODE:src/cli.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-T1-CLI",
+      "to": "CODE:src/hello.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-T2-BYE-ENTRY",
+      "to": "CODE:src/bye.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-T2-BYE-ENTRY",
+      "to": "CODE:src/cli.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-T3-TITLE",
+      "to": "CODE:src/hello.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "F-bye",
+      "to": "CODE:src/bye.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-hello",
+      "to": "CODE:src/cli.mjs",
+      "kind": "implements"
+    },
+    {
+      "from": "F-hello",
+      "to": "CODE:src/hello.mjs",
+      "kind": "implements"
+    }
+  ]
+}

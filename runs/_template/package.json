@@ -1,0 +1,12 @@
+{
+  "name": "qnc-run-template",
+  "private": true,
+  "type": "module",
+  "description": "Каркас прогона: двери lite/full самодостаточны, отдельная сборка перед запуском не нужна",
+  "scripts": {
+    "build": "echo \"задай сборку фронта в package.json прогона\" && exit 1",
+    "lite": "node scripts/lite-door.mjs",
+    "full": "docker compose up -d --build --force-recreate",
+    "down": "docker compose down -v --remove-orphans"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1",
+  "domain": "unscoped",
+  "updatedAt": "2026-12-21T12:31:14.923Z",
+  "hash": "c9cad20df52e3e3d",
+  "nodes": [
+    {
+      "id": "CODE:probes/base-hello.mjs",
+      "slice": "code_scope",
+      "title": "probes/base-hello.mjs",
+      "status": "baseline",
+      "scope": [
+        "probes/base-hello.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "unscoped",
+      "anchor": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "DOD-BASE-HELLO",
+      "to": "CODE:probes/base-hello.mjs",
+      "kind": "scope"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{"id":"CANON-HELLO","slice":"canon","title":"Программа печатает ровно hello","status":"debt","scope":["src/**"],"docs":["canon.md"],"parentId":null,"domain":"core","anchor":null}
+{"id":"CODE:probes/base-hello.mjs","slice":"code_scope","title":"probes/base-hello.mjs","status":"baseline","scope":["probes/base-hello.mjs"],"docs":[],"parentId":null,"domain":"unscoped","anchor":null}
+{"id":"CODE:src/bye.mjs","slice":"code_scope","title":"src/bye.mjs","status":"baseline","scope":["src/bye.mjs"],"docs":[],"parentId":null,"domain":"core","anchor":null}
+{"id":"CODE:src/cli.mjs","slice":"code_scope","title":"src/cli.mjs","status":"baseline","scope":["src/cli.mjs"],"docs":[],"parentId":null,"domain":"core","anchor":null}
+{"id":"CODE:src/hello.mjs","slice":"code_scope","title":"src/hello.mjs","status":"baseline","scope":["src/hello.mjs"],"docs":[],"parentId":null,"domain":"core","anchor":null}
+{"id":"DOD-BASE-HELLO","slice":"features_dod","title":"hello() возвращает ровно hello","status":"baseline","scope":["src/hello.mjs"],"docs":["src/hello.mjs"],"parentId":"F-hello","domain":"core","anchor":null}
+{"id":"DOD-T1-CLI","slice":"features_dod","title":"node src/cli.mjs печатает ровно hello, импорт src/hello.mjs ничего не печатает","status":"baseline","scope":["src/hello.mjs","src/cli.mjs"],"docs":["src/hello.mjs","src/cli.mjs"],"parentId":"F-hello","domain":"core","anchor":null}
+{"id":"DOD-T2-BYE-ENTRY","slice":"features_dod","title":"node src/bye.mjs печатает ровно bye, cli.mjs остаётся hello","status":"baseline","scope":["src/cli.mjs","src/bye.mjs"],"docs":["src/bye.mjs"],"parentId":"F-bye","domain":"core","anchor":null}
+{"id":"DOD-T3-TITLE","slice":"features_dod","title":"helloTitle() возвращает Hello, hello() остаётся hello","status":"baseline","scope":["src/hello.mjs"],"docs":["src/hello.mjs"],"parentId":"F-hello","domain":"core","anchor":null}
+{"id":"F-bye","slice":"features_dod","title":"Печать bye отдельной точкой входа","status":"baseline","scope":["src/bye.mjs"],"docs":[],"parentId":null,"domain":"core","anchor":null}
+{"id":"F-hello","slice":"features_dod","title":"Печать hello","status":"baseline","scope":["src/hello.mjs","src/cli.mjs"],"docs":["canon.md"],"parentId":null,"domain":"core","anchor":null}

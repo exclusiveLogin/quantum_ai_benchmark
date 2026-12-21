@@ -192,7 +192,7 @@
       "kind": "equalizer",
       "bandsFrom": "nodes",
       "barsPerNode": 6,
-      "colorFrom": "node.hue",
+      "colorFrom": "accent",
       "levelFrom": "engine.clusterDepthHistograms(6)",
       "binMeaning": "бин 0 — ближние к камере ноты, дальше по возрастанию глубины",
       "live": [
@@ -219,7 +219,7 @@
       ],
       "energyFrom": "node.load * node.voltage * clusterCount",
       "sizeFrom": "sqrt(energy)",
-      "colorFrom": "node.hue",
+      "colorFrom": "accent",
       "uniformScale": true,
       "highlightSelected": true,
       "note": "математическая модель распределения: моменты облака частиц текущего кадра"
@@ -300,9 +300,19 @@
       "zone-titles",
       "indicators",
       "active-buttons",
-      "widgets",
-      "log-source",
-      "scene"
+      "scrollbars",
+      "scene-rest-particles",
+      "scene-rest-links",
+      "scene-wave",
+      "scene-cursor-ring",
+      "scene-background-glow",
+      "eq-groups",
+      "locus-points"
+    ],
+    "doesNotBindTo": [
+      "node.hue",
+      "inspector-node-id",
+      "selected-cluster"
     ],
     "priority": "manual-overrides-preset-until-auto"
   },
@@ -353,7 +363,25 @@
   "nodes": {
     "count": 8,
     "idPrefix": "NX-",
-    "channelPrefix": "QCH-"
+    "channelPrefix": "QCH-",
+    "identity": [
+      { "id": "NX-01", "hue": 196, "hex": "#4cc5f0" },
+      { "id": "NX-02", "hue": 220, "hex": "#4c83f0" },
+      { "id": "NX-03", "hue": 244, "hex": "#574cf0" },
+      { "id": "NX-04", "hue": 268, "hex": "#994cf0" },
+      { "id": "NX-05", "hue": 292, "hex": "#db4cf0" },
+      { "id": "NX-06", "hue": 316, "hex": "#f04cc5" },
+      { "id": "NX-07", "hue": 340, "hex": "#f04c83" },
+      { "id": "NX-08", "hue": 4, "hex": "#f0574c" }
+    ]
+  },
+  "colorLayers": {
+    "restScene": "accent",
+    "nodeIdentity": "node.hue",
+    "selection": "node.hue",
+    "instruments": "accent",
+    "logSource": "telemetry-role",
+    "note": "покой сцены и приборы — акцент; оттенок узла — инспектор; выбор красит только кластер"
   },
   "data": {
     "dir": "src/data",
@@ -364,6 +392,24 @@
     "dark",
     "light"
   ],
+  "lightTheme": {
+    "inverts": [
+      "chrome",
+      "panels",
+      "scene-canvas",
+      "scope-canvas",
+      "equalizer-canvas",
+      "locus-canvas"
+    ],
+    "canvasBackground": "light",
+    "ink": "dark-saturated",
+    "palePastelForbidden": true,
+    "darkCanvasOnLightPanelsForbidden": true,
+    "linkMidspanVisible": true,
+    "buttonMatchesTheme": true,
+    "sceneContrastMin": 0.25,
+    "sceneContrastVsDarkMin": 0.7
+  },
   "sound": {
     "default": "off",
     "gestureRequired": true,
@@ -403,29 +449,32 @@
     "note": "свечение без выбора узла — дефект; метки топологии (lit) на отрисовку не влияют"
   },
   "layout": {
+    "grid": {
+      "rows": ["header", "body", "dock"],
+      "columns": ["inspector", "scene", "telemetry"],
+      "sceneWidest": true,
+      "gapRequired": true,
+      "noOverlap": true,
+      "pageScroll": false,
+      "innerScroll": ["log", "inspector"],
+      "narrowWindow": "зоны сжимаются или перестраиваются без наложений; контролы остаются доступны"
+    },
     "rightColumn": {
+      "slots": 4,
       "order": [
-        "лог TERMINAL",
+        "TERMINAL",
         "ОСЦИЛЛОГРАФ",
-        "датчики: ЭКВАЛАЙЗЕР + ЛОКУС"
+        "ЭКВАЛАЙЗЕР-СПЕКТРОГРАФ",
+        "ЛОКУС РАСПРЕДЕЛЕНИЯ ЭНЕРГИИ"
       ],
       "widgets": {
         "columns": 1,
-        "note": "датчики друг под другом, каждый во всю ширину колонки; делить ширину пополам нельзя — вытягиваются в полосы",
-        "canvasMinHeightPx": 84,
-        "scope": {
-          "heightPx": 88,
-          "note": "ниже, чем было (было 132)"
-        },
-        "log": {
-          "flex": "1 1 26%",
-          "minHeightPx": 88,
-          "note": "компактный: место уступает приборам"
-        }
+        "note": "эквалайзер и локус друг под другом, каждый во всю ширину колонки; делить ширину пополам нельзя — вытягиваются в полосы",
+        "canvasMinHeightPx": 84
       },
       "scope": {
         "heightPx": 88,
-        "note": "ниже, чем было (было 132)"
+        "note": "ниже приборов"
       },
       "log": {
         "flex": "1 1 26%",
@@ -433,7 +482,17 @@
         "note": "компактный: место уступает приборам"
       }
     },
-    "rule": "датчики крупнее, осциллограф ниже — в ущерб логу"
+    "dock": {
+      "sliders": 4,
+      "presets": 4,
+      "sound": true,
+      "note": "на окне 1280×900 все слайдеры, пресеты и звук видны без наложения"
+    },
+    "inspector": {
+      "blocks": ["nodes", "topology-cards"],
+      "note": "оба блока видны; карточки при нехватке высоты скроллятся внутри инспектора"
+    },
+    "rule": "четыре панели справа; эквалайзер и локус крупнее осциллографа и лога"
   },
   "nodeSelection": {
     "mode": "multi",

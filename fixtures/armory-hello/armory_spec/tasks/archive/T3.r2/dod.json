@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1",
+  "taskId": "T3.r2",
+  "criteria": [
+    {
+      "id": "DOD-T3-TITLE",
+      "featureId": "F-hello",
+      "statement": "helloTitle() возвращает Hello, hello() остаётся hello",
+      "coverage": "full",
+      "reviewScope": [
+        "src/hello.mjs"
+      ],
+      "scope": [
+        "src/hello.mjs"
+      ],
+      "probeRef": "armory_spec/tasks/T3.r2/probes/hello-title.mjs",
+      "shadowedBy": null,
+      "signals": [],
+      "verified": true,
+      "verifiedBy": "probe",
+      "verifyNote": "",
+      "origin": "planned",
+      "isolated": false
+    }
+  ]
+}

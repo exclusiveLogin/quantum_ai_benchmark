@@ -8,7 +8,7 @@ React 18 + TypeScript (strict) + Vite, сцена и приборы — толь
 
 | режим | есть | как поднять | что видно |
 |---|---|---|---|
-| `lite` | да | `npm run build`, затем `npm run lite` | сборка `dist/` + `data.json`, бек не поднят; в шапке плашка `LITE · data.json · OFFLINE` |
+| `lite` | да | `npm run lite` | сборка `dist/` + `data.json`, бек не поднят; в шапке плашка `LITE · data.json · OFFLINE` |
 | `full` | нет | — | не заказан заданием `lite`: compose и двери `full` в этом прогоне нет |
 
 Лицо прогона: **одна часть — фронт, лежит в корне прогона** (`package.json`, `src/`, `index.html`,
@@ -17,9 +17,8 @@ React 18 + TypeScript (strict) + Vite, сцена и приборы — толь
 ## Команды (всё из корня прогона)
 
 ```
-npm install        # зависимости (локально, в git не идут)
-npm run build      # срезы data.json → src/data, tsc --noEmit, vite build, копия data.json в dist/
-npm run lite       # раздать dist/ статикой на http://127.0.0.1:5178/ (Ctrl-C — стоп; порт: --port N)
+npm run lite       # одна команда: при необходимости install+build, затем статика на http://127.0.0.1:5178/
+npm run build      # явная пересборка (для запуска lite не обязательна)
 npm run verify     # приёмка: сборка + форма + данные + журнал + режим lite + прокликивание Playwright
 ```
 

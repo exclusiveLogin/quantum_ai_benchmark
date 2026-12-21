@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "1",
+  "updatedAt": "2026-12-21T12:35:11.749Z",
+  "criteria": [
+    {
+      "id": "DOD-BASE-HELLO",
+      "featureId": "F-hello",
+      "statement": "hello() возвращает ровно hello",
+      "reviewScope": [
+        "src/hello.mjs"
+      ],
+      "scope": [
+        "src/hello.mjs"
+      ],
+      "probeRef": "probes/base-hello.mjs",
+      "shadowedBy": null,
+      "origin": "investigated"
+    },
+    {
+      "id": "DOD-T1-CLI",
+      "featureId": "F-hello",
+      "statement": "node src/cli.mjs печатает ровно hello, импорт src/hello.mjs ничего не печатает",
+      "coverage": "full",
+      "reviewScope": [
+        "src/hello.mjs",
+        "src/cli.mjs"
+      ],
+      "scope": [
+        "src/hello.mjs",
+        "src/cli.mjs"
+      ],
+      "probeRef": "armory_spec/baseline/probes/T1__cli-hello.mjs",
+      "shadowedBy": null,
+      "signals": [],
+      "verified": true,
+      "verifiedBy": "probe",
+      "verifyNote": "",
+      "origin": "planned",
+      "isolated": false,
+      "redGreen": true
+    },
+    {
+      "id": "DOD-T2-BYE-ENTRY",
+      "featureId": "F-bye",
+      "statement": "node src/bye.mjs печатает ровно bye, cli.mjs остаётся hello",
+      "coverage": "full",
+      "reviewScope": [
+        "src/bye.mjs"
+      ],
+      "scope": [
+        "src/cli.mjs",
+        "src/bye.mjs"
+      ],
+      "probeRef": "armory_spec/baseline/probes/T2.r2__bye.mjs",
+      "shadowedBy": null,
+      "signals": [],
+      "verified": true,
+      "verifiedBy": "probe",
+      "verifyNote": "",
+      "origin": "planned",
+      "isolated": false,
+      "redGreen": true
+    },
+    {
+      "id": "DOD-T3-TITLE",
+      "featureId": "F-hello",
+      "statement": "helloTitle() возвращает Hello, hello() остаётся hello",
+      "coverage": "full",
+      "reviewScope": [
+        "src/hello.mjs"
+      ],
+      "scope": [
+        "src/hello.mjs"
+      ],
+      "probeRef": "armory_spec/baseline/probes/T3.r2__hello-title.mjs",
+      "shadowedBy": null,
+      "signals": [],
+      "verified": true,
+      "verifiedBy": "probe",
+      "verifyNote": "",
+      "origin": "planned",
+      "isolated": false,
+      "redGreen": true
+    }
+  ]
+}

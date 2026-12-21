@@ -6,7 +6,7 @@
   "description": "Quantum Neural Core — монитор нейро-ядра и телеметрии (режим lite: статика + data.json)",
   "scripts": {
     "build": "node scripts/sync-data.mjs && tsc --noEmit && vite build",
-    "lite": "node scripts/lite.mjs",
+    "lite": "node scripts/lite-door.mjs",
     "preview": "vite preview",
     "verify": "node scripts/verify/run-verify.mjs"
   },

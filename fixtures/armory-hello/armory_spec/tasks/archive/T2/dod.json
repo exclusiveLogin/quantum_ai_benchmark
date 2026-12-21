@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1",
+  "taskId": "T2",
+  "criteria": [
+    {
+      "id": "DOD-T2-BYE",
+      "featureId": "F-hello",
+      "statement": "node src/cli.mjs печатает ровно bye",
+      "coverage": "full",
+      "reviewScope": [
+        "src/cli.mjs"
+      ],
+      "scope": [
+        "src/cli.mjs"
+      ],
+      "probeRef": "armory_spec/tasks/T2/probes/cli-bye.mjs",
+      "shadowedBy": null,
+      "signals": [],
+      "verified": false,
+      "verifiedBy": null,
+      "verifyNote": "",
+      "origin": "planned",
+      "isolated": false
+    }
+  ]
+}

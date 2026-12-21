@@ -6,13 +6,12 @@ Canvas 2D и Web Audio — без Three.js/MUI/AntD, без аудиофайло
 
 ## Команды (из корня папки прогона)
 
-- `npm install` — поставить зависимости (локально, в git не кладётся).
-- `npm run build` — собрать всё: сгенерировать корневой `data.json` из `src/data/*.json`, прогнать
-  `tsc -b` (strict) и `vite build` (`base: './'`). Выход: `dist/`.
-- `npm run lite` — то же, что `build` (lite = статика + `data.json`, без сервера); отдаётся как page.
+- `npm run lite` — одна команда: при необходимости ставит зависимости и собирает, затем статика +
+  `data.json` на http://127.0.0.1:5178/ (без сервера).
+- `npm run build` — явная пересборка: корневой `data.json`, `tsc -b` (strict) и `vite build`. Для
+  запуска `lite` не обязательна.
 - `npm run verify` — самодостаточный каскад приёмки (meta, form, data, journal, modes по факту).
   Оставляет артефакты в `.verify/` (`verify_*.json` + `verify_summary.json`).
-- `npm run preview` — локально поднять статику над `dist/` на порту 4173 (для ручного прокликивания).
 
 ## Открытие
 

@@ -34,20 +34,13 @@ verdict.md            итог: PASS, финальная приёмка 51/51; �
 Двери канона (`doc/target-run.md`): `npm run lite`, `npm run full`, `npm run verify`.
 
 ```bash
-npm run lite                   # lite-режим: tools/run.mjs --mode lite (раздача front/dist + data.json)
-npm run full                   # full-режим: docker compose up -d --build --force-recreate (:3021 фронт, :3020 бек)
-npm run down                   # ПАРА к full: docker compose down -v — гасит контейнеры и сносит тома прогона.
-                               # full поднят через -d (отсоединённо, по ТЗ), поэтому закрытие консоли его НЕ
-                               # убивает — для остановки есть эта команда; после неё `docker compose ps` пуст.
+npm run lite                   # одна команда: статика + data.json (сама соберёт фронт, если нужно)
+npm run full                   # одна команда: docker compose up -d --build --force-recreate
+npm run down                   # парный снос: docker compose down -v
+npm run build                  # явная пересборка back+front (для запуска не обязательна)
 npm run verify                 # сборка back+front и приёмка acceptance/run.mjs одной командой
-docker compose up -d --build   # то же, что npm run full
-npm run db:init                # схема и дамп одной командой с нуля: down -v + up -d --build,
-                               # migrator применит back/migrations/ и дождётся health (:3020)
-node tools/run.mjs <папка> --mode lite --check    # lite-режим стендом: раздача front/dist + data.json
-node tools/run.mjs <папка> --mode full --check    # full-режим стендом: compose валиден, сервисы на месте
-npm run dev                    # convenience: бек :3020 + vite :5173 (БД/Redis+RabbitMQ в docker); не режим стенда
-npm run build                  # back tsc + front vite → front/dist/
-node acceptance/run.mjs        # приёмка A–H (нужны docker и браузер Playwright/chromium)
+npm run db:init                # схема и дамп одной командой с нуля
+npm run dev                    # convenience: процессы + docker infra; не режим стенда
 ```
 
 ## Демо-аккаунты (стандарт стенда — doc/dev-credentials.md)
