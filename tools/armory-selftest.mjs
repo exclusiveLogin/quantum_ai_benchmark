@@ -1837,7 +1837,11 @@ try {
         const res = shell(ok);
         assert.equal(res.status, 0, `ложный отказ shell: ${ok}\n${res.stdout}`);
       }
-      for (const bad of ['echo x > armory_spec/canon/rules.json', 'rm -rf armory_spec', 'cd src && rm -rf ../armory_spec/canon', 'git clean -fdx .', 'cp /tmp/x tools/armory.mjs']) {
+      for (const ok of ['echo x > armory_spec/tasks/T1/notes.md', 'node -v > /tmp/armory-selftest-v.txt']) {
+        const res = shell(ok);
+        assert.equal(res.status, 0, `ложный отказ shell-записи: ${ok}\n${res.stdout}`);
+      }
+      for (const bad of ['echo x > armory_spec/canon/rules.json', 'rm -rf armory_spec', 'cd src && rm -rf ../armory_spec/canon', 'git clean -fdx .', 'cp /tmp/x tools/armory.mjs', 'printf "" >> src/app.mjs', "sed -i 's/1/2/' src/app.mjs"]) {
         const res = shell(bad);
         assert.notEqual(res.status, 0, `запись мимо гейта: ${bad}`);
       }

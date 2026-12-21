@@ -294,6 +294,12 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
         canonHints,
       };
     }
+    // Запись shell в файл проходит ту же матрицу ролей, что и правка инструментом.
+    for (const t of writeTargets) {
+      const abs = path.join(root, t.rel);
+      const res = evaluatePolicyDecision(root, session, { kind: 'edit', target: abs }, abs, t.rel, canonHints);
+      if (res.decision === 'deny') return { ...res, reason: `shell-запись: ${res.reason}` };
+    }
     return { decision: 'allow', reason: 'shell allowed', canonHints };
   }
 
