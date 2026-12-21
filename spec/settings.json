@@ -300,9 +300,19 @@
       "zone-titles",
       "indicators",
       "active-buttons",
-      "widgets",
-      "log-source",
-      "scene"
+      "scrollbars",
+      "scene-rest-particles",
+      "scene-rest-links",
+      "scene-wave",
+      "scene-cursor-ring",
+      "scene-background-glow"
+    ],
+    "doesNotBindTo": [
+      "node.hue",
+      "inspector-node-id",
+      "eq-groups",
+      "locus-points",
+      "selected-cluster"
     ],
     "priority": "manual-overrides-preset-until-auto"
   },
@@ -353,7 +363,25 @@
   "nodes": {
     "count": 8,
     "idPrefix": "NX-",
-    "channelPrefix": "QCH-"
+    "channelPrefix": "QCH-",
+    "identity": [
+      { "id": "NX-01", "hue": 196, "hex": "#4cc5f0" },
+      { "id": "NX-02", "hue": 220, "hex": "#4c83f0" },
+      { "id": "NX-03", "hue": 244, "hex": "#574cf0" },
+      { "id": "NX-04", "hue": 268, "hex": "#994cf0" },
+      { "id": "NX-05", "hue": 292, "hex": "#db4cf0" },
+      { "id": "NX-06", "hue": 316, "hex": "#f04cc5" },
+      { "id": "NX-07", "hue": 340, "hex": "#f04c83" },
+      { "id": "NX-08", "hue": 4, "hex": "#f0574c" }
+    ]
+  },
+  "colorLayers": {
+    "restScene": "accent",
+    "nodeIdentity": "node.hue",
+    "selection": "node.hue",
+    "instruments": "node.hue",
+    "logSource": "telemetry-role",
+    "note": "покой сцены — акцент; оттенок узла — инспектор и приборы; выбор красит только кластер"
   },
   "data": {
     "dir": "src/data",
