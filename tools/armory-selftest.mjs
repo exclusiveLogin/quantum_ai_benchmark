@@ -37,6 +37,7 @@ import {
   computeStrength,
   resolveRedGreen,
   runProbeFile,
+  warnLegacyCoverage,
 } from './armory-honesty.mjs';
 import { buildDossier, featureKey, noteCacheMiss, selectLevel } from './armory-optics.mjs';
 
@@ -1361,6 +1362,20 @@ try {
     assert.equal(computeStrength({ kind: 'probe', probeRef: 'p.mjs', touches: 'true', probeShared: 1, basis: 'promise', redGreen: true, mutationScore: 0.1 }), 'strong');
     assert.equal(computeStrength({ kind: 'probe', probeRef: 'p.mjs', touches: 'true', probeShared: 1, basis: 'promise', redGreen: false }), 'medium');
 
+    // Предупреждение о ручном coverage: не на значения, которые пишет сам propose.
+    {
+      const legacy = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-coverage-'));
+      const warned = path.join(legacy, '.armory', 'state', 'legacy-coverage.warned');
+      try {
+        warnLegacyCoverage(legacy, [{ coverage: 'full' }, { coverage: 'manual' }]);
+        assert.equal(fs.existsSync(warned), false, 'default full и manual не устаревшие');
+        warnLegacyCoverage(legacy, [{ coverage: 'partial' }]);
+        assert.equal(fs.existsSync(warned), true, 'ручной partial игнорируется и о нём предупреждают');
+      } finally {
+        fs.rmSync(legacy, { recursive: true, force: true });
+      }
+    }
+
     const crash = classifyProbeOutput(1, '', 'ReferenceError: x is not defined\n    at p.mjs:1');
     assert.equal(crash.klass, 'probe_error');
     assert.equal(crash.honestRed, false);
@@ -1467,11 +1482,11 @@ try {
       assert.equal(first.status, 0, first.stderr + first.stdout);
       const second = runNode(ARMORY, ['run', '--task', 'TS1', '--all', '--session', 's1'], { cwd: repo, warm: true });
       assert.equal(second.status, 0, second.stderr + second.stdout);
-      assert.match(second.stdout, /из кеша F-B/);
+      assert.match(second.stdout, /^<armory kind="run"[^>]* cached="F-B"/m, 'кеш — атрибут сигнала, а не строка вне тега');
       fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const mark = "broken";\n', 'utf8');
       const third = runNode(ARMORY, ['run', '--task', 'TS1', '--all', '--session', 's1'], { cwd: repo });
       assert.notEqual(third.status, 0);
-      assert.doesNotMatch(third.stdout, /из кеша/);
+      assert.doesNotMatch(third.stdout, /из кеша|cached=/);
       const diff = runNode(ARMORY, ['diffuse', '--task', 'TS1', '--session', 's1'], { cwd: repo });
       assert.notEqual(diff.status, 0);
       assert.match(diff.stdout + diff.stderr, /DOD-B/);
@@ -1890,8 +1905,11 @@ try {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-block-'));
     try {
       assert.equal(spawnSync('git', ['init'], { cwd: repo, encoding: 'utf8' }).status, 0);
-      assert.equal(runNode(ARMORY, ['init'], { cwd: repo }).status, 0);
       const cli = (sid, argv) => runNode(ARMORY, [...argv, '--session', sid], { cwd: repo, env: { ARMORY_SESSION_ID: '', CURSOR_CONVERSATION_ID: '' } });
+      // Выход и чтение статуса без Armory не ставят каркас.
+      for (const argv of [['session', 'end'], ['session', 'status'], ['status']]) cli('main', argv);
+      assert.equal(fs.existsSync(path.join(repo, 'armory_spec')), false, 'session end/status не создают armory_spec/');
+      assert.equal(runNode(ARMORY, ['init'], { cwd: repo }).status, 0);
       assert.equal(cli('main', ['session', 'start', '--role', 'coordinator']).status, 0);
       assert.equal(cli('peer', ['session', 'start', '--role', 'explorer']).status, 0);
       const peerStatus = () => JSON.parse(fs.readFileSync(path.join(repo, '.armory', 'sessions', 'peer.json'), 'utf8')).status;

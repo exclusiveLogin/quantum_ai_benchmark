@@ -275,7 +275,6 @@ export async function runTaskProbes(root, taskId, { includeBaseline = false } = 
       if (row.owner && !row.cached) recordVerdict(root, { featureId: row.owner, key: row.key, passed: true, probe: row.item.probe, exitCode: 0 });
     } else failures.push(row.result.failure);
   }
-  if (cacheHits.length) console.log(`из кеша ${[...new Set(cacheHits)].join(', ')}`);
   warnProbeHygiene(root, treeBefore, dirtyPaths(root), taskId);
   warnLegacyCoverage(root, dodDoc.criteria || []);
   const shadowedProbes = (baseline.criteria || [])
@@ -327,10 +326,15 @@ export async function runTaskProbes(root, taskId, { includeBaseline = false } = 
   }
   if (dodChanged) writeJson(path.join(p.tasksDir, taskId, 'dod.json'), dodDoc);
 
-  return report.data;
+  return { ...report.data, cachedFrom: [...new Set(cacheHits)] };
 }
 
 // ---------- run / pain ----------
+
+/** Фичи, чьи пробы засчитаны из кеша вердиктов: атрибут сигнала, а не строка вне тега. */
+function cachedAttr(report) {
+  return report.cachedFrom?.length ? { cached: report.cachedFrom.join(',') } : {};
+}
 
 export async function cmdRun(args) {
   const root = resolveArmoryRoot(process.cwd(), args.dir);
@@ -364,11 +368,11 @@ export async function cmdRun(args) {
   });
 
   if (report.failed > 0) {
-    console.log(formatArmoryXml('pain', { task: taskId, passed: report.passed, failed: report.failed, look: `.armory/state/${taskId}/failures.json` },
+    console.log(formatArmoryXml('pain', { task: taskId, passed: report.passed, failed: report.failed, ...cachedAttr(report), look: `.armory/state/${taskId}/failures.json` },
       report.failures.map((f) => `- [${f.signalKind}] ${f.testId} (${f.probe}): expected="${f.expected}" actual="${f.actual}"`).join('\n')));
     process.exit(1);
   }
-  console.log(formatArmoryXml('run', { task: taskId, passed: report.passed, failed: 0, look: `.armory/state/${taskId}/failures.json` }, `PASS (${report.passed} проб)`));
+  console.log(formatArmoryXml('run', { task: taskId, passed: report.passed, failed: 0, ...cachedAttr(report), look: `.armory/state/${taskId}/failures.json` }, `PASS (${report.passed} проб)`));
 }
 
 export function cmdPain(args) {
@@ -515,7 +519,7 @@ export async function cmdDiffuse(args) {
     return `  - [${c.verified ? `VERIFIED:${c.verifiedBy || 'ok'}` : 'NEEDS_REVIEW'}] ${c.id} (${view.coverage}, ${view.strength}): ${c.statement}`;
   });
   const tact2Lines = [
-    `Такт 1 PASS: ${rep.passed} проб (task + baseline) зелёные.`,
+    `Такт 1 PASS: ${rep.passed} проб (task + baseline) зелёные${rep.cachedFrom.length ? `, из кеша: ${rep.cachedFrom.join(', ')}` : ''}.`,
     `Такт 2 (вычитка и сверка по ВСЕМ DoD):`,
     ...dodChecklist,
     `  Canon (global + touched, ${impact.touchedCanon.length}): ${impact.touchedCanon.map((r) => `${r.id}(${r.title})`).join(', ') || 'нет'}`,

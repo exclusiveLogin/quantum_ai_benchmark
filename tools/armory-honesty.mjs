@@ -211,9 +211,12 @@ export function annotateCriterion(root, dod, peers = []) {
   return { kind, basis, touches, probeShared, strength, coverage: computeCoverage(kind, strength) };
 }
 
-/** Один раз на репозиторий: в файле ещё лежит ручное `coverage`. */
+/**
+ * Один раз на репозиторий: в файле ручное `coverage: partial`. `full` — значение схемы по умолчанию,
+ * `manual` читают граф и оптика; игнорируется только `partial`, его заменяет расчёт.
+ */
 export function warnLegacyCoverage(root, criteria = []) {
-  if (!(criteria || []).some((item) => Object.prototype.hasOwnProperty.call(item, 'coverage'))) return;
+  if (!(criteria || []).some((item) => item?.coverage === 'partial')) return;
   const flag = path.join(root, '.armory', 'state', 'legacy-coverage.warned');
   if (isFile(flag)) return;
   fs.mkdirSync(path.dirname(flag), { recursive: true });

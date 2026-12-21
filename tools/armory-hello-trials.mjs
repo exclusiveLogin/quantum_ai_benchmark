@@ -470,6 +470,10 @@ function pass(id, detail) {
     const brief = fs.readFileSync(path.join(repo, 'armory_spec', 'tasks', 'T-INV', 'slices', 'S1.md'), 'utf8');
     assert.match(brief, /Закрытые уточнения \(HITL\)/);
     assert.match(brief, /Оставить стандартный перенос строки console\.log/);
+    const doing = runArmory(['slice', 'status', '--task', 'T-INV', '--slice', 'S1', '--status', 'doing', '--session', 's-inv'], { cwd: repo });
+    assert.equal(doing.status, 0, doing.stderr + doing.stdout);
+    const briefDoing = fs.readFileSync(path.join(repo, 'armory_spec', 'tasks', 'T-INV', 'slices', 'S1.md'), 'utf8');
+    assert.match(briefDoing, /\*\*Статус:\*\* `doing`/, 'бриф слайса перепроецируется со статусом');
     pass('warm-investigate-hitl', 'openQuestions блокирует hot, ответ попадает в единый slices/S1.md');
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });

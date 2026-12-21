@@ -357,7 +357,8 @@ function unblockSessionEntry(root, targetSess) {
 function cmdSession(args) {
   const sub = args._[0] || 'status';
   const root = resolveArmoryRoot(process.cwd(), args.dir);
-  ensureArmoryLayout(root);
+  // Каркас ставит только старт сессии: выход и чтение не пишут armory_spec/.
+  if (sub === 'start') ensureArmoryLayout(root);
   const sid = resolveSessionId(args.session);
   const cur = readSession(root, sid);
 
@@ -1268,7 +1269,11 @@ function cmdSlice(args) {
       syncFactoryTask(root, `${id}:${sliceId}`, nextStatus, cur?.role || 'dev', args.note && args.note !== true ? String(args.note) : '');
       changed.push(sliceId);
     }
-    writeTaskMeta(root, { ...meta, slices });
+    const saved = writeTaskMeta(root, { ...meta, slices });
+    for (const sliceId of changed) {
+      if (!isFile(path.join(armoryPaths(root).tasksDir, id, 'slices', `${sliceId}.md`))) continue;
+      writeSliceBriefFile(root, saved, saved.slices.find((s) => s.id === sliceId));
+    }
     console.log(`slice status: ${id}/[${changed.join(',')}] -> ${nextStatus}`);
     return;
   }
