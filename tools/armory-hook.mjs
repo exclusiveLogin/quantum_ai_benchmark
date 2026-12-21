@@ -105,20 +105,41 @@ function parseOperatorSealGrants(text) {
   return [...new Set(out)];
 }
 
+/** Варианты ответа на вопрос Армори: `1` — да, `2` — нет, `3` — подробности (вопрос остаётся открытым). */
+const ASK_CHOICE = { 1: 'yes', 2: 'no', 3: 'more' };
+
 /**
- * Короткий ответ оператора на вопрос Армори: всё сообщение — «да» / «нет», можно с номером вопроса.
+ * Ответ оператора на открытые вопросы Армори. Ответом считается только всё сообщение целиком:
+ * цифры вариантов (`1`; блиц `1 3` — по порядку вопросов) или «да» / «нет» (с номером вопроса — «да 2»).
  * Длинный текст ответом не считается: «да» внутри фразы ничего не разрешает.
- * @returns {{ yes: boolean, n: number|null }|null}
+ * @param {string} text
+ * @param {Array<{ n: number }>} asks  открытые вопросы
+ * @returns {null | { picks: Map<number, 'yes'|'no'|'more'>, ambiguous: string|null }}
  */
-function parseAskReply(text) {
+function parseAskReply(text, asks) {
   const s = String(text || '').trim();
   if (!s || s.length > 40 || s.includes('\n')) return null;
+  const order = asks.map((a) => a.n).sort((a, b) => a - b);
+  if (/^[1-3](?:[\s,;]+[1-3])*[\s.!]*$/.test(s)) {
+    const digits = s.match(/[1-3]/g);
+    if (digits.length !== order.length) {
+      return { picks: new Map(), ambiguous: `вариантов ${digits.length}, а открытых вопросов ${order.length}` };
+    }
+    return { picks: new Map(order.map((n, i) => [n, ASK_CHOICE[digits[i]]])), ambiguous: null };
+  }
   const tail = String.raw`(?:[\s,]+(?:да|давай|можно|выровняй|сверяй|пушь|разрешаю))?(?:[\s,]*(?:#|№)?\s*(\d+))?[\s.!)]*$`;
   const yes = s.match(new RegExp(String.raw`^(?:да|ага|ок|окей|ok|okay|yes|давай|согласен|подтверждаю|разрешаю|выровняй|сверяй)${tail}`, 'i'));
-  if (yes) return { yes: true, n: yes[1] ? Number(yes[1]) : null };
-  const no = s.match(/^(?:нет|no|не надо|не нужно|отмена|отказ)(?:[\s,]*(?:#|№)?\s*(\d+))?[\s.!)]*$/i);
-  if (no) return { yes: false, n: no[1] ? Number(no[1]) : null };
-  return null;
+  const no = yes ? null : s.match(/^(?:нет|no|не надо|не нужно|отмена|отказ)(?:[\s,]*(?:#|№)?\s*(\d+))?[\s.!)]*$/i);
+  const m = yes || no;
+  if (!m) return null;
+  const choice = yes ? 'yes' : 'no';
+  if (m[1]) {
+    const n = Number(m[1]);
+    return order.includes(n) ? { picks: new Map([[n, choice]]), ambiguous: null } : { picks: new Map(), ambiguous: `вопроса #${n} нет` };
+  }
+  return order.length === 1
+    ? { picks: new Map([[order[0], choice]]), ambiguous: null }
+    : { picks: new Map(), ambiguous: 'вопросов несколько, а номера нет' };
 }
 
 function gitOut(root, args) {
@@ -148,6 +169,7 @@ function pushQuestion(root, branches) {
     ...lines,
     'Риски: коммиты увидят все, запустится CI. Push с --force, --all, --tags и удалением так не разрешается.',
     'Да — push этих веток будет открыт до конца сессии. Нет — останется закрыт.',
+    'Ответ: `1` — да · `2` — нет · `3` — покажи коммиты',
   ].join('\n');
 }
 
@@ -394,39 +416,42 @@ if (event === 'prompt-submit') {
   // «нет» и любой другой текст снимают вопрос. Неоднозначное «да» (вопросов несколько, номера нет) ничего не решает.
   const openAsks = session.hitlAsks || [];
   if (openAsks.length) {
-    const reply = parseAskReply(promptText);
-    const picked = reply ? (reply.n ? openAsks.filter((a) => a.n === reply.n) : (openAsks.length === 1 ? openAsks : [])) : [];
-    if (reply && !picked.length) {
-      hitlNote = `hitl: ответ «${promptText.trim()}» не выбрал вопрос — открыты [${openAsks.map((a) => `#${a.n}`).join(', ')}]. Попроси ответ с номером: «да 1».`;
+    const reply = parseAskReply(promptText, openAsks);
+    if (reply?.ambiguous) {
+      hitlNote = `hitl: ответ «${promptText.trim()}» не разобран — ${reply.ambiguous}; открыты [${openAsks.map((a) => `#${a.n}`).join(', ')}]. Попроси блиц по порядку вопросов («1 1») или «да N».`;
     } else {
       const entries = [];
       const notes = [];
+      const keep = [];
       const allowed = operatorPushBranches(session);
       for (const ask of openAsks) {
-        const answered = picked.includes(ask);
+        const choice = reply?.picks.get(ask.n);
         const note = `ответ «${promptText.trim().slice(0, 40)}» на вопрос #${ask.n}`;
-        if (answered && reply.yes && ask.kind === 'push') {
+        if (choice === 'yes' && ask.kind === 'push') {
           const fresh = ask.targets.filter((b) => !allowed.includes(b));
           entries.push(...fresh.map((branch) => recordHitlDecision(root,
             { kind: 'push', decision: 'allow', target: branch, note, source: 'operator' },
             { role: session.role, taskId: session.taskId })));
           notes.push(`#${ask.n}: оператор разрешил push [${ask.targets.join(', ')}] до конца сессии — повтори push`);
-        } else if (answered && reply.yes) {
+        } else if (choice === 'yes') {
           entries.push(...ask.targets.map((featureId) => recordHitlDecision(root,
             { kind: 'seal_accept', decision: 'accept', target: featureId, note, source: 'operator', evidence: ask.evidence?.[featureId] || {} },
             { role: session.role, taskId: session.taskId })));
           notes.push(`#${ask.n}: оператор подтвердил сверку [${ask.targets.join(', ')}] — выполни \`node tools/armory.mjs coherence --align --feature ${ask.targets.join(',')}\``);
-        } else if (answered) {
+        } else if (choice === 'no') {
           entries.push(...ask.targets.map((target) => recordHitlDecision(root,
             { kind: ask.kind, decision: 'decline', target, note, source: 'operator' },
             { role: session.role, taskId: session.taskId })));
           notes.push(`#${ask.n}: оператор ответил «нет» — ${ask.kind === 'push' ? 'push остаётся закрыт' : 'расхождение остаётся видимым'}, не повторяй вопрос без новых фактов`);
+        } else if (choice === 'more') {
+          keep.push(ask);
+          notes.push(`#${ask.n}: оператор просит подробности — покажи ${ask.kind === 'push' ? 'коммиты веток' : '`git diff` путей вопроса'} и напомни варианты; вопрос открыт до следующего сообщения`);
         } else {
-          notes.push(`#${ask.n}: вопрос снят — следующее сообщение оператора не было ответом «да»`);
+          notes.push(`#${ask.n}: вопрос снят — следующее сообщение оператора не было ответом на него`);
         }
       }
-      session = writeSession(root, { ...session, hitlAsks: [], hitlDecisions: [...(session.hitlDecisions || []), ...entries] });
-      logTick(root, sid, 'hitl-ask', { answered: picked.map((a) => a.n), yes: Boolean(reply?.yes), closed: openAsks.map((a) => a.n) });
+      session = writeSession(root, { ...session, hitlAsks: keep, hitlDecisions: [...(session.hitlDecisions || []), ...entries] });
+      logTick(root, sid, 'hitl-ask', { picks: Object.fromEntries(reply?.picks || []), closed: openAsks.filter((a) => !keep.includes(a)).map((a) => a.n) });
       hitlNote = `hitl: ${notes.join('; ')}.`;
     }
   }
@@ -694,7 +719,8 @@ if (event === 'before-shell') {
     const pending = pushBranches ? pushBranches.filter((b) => !operatorPushBranches(session).includes(b)) : [];
     if (pending.length) {
       const { ask } = openHitlAsk(root, session, { kind: 'push', targets: pending, question: pushQuestion(pushRepoDir(shellTarget, startDir), pending) });
-      res.reason = `${res.reason}\nАрмори задал вопрос #${ask.n} — покажи оператору дословно и закончи ход; ответ «да» он пишет обычным сообщением в чат:\n${ask.question}`;
+      const others = (readSession(root, sid)?.hitlAsks || []).length;
+      res.reason = `${res.reason}\nАрмори задал вопрос #${ask.n} — покажи оператору дословно и закончи ход; ответ цифрой (\`1\`) или «да» он пишет обычным сообщением в чат${others > 1 ? `, открыто вопросов: ${others} — блиц по порядку номеров («1 1»)` : ''}:\n${ask.question}`;
       logTick(root, sid, 'hitl-ask-open', { n: ask.n, kind: 'push', targets: pending });
     }
     const denyLook = session?.status === 'blocked' ? `.armory/sessions/${sid}.json` : 'ARMORY.md';

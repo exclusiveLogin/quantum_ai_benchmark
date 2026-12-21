@@ -2220,20 +2220,29 @@ try {
       assert.match(push.stdout, /на origin её ещё нет — будет создана/);
       assert.notEqual(shell('git push --force origin feat').status, 0);
       assert.equal(sess().hitlAsks.length, 2, 'опасный push вопроса не открывает, повтор не плодит вопросы');
-      const vague = prompt('да');
-      assert.match(vague.stdout, /не выбрал вопрос — открыты \[#1, #2\]/);
-      assert.equal(sess().hitlAsks.length, 2);
-      const pick = prompt('да 2');
-      assert.match(pick.stdout, /#2: оператор разрешил push \[feat\]/);
-      assert.match(pick.stdout, /#1: вопрос снят/);
-      assert.equal(sess().hitlAsks.length, 0);
+      assert.match(push.stdout, /Ответ: `1` — да · `2` — нет · `3` — покажи коммиты/);
+      assert.match(prompt('да').stdout, /вопросов несколько, а номера нет; открыты \[#1, #2\]/);
+      assert.match(prompt('1').stdout, /вариантов 1, а открытых вопросов 2/);
+      assert.equal(sess().hitlAsks.length, 2, 'неразобранный ответ вопросы не снимает');
+
+      // Блиц по порядку вопросов: «3» — подробности (вопрос открыт), «1» — да.
+      const blitz = prompt('3 1');
+      assert.match(blitz.stdout, /#1: оператор просит подробности/);
+      assert.match(blitz.stdout, /#2: оператор разрешил push \[feat\]/);
+      assert.deepEqual(sess().hitlAsks.map((a) => a.n), [1]);
       assert.deepEqual(sess().hitlDecisions.slice(1).map((d) => `${d.kind}:${d.target}:${d.source}`), ['push:feat:operator']);
-      assert.equal(shell('git push -u origin feat').status, 0, 'после «да» push ветки открыт');
-      assert.notEqual(sealOf('src/a.mjs'), shaOf('src/a.mjs'), 'снятый вопрос сверку не дал');
+      assert.equal(shell('git push -u origin feat').status, 0, 'после ответа push ветки открыт');
+      assert.notEqual(sealOf('src/a.mjs'), shaOf('src/a.mjs'), '«3» сверку не дал');
+      assert.match(prompt('1').stdout, /#1: оператор подтвердил сверку \[F-A\]/);
+      assert.equal(cli(['coherence', '--align', '--feature', 'F-A']).status, 0);
+      assert.equal(sealOf('src/a.mjs'), shaOf('src/a.mjs'));
 
       // «Нет» пишется в журнал как отказ оператора.
-      assert.equal(cli(['coherence', '--align', '--feature', 'F-A']).status, 1);
-      const no = prompt('нет');
+      fs.writeFileSync(path.join(repo, 'src', 'a.mjs'), 'export const a = 5;\n', 'utf8');
+      const reask = cli(['coherence', '--align', '--feature', 'F-A']);
+      assert.equal(reask.status, 1);
+      assert.match(reask.stdout, /Ответ: `1` — да · `2` — нет · `3` — покажи дифф/);
+      const no = prompt('нет 1');
       assert.match(no.stdout, /оператор ответил «нет»/);
       assert.equal(sess().hitlDecisions.at(-1).decision, 'decline');
       assert.equal(cli(['coherence', '--align', '--feature', 'F-A']).status, 1, 'отказ не открывает сверку');

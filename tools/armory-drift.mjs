@@ -210,6 +210,7 @@ export function featureSealQuestion(root, featureIds) {
     `Армори: файлы ${targets.length > 1 ? 'фич' : 'фичи'} изменились с последней сверки${sealCommit ? ` (${sealCommit})` : ''}. Отметить как сверенные?`,
     ...lines,
     'Да — запомню текущее состояние этих файлов как сверенное: фича та же. Нет — расхождение останется видимым.',
+    'Ответ: `1` — да · `2` — нет · `3` — покажи дифф',
   ].join('\n') : '';
   return { targets, evidence, question, notes };
 }
