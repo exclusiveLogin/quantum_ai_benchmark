@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "1",
+  "defaultProfile": "balanced",
+  "defaultGates": null,
+  "override": false,
+  "requireDevPlan": "always",
+  "slamDefault": "ask",
+  "docs": {
+    "include": ["canon.md", "doc/**/*.md"],
+    "exclude": []
+  }
+}

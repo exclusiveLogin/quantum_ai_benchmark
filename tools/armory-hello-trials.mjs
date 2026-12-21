@@ -2,7 +2,7 @@
 /**
  * @fileoverview Изолированный стенд испытаний движка Armory на учебном домене `fixtures/armory-hello`.
  *
- * Прогоняет все 10 сценариев из `fixtures/armory-hello/dataset.json`, сценарий прогрева
+ * Прогоняет все сценарии из `fixtures/armory-hello/dataset.json`, сценарий прогрева
  * `warm-investigate-hitl` (вопросы/ответы и подробный slice plan до hot) и проверку
  * git-подпапки (`--show-prefix` / `--relative`). Вся работа идёт во временных каталогах
  * с гарантированной уборкой в `finally`.
@@ -26,12 +26,17 @@ const FIXTURE_DIR = path.join(ROOT, 'fixtures', 'armory-hello');
 const DATASET_FILE = path.join(FIXTURE_DIR, 'dataset.json');
 const ARMORY = path.join(ROOT, 'tools', 'armory.mjs');
 
+/** Сессия харнесса, в котором запущены испытания, не должна протекать в их временные скоупы. */
+const CLEAN_ENV = {
+  ARMORY_SCOPE: '', ARMORY_ROOT: '', ARMORY_SESSION_ID: '', CURSOR_SESSION_ID: '', CURSOR_CONVERSATION_ID: '',
+};
+
 function runArmory(argv, { cwd, env = {} } = {}) {
   return spawnSync(process.execPath, [ARMORY, ...argv], {
     cwd,
     encoding: 'utf8',
     timeout: 30000,
-    env: { ...process.env, ARMORY_SCOPE: '', ARMORY_ROOT: '', ...env },
+    env: { ...process.env, ...CLEAN_ENV, ...env },
   });
 }
 
@@ -41,7 +46,7 @@ function runHook(event, payload, { cwd, env = {} } = {}) {
     input: JSON.stringify(payload),
     encoding: 'utf8',
     timeout: 30000,
-    env: { ...process.env, ARMORY_SCOPE: '', ARMORY_ROOT: '', ...env },
+    env: { ...process.env, ...CLEAN_ENV, ...env },
   });
 }
 
@@ -49,9 +54,30 @@ function runGit(cwd, argv) {
   return spawnSync('git', ['-C', cwd, ...argv], { encoding: 'utf8', timeout: 60000 });
 }
 
-function makeHelloRepo(prefix = 'armory-hello-trial-') {
+/**
+ * Копирует фикстуру по списку git: локальный мусор (`.armory/`, незакоммиченные цели процесса)
+ * в испытания не попадает.
+ *
+ * Холодная копия (`cold`) — домен до появления скоупа: без `armory_spec/` (кроме `.gitkeep`)
+ * и без проб Baseline. Тёплая — закоммиченный скоуп целиком.
+ *
+ * @param {string} dest
+ * @param {{ cold?: boolean }} [opts]
+ */
+function copyFixture(dest, { cold = true } = {}) {
+  const ls = spawnSync('git', ['-C', FIXTURE_DIR, 'ls-files', '-z', '--', '.'], { encoding: 'utf8' });
+  assert.equal(ls.status, 0, ls.stderr);
+  const files = ls.stdout.split('\0').filter(Boolean)
+    .filter((rel) => !cold || ((!rel.startsWith('armory_spec/') || rel === 'armory_spec/.gitkeep') && !rel.startsWith('probes/')));
+  for (const rel of files) {
+    fs.mkdirSync(path.dirname(path.join(dest, rel)), { recursive: true });
+    fs.copyFileSync(path.join(FIXTURE_DIR, rel), path.join(dest, rel));
+  }
+}
+
+function makeHelloRepo(prefix = 'armory-hello-trial-', { cold = true } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  fs.cpSync(FIXTURE_DIR, tmp, { recursive: true });
+  copyFixture(tmp, { cold });
   const init = runGit(tmp, ['init']);
   assert.equal(init.status, 0, init.stderr);
   assert.equal(runGit(tmp, ['config', 'user.name', 'Armory Trial']).status, 0);
@@ -130,8 +156,8 @@ function pass(id, detail) {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'armory-hello-sub-'));
   try {
     const sub = path.join(parent, 'fixtures', 'armory-hello');
-    fs.mkdirSync(path.dirname(sub), { recursive: true });
-    fs.cpSync(FIXTURE_DIR, sub, { recursive: true });
+    fs.mkdirSync(sub, { recursive: true });
+    copyFixture(sub);
     fs.writeFileSync(path.join(parent, 'outside.txt'), 'root\n', 'utf8');
     assert.equal(runGit(parent, ['init']).status, 0);
     assert.equal(runGit(parent, ['config', 'user.name', 'Armory Trial']).status, 0);
@@ -402,7 +428,8 @@ function pass(id, detail) {
     const child = path.join(parent, 'packages', 'hello');
     fs.mkdirSync(path.join(parent, 'src'), { recursive: true });
     fs.writeFileSync(path.join(parent, 'src', 'root.mjs'), 'export const root = 1;\n', 'utf8');
-    fs.cpSync(FIXTURE_DIR, child, { recursive: true });
+    fs.mkdirSync(child, { recursive: true });
+    copyFixture(child);
     assert.equal(runGit(parent, ['init']).status, 0);
     assert.equal(runGit(parent, ['config', 'user.name', 'Armory Trial']).status, 0);
     assert.equal(runGit(parent, ['config', 'user.email', 'trial@example.com']).status, 0);
@@ -465,6 +492,36 @@ function pass(id, detail) {
     pass('nested-scope', 'родитель исключает packages/hello, хук и restoreSnapshot/evolve живут в дочернем скоупе');
   } finally {
     fs.rmSync(parent, { recursive: true, force: true });
+  }
+}
+
+// 14. committed-scope: закоммиченный скоуп фикстуры поднимается чистым, Baseline держит hello()
+{
+  const repo = makeHelloRepo('armory-hello-scope-', { cold: false });
+  try {
+    const coh = runArmory(['coherence'], { cwd: repo });
+    assert.equal(coh.status, 0, coh.stderr + coh.stdout);
+    assert.match(coh.stdout, /canon=1, features=1, baseline=1/);
+    assert.match(coh.stdout, /sources=clean/);
+    const disc = runArmory(['discover'], { cwd: repo });
+    assert.equal(disc.status, 0, disc.stderr + disc.stdout);
+    assert.match(disc.stdout, /voids_orphan_files\(0\)/, 'код и проба Baseline имеют владельца, описание испытаний вне оптики');
+    assert.match(disc.stdout, /docs\(1\): DOC:canon\.md/);
+    assert.doesNotMatch(disc.stdout, /zombie\(/, 'проба Baseline в корневом probes/ не зомби');
+    const processDir = path.join(repo, 'armory_spec', 'process');
+    const open = fs.existsSync(processDir)
+      ? fs.readdirSync(processDir).filter((n) => n.endsWith('.json'))
+        .map((n) => JSON.parse(fs.readFileSync(path.join(processDir, n), 'utf8'))).filter((d) => d.status === 'open')
+      : [];
+    assert.deepEqual(open.map((d) => `${d.kind}:${d.id}`), [], 'в закоммиченном скоупе нет открытых целей процесса');
+    const probe = () => spawnSync(process.execPath, ['probes/base-hello.mjs'], { cwd: repo, encoding: 'utf8' });
+    assert.equal(probe().status, 0, 'DOD-BASE-HELLO зелёный на чистом скоупе');
+    const helloFile = path.join(repo, 'src', 'hello.mjs');
+    fs.writeFileSync(helloFile, fs.readFileSync(helloFile, 'utf8').replace("return 'hello'", "return 'Hello'"), 'utf8');
+    assert.notEqual(probe().status, 0, 'DOD-BASE-HELLO краснеет при смене фразы');
+    pass('committed-scope', 'Canon/фича/Baseline из гита: coherence clean, discover без сирот и зомби, проба держит hello()');
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
   }
 }
 

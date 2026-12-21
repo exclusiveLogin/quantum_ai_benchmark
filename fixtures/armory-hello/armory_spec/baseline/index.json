@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1",
+  "updatedAt": "2026-12-21T11:52:34.472Z",
+  "criteria": [
+    {
+      "id": "DOD-BASE-HELLO",
+      "featureId": "F-hello",
+      "statement": "hello() возвращает ровно hello",
+      "reviewScope": [
+        "src/hello.mjs"
+      ],
+      "scope": [
+        "src/hello.mjs"
+      ],
+      "probeRef": "probes/base-hello.mjs",
+      "shadowedBy": null,
+      "origin": "investigated"
+    }
+  ]
+}

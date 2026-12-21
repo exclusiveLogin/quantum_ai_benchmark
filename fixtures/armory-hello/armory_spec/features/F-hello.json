@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1",
+  "id": "F-hello",
+  "title": "Печать hello",
+  "domain": "core",
+  "status": "baseline",
+  "origin": "adopted",
+  "summary": "",
+  "canonRefs": [
+    "CANON-HELLO"
+  ],
+  "docs": [
+    "canon.md"
+  ],
+  "dodIds": [],
+  "codeRefs": [
+    {
+      "file": "src/hello.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "bc1a0bba94044715"
+    }
+  ],
+  "dependsOn": [],
+  "signals": [],
+  "hash": "01264595456b50f9",
+  "updatedAt": "2026-12-21T11:52:34.315Z"
+}

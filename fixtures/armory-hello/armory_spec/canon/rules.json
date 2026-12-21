@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1",
+  "rootHash": "6dffae1b40e1f407",
+  "shards": [],
+  "rules": [
+    {
+      "id": "CANON-HELLO",
+      "title": "Программа печатает ровно hello",
+      "statement": "Программа печатает ровно hello; новая фраза — отдельная фича, не тихая правка этой",
+      "scope": [
+        "src/**"
+      ],
+      "docs": [
+        "canon.md"
+      ],
+      "protected": true,
+      "probeRef": null,
+      "hash": "f645715d3d3f3054"
+    }
+  ]
+}

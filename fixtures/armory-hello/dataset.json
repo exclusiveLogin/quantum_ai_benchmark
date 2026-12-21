@@ -51,6 +51,11 @@
       "id": "shadow-foreign",
       "step": "Прогрев переписывает запись чужой фичи",
       "highlight": "triad чужой фичи, note outside"
+    },
+    {
+      "id": "committed-scope",
+      "step": "Закоммиченный скоуп фикстуры: Canon CANON-HELLO, фича F-hello, Baseline DOD-BASE-HELLO с пробой",
+      "highlight": "coherence clean, discover без сирот и зомби, проба краснеет при смене фразы"
     }
   ]
 }

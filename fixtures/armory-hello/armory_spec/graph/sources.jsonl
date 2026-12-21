@@ -1,0 +1,4 @@
+{"path":"armory_spec/overrides/traversal.md","sha256":"5e3f8a27fbf55668","kind":"override","refs":["OVERRIDES"]}
+{"path":"canon.md","sha256":"739b31d76788080f","kind":"doc","refs":["CANON-HELLO","F-hello"]}
+{"path":"probes/base-hello.mjs","sha256":"9f47b601b01bf44d","kind":"probe","refs":["DOD-BASE-HELLO"]}
+{"path":"src/hello.mjs","sha256":"bc1a0bba94044715","kind":"code","refs":["DOD-BASE-HELLO","F-hello"]}

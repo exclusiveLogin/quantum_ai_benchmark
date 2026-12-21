@@ -1,0 +1,5 @@
+{"op":"link","from":"CANON-HELLO","to":"CODE:src/hello.mjs","kind":"scope","source":"triad"}
+{"op":"link","from":"CANON-HELLO","to":"F-hello","kind":"scope","source":"triad"}
+{"op":"link","from":"DOD-BASE-HELLO","to":"CODE:probes/base-hello.mjs","kind":"scope","source":"triad"}
+{"op":"link","from":"DOD-BASE-HELLO","to":"CODE:src/hello.mjs","kind":"scope","source":"triad"}
+{"op":"link","from":"F-hello","to":"CODE:src/hello.mjs","kind":"implements","source":"triad"}

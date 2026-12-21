@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1",
+  "domain": "core",
+  "updatedAt": "2026-12-21T11:52:34.492Z",
+  "hash": "07b021bbe5f39ec5",
+  "nodes": [
+    {
+      "id": "CODE:src/hello.mjs",
+      "slice": "code_scope",
+      "title": "src/hello.mjs",
+      "status": "baseline",
+      "scope": [
+        "src/hello.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "core",
+      "anchor": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "CANON-HELLO",
+      "to": "CODE:src/hello.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-BASE-HELLO",
+      "to": "CODE:src/hello.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "F-hello",
+      "to": "CODE:src/hello.mjs",
+      "kind": "implements"
+    }
+  ]
+}
