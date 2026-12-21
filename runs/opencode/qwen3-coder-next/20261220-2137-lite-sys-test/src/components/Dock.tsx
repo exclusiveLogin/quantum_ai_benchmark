@@ -9,12 +9,21 @@ export interface DockProps {
   setPulseHz: (value: number) => void;
   particleCount: number;
   setParticleCount: (value: number) => void;
+  soundOn: boolean;
+  onToggleSound: () => void;
 }
 
 export const Dock = forwardRef<HTMLDivElement, DockProps>(
-  ({ rotationSpeed, setRotationSpeed, linkDensity, setLinkDensity, pulseHz, setPulseHz, particleCount, setParticleCount }, ref) => {
+  ({ rotationSpeed, setRotationSpeed, linkDensity, setLinkDensity, pulseHz, setPulseHz, particleCount, setParticleCount, soundOn, onToggleSound }, ref) => {
     return (
       <div className="dock" ref={ref}>
+        <button
+          className={`sound-toggle ${soundOn ? 'active' : ''}`}
+          onClick={onToggleSound}
+          aria-label="Toggle sound"
+        >
+          {soundOn ? '♪ Звук вкл' : '♪ Звук'}
+        </button>
         <div className="dock-sliders">
           <div className="slider-group">
             <label>Скорость вращения</label>

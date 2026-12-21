@@ -465,6 +465,48 @@ body {
   opacity: 0.8;
 }
 
+/* Sound toggle */
+.sound-toggle {
+  padding: 6px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  background: var(--bg-color);
+  color: var(--text-color);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+  margin-right: 4px;
+}
+
+.sound-toggle:hover {
+  border-color: var(--accent);
+}
+
+.sound-toggle.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #000;
+  font-weight: 600;
+}
+
+/* Telemetry widget canvases — fixed size matches the drawing buffer (no blur) */
+.equalizer,
+.locus,
+.scope {
+  display: block;
+  width: 188px;
+  border-radius: 4px;
+}
+
+.equalizer,
+.locus {
+  height: 110px;
+}
+
+.scope {
+  height: 88px;
+}
+
 /* Scrollbars */
 ::-webkit-scrollbar {
   width: 8px;

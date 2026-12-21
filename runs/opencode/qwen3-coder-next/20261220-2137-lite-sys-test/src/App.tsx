@@ -1,5 +1,6 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useSimulation } from './hooks/useSimulation';
+import { useAudio } from './hooks/useAudio';
 import { Inspector } from './components/Inspector';
 import { Telemetry } from './components/Telemetry';
 import { AccentSelector } from './components/AccentSelector';
@@ -9,12 +10,30 @@ import { EqualizerWidget } from './components/EqualizerWidget';
 import { LocusWidget } from './components/LocusWidget';
 import { Oscilloscope } from './components/Oscilloscope';
 import { PresetButtons } from './components/PresetButtons';
-import { nodes as nodesData } from './data/nodes';
+import { nodes } from './data/nodes';
+
+/** Full topology library (spec PROMPT.md): sphere is the base, the rest are distinct forms. */
+const TOPOLOGY_PRESETS = [
+  { id: 'sphere', label: 'Fibonacci sphere', desc: 'Golden-ratio spiral' },
+  { id: 'torus', label: 'Torus ring', desc: 'XZ-plane donut' },
+  { id: 'disc', label: 'Flat disc', desc: 'XZ spiral fill' },
+  { id: 'helix', label: 'Double helix', desc: 'Two strands, 180°' },
+  { id: 'bundle', label: 'Bundle', desc: 'Dense axial swarm' },
+  { id: 'bundle-broken', label: 'Broken bundle', desc: 'Zig-zag segments' },
+  { id: 'fractal-tree', label: 'Fractal tree', desc: 'Recursive branches' },
+  { id: 'fractal-shell', label: 'Fractal shell', desc: 'Nested spheres' },
+  { id: 'fractal-snowflake', label: 'Snowflake', desc: 'Recursive star' },
+  { id: 'fractal-tetra', label: 'Sierpinski tetra', desc: 'Recursive tetrahedra' },
+  { id: 'shard-field', label: 'Shard field', desc: 'Clustered shards' },
+  { id: 'vortex', label: 'Vortex', desc: 'Funnel spiral' },
+  { id: 'lattice-cube', label: 'Cube lattice', desc: 'Axial grid' },
+  { id: 'nebula', label: 'Nebula', desc: 'Dense core, haze' },
+];
+
+const THEME_KEY = 'qnc-theme';
 
 export const App = () => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<HTMLDivElement>(null);
-  const terminalRef = useRef<HTMLDivElement>(null);
   const {
     particleCount,
     setParticleCount,
@@ -38,79 +57,63 @@ export const App = () => {
     engineReady,
     canvasRef,
     simRef,
+    terminalRef,
     terminalScrolled,
     handleTerminalScroll,
   } = useSimulation(containerRef);
 
-  // Theme toggle
+  // Theme (one variable set, persisted).
   const [light, setLight] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('qnc-theme') === 'light';
+    try {
+      return localStorage.getItem(THEME_KEY) === 'light';
+    } catch {
+      return false;
     }
-    return false;
   });
 
   useEffect(() => {
-    if (light) {
-      document.documentElement.dataset.theme = 'light';
-      document.documentElement.style.setProperty('--accent-color', accentColor);
-    } else {
-      document.documentElement.dataset.theme = 'dark';
-      document.documentElement.style.setProperty('--accent-color', accentColor);
-    }
-    localStorage.setItem('qnc-theme', light ? 'light' : 'dark');
+    try {
+      localStorage.setItem(THEME_KEY, light ? 'light' : 'dark');
+    } catch { /* ignore */ }
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+    document.documentElement.style.setProperty('--accent', accentColor);
   }, [light, accentColor]);
 
-  // Handle cursor movement over scene
-  const handleSceneMouseMove = useCallback((e: React.MouseEvent) => {
-    if (sceneRef.current && simRef.current) {
-      const rect = sceneRef.current.getBoundingClientRect();
-      const x = (e.clientX - rect.left - rect.width / 2) * 2;
-      const y = (e.clientY - rect.top - rect.height / 2) * 2;
-      simRef.current.setCursor(x, y, 1000);
+  // Seed node hues into the engine so a selected cluster lights in its node's colour.
+  useEffect(() => {
+    if (engineReady && simRef.current) {
+      simRef.current.setNodeHues(nodes.map((n) => n.hue));
     }
-  }, [simRef]);
+  }, [engineReady, simRef]);
 
-  // Handle click on scene (wave effect)
-  const handleSceneClick = useCallback((e: React.MouseEvent) => {
-    if (sceneRef.current && simRef.current) {
-      const rect = sceneRef.current.getBoundingClientRect();
-      const x = (e.clientX - rect.left - rect.width / 2) * 2;
-      const y = (e.clientY - rect.top - rect.height / 2) * 2;
-      simRef.current.triggerWave(x, y);
-      addLog('CORE', 'PULSE', 'Wave generated', 270);
-    }
-  }, [simRef, addLog]);
+  // Pointer interaction on the scene: cursor repulsion + click shockwave.
+  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!simRef.current) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const y = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+    simRef.current.setCursor(x, y, 0.34);
+  };
+  const handlePointerLeave = () => {
+    if (simRef.current) simRef.current.setCursor(0, 0, 1000);
+  };
 
-  const topologyPresets = [
-    { id: 'sphere', label: 'Fibonacci sphere', desc: 'Golden-ratio spiral' },
-    { id: 'torus', label: 'Torus ring', desc: 'XZ plane donut' },
-    { id: 'fractal-tree', label: 'Fractal tree', desc: 'Recursive branches' },
-    { id: 'fractal-snowflake', label: 'Snowflake', desc: 'Hexagonal symmetry' },
-    { id: 'bundle', label: 'Bundle', desc: 'Tight core' },
-    { id: 'bundle-broken', label: 'Broken bundle', desc: 'Fragmented' },
-    { id: 'drift', label: 'Drift ribbon', desc: 'Wavy flow' },
-    { id: 'lattice', label: 'Lattice', desc: 'Grid pattern' },
-    { id: 'disc', label: 'Disc', desc: 'Flat spiral' },
-    { id: 'helix', label: 'Double helix', desc: 'Two strands' },
-    { id: 'vortex', label: 'Vortex', desc: 'Spiral funnel' },
-    { id: 'shard-field', label: 'Shard field', desc: 'Dense clusters' },
-    { id: 'nebula', label: 'Nebula', desc: 'Dense core + sparse edge' },
-    { id: 'fractal-shell', label: 'Fractal shell', desc: 'Nested spheres' },
-    { id: 'fractal-tetra', label: 'Tetra', desc: 'Sierpinski tetrahedron' },
-  ];
+  const { soundOn, toggleSound, playClick } = useAudio();
 
   return (
-    <div className="app" ref={containerRef} style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
+    <div className="app" ref={containerRef} style={{ '--accent-color': accentColor } as React.CSSProperties}>
       {/* Header */}
       <header className="header">
         <div className="header-left">
           <span className="app-title">◉ QUANTUM NEURAL CORE</span>
-          <span className="app-subtitle">"монитор нейро-ядра и телеметрии"</span>
+          <span className="app-subtitle">«монитор нейро-ядра и телеметрии»</span>
         </div>
         <div className="header-right">
-          <AccentSelector />
-          <div className="uptime">UPTIME {uptime.toFixed(2)}s</div>
+          <AccentSelector
+            accentColor={accentColor}
+            onAccentChange={setAccentColor}
+          />
+          <div className="uptime">UPTIME {currentTime.toISOString().substr(11, 8)}</div>
           <div className="status status-online">CORE ONLINE</div>
           <button
             className="theme-toggle"
@@ -126,25 +129,25 @@ export const App = () => {
       <main className="main-grid">
         {/* Inspector (Left) */}
         <aside className="inspector-zone">
-          <Inspector 
-            nodes={nodesData.map((node) => ({
-              id: node.id,
-              label: node.label,
-              selected: nodeSelection.includes(node.id),
-              hue: node.hue,
-              channel: node.channel,
-              voltage: node.voltage
+          <Inspector
+            nodes={nodes.map((n, i) => ({
+              id: i,
+              label: n.label,
+              channel: n.channel,
+              voltage: n.voltage,
+              selected: nodeSelection.includes(i),
+              hue: n.hue,
             }))}
             onNodeSelect={handleNodeSelect}
           />
           <div className="spec-cards">
-            <h4>СПЕЦИФИКАЦИЯ ЯДРА</h4>
+            <h4>TOPOLOGY</h4>
             <div className="topology-selector">
-              {topologyPresets.map((t) => (
+              {TOPOLOGY_PRESETS.map((t) => (
                 <button
                   key={t.id}
                   className={`topology-card ${topology === t.id ? 'active' : ''}`}
-                  onClick={() => setTopology(t.id)}
+                  onClick={() => { playClick(); setTopology(t.id as never); }}
                 >
                   <span className="topology-name">{t.label}</span>
                   <span className="topology-desc">{t.desc}</span>
@@ -152,22 +155,28 @@ export const App = () => {
               ))}
             </div>
             <p className="spec-note">
-              {topologyPresets.find(t => t.id === topology)?.desc || ''}
+              {TOPOLOGY_PRESETS.find((t) => t.id === topology)?.desc || ''}
             </p>
           </div>
         </aside>
 
         {/* Scene (Center) */}
-        <section className="scene-zone" ref={sceneRef} onMouseMove={handleSceneMouseMove} onClick={handleSceneClick}>
+        <section
+          className="scene-zone"
+          onPointerMove={handlePointerMove}
+          onPointerLeave={handlePointerLeave}
+        >
           <SimulationCanvas
             ref={canvasRef}
             width={600}
             height={450}
-            onMount={(canvas, ctx) => {
-              // Initial draw
-            }}
-            onUpdate={(ctx, width, height) => {
-              // Handled by animation loop in useSimulation
+            onMount={() => {}}
+            onUpdate={() => {}}
+            onClick={(nx, ny) => {
+              if (!simRef.current) return;
+              // world coords: expand [-1,1] to the particle extent and fire the shockwave.
+              simRef.current.triggerWave(nx * 1.4, ny * 1.4);
+              addLog('CORE', 'INFO', 'Shockwave triggered', 200);
             }}
           />
           <div className="scene-info">
@@ -181,15 +190,19 @@ export const App = () => {
 
         {/* Telemetry (Right) */}
         <section className="telemetry-zone">
-          <Telemetry terminalRef={terminalRef} onTerminalScroll={handleTerminalScroll} terminalScrolled={terminalScrolled} />
+          <Telemetry
+            terminalRef={terminalRef}
+            onTerminalScroll={handleTerminalScroll}
+            terminalScrolled={terminalScrolled}
+          />
           <div className="widgets-container">
             <div className="widget">
               <h4>ЭКВАЛАЙЗЕР-СПЕКТРОГРАФ</h4>
-              <EqualizerWidget />
+              <EqualizerWidget simRef={simRef} />
             </div>
             <div className="widget">
               <h4>ЛОКУС РАСПРЕДЕЛЕНИЯ ЭНЕРГИИ</h4>
-              <LocusWidget />
+              <LocusWidget simRef={simRef} />
             </div>
             <div className="widget">
               <h4>ОСЦИЛЛОГРАФ</h4>
@@ -201,16 +214,18 @@ export const App = () => {
 
       {/* Dock (Bottom) */}
       <footer className="dock-zone">
-        <PresetButtons applyPreset={applyPreset} />
-        <Dock 
-          rotationSpeed={rotationSpeed} 
+        <PresetButtons topology={topology} applyPreset={applyPreset} />
+        <Dock
+          rotationSpeed={rotationSpeed}
           setRotationSpeed={setRotationSpeed}
-          linkDensity={linkDensity} 
+          linkDensity={linkDensity}
           setLinkDensity={setLinkDensity}
-          pulseHz={pulseHz} 
+          pulseHz={pulseHz}
           setPulseHz={setPulseHz}
           particleCount={particleCount}
           setParticleCount={setParticleCount}
+          soundOn={soundOn}
+          onToggleSound={toggleSound}
         />
       </footer>
     </div>

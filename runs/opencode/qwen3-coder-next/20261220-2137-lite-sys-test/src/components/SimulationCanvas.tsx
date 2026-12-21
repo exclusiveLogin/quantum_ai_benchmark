@@ -5,10 +5,11 @@ interface CanvasProps {
   height: number;
   onMount: (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) => void;
   onUpdate?: (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
+  onClick?: (x: number, y: number) => void;
 }
 
 export const SimulationCanvas = forwardRef<HTMLCanvasElement, CanvasProps>(
-  ({ width, height, onMount, onUpdate }, ref) => {
+  ({ width, height, onMount, onUpdate, onClick }, ref) => {
     const localCanvasRef = useRef<HTMLCanvasElement>(null);
 
     useImperativeHandle(ref, () => localCanvasRef.current as HTMLCanvasElement, []);
@@ -32,7 +33,21 @@ export const SimulationCanvas = forwardRef<HTMLCanvasElement, CanvasProps>(
       }
     }, [width, height, onMount, onUpdate]);
 
-    return <canvas ref={localCanvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />;
+    return (
+      <canvas
+        ref={localCanvasRef}
+        style={{ width: '100%', height: '100%', display: 'block', cursor: onClick ? 'crosshair' : 'default' }}
+        onClick={(e) => {
+          if (!onClick) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          // Normalise DOM click to world coords [-1, 1] (matches the cursor model).
+          onClick(
+            ((e.clientX - rect.left) / rect.width) * 2 - 1,
+            ((e.clientY - rect.top) / rect.height) * 2 - 1
+          );
+        }}
+      />
+    );
   }
 );
 

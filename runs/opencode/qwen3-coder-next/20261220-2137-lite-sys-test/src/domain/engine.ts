@@ -305,25 +305,48 @@ export function generateNebula(count: number, radius: number = 1.0, core: number
   return particles;
 }
 
+export const NODE_COUNT = 8;
+
+/** Base hue for a node — spread across the accent spectrum. */
+export function nodeHue(index: number): number {
+  return 175 + index * 24;
+}
+
+/**
+ * Assign each particle to a node as a contiguous block of indices
+ * (`floor(i * NODE_COUNT / count)`). A contiguous block is a spatially connected
+ * segment along the generation curve, so highlighting a node lights a coherent
+ * cluster and the depth/moment widgets can read it as one group.
+ */
+function assignNodes(particles: Particle[]): Particle[] {
+  const n = particles.length;
+  return particles.map((p, i) => {
+    const nodeIndex = n <= NODE_COUNT ? i % NODE_COUNT : Math.floor((i * NODE_COUNT) / n);
+    return { ...p, nodeIndex, hue: nodeHue(nodeIndex) };
+  });
+}
+
 export function generateTopology(topology: TopologyId, particleCount: number): Particle[] {
   const config = TOPOLOGY_CONFIGS[topology];
+  let particles: Particle[];
   switch (topology) {
-    case 'sphere': return generateFibonacciSphere(particleCount);
-    case 'torus': return generateTorus(particleCount, config.radius, 0.4, config.segments || 32);
-    case 'disc': return generateDisc(particleCount, config.radius, config.segments || 100);
-    case 'helix': return generateHelix(particleCount, config.radius, config.depth);
-    case 'bundle': return generateBundle(particleCount, config.radius);
-    case 'bundle-broken': return generateBrokenBundle(particleCount, config.radius, config.segments || 8, config.segmentSpacing || 0.5);
-    case 'fractal-tree': return generateFractalTree(particleCount, config.depth || 5, config.radius);
-    case 'fractal-shell': return generateFractalShell(particleCount, config.layers || 4, config.radius);
-    case 'fractal-snowflake': return generateFractalSnowflake(particleCount, config.arms || 6, config.radius);
-    case 'fractal-tetra': return generateFractalTetra(particleCount, config.depth || 4, config.radius);
-    case 'shard-field': return generateShardField(particleCount, config.clusters || 5, config.radius);
-    case 'vortex': return generateVortex(particleCount, config.radius, config.depth);
-    case 'lattice-cube': return generateLattice(particleCount, config.radius, config.grid || 5);
-    case 'nebula': return generateNebula(particleCount, config.radius, config.core || 0.2);
-    default: return generateFibonacciSphere(particleCount);
+    case 'sphere': particles = generateFibonacciSphere(particleCount); break;
+    case 'torus': particles = generateTorus(particleCount, config.radius, 0.4, config.segments || 32); break;
+    case 'disc': particles = generateDisc(particleCount, config.radius, config.segments || 100); break;
+    case 'helix': particles = generateHelix(particleCount, config.radius, config.depth); break;
+    case 'bundle': particles = generateBundle(particleCount, config.radius); break;
+    case 'bundle-broken': particles = generateBrokenBundle(particleCount, config.radius, config.segments || 8, config.segmentSpacing || 0.5); break;
+    case 'fractal-tree': particles = generateFractalTree(particleCount, config.depth || 5, config.radius); break;
+    case 'fractal-shell': particles = generateFractalShell(particleCount, config.layers || 4, config.radius); break;
+    case 'fractal-snowflake': particles = generateFractalSnowflake(particleCount, config.arms || 6, config.radius); break;
+    case 'fractal-tetra': particles = generateFractalTetra(particleCount, config.depth || 4, config.radius); break;
+    case 'shard-field': particles = generateShardField(particleCount, config.clusters || 5, config.radius); break;
+    case 'vortex': particles = generateVortex(particleCount, config.radius, config.depth); break;
+    case 'lattice-cube': particles = generateLattice(particleCount, config.radius, config.grid || 5); break;
+    case 'nebula': particles = generateNebula(particleCount, config.radius, config.core || 0.2); break;
+    default: particles = generateFibonacciSphere(particleCount);
   }
+  return assignNodes(particles);
 }
 
 // Rotation matrices
