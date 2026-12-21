@@ -40,6 +40,7 @@ import {
   readJson,
   readJsonl,
   readRolesMerge,
+  openHitlAsk,
   operatorSealEvidence,
   readSession,
   readSourcesIndex,
@@ -72,7 +73,7 @@ import { refreshIndex } from './armory-index.mjs';
 import { guardProbeTouch } from './armory-honesty.mjs';
 import { assertFeatureSignals, unknownSignal } from './armory-optics.mjs';
 import { noteZombies, scanDocs, writeDocGraph } from './armory-docs.mjs';
-import { chainBroken, diagnoseDrift, featureSealEvidence, formatDriftReport, slicePaths } from './armory-drift.mjs';
+import { chainBroken, diagnoseDrift, featureSealEvidence, featureSealQuestion, formatDriftReport, slicePaths } from './armory-drift.mjs';
 import { writeSnapshot } from './armory-protect.mjs';
 import { appendPruneLog, pruneArmory } from './armory-prune.mjs';
 
@@ -1378,38 +1379,47 @@ function analyzeTriadHeal(root, prevTriad, codeFiles, liveAnchors) {
 }
 
 /**
- * Выравнивание печати фичи вне задачи — только по решению оператора (`seal_accept` в сессии).
+ * Сверка фичи вне задачи — только по решению оператора (`seal_accept` в сессии).
  * Атомарно: если хоть один путь сдвинулся после решения или решения нет, печать не трогается.
- * Пропавшие звенья печатью не лечатся: это `feature unref` / `feature remove`.
+ * Без решения команда сама заводит вопрос Армори в сессии: оператору остаётся ответить «да».
+ * Пропавшие звенья сверкой не лечатся: это `feature unref` / `feature remove`.
  */
 function alignFeatureSeals(root, featureIds, args) {
   const session = readSession(root, resolveSessionId(args.session));
   const only = [];
   const problems = [];
+  const asking = [];
   const notes = [];
   for (const id of featureIds) {
     const { evidence, missing } = featureSealEvidence(root, id);
     const granted = operatorSealEvidence(session, id);
     const paths = Object.keys(evidence);
-    if (missing.length) notes.push(`${id}: звено исчезло [${missing.join(', ')}] — печатью не лечится, нужен \`feature unref\` или \`feature remove\``);
-    if (!paths.length) { notes.push(`${id}: печать не сдвинута`); continue; }
-    if (!Object.keys(granted).length) { problems.push(`${id}: оператор не принимал печать в этой сессии`); continue; }
+    if (missing.length) notes.push(`${id}: звено исчезло [${missing.join(', ')}] — сверкой не лечится, нужен \`feature unref\` или \`feature remove\``);
+    if (!paths.length) { notes.push(`${id}: расхождений со сверкой нет`); continue; }
+    if (!Object.keys(granted).length) { problems.push(`${id}: оператор не подтверждал сверку в этой сессии`); asking.push(id); continue; }
     const stale = paths.filter((rel) => granted[rel] !== evidence[rel]);
-    if (stale.length) { problems.push(`${id}: после решения оператора сдвинулись [${stale.join(', ')}]`); continue; }
+    if (stale.length) { problems.push(`${id}: после ответа оператора изменились [${stale.join(', ')}]`); asking.push(id); continue; }
     only.push(...paths);
   }
   if (problems.length) {
+    const q = session && asking.length ? featureSealQuestion(root, asking) : null;
+    const opened = q?.targets.length
+      ? openHitlAsk(root, session, { kind: 'seal_accept', targets: q.targets, evidence: q.evidence, question: q.question }).ask
+      : null;
+    if (opened) console.log(`\n${opened.question}\n`);
     die({
       blocked: `coherence --align --feature ${featureIds.join(',')}`,
       why: problems.join('; '),
-      purpose: 'новая печать — утверждение, что фича всё ещё про то же требование; это решает человек, агент его не пишет',
-      instruction: `покажи оператору, что сдвинулось по фиче, и попроси строку с начала строки: \`armory: принимаю печать ${featureIds.join(', ')}\``,
-      resume: `повтори \`coherence --align --feature ${featureIds.join(',')}\` после строки оператора`,
+      purpose: 'сверка — утверждение, что фича всё ещё про то же требование; это решает человек, агент его не пишет',
+      instruction: opened
+        ? `Армори задал вопрос #${opened.n} (текст выше). Покажи его оператору дословно и закончи ход: ответ «да» он пишет обычным сообщением в чат, кнопка формы мимо хука не проходит`
+        : `покажи оператору, что изменилось, и попроси строку с начала строки: \`armory: принимаю сверку ${featureIds.join(', ')}\``,
+      resume: `повтори \`coherence --align --feature ${featureIds.join(',')}\` после ответа оператора`,
     }, 1);
   }
   if (only.length) syncSourcesSnapshot(root, { rehash: true, only });
   for (const n of notes) console.log(n);
-  console.log(`выровнена печать фич [${featureIds.join(', ')}]: ${only.length} путей по решению оператора. Остальные фичи и Baseline не переписывались.`);
+  console.log(`сверка фич [${featureIds.join(', ')}]: ${only.length} путей отмечены сверенными по решению оператора. Остальные фичи и Baseline не переписывались.`);
   if (only.length) {
     syncFactoryEvent(root, 'armory.feature', session?.role || 'lead', session?.taskId || null, {
       summary: `seal aligned [${featureIds.join(', ')}]: ${only.join(', ')}`,
@@ -1614,10 +1624,10 @@ export function cmdCoherence(args) {
   const sealFeatures = [...(args.multi?.feature || []), ...(args.feature && args.feature !== true ? [args.feature] : [])]
     .flatMap((v) => String(v).split(',')).map((v) => v.trim()).filter(Boolean);
   if (align && sealFeatures.length) {
-    if (driftTask) die('coherence --align: либо --task <id> (срез задачи), либо --feature <F-ID> (печать фичи по решению оператора)');
+    if (driftTask) die('coherence --align: либо --task <id> (срез задачи), либо --feature <F-ID> (сверка фичи по решению оператора)');
     alignFeatureSeals(root, [...new Set(sealFeatures)], args);
   } else if (align) {
-    if (!driftTask) die('coherence --align: нужен --task <id> (срез задачи) или --feature <F-ID> (печать фичи по решению оператора)');
+    if (!driftTask) die('coherence --align: нужен --task <id> (срез задачи) или --feature <F-ID> (сверка фичи по решению оператора)');
     const only = slicePaths(root, driftTask, diagnoseDrift(root, { taskId: driftTask, phase }));
     syncSourcesSnapshot(root, { rehash: true, only });
     console.log(`выровнен срез ${driftTask}: ${only.length} путей. Остальные фичи и Baseline не переписывались.`);

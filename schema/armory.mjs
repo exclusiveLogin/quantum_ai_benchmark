@@ -159,6 +159,21 @@ export const HitlDecision = z.object({
   evidence: z.record(z.string(), z.string()).optional(),
 });
 
+/**
+ * Открытый вопрос Армори оператору («отметить как сверенные?», «разрешить push?»).
+ * Факты и улики считает движок, а не агент. Ответ «да» принимает только хук промпта,
+ * и только следующим сообщением: любой другой ответ снимает вопрос.
+ * `evidence` у сверки: фича → путь → sha256 на момент вопроса.
+ */
+export const HitlAsk = z.object({
+  n: z.number().int().min(1),
+  kind: z.enum(['seal_accept', 'push']),
+  targets: z.array(z.string().min(1)).min(1),
+  evidence: z.record(z.string(), z.record(z.string(), z.string())).optional(),
+  question: z.string().min(1),
+  at: z.string().min(1),
+});
+
 /** Метаданные задачи (`armory_spec/tasks/<id>/meta.json`). */
 export const TaskMeta = z.object({
   schemaVersion: z.string().min(1).default(ARMORY_SCHEMA_VERSION),
@@ -228,6 +243,8 @@ export const ArmorySession = z.object({
   lastCompactAt: z.string().nullable().default(null),
   /** Решения оператора, живущие до `session end` (разрешённые ветки push). */
   hitlDecisions: z.array(HitlDecision).default([]),
+  /** Вопросы Армори, ждущие ответа оператора следующим сообщением. */
+  hitlAsks: z.array(HitlAsk).default([]),
 });
 
 /** Каскадный кодовый якорь `idom entry` (без дублирования словаря по всему поддереву). */

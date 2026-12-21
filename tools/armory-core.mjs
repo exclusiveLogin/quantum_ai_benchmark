@@ -1291,7 +1291,7 @@ export function recordHitlDecision(root, d, { role = 'lead', taskId = null, writ
 }
 
 /**
- * Хеши путей фичи, которые оператор принял в этой сессии строкой `armory: принимаю печать <F-ID>`.
+ * Хеши путей фичи, которые оператор принял в этой сессии ответом «да» на вопрос Армори или строкой `armory: принимаю сверку <F-ID>`.
  * Позднее решение по тому же пути перекрывает раннее.
  * @returns {Record<string, string>}
  */
@@ -1303,6 +1303,23 @@ export function operatorSealEvidence(session, featureId) {
     }
   }
   return out;
+}
+
+/**
+ * Завести вопрос Армори оператору в сессии. Вопрос того же вида по тем же целям заменяется, номер сохраняется.
+ * @param {string} root
+ * @param {object} session  живая сессия
+ * @param {{ kind: 'seal_accept'|'push', targets: string[], evidence?: object, question: string }} ask
+ * @returns {{ session: object, ask: object }}
+ */
+export function openHitlAsk(root, session, ask) {
+  const key = (a) => `${a.kind}:${[...a.targets].sort().join(',')}`;
+  const asks = session.hitlAsks || [];
+  const same = asks.find((a) => key(a) === key(ask));
+  const n = same ? same.n : Math.max(0, ...asks.map((a) => a.n)) + 1;
+  const entry = { ...ask, n, at: nowIso() };
+  const next = writeSession(root, { ...session, hitlAsks: [...asks.filter((a) => a !== same), entry] });
+  return { session: next, ask: entry };
 }
 
 /** Синхронизация статуса задачи/слайса в `.factory/journal.jsonl`, если он присутствует. */
