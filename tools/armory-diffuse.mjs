@@ -54,7 +54,7 @@ import {
   releaseTaskSessions,
   readSourcesIndex,
   readTaskMeta,
-  resolveArmoryRoot,
+  resolveCliRoot,
   resolveSessionId,
   syncFactoryEvent,
   syncFactoryRole,
@@ -338,7 +338,7 @@ function cachedAttr(report) {
 }
 
 export async function cmdRun(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   ensureArmoryLayout(root);
   const sid = resolveSessionId(args.session);
   const s = readSession(root, sid);
@@ -377,7 +377,7 @@ export async function cmdRun(args) {
 }
 
 export function cmdPain(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const sid = resolveSessionId(args.session);
   const s = readSession(root, sid);
   const taskId = String(args.task && args.task !== true ? args.task : (args._[0] || s?.taskId || '')).trim();
@@ -403,7 +403,7 @@ export function cmdPain(args) {
 // ---------- двухтактная diffuse ----------
 
 export async function cmdDiffuse(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = ensureArmoryLayout(root);
   const sid = resolveSessionId(args.session);
   const s = readSession(root, sid);
@@ -552,7 +552,7 @@ export async function cmdDiffuse(args) {
 // ---------- reject (возврат с приёмки по доске обратно в dev) ----------
 
 export function cmdReject(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = ensureArmoryLayout(root);
   const sid = resolveSessionId(args.session);
   const s = readSession(root, sid);
@@ -661,7 +661,7 @@ export function cmdReject(args) {
 // ---------- archive / promote + сжатие в goals/ ----------
 
 export function cmdArchive(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = ensureArmoryLayout(root);
   const sid = resolveSessionId(args.session);
   const s = readSession(root, sid);

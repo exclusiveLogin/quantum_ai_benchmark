@@ -47,7 +47,7 @@ import {
   readTaskMeta,
   recordHitlDecision,
   readTriad,
-  resolveArmoryRoot,
+  resolveCliRoot,
   resolveSessionId,
   sha256File,
   sha256Text,
@@ -690,7 +690,7 @@ export function formatPruneLine(res) {
 
 export function cmdCanon(args) {
   const sub = args._[0] || 'list';
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = ensureArmoryLayout(root);
   const doc = readCanon(root);
 
@@ -792,7 +792,7 @@ function buildOrphanSlamContext(root, relFile, codeFiles, fileImports, liveAncho
 }
 
 export function cmdDiscover(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const badSignals = assertFeatureSignals(root);
   if (badSignals) die(badSignals);
   const p = ensureArmoryLayout(root);
@@ -858,7 +858,7 @@ export function cmdDiscover(args) {
 }
 
 export function cmdGround(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = ensureArmoryLayout(root);
   const cfg = readArmoryConfig(root);
   const sid = resolveSessionId(args.session);
@@ -978,7 +978,7 @@ export function computeImpact(root, { files = [], taskId = null } = {}) {
 }
 
 export function cmdImpact(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   ensureArmoryLayout(root);
   const files = [...(args.multi.file || [])];
   if (args.file && args.file !== true) files.push(args.file);
@@ -999,7 +999,7 @@ export function cmdImpact(args) {
 
 export async function cmdGraph(args) {
   const sub = args._[0] || 'init';
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = ensureArmoryLayout(root);
 
   if (sub === 'init') {
@@ -1077,7 +1077,7 @@ export async function cmdGraph(args) {
 
 /** Быстрая навигация по графу Триады, Merkle-фичам, edges.jsonl и sources.json без чтения всего репозитория. */
 export function cmdQuery(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = armoryPaths(root);
   const triad = readTriad(root);
   const features = listFeatures(root);
@@ -1166,7 +1166,7 @@ export function cmdQuery(args) {
 
 export function cmdTool(args) {
   const sub = args._[0] || 'list';
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = ensureArmoryLayout(root);
   const sharedReg = readJson(p.codemodeRegistry, { schemaVersion: ARMORY_SCHEMA_VERSION, tools: [] });
   const localReg = readJson(p.rsiRegistry, { schemaVersion: ARMORY_SCHEMA_VERSION, tools: [] });
@@ -1428,7 +1428,7 @@ function alignFeatureSeals(root, featureIds, args) {
 }
 
 export function cmdCoherence(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = armoryPaths(root);
   const issues = [];
 
@@ -1804,7 +1804,7 @@ export function syncSourcesSnapshot(root, { rehash = false, only = null, persist
 // ---------- Merkle-фичи и JSONL-рёбра (`armory feature`) ----------
 
 export function cmdFeature(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   ensureArmoryLayout(root);
   const sub = args._[0] || 'list';
 
@@ -1964,7 +1964,7 @@ export function cmdFeature(args) {
 // ---------- Role Merge (`armory roles merge|show`) ----------
 
 export function cmdRoles(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   ensureArmoryLayout(root);
   const sub = args._[0] || 'show';
 
@@ -2085,7 +2085,7 @@ export function cmdRoles(args) {
 // ---------- 3-уровневое усыновление проекта (`armory adopt`) ----------
 
 export function cmdAdopt(args) {
-  const root = resolveArmoryRoot(process.cwd(), args.dir);
+  const root = resolveCliRoot(args);
   const p = ensureArmoryLayout(root);
   const levelRaw = String(args.level && args.level !== true ? args.level : 'all').toLowerCase();
   const levels = levelRaw === 'all' ? ['1', '2', '3'] : levelRaw.split(',').map((x) => x.trim());

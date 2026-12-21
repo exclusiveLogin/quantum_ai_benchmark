@@ -2,7 +2,8 @@
  * @fileoverview Быстрый вход хука: без сессии и без защищённого пути не грузит ядро и не зовёт git.
  * Иначе передаёт тот же stdin в armory-hook.mjs.
  *
- * Корень скоупа берётся от целевого файла (ближайший `armory_spec/` / `.armory/`), не от cwd IDE.
+ * Корень скоупа берётся от целевого файла (ближайший `armory_spec/` / `.armory/`).
+ * Без файла — workspace харнесса, не cwd: cwd может указать на чужой вложенный скоуп.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -61,12 +62,13 @@ const sid = String(
 const toolInput = payload.tool_input || payload.input || {};
 const fileTarget = payload.file_path || toolInput.file_path || toolInput.path || toolInput.target_file || '';
 const cwd = payload.cwd || process.cwd();
+const workspace = Array.isArray(payload.workspace_roots) && payload.workspace_roots[0]
+  ? payload.workspace_roots[0]
+  : (payload.cwd || process.cwd());
 const start = fileTarget
   ? (path.isAbsolute(String(fileTarget)) ? String(fileTarget) : path.resolve(cwd, String(fileTarget)))
-  : cwd;
-const root = process.env.ARMORY_SCOPE
-  ? path.resolve(process.env.ARMORY_SCOPE)
-  : walkUp(start);
+  : workspace;
+const root = walkUp(start);
 const sessionFile = path.join(root, '.armory', 'sessions', `${sid}.json`);
 const protectedHit = /armory_spec\/(?:canon|config\.json|overrides|process|codemode)|tools\/armory|\.cursor\/hooks\.json|\.claude\/settings\.json|ARMORY\.md/.test(stdin);
 // Событие без id при живых сессиях скоупа ядро проверяет строжайшей политикой.
