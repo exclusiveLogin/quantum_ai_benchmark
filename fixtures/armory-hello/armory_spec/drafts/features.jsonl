@@ -1,1 +1,2 @@
-{"key":"dod:DOD-BASE-HELLO","slice":"features","path":null,"kind":"prune","status":"pending","reason":"baseline DoD без фичи (featureId=F-hello)","sha256":null,"title":"dod:DOD-BASE-HELLO","origin":"prune","at":"2026-12-21T11:52:34.504Z"}
+{"key":"dod:DOD-BASE-HELLO","slice":"features","path":null,"kind":"prune","status":"done","reason":"prune: условие ушло (было: baseline DoD без фичи (featureId=F-hello))","sha256":null,"title":"dod:DOD-BASE-HELLO","origin":"prune","at":"2026-12-21T12:05:54.900Z"}
+{"key":"dod:DOD-T1-CLI","slice":"features","path":null,"kind":"prune","status":"done","reason":"prune: условие ушло (было: baseline DoD без фичи (featureId=F-hello))","sha256":null,"title":"dod:DOD-T1-CLI","origin":"prune","at":"2026-12-21T12:05:54.900Z"}

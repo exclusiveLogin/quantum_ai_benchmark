@@ -2,8 +2,8 @@
   "schemaVersion": "1",
   "id": "T1",
   "title": "Печать уходит в src/cli.mjs",
-  "phase": "propose",
-  "readiness": "warm",
+  "phase": "archived",
+  "readiness": "hot",
   "paused": false,
   "dropped": false,
   "featureRefs": [
@@ -16,8 +16,12 @@
     "src/hello.mjs",
     "src/cli.mjs"
   ],
-  "canonRefs": [],
-  "blastRadius": [],
+  "canonRefs": [
+    "CANON-HELLO"
+  ],
+  "blastRadius": [
+    "DOD-BASE-HELLO"
+  ],
   "investigatedSources": [
     "src/hello.mjs",
     "canon.md"
@@ -49,7 +53,7 @@
       "isolated": false,
       "handoff": false,
       "dependsOn": [],
-      "status": "todo",
+      "status": "done",
       "assigneeRole": "dev",
       "goal": "Импорт hello.mjs молчит, node src/cli.mjs печатает hello",
       "anchors": [
@@ -81,8 +85,15 @@
   "shadowedReport": [],
   "parentTask": null,
   "sourceDraft": null,
-  "readyAt": null,
-  "probeEvidence": [],
+  "readyAt": "2bbe4cab3de12577cd907d07e34746b5763c17bf",
+  "probeEvidence": [
+    {
+      "probe": "armory_spec/tasks/T1/probes/cli-hello.mjs",
+      "probeHash": "f448ef3c25c2032c",
+      "exitCode": 1,
+      "klass": "fail"
+    }
+  ],
   "acceptCursor": null,
-  "updatedAt": "2026-12-21T12:00:28.422Z"
+  "updatedAt": "2026-12-21T12:03:53.252Z"
 }

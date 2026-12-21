@@ -1,0 +1,34 @@
+{"at":"2026-12-21T12:03:53.314Z","kind":"shard_removed","target":"armory_spec/graph/domains/unscoped.json","reason":"в домене не осталось узлов кода","hash":"c9cad20df52e3e3d"}
+{"at":"2026-12-21T12:03:53.319Z","kind":"coderef_excluded","target":"F-hello -> .factory/README.md","reason":"файл исключён оптикой траверса","hash":"0e60c3379a43f098"}
+{"at":"2026-12-21T12:03:53.319Z","kind":"coderef_excluded","target":"F-hello -> .factory/board.md","reason":"файл исключён оптикой траверса","hash":"2f56766416854571"}
+{"at":"2026-12-21T12:03:53.319Z","kind":"coderef_excluded","target":"F-hello -> .factory/chat.md","reason":"файл исключён оптикой траверса","hash":"e4e1a0ab2455f802"}
+{"at":"2026-12-21T12:03:53.319Z","kind":"coderef_excluded","target":"F-hello -> .factory/journal.jsonl","reason":"файл исключён оптикой траверса","hash":"253e8ba46bc4ac79"}
+{"at":"2026-12-21T12:03:53.319Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/baseline/index.json","reason":"файл исключён оптикой траверса","hash":"695836307deb4f09"}
+{"at":"2026-12-21T12:03:53.319Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/canon/rules.json","reason":"файл исключён оптикой траверса","hash":"15771dca83188f38"}
+{"at":"2026-12-21T12:03:53.319Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/codemode/registry.json","reason":"файл исключён оптикой траверса","hash":"95db5b4e348e3b7d"}
+{"at":"2026-12-21T12:03:53.319Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/config.json","reason":"файл исключён оптикой траверса","hash":"b99c2450c723d6fc"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/drafts/design.jsonl","reason":"файл исключён оптикой траверса","hash":"e3b0c44298fc1c14"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/drafts/features.jsonl","reason":"файл исключён оптикой траверса","hash":"da402afeb74be928"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/drafts/tasks.jsonl","reason":"файл исключён оптикой траверса","hash":"e3b0c44298fc1c14"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/features/F-hello.json","reason":"файл исключён оптикой траверса","hash":"c1c5037f0b3f7015"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/graph/docs.json","reason":"файл исключён оптикой траверса","hash":"4bc268e27e8b4651"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/graph/domains/core.json","reason":"файл исключён оптикой траверса","hash":"e2713b0807b063e6"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/graph/edges.jsonl","reason":"файл исключён оптикой траверса","hash":"d5e14626e0fd68fd"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/graph/nodes.jsonl","reason":"файл исключён оптикой траверса","hash":"9333738b5fc4c338"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/graph/sources.json","reason":"файл исключён оптикой траверса","hash":"a9b19f134704e78a"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/graph/sources.jsonl","reason":"файл исключён оптикой траверса","hash":"373849936b38976c"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/graph/triad.json","reason":"файл исключён оптикой траверса","hash":"d5b2f789a7d2c9d2"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/overrides/traversal.md","reason":"файл исключён оптикой траверса","hash":"5e3f8a27fbf55668"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/process/8403d065-fcf5-42f3-b1d8-00d014ba6c6e.json","reason":"файл исключён оптикой траверса","hash":"75c1fa5ac5960910"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> dataset.json","reason":"файл исключён оптикой траверса","hash":"2556164ded501da6"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/baseline/probes/T1__cli-hello.mjs","reason":"файл исключён оптикой траверса","hash":"f448ef3c25c2032c"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/goals/T1.md","reason":"файл исключён оптикой траверса","hash":"eaa26943c0e245c5"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/tasks/archive/T1/decisions.md","reason":"файл исключён оптикой траверса","hash":"688619f77198929c"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/tasks/archive/T1/dod.json","reason":"файл исключён оптикой траверса","hash":"765196fc08cb3677"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/tasks/archive/T1/handoffs.jsonl","reason":"файл исключён оптикой траверса","hash":"50f44b4296893314"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/tasks/archive/T1/meta.json","reason":"файл исключён оптикой траверса","hash":"fef49c212b6d9fbe"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/tasks/archive/T1/probes/cli-hello.mjs","reason":"файл исключён оптикой траверса","hash":"f448ef3c25c2032c"}
+{"at":"2026-12-21T12:03:53.320Z","kind":"coderef_excluded","target":"F-hello -> armory_spec/tasks/archive/T1/slices/S1.md","reason":"файл исключён оптикой траверса","hash":"484e5873065b1fcb"}
+{"at":"2026-12-21T12:03:53.323Z","kind":"task_state","target":".armory/state/T1","reason":"задачи нет среди активных"}
+{"at":"2026-12-21T12:05:54.711Z","kind":"feature_removed","target":"F-hello","reason":"feature remove","hash":"f45d8bc05a6cfed6","data":{"schemaVersion":"1","id":"F-hello","title":"Печать hello","domain":"core","status":"baseline","origin":"adopted","summary":"","canonRefs":["CANON-HELLO"],"docs":["canon.md"],"dodIds":[],"codeRefs":[{"file":"src/hello.mjs","anchorId":null,"symbol":null,"fileHash":"73f805052979dd61"},{"file":"armory_spec/graph/domains/unscoped.json","anchorId":null,"symbol":null,"fileHash":"2b58d9443baaaaca"},{"file":"probes/base-hello.mjs","anchorId":null,"symbol":null,"fileHash":"9f47b601b01bf44d"},{"file":"src/cli.mjs","anchorId":null,"symbol":null,"fileHash":"da405a3d8ffea7ee"}],"dependsOn":[],"signals":[],"hash":"f45d8bc05a6cfed6","updatedAt":"2026-12-21T12:03:53.320Z"}}
+{"at":"2026-12-21T12:05:54.741Z","kind":"shard_removed","target":"armory_spec/graph/domains/core.json","reason":"в домене не осталось узлов кода","hash":"b0f1314cd776bce6"}

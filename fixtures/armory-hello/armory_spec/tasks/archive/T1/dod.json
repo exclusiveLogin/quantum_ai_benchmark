@@ -18,8 +18,8 @@
       "probeRef": "armory_spec/tasks/T1/probes/cli-hello.mjs",
       "shadowedBy": null,
       "signals": [],
-      "verified": false,
-      "verifiedBy": null,
+      "verified": true,
+      "verifiedBy": "probe",
       "verifyNote": "",
       "origin": "planned",
       "isolated": false

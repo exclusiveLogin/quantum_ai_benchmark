@@ -1,2 +1,5 @@
 {"ts":"2026-12-21T11:57:51.825Z","fromRole":"coordinator","toRole":"explorer","done":"Задача заведена: hello.mjs остаётся чистой функцией, печать — в новом src/cli.mjs","need":"Исследовать hello.mjs и canon.md, предложить DoD с пробой: cli печатает ровно hello, импорт молчит","questions":[]}
 {"ts":"2026-12-21T11:59:34.383Z","fromRole":"explorer","toRole":"coordinator","done":"Исследованы hello.mjs и canon.md, DoD DOD-T1-CLI с пробой (сейчас красная)","need":"Ответить на Q1, нарезать слайс, ready","questions":[]}
+{"ts":"2026-12-21T12:01:29.622Z","fromRole":"coordinator","toRole":"dev","done":"T1 hot: DoD DOD-T1-CLI, план S1 из 2 шагов","need":"Реализовать S1, прогнать run","questions":[]}
+{"ts":"2026-12-21T12:02:05.699Z","fromRole":"dev","toRole":"diffuser","done":"S1 реализован: hello.mjs чистый, cli.mjs печатает; run PASS 1/1","need":"diffuse --confirm-review и archive","questions":[]}
+{"ts":"2026-12-21T12:03:05.002Z","fromRole":"diffuser","toRole":"coordinator","done":"Диффузия T1 завершена, DoD подтверждён вычиткой","need":"archive или promote","questions":[]}

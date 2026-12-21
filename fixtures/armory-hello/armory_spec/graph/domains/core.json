@@ -1,9 +1,22 @@
 {
   "schemaVersion": "1",
   "domain": "core",
-  "updatedAt": "2026-12-21T11:52:34.492Z",
-  "hash": "07b021bbe5f39ec5",
+  "updatedAt": "2026-12-21T12:05:54.888Z",
+  "hash": "f1f4c121473eb10a",
   "nodes": [
+    {
+      "id": "CODE:src/cli.mjs",
+      "slice": "code_scope",
+      "title": "src/cli.mjs",
+      "status": "baseline",
+      "scope": [
+        "src/cli.mjs"
+      ],
+      "docs": [],
+      "parentId": null,
+      "domain": "core",
+      "anchor": null
+    },
     {
       "id": "CODE:src/hello.mjs",
       "slice": "code_scope",
@@ -21,6 +34,11 @@
   "edges": [
     {
       "from": "CANON-HELLO",
+      "to": "CODE:src/cli.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "CANON-HELLO",
       "to": "CODE:src/hello.mjs",
       "kind": "scope"
     },
@@ -28,6 +46,21 @@
       "from": "DOD-BASE-HELLO",
       "to": "CODE:src/hello.mjs",
       "kind": "scope"
+    },
+    {
+      "from": "DOD-T1-CLI",
+      "to": "CODE:src/cli.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "DOD-T1-CLI",
+      "to": "CODE:src/hello.mjs",
+      "kind": "scope"
+    },
+    {
+      "from": "F-hello",
+      "to": "CODE:src/cli.mjs",
+      "kind": "implements"
     },
     {
       "from": "F-hello",

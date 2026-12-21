@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1",
-  "updatedAt": "2026-12-21T11:52:34.472Z",
+  "updatedAt": "2026-12-21T12:03:53.251Z",
   "criteria": [
     {
       "id": "DOD-BASE-HELLO",
@@ -15,6 +15,29 @@
       "probeRef": "probes/base-hello.mjs",
       "shadowedBy": null,
       "origin": "investigated"
+    },
+    {
+      "id": "DOD-T1-CLI",
+      "featureId": "F-hello",
+      "statement": "node src/cli.mjs печатает ровно hello, импорт src/hello.mjs ничего не печатает",
+      "coverage": "full",
+      "reviewScope": [
+        "src/hello.mjs",
+        "src/cli.mjs"
+      ],
+      "scope": [
+        "src/hello.mjs",
+        "src/cli.mjs"
+      ],
+      "probeRef": "armory_spec/baseline/probes/T1__cli-hello.mjs",
+      "shadowedBy": null,
+      "signals": [],
+      "verified": true,
+      "verifiedBy": "probe",
+      "verifyNote": "",
+      "origin": "planned",
+      "isolated": false,
+      "redGreen": true
     }
   ]
 }

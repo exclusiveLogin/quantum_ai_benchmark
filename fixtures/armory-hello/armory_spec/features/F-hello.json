@@ -12,17 +12,26 @@
   "docs": [
     "canon.md"
   ],
-  "dodIds": [],
+  "dodIds": [
+    "DOD-BASE-HELLO",
+    "DOD-T1-CLI"
+  ],
   "codeRefs": [
     {
       "file": "src/hello.mjs",
       "anchorId": null,
       "symbol": null,
-      "fileHash": "bc1a0bba94044715"
+      "fileHash": "73f805052979dd61"
+    },
+    {
+      "file": "src/cli.mjs",
+      "anchorId": null,
+      "symbol": null,
+      "fileHash": "da405a3d8ffea7ee"
     }
   ],
   "dependsOn": [],
   "signals": [],
-  "hash": "01264595456b50f9",
-  "updatedAt": "2026-12-21T11:52:34.315Z"
+  "hash": "df287decdb4f55aa",
+  "updatedAt": "2026-12-21T12:05:54.855Z"
 }

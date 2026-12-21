@@ -5,6 +5,7 @@
   "override": false,
   "requireDevPlan": "always",
   "slamDefault": "ask",
+  "entryPoints": ["src/cli.mjs"],
   "docs": {
     "include": ["canon.md", "doc/**/*.md"],
     "exclude": []
