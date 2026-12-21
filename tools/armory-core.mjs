@@ -1184,9 +1184,9 @@ export function syncFactoryEvent(root, kind, role, taskId = null, payload = {}) 
   const logCli = path.join(ENGINE_ROOT, 'tools', 'factory-log.mjs');
   if (!isDir(factoryDir) || !isFile(journal) || !isFile(logCli)) return false;
 
+  // `factory-log` копит `--task` в массив (multi), и `armory-event` его не читает: id задачи едет в payload.
   const argv = [logCli, 'armory-event', '--dir', root, '--kind', kind, '--role', role || 'lead'];
-  if (taskId) argv.push('--task', taskId);
-  argv.push('--json', JSON.stringify(payload));
+  argv.push('--json', JSON.stringify(taskId ? { task: taskId, ...payload } : payload));
   const r = spawnSync(process.execPath, argv, { encoding: 'utf8', timeout: 15000 });
   return r.status === 0;
 }

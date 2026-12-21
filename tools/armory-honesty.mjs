@@ -248,7 +248,7 @@ export function guardProbeTouch(root, criteria, profile) {
 }
 
 /**
- * Грязные пути git, кроме `.armory/**` и `cleanCheck.ignore`.
+ * Грязные пути git, кроме `.armory/**`, `.factory/**` и `cleanCheck.ignore`.
  * Нет репозитория — `null` (проверять нечего).
  *
  * @param {string} root
@@ -272,6 +272,8 @@ export function dirtyPaths(root) {
     if (xy[0] === 'R' || xy[0] === 'C') i += 1;
     const rel = stripGitPrefix(file, prefix);
     if (!rel || rel.startsWith('.armory/') || rel === '.armory') continue;
+    // Журнал QNC-моста дописывает сам движок на каждом событии: это не дельта задачи.
+    if (rel.startsWith('.factory/')) continue;
     if (isInsideChildArmoryScope(root, rel, childScopes)) continue;
     if (ignore.some((pat) => matchScope(rel, [pat]))) continue;
     out.push(rel);

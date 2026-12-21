@@ -35,7 +35,7 @@ export function gitTouched(root, task) {
   const untracked = gitLines(root, ['ls-files', '--others', '--exclude-standard', '--', '.']);
   const childScopes = listChildArmoryScopes(root);
   return [...new Set([...committed, ...work, ...untracked])]
-    .filter((rel) => rel !== '.armory' && !rel.startsWith('.armory/'))
+    .filter((rel) => rel !== '.armory' && !rel.startsWith('.armory/') && !rel.startsWith('.factory/'))
     .filter((rel) => !isInsideChildArmoryScope(root, rel, childScopes));
 }
 

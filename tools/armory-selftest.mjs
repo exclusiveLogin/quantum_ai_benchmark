@@ -518,6 +518,10 @@ try {
     const fCheck = runNode(FACTORY, ['check', '--dir', tmp], { cwd: tmp });
     assert.equal(fCheck.status, 0, fCheck.stdout + fCheck.stderr);
     assert.match(fCheck.stdout, /проблем 0/);
+    const armoryEvents = fs.readFileSync(path.join(tmp, '.factory', 'journal.jsonl'), 'utf8').trim().split('\n')
+      .map((l) => JSON.parse(l)).filter((e) => String(e.type || '').startsWith('armory.'));
+    assert.ok(armoryEvents.length > 0, 'мост пишет события armory.* в журнал');
+    assert.ok(armoryEvents.some((e) => e.data?.task === 'T1'), 'события задачи несут её id, а не null');
   }
 
   // 9. Единый регламент в `balanced` + эвал-гейты на каждом шаге (0 слайсов, непокрытый DoD, прыжок todo->done, stop_check):

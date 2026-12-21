@@ -978,7 +978,7 @@ export function cmdImpact(args) {
   const lines = [
     `target_scope: ${res.targetFiles.join(', ') || '—'}`,
     `canon_affected(${res.touchedCanon.length}): ${res.touchedCanon.map((r) => `${r.id}${r.scope.includes('global') ? '[global]' : ''}`).join(', ') || 'нет'}`,
-    `baseline_dod_affected(${res.touchedBaseline.length}): ${res.touchedBaseline.map((c) => `${c.id}(${c.coverage})`).join(', ') || 'нет'}`,
+    `baseline_dod_affected(${res.touchedBaseline.length}): ${res.touchedBaseline.map((c) => `${c.id}(${c.coverage || 'full'})`).join(', ') || 'нет'}`,
     `active_tasks_overlap(${res.touchedTasks.length}): ${res.touchedTasks.map((t) => t.id).join(', ') || 'нет'}`,
   ];
   console.log(formatArmoryXml('impact', { task: taskId || '' }, lines.join('\n')));
