@@ -6,10 +6,11 @@
   "scripts": {
     "build": "vite build",
     "postbuild": "node copy-data.mjs",
-    "preview": "vite preview",
-    "lite": "npm run build && npm run preview",
     "dev": "vite",
-    "verify": "node ../tools/run.mjs . --mode lite --check"
+    "lite": "node scripts/lite-door.mjs",
+    "full": "echo \"lite-only run: full stack not applicable\" && exit 0",
+    "down": "echo \"lite-only run: nothing to tear down\" && exit 0",
+    "verify": "npm run build && node scripts/verify.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

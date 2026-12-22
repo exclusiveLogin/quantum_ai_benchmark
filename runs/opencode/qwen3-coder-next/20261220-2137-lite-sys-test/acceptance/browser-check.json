@@ -1,0 +1,17 @@
+{
+  "url": "http://localhost:5197/",
+  "errors": [],
+  "failed": [],
+  "notes": [
+    "app-title: \"◉ QUANTUM NEURAL CORE\"",
+    "scene canvas present: 1",
+    "widget canvases: 4",
+    "topology cards: 14",
+    "active card count after click: 1",
+    "node rows: 8",
+    "theme toggled: null -> light",
+    "sliders: 4",
+    "scene clicked (shockwave)",
+    "preset buttons: 4"
+  ]
+}
