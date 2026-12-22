@@ -71,3 +71,22 @@
 - `acceptance/04-node-select.png` — выбран узел Synapse Ring (подсветка, лог «1 node(s)»)
 - `acceptance/05-click.png` — клик по сцене (ударная волна)
 - `acceptance/06-preset.png` — пресет Neuronal Calm (светлая тема, крупные узлы)
+
+---
+
+## Дополнение: финальная проверка (favicon + чистая консоль)
+
+Предыдущие прогоны оставляли один `console.error: 404 (Not Found)` на `/favicon.ico`
+(браузер запрашивает его по умолчанию). Исправлено inline SVG-favicon в `index.html`
+(циановое «ядро» — круг + точка в `data:` URI), 404 устранён.
+
+Повторная проверка в реальном Chromium (Playwright) против `npm run build` + lite-двери:
+
+- `acceptance/browser-check.json`: **errors: 0**, **failed resources: 0**
+- Интеракции подтверждены DOM-кликами: 14 карт топологии (1 active после клика),
+  8 строк выбора узлов, 4 слайдера, клик по сцене (shockwave), 4 кнопки пресетов
+- `acceptance/browser-after-interactions.png` — тёмная тема, Torus ring, все 3 прибора анимируются
+- `acceptance/browser-light-mode.png` — переключение темы подтверждено (светлые панели ↔ тёмные)
+- `npm run verify` (lite-door на порту): `/ -> 200`, `/data.json -> 200` (8 узлов, валидный JSON)
+
+Итог: сборка 0, приёмка прокликиванием 0 провалов, консоль чистая. Вердикт — **PASS**.
