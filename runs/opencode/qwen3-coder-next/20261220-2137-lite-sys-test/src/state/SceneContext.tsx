@@ -52,9 +52,8 @@ export interface SceneValue {
 const SceneContext = createContext<SceneValue | null>(null);
 
 export const SceneProvider = ({ children }: { children: ReactNode }) => {
-  const sim = useSimulation();
-
   // Theme lives in the provider so every panel (header, dock, scene) stays in sync.
+  // Declared before useSimulation so the hook receives the current theme value.
   const [theme, setThemeState] = useState<'dark' | 'light'>(() =>
     typeof window !== 'undefined'
       ? localStorage.getItem('qnc-theme') === 'light'
@@ -69,6 +68,8 @@ export const SceneProvider = ({ children }: { children: ReactNode }) => {
     }
     if (typeof window !== 'undefined') localStorage.setItem('qnc-theme', t ? 'light' : 'dark');
   };
+
+  const sim = useSimulation(theme);
 
   const value: SceneValue = {
     particleCount: sim.particleCount,

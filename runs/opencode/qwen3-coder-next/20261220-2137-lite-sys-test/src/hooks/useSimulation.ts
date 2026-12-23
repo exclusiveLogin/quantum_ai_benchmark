@@ -21,7 +21,7 @@ export interface LogEntry {
  * loop and the canvas, and lifts every control + the SceneView snapshot into
  * React state. This is the single source of truth the SceneContext exposes.
  */
-export const useSimulation = () => {
+export const useSimulation = (theme: 'dark' | 'light') => {
   const [particleCount, setParticleCountState] = useState(150);
   const [topology, setTopology] = useState<TopologyId>('sphere');
   const [rotationSpeed, setRotationSpeed] = useState(1.0);
@@ -37,6 +37,15 @@ export const useSimulation = () => {
   const simRef = useRef<Simulation | null>(null);
   const requestRef = useRef<number>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // Latest values the rAF loop reads each frame. Reading these refs (instead of
+  // closure variables) keeps the loop correct across accent/theme/size changes
+  // without restarting it.
+  const accentRef = useRef(accentColor);
+  accentRef.current = accentColor;
+  const themeRef = useRef<'dark' | 'light'>(theme);
+  themeRef.current = theme;
+  const sizeRef = useRef({ w: 600, h: 450 });
 
   const addLog = useCallback((source: string, level: string, message: string, hue: number) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
@@ -66,17 +75,25 @@ export const useSimulation = () => {
     sim.setActiveNodes(nodeSelection);
   }, [topology, rotationSpeed, linkDensity, pulseHz, nodeSelection, engineReady]);
 
-  // Animation loop.
+  // Animation loop. Reads accent/theme/size from refs so it never needs to be
+  // torn down and rebuilt when those change.
   useEffect(() => {
     const canvas = canvasRef.current;
     const sim = simRef.current;
     if (!engineReady || !canvas || !sim) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    sizeRef.current = { w: canvas.clientWidth || 600, h: canvas.clientHeight || 450 };
 
     const animate = () => {
       sim.update();
-      sim.draw(ctx, canvas.width, canvas.height, accentColor);
+      sim.draw(
+        ctx,
+        sizeRef.current.w,
+        sizeRef.current.h,
+        accentRef.current,
+        themeRef.current === 'light'
+      );
       setCurrentTime(new Date());
       setUptime((prev) => prev + 0.05);
       requestRef.current = requestAnimationFrame(animate);
@@ -85,7 +102,7 @@ export const useSimulation = () => {
     return () => {
       if (requestRef.current) cancelAnimationFrame(requestRef.current);
     };
-  }, [engineReady, accentColor]);
+  }, [engineReady]);
 
   const handleNodeSelect = useCallback((index: number) => {
     setNodeSelection((prev) =>

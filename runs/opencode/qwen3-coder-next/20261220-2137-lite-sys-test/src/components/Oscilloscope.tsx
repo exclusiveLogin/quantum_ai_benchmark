@@ -19,11 +19,11 @@ export const Oscilloscope = () => {
     let lastTime = performance.now();
 
     const draw = (time: number) => {
-      const dt = (time - lastTime) / 1000;
+      const dt = Math.min(0.05, (time - lastTime) / 1000);
       lastTime = time;
 
-      // Clear with trail effect
-      ctx.fillStyle = `rgba(10, 10, 15, ${Math.min(0.5, dt * 4)})`;
+      // Full clear each frame (no trail smear) so the waves stay crisp.
+      ctx.fillStyle = '#0a0a0f';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       // Draw grid
@@ -43,40 +43,33 @@ export const Oscilloscope = () => {
       // Scrolling offset.
       const offset = (uptime * 50) % 40;
 
-      // Draw CH1 (impulses) - cyan
+      // Draw CH1 (impulses paced by pulseHz) - cyan. Smooth sine, bounded amplitude
+      // that scales gently with the pulse rate. No per-pixel jitter.
+      const amp1 = canvas.height * 0.35;
       ctx.strokeStyle = '#00f0ff';
       ctx.lineWidth = 1.5;
-      ctx.shadowBlur = 4;
-      ctx.shadowColor = '#00f0ff';
       ctx.beginPath();
+      const frequency = 0.05 + pulseHz * 0.02;
       for (let x = 0; x < canvas.width; x++) {
-        const frequency = 0.05 + pulseHz * 0.02;
-        const baseY = canvas.height / 2;
-        const noise = Math.random() * 10 - 5;
-        const wave = Math.sin((x + offset) * frequency + uptime * 2) * 40;
-        const y = baseY + wave + noise * (0.5 + pulseHz * 0.1);
+        const y = canvas.height / 2 + Math.sin((x + offset) * frequency + uptime * 2) * amp1;
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
 
-      // Draw CH2 (core energy) - magenta
+      // Draw CH2 (core energy) - magenta. Slower wave, small fine detail.
+      const amp2 = canvas.height * 0.22;
       ctx.strokeStyle = '#ff0055';
       ctx.lineWidth = 1.5;
-      ctx.shadowBlur = 4;
-      ctx.shadowColor = '#ff0055';
       ctx.beginPath();
       for (let x = 0; x < canvas.width; x++) {
-        const baseY = canvas.height / 2;
-        const slowWave = Math.cos((x + offset) * 0.03 + uptime * 0.5) * 25;
-        const detail = Math.sin((x + offset) * 0.08) * 10;
-        const y = baseY + slowWave + detail;
+        const y = canvas.height / 2 +
+          Math.cos((x + offset) * 0.03 + uptime * 0.5) * amp2 +
+          Math.sin((x + offset) * 0.08) * amp2 * 0.2;
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
-
-      ctx.shadowBlur = 0;
 
       // Labels
       ctx.fillStyle = '#00f0ff';

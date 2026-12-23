@@ -38,16 +38,14 @@ export const Scene = () => {
   };
 
   return (
-    <section
-      className="scene-zone"
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
-    >
+    <section className="scene-zone">
       <SimulationCanvas
         ref={canvasRef}
         width={600}
         height={450}
         onClick={handleClick}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
       />
       <div className="scene-info">
         <div className="info-item">Rotation: {rotationSpeed.toFixed(2)}x</div>

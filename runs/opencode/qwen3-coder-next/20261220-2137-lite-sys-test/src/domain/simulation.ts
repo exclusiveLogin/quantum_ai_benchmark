@@ -179,14 +179,28 @@ export class Simulation {
     }
   }
 
-  draw(ctx: CanvasRenderingContext2D, width: number, height: number, accentColor: string): void {
+  /** Darken a #rrggbb colour toward black. factor=1 keeps it, 0.5 halves each channel. */
+  private shade(hex: string, factor: number): string {
+    const hex2 = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return `#${hex2(r * factor)}${hex2(g * factor)}${hex2(b * factor)}`;
+  }
+
+  draw(ctx: CanvasRenderingContext2D, width: number, height: number, accentColor: string, isLight: boolean = false): void {
     const cx = width / 2;
     const cy = height / 2;
     const R = Math.min(width, height) * 0.30; // base radius in px for |coord| = 1
     const FOV = 2.4;
 
-    ctx.fillStyle = '#0a0a0f';
+    // Background follows the active theme.
+    ctx.fillStyle = isLight ? '#f5f5fa' : '#0a0a0f';
     ctx.fillRect(0, 0, width, height);
+
+    // On a light field the accent and node hues must be darkened to stay legible.
+    const accent = isLight ? this.shade(accentColor, 0.5) : accentColor;
+    const L = isLight ? 0.5 : 1;
 
     const project = (x: number, y: number, z: number) => {
       const persp = FOV / (FOV - z);
@@ -212,14 +226,14 @@ export class Simulation {
       const midA = isFocus ? 0.16 * flick : 0.07 * flick;
 
       const grad = ctx.createLinearGradient(A.sx, A.sy, B.sx, B.sy);
-      grad.addColorStop(0, withAlpha(accentColor, endA));
-      grad.addColorStop(0.5, withAlpha(accentColor, midA));
-      grad.addColorStop(1, withAlpha(accentColor, endA));
+      grad.addColorStop(0, withAlpha(accent, endA));
+      grad.addColorStop(0.5, withAlpha(accent, midA));
+      grad.addColorStop(1, withAlpha(accent, endA));
       ctx.strokeStyle = grad;
       ctx.lineWidth = isFocus ? 1.3 : 0.7;
       ctx.globalAlpha = 1;
       ctx.shadowBlur = isFocus ? 4 : 0;
-      ctx.shadowColor = accentColor;
+      ctx.shadowColor = accent;
       if (isFocus) ctx.setLineDash([4, 4]);
       else ctx.setLineDash([]);
 
@@ -243,11 +257,11 @@ export class Simulation {
       const alpha = Math.min(1, p.alpha * pr.persp);
 
       if (selected) {
-        ctx.fillStyle = `hsla(${hue}, 100%, 68%, ${alpha})`;
+        ctx.fillStyle = `hsla(${hue}, 100%, ${Math.round(68 * L)}%, ${alpha})`;
         ctx.shadowBlur = 8;
-        ctx.shadowColor = `hsla(${hue}, 100%, 68%, 0.7)`;
+        ctx.shadowColor = `hsla(${hue}, 100%, ${Math.round(68 * L)}%, 0.7)`;
       } else {
-        ctx.fillStyle = `hsla(${hue}, 62%, 46%, ${alpha * 0.55})`;
+        ctx.fillStyle = `hsla(${hue}, 62%, ${Math.round(46 * L)}%, ${alpha * 0.55})`;
         ctx.shadowBlur = 0;
       }
       ctx.beginPath();
@@ -260,7 +274,7 @@ export class Simulation {
     // Cursor hint ring (stays on the common accent).
     if (this.params.cursorDistance < 1000) {
       const cp = project(this.params.cursorX, this.params.cursorY, 0);
-      ctx.strokeStyle = accentColor;
+      ctx.strokeStyle = accent;
       ctx.lineWidth = 1.5;
       ctx.globalAlpha = 0.45;
       ctx.setLineDash([]);
@@ -272,7 +286,7 @@ export class Simulation {
     // Shockwave ring (stays on the common accent).
     if (this.wave) {
       const wp = project(this.wave.centerX, this.wave.centerY, 0);
-      ctx.strokeStyle = accentColor;
+      ctx.strokeStyle = accent;
       ctx.lineWidth = 3;
       ctx.globalAlpha = this.wave.intensity;
       ctx.setLineDash([]);

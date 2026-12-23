@@ -51,3 +51,5 @@
 **2026-12-20 20:42:01 · lead** — финиш: done
 
 **2026-12-21 18:39:53 · developer** — проверка `node acceptance-test.mjs` -> 0
+
+**2026-12-23 11:18:41 · developer** — проверка `browser` -> 0
