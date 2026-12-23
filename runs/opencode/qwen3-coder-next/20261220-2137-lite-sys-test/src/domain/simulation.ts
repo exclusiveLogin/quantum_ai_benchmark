@@ -15,6 +15,18 @@ const MAX_LINKS_PER_NODE = 5;
 const LINK_CUTOFF_DEFAULT = 0.42;
 const MORPH_MS = core.morphMs; // ~0.85 s ease-in-out per spec
 
+// Scene projection constants (shared by update physics + draw).
+const SCENE_RADIUS = 0.30; // base radius in px for |coord| = 1
+const FOV = 2.4;
+
+// Cursor / shockwave interaction (screen pixels, damped spring back).
+const CURSOR_RADIUS_PX = 160;
+const WAVE_SPEED_PX = 620;
+const WAVE_LIFE_S = 1.0;
+const SPRING_W0 = 11;
+const SPRING_ZETA = 0.72;
+const OFFSET_LIMIT_PX = 240;
+
 /** ease-in-out for the topology morph (~0.85 s). */
 function easeInOut(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
@@ -40,7 +52,20 @@ export class Simulation {
   private params: SimulationParams;
   private links: Link[] = [];
   private frameCount = 0;
-  private wave: Wave | null = null;
+  private waves: Wave[] = [];
+
+  // Screen-pixel offset (per particle index) from cursor repulsion + shockwave.
+  // Physics is integrated in update(); draw() adds the offset after projection,
+  // so the base geometry (and the instrument snapshot) stays untouched.
+  private offX: number[] = [];
+  private offY: number[] = [];
+  private velX: number[] = [];
+  private velY: number[] = [];
+  private cursorActive = false;
+
+  // Engine clock (seconds) for waves + pulse + frame-rate independent physics.
+  private time = 0;
+  private lastNow = 0;
 
   // Camera: current rotation (radians) + per-topology target it eases toward.
   private camRotX = 0;
@@ -73,7 +98,20 @@ export class Simulation {
     for (let i = 0; i < NODE_COUNT; i++) this.nodeHues[i] = nodeHue(i);
 
     this.applyCamera(id);
-    this.links = this.buildLinks();
+    this.links = generateLinks(this.particles, this.linkCutoff(), MAX_LINKS_PER_NODE);
+    this.resetOffsets();
+  }
+
+  /**
+   * Proximity radius for links. Default is 0.42, but at low particle counts
+   * (e.g. 60 on the unit sphere) the nearest neighbours sit farther apart than
+   * that and the net would vanish, so the cutoff grows just enough to keep a
+   * sparse local net. Long chords through the scene never appear: the radius
+   * scales with the mean spacing (~1/sqrt(n / 4π)).
+   */
+  private linkCutoff(): number {
+    const spacing = Math.sqrt((4 * Math.PI) / Math.max(1, this.params.particleCount));
+    return Math.max(LINK_CUTOFF_DEFAULT, 1.5 * spacing);
   }
 
   /** Set the per-node hues from the data layer (keeps selection colour in sync). */
@@ -91,25 +129,45 @@ export class Simulation {
     this.camTargetZ = 0;
   }
 
-  private buildLinks(): Link[] {
-    return generateLinks(this.particles, LINK_CUTOFF_DEFAULT, MAX_LINKS_PER_NODE);
+  private resetOffsets(): void {
+    this.offX = new Array(this.particles.length).fill(0);
+    this.offY = new Array(this.particles.length).fill(0);
+    this.velX = new Array(this.particles.length).fill(0);
+    this.velY = new Array(this.particles.length).fill(0);
   }
 
   /** Start a smooth morph to another topology (~MORPH_MS, ease-in-out). */
   morphTo(topology: TopologyId): void {
     if (this.params.topology === topology) return;
-    this.fromParticles = cloneParticles(this.particles);
-    this.toParticles = generateTopology(topology, this.params.particleCount);
+    const from = cloneParticles(this.particles);
+    const to = generateTopology(topology, this.params.particleCount);
+    this.fromParticles = from;
+    this.toParticles = to;
     this.params.topology = topology;
     this.applyCamera(topology);
     this.morphStart = performance.now();
     this.morphing = true;
-    this.links = this.buildLinks();
+    // Links must describe the DESTINATION figure, not the shape we leave:
+    // building them from `to` makes the net match the topology as soon as the
+    // morph settles (previously links were built from the old shape and never
+    // rebuilt, so a switched figure looked wrong while a count change, which
+    // rebuilds synchronously, looked right).
+    this.links = generateLinks(to, this.linkCutoff(), MAX_LINKS_PER_NODE);
+    this.resetOffsets();
   }
 
-  update(): void {
+  /**
+   * One physics step. `width`/`height` are the canvas buffer size in px — the
+   * cursor and waves live in the same pixel space as the projection, so both
+   * the reticle and the pushes land exactly under the pointer / click.
+   */
+  update(width: number = 600, height: number = 450): void {
     this.frameCount++;
     const now = performance.now();
+    if (this.lastNow === 0) this.lastNow = now;
+    const dt = Math.min(0.05, Math.max(0.0001, (now - this.lastNow) / 1000));
+    this.lastNow = now;
+    this.time += dt;
 
     // Advance the morph: interpolate base coordinates from -> to.
     if (this.morphing && this.fromParticles) {
@@ -130,52 +188,80 @@ export class Simulation {
     }
 
     // Camera: continuous self-spin around Y + ease toward the topology tilt.
-    this.camRotY += this.params.rotationSpeed * 0.012;
-    this.camRotX += (this.camTargetX - this.camRotX) * 0.045;
-    this.camRotZ += (this.camTargetZ - this.camRotZ) * 0.045;
+    const tiltK = Math.min(1, dt * 2.4);
+    this.camRotY += this.params.rotationSpeed * dt * 0.55;
+    this.camRotX += (this.camTargetX - this.camRotX) * tiltK;
+    this.camRotZ += (this.camTargetZ - this.camRotZ) * tiltK;
 
-    const pulse = 0.5 + 0.5 * Math.sin(now * 0.001 * this.params.pulseHz * Math.PI * 2);
-    const cursorR = 0.34;
-    const cursorForce = 0.07;
+    const pulse = 0.5 + 0.5 * Math.sin(this.time * this.params.pulseHz * Math.PI * 2);
+    const cx = width / 2;
+    const cy = height / 2;
+    const R = Math.min(width, height) * SCENE_RADIUS;
+    const breathe = 1 + 0.03 * pulse;
+    const cursorX = this.params.cursorX;
+    const cursorY = this.params.cursorY;
 
-    for (const p of this.particles) {
-      let bx = p.baseX;
-      let by = p.baseY;
-      const bz = p.baseZ;
+    // Rotate + project every particle, then apply cursor / wave forces in
+    // screen pixels and integrate the damped-spring offset.
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
 
-      // Cursor repulsion on the base plane (quadratic falloff), soft spring back.
-      if (this.params.cursorDistance < 1000) {
-        const dx = bx - this.params.cursorX;
-        const dy = by - this.params.cursorY;
-        const d = Math.sqrt(dx * dx + dy * dy) || 1e-6;
-        if (d < cursorR) {
-          const f = (cursorForce * (1 - d / cursorR) ** 2) / (d + 0.05);
-          bx += (dx / d) * f;
-          by += (dy / d) * f;
-        }
-      }
-
-      // Own X/Y/Z rotation.
-      const rx = rotateX(bx, by, bz, this.camRotX);
+      const rx = rotateX(p.baseX, p.baseY, p.baseZ, this.camRotX);
       const ry = rotateY(rx.x, rx.y, rx.z, this.camRotY);
       const rz = rotateZ(ry.x, ry.y, ry.z, this.camRotZ);
 
-      // Breathing pulse on the radius.
-      const breathe = 1 + 0.03 * pulse;
       p.x = rz.x * breathe;
       p.y = rz.y * breathe;
       p.z = rz.z;
 
       const selected = this.params.nodeSelection.includes(p.nodeIndex);
-      p.size = selected ? 2.6 + pulse * 2.2 : 1.7;
+      p.size = selected ? 2.0 + pulse * 1.4 : 1.7;
       p.alpha = selected ? 1 : 0.68;
+
+      const persp = FOV / Math.max(0.1, FOV - p.z);
+      const sx = cx + p.x * R * persp;
+      const sy = cy + p.y * R * persp;
+
+      // Cursor repulsion: quadratic falloff to zero at the influence radius.
+      if (this.cursorActive) {
+        const dx = sx - cursorX;
+        const dy = sy - cursorY;
+        const d = Math.hypot(dx, dy);
+        if (d < CURSOR_RADIUS_PX && d > 0.5) {
+          const fall = (1 - d / CURSOR_RADIUS_PX) ** 2;
+          const a = 5200 * fall;
+          this.velX[i] += (dx / d) * a * dt;
+          this.velY[i] += (dy / d) * a * dt;
+        }
+      }
+
+      // Shockwaves: an expanding ring pushes particles it reaches outward
+      // from the click centre; fades out over ~1 s.
+      for (const wv of this.waves) {
+        const age = this.time - wv.t0;
+        if (age < 0 || age > WAVE_LIFE_S) continue;
+        const radius = 24 + age * WAVE_SPEED_PX;
+        const dx = sx - wv.x;
+        const dy = sy - wv.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const band = 1 - Math.min(1, Math.abs(d - radius) / 70);
+        if (band > 0) {
+          const push = band * (1 - age / WAVE_LIFE_S) * 7000;
+          this.velX[i] += (dx / d) * push * dt;
+          this.velY[i] += (dy / d) * push * dt;
+        }
+      }
+
+      // Damped spring back to the anchor: soft oscillation that dies out.
+      this.velX[i] += (-this.offX[i] * SPRING_W0 * SPRING_W0 - 2 * SPRING_ZETA * SPRING_W0 * this.velX[i]) * dt;
+      this.velY[i] += (-this.offY[i] * SPRING_W0 * SPRING_W0 - 2 * SPRING_ZETA * SPRING_W0 * this.velY[i]) * dt;
+      this.offX[i] = Math.max(-OFFSET_LIMIT_PX, Math.min(OFFSET_LIMIT_PX, this.offX[i] + this.velX[i] * dt));
+      this.offY[i] = Math.max(-OFFSET_LIMIT_PX, Math.min(OFFSET_LIMIT_PX, this.offY[i] + this.velY[i] * dt));
     }
 
-    // Advance the shockwave.
-    if (this.wave) {
-      this.wave.radius += this.wave.speed;
-      this.wave.intensity = Math.max(0, 1 - this.wave.radius / 2.4);
-      if (this.wave.intensity <= 0) this.wave = null;
+    // Retire expired waves.
+    if (this.waves.length) {
+      this.waves = this.waves.filter((wv) => this.time - wv.t0 <= WAVE_LIFE_S);
     }
   }
 
@@ -191,8 +277,7 @@ export class Simulation {
   draw(ctx: CanvasRenderingContext2D, width: number, height: number, accentColor: string, isLight: boolean = false): void {
     const cx = width / 2;
     const cy = height / 2;
-    const R = Math.min(width, height) * 0.30; // base radius in px for |coord| = 1
-    const FOV = 2.4;
+    const R = Math.min(width, height) * SCENE_RADIUS;
 
     // Background follows the active theme.
     ctx.fillStyle = isLight ? '#f5f5fa' : '#0a0a0f';
@@ -203,53 +288,84 @@ export class Simulation {
     const L = isLight ? 0.5 : 1;
 
     const project = (x: number, y: number, z: number) => {
-      const persp = FOV / (FOV - z);
+      const persp = FOV / Math.max(0.1, FOV - z);
       return { sx: cx + x * R * persp, sy: cy + y * R * persp, persp };
     };
 
-    // Links: short, gradient-transparent (brighter near endpoints, fades mid-flight),
-    // each with its own slow flicker phase.
+    // Links: short, gradient-transparent (brighter near endpoints, quieter in
+    // mid-flight), each with its own slow flicker phase. Density thins links
+    // uniformly using each link's stable seed so the figure is never skewed.
+    // Rest links are accent-coloured; links touching a selected node take that
+    // node's identity hue, pulse softly and flow as a dashed current.
+    const hasSel = this.params.nodeSelection.length > 0;
+    const focusInk = (hue: number, a: number) =>
+      `hsla(${hue}, ${isLight ? 85 : 100}%, ${isLight ? 38 : 66}%, ${a})`;
+    const density = Math.max(0, Math.min(1, this.params.linkDensity));
+    const midFactor = isLight ? 0.5 : 0.12;
     ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
     this.links.forEach((link) => {
+      if (link.seed >= density) return;
       const pa = this.particles[link.a];
       const pb = this.particles[link.b];
       const A = project(pa.x, pa.y, pa.z);
       const B = project(pb.x, pb.y, pb.z);
       if (A.persp <= 0.1 || B.persp <= 0.1) return;
+      const ax = A.sx + this.offX[link.a];
+      const ay = A.sy + this.offY[link.a];
+      const bx = B.sx + this.offX[link.b];
+      const by = B.sy + this.offY[link.b];
 
       const selA = this.params.nodeSelection.includes(pa.nodeIndex);
       const selB = this.params.nodeSelection.includes(pb.nodeIndex);
       const isFocus = selA || selB;
+      const hue = selA ? this.nodeHueOf(pa.nodeIndex) : this.nodeHueOf(pb.nodeIndex);
 
-      const flick = 0.8 + Math.sin(this.frameCount * 0.05 + link.phase) * 0.2;
-      const endA = isFocus ? 0.55 * flick : 0.42 * flick;
-      const midA = isFocus ? 0.16 * flick : 0.07 * flick;
+      const flick = 0.72 + 0.28 * Math.sin(this.time * (0.5 + link.seed * 1.3) + link.phase);
+      let endA: number;
+      if (isFocus) {
+        endA = (0.15 + 0.27 * (0.5 + 0.5 * Math.sin(this.time * 2.1 + link.seed * 9))) * flick;
+      } else {
+        endA = 0.42 * flick * (hasSel ? 0.45 : 1);
+      }
+      const c = (a: number) => (isFocus ? focusInk(hue, a) : withAlpha(accent, a));
 
-      const grad = ctx.createLinearGradient(A.sx, A.sy, B.sx, B.sy);
-      grad.addColorStop(0, withAlpha(accent, endA));
-      grad.addColorStop(0.5, withAlpha(accent, midA));
-      grad.addColorStop(1, withAlpha(accent, endA));
+      const grad = ctx.createLinearGradient(ax, ay, bx, by);
+      grad.addColorStop(0, c(endA));
+      grad.addColorStop(0.5, c(endA * midFactor));
+      grad.addColorStop(1, c(endA));
       ctx.strokeStyle = grad;
-      ctx.lineWidth = isFocus ? 1.3 : 0.7;
+      ctx.lineWidth = isFocus ? 1.25 : 0.8;
       ctx.globalAlpha = 1;
-      ctx.shadowBlur = isFocus ? 4 : 0;
-      ctx.shadowColor = accent;
-      if (isFocus) ctx.setLineDash([4, 4]);
-      else ctx.setLineDash([]);
+      if (isFocus) {
+        ctx.setLineDash([6, 7]);
+        ctx.lineDashOffset = -this.time * 26;
+        ctx.shadowBlur = isLight ? 0 : 5;
+        ctx.shadowColor = focusInk(hue, 0.5);
+      } else {
+        ctx.setLineDash([]);
+        ctx.lineDashOffset = 0;
+        ctx.shadowBlur = 0;
+      }
 
       ctx.beginPath();
-      ctx.moveTo(A.sx, A.sy);
-      ctx.lineTo(B.sx, B.sy);
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
       ctx.stroke();
     });
 
     ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
 
-    // Particles: soft glow ONLY for selected nodes; no outline rings anywhere.
-    this.particles.forEach((p) => {
+    // Particles: the rest scene is painted in the current accent (never the
+    // node hue); a selected node's cluster switches to its identity hue and
+    // gets the soft glow. No outline rings anywhere.
+    this.particles.forEach((p, i) => {
       const pr = project(p.x, p.y, p.z);
+      const sx = pr.sx + this.offX[i];
+      const sy = pr.sy + this.offY[i];
       const selected = this.params.nodeSelection.includes(p.nodeIndex);
       const hue = this.nodeHueOf(p.nodeIndex);
       const size = p.size * pr.persp;
@@ -260,21 +376,43 @@ export class Simulation {
         ctx.fillStyle = `hsla(${hue}, 100%, ${Math.round(68 * L)}%, ${alpha})`;
         ctx.shadowBlur = 8;
         ctx.shadowColor = `hsla(${hue}, 100%, ${Math.round(68 * L)}%, 0.7)`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, size * 1.35, 0, Math.PI * 2);
+        ctx.fill();
       } else {
-        ctx.fillStyle = `hsla(${hue}, 62%, ${Math.round(46 * L)}%, ${alpha * 0.55})`;
         ctx.shadowBlur = 0;
+        ctx.fillStyle = withAlpha(accent, Math.min(1, alpha * (hasSel ? 0.38 : 0.85)));
+        const r = p.spark ? Math.max(size * 1.8, 3.0 * pr.persp) : size;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
       }
-      ctx.beginPath();
-      ctx.arc(pr.sx, pr.sy, size, 0, Math.PI * 2);
-      ctx.fill();
     });
 
     ctx.shadowBlur = 0;
 
-    // Cursor hint ring (stays on the common accent). Visible reticle that tracks
-    // the pointer during movement; glow keeps it legible over the particle cloud.
-    if (this.params.cursorDistance < 1000) {
-      const cp = project(this.params.cursorX, this.params.cursorY, 0);
+    // Shockwave rings: expanding from the exact click pixel, fading over ~1 s.
+    for (const wv of this.waves) {
+      const age = this.time - wv.t0;
+      if (age < 0 || age > WAVE_LIFE_S) continue;
+      const radius = 24 + age * WAVE_SPEED_PX;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.5;
+      ctx.globalAlpha = Math.max(0, 0.85 * (1 - age / WAVE_LIFE_S));
+      ctx.shadowBlur = 4;
+      ctx.shadowColor = accent;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(wv.x, wv.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+
+    // Cursor hint reticle: drawn at the exact pointer pixel (1:1 with the DOM
+    // pointer, no projection) so it stays glued to the cursor at any canvas
+    // size or resize. Glow keeps it legible over the particle cloud.
+    if (this.cursorActive) {
       ctx.shadowBlur = 6;
       ctx.shadowColor = accent;
       ctx.strokeStyle = accent;
@@ -282,25 +420,11 @@ export class Simulation {
       ctx.globalAlpha = 0.85;
       ctx.setLineDash([]);
       ctx.beginPath();
-      ctx.arc(cp.sx, cp.sy, 24 * cp.persp, 0, Math.PI * 2);
+      ctx.arc(this.params.cursorX, this.params.cursorY, 26, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
     }
-    ctx.shadowBlur = 0;
-    ctx.globalAlpha = 1;
-
-    // Shockwave ring (stays on the common accent).
-    if (this.wave) {
-      const wp = project(this.wave.centerX, this.wave.centerY, 0);
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 3;
-      ctx.globalAlpha = this.wave.intensity;
-      ctx.setLineDash([]);
-      ctx.beginPath();
-      ctx.arc(wp.sx, wp.sy, this.wave.radius * R, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    ctx.globalAlpha = 1;
   }
 
   /**
@@ -312,11 +436,10 @@ export class Simulation {
   projectedPoints(cw: number, ch: number): { x: number; y: number; z: number; nodeIndex: number; selected: boolean }[] {
     const cx = cw / 2;
     const cy = ch / 2;
-    const R = Math.min(cw, ch) * 0.30;
-    const FOV = 2.4;
+    const R = Math.min(cw, ch) * SCENE_RADIUS;
     const out: { x: number; y: number; z: number; nodeIndex: number; selected: boolean }[] = [];
     for (const p of this.particles) {
-      const persp = FOV / (FOV - p.z);
+      const persp = FOV / Math.max(0.1, FOV - p.z);
       out.push({
         x: cx + p.x * R * persp,
         y: cy + p.y * R * persp,
@@ -351,21 +474,26 @@ export class Simulation {
     this.fromParticles = null;
     this.toParticles = generateTopology(this.params.topology, count);
     this.particles = cloneParticles(this.toParticles);
-    this.links = this.buildLinks();
+    this.links = generateLinks(this.particles, this.linkCutoff(), MAX_LINKS_PER_NODE);
+    this.resetOffsets();
   }
 
   setActiveNodes(selection: number[]): void {
     this.params.nodeSelection = selection;
   }
 
-  setCursor(x: number, y: number, distance: number = 1000): void {
+  /** Cursor position in canvas pixels; `active` toggles the reticle + repulsion. */
+  setCursor(x: number, y: number, active: boolean = true): void {
     this.params.cursorX = x;
     this.params.cursorY = y;
-    this.params.cursorDistance = distance;
+    this.params.cursorDistance = active ? 0 : 1000;
+    this.cursorActive = active;
   }
 
+  /** Shockwave starting at a canvas pixel (from a scene click). */
   triggerWave(centerX: number, centerY: number): void {
-    this.wave = { centerX, centerY, radius: 0, speed: 0.06, intensity: 1.0 };
+    this.waves.push({ x: centerX, y: centerY, t0: this.time });
+    if (this.waves.length > 4) this.waves.shift();
   }
 
   getRotation(): { x: number; y: number; z: number } {
@@ -383,9 +511,7 @@ function withAlpha(hex: string, alpha: number): string {
 }
 
 interface Wave {
-  centerX: number;
-  centerY: number;
-  radius: number;
-  speed: number;
-  intensity: number;
+  x: number;
+  y: number;
+  t0: number;
 }

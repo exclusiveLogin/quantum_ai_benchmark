@@ -32,6 +32,8 @@ export interface Particle {
   alpha: number;
   waveOffset: number;
   waveSpeed: number;
+  /** Joint spark of the broken bundle (drawn as a separately highlighted point). */
+  spark?: boolean;
 }
 
 /** A link between two particles (indices into the particle array). */
@@ -41,6 +43,8 @@ export interface Link {
   baseDist: number;
   phase: number;
   flicker: number;
+  /** Stable uniform 0..1 seed for even density thinning. */
+  seed: number;
 }
 
 export interface SimulationParams {

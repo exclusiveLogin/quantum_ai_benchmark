@@ -19,21 +19,16 @@ export const Scene = () => {
     addLog,
   } = useScene();
 
-  // Pointer repulsion: map DOM pointer to world coords, feed the engine.
-  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    const el = engine.current;
-    if (!el) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const y = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-    el.setCursor(x, y, 0.34);
+  // Pointer repulsion: canvas-pixel coords feed the engine 1:1, so the reticle
+  // sits under the pointer and the push lands around it.
+  const handlePointerMove = (x: number, y: number) => {
+    engine.current?.setCursor(x, y, true);
   };
   const handlePointerLeave = () => {
-    engine.current?.setCursor(0, 0, 1000);
+    engine.current?.setCursor(0, 0, false);
   };
-  const handleClick = (nx: number, ny: number) => {
-    // Expand [-1,1] to the particle extent and fire the shockwave.
-    engine.current?.triggerWave(nx * 1.4, ny * 1.4);
+  const handleClick = (x: number, y: number) => {
+    engine.current?.triggerWave(x, y);
     addLog('CORE', 'INFO', 'Shockwave triggered', 200);
   };
 

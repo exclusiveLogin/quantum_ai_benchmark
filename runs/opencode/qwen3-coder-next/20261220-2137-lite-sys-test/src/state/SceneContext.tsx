@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, type ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useSimulation, type LogEntry } from '../hooks/useSimulation';
 import type { SceneView } from '../domain/scene-view';
 import type { Simulation } from '../domain/simulation';
@@ -54,19 +54,29 @@ const SceneContext = createContext<SceneValue | null>(null);
 export const SceneProvider = ({ children }: { children: ReactNode }) => {
   // Theme lives in the provider so every panel (header, dock, scene) stays in sync.
   // Declared before useSimulation so the hook receives the current theme value.
-  const [theme, setThemeState] = useState<'dark' | 'light'>(() =>
-    typeof window !== 'undefined'
-      ? localStorage.getItem('qnc-theme') === 'light'
+  // Apply the stored theme to <html data-theme> synchronously during the first
+  // render so a reload with the saved light theme paints the whole UI light
+  // immediately (previously only the scene canvas was light on initial load
+  // while the CSS theme stayed dark until the first toggle click).
+  const [theme, setThemeState] = useState<'dark' | 'light'>(() => {
+    const initial: 'dark' | 'light' =
+      typeof window !== 'undefined' && localStorage.getItem('qnc-theme') === 'light'
         ? 'light'
-        : 'dark'
-      : 'dark'
-  );
+        : 'dark';
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.theme = initial;
+    }
+    return initial;
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
   const setTheme = (t: 'dark' | 'light') => {
     setThemeState(t);
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.theme = t;
     }
-    if (typeof window !== 'undefined') localStorage.setItem('qnc-theme', t ? 'light' : 'dark');
+    if (typeof window !== 'undefined') localStorage.setItem('qnc-theme', t === 'light' ? 'light' : 'dark');
   };
 
   const sim = useSimulation(theme);

@@ -1,17 +1,27 @@
 import { useRef, useEffect } from 'react';
 import { useScene } from '../state/SceneContext';
 
+/** Darken a hex colour for the light theme so bars stay readable on white. */
+function ink(hex: string, isLight: boolean, factor = 0.55): string {
+  if (!isLight) return hex;
+  const h = hex.replace('#', '');
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  const m = (c: number) => Math.max(0, Math.min(255, Math.round(c * factor)));
+  return `rgb(${m(r)},${m(g)},${m(b)})`;
+}
+
 /**
  * Equalizer-spectrograph. Bars = nodes × 6. For each node the bars are its
  * particles distributed over depth layers (closer to the camera → taller), so
- * rotation, tilt and morphing move the bars live. Selected nodes breathe in
- * their own colour. Colour and count come from the scene, not from time.
- *
- * Reads only the SceneView abstraction from context — never the engine.
+ * rotation, tilt and morphing move the bars live. Bars are painted in the
+ * current accent; selected node groups are brighter and breathe.
  */
 export const EqualizerWidget = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { getSnapshot, nodeSelection } = useScene().view;
+  const { theme, accentColor } = useScene();
   const animationRef = useRef<number>();
 
   useEffect(() => {
@@ -25,6 +35,8 @@ export const EqualizerWidget = () => {
     const totalBars = nodesCount * barsPerNode;
     const barWidth = canvas.width / totalBars;
     const barGap = 0.4;
+    const isLight = theme === 'light';
+    const barColor = ink(accentColor, isLight, 0.58);
 
     const draw = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -41,7 +53,6 @@ export const EqualizerWidget = () => {
       }
 
       for (let n = 0; n < nodesCount; n++) {
-        const hue = 175 + n * 24;
         const selected = nodeSelection.includes(n);
         const breathe = selected ? 0.85 + 0.15 * Math.sin(performance.now() / 200 + n) : 1;
         // Normalise each node by its own deepest layer so every node reads as a
@@ -53,8 +64,8 @@ export const EqualizerWidget = () => {
         for (let b = 0; b < barsPerNode; b++) {
           const value = (bins[n][b] / nodeMax) * breathe;
           const barH = canvas.height * value;
-          const alpha = selected ? 1 : 0.42;
-          ctx.fillStyle = `hsla(${hue}, 100%, 60%, ${alpha})`;
+          ctx.globalAlpha = selected ? 1 : 0.45;
+          ctx.fillStyle = barColor;
           ctx.fillRect(
             (n * barsPerNode + b) * barWidth + barGap,
             canvas.height - barH,
@@ -63,6 +74,7 @@ export const EqualizerWidget = () => {
           );
         }
       }
+      ctx.globalAlpha = 1;
       animationRef.current = requestAnimationFrame(draw);
     };
 
@@ -70,7 +82,7 @@ export const EqualizerWidget = () => {
     return () => {
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
     };
-  }, [getSnapshot, nodeSelection]);
+  }, [getSnapshot, nodeSelection, theme, accentColor]);
 
   return (
     <canvas

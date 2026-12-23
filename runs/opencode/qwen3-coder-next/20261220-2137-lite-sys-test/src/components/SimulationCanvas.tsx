@@ -5,9 +5,11 @@ interface CanvasProps {
    *  from the rendered (CSS) box, not these values. */
   width?: number;
   height?: number;
+  /** Click in canvas pixels (same space as the projection). */
   onClick?: (x: number, y: number) => void;
-  /** Pointer move → world coords [-1, 1]; feeds the cursor repulsion/ring. */
+  /** Pointer move in canvas pixels; feeds the cursor repulsion/ring. */
   onPointerMove?: (x: number, y: number) => void;
+  onPointerLeave?: () => void;
 }
 
 /**
@@ -21,8 +23,8 @@ interface CanvasProps {
  * whole cloud clips out to blank. A ResizeObserver keeps them in step.
  */
 export const SimulationCanvas = forwardRef<HTMLCanvasElement, CanvasProps>(
-  ({ onClick, onPointerMove }, ref) => {
-    const localRef = useRef<HTMLCanvasElement>(null);
+  ({ onClick, onPointerMove, onPointerLeave }, ref) => {
+    const localRef = useRef<HTMLCanvasElement | null>(null);
 
     // Mirror the element into the caller's ref (object or callback) AND keep a
     // local handle, so the sizing effect works whether or not an outer ref was
@@ -31,7 +33,7 @@ export const SimulationCanvas = forwardRef<HTMLCanvasElement, CanvasProps>(
       (el: HTMLCanvasElement | null) => {
         localRef.current = el;
         if (typeof ref === 'function') ref(el);
-        else if (ref) (ref as React.MutableRefObject<HTMLCanvasElement | null>).current = el;
+        else if (ref) (ref as unknown as { current: HTMLCanvasElement | null }).current = el;
       },
       [ref]
     );
@@ -58,20 +60,16 @@ export const SimulationCanvas = forwardRef<HTMLCanvasElement, CanvasProps>(
         onClick={(e) => {
           if (!onClick) return;
           const rect = e.currentTarget.getBoundingClientRect();
-          // Normalise DOM click to world coords [-1, 1] (matches the cursor model).
-          onClick(
-            ((e.clientX - rect.left) / rect.width) * 2 - 1,
-            ((e.clientY - rect.top) / rect.height) * 2 - 1
-          );
+          // Canvas pixels: the buffer matches the CSS box 1:1, so this is the
+          // exact pixel the wave ring must start from.
+          onClick(e.clientX - rect.left, e.clientY - rect.top);
         }}
         onPointerMove={(e) => {
           if (!onPointerMove) return;
           const rect = e.currentTarget.getBoundingClientRect();
-          onPointerMove(
-            ((e.clientX - rect.left) / rect.width) * 2 - 1,
-            ((e.clientY - rect.top) / rect.height) * 2 - 1
-          );
+          onPointerMove(e.clientX - rect.left, e.clientY - rect.top);
         }}
+        onPointerLeave={onPointerLeave}
       />
     );
   }

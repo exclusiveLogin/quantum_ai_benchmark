@@ -86,7 +86,12 @@ export const useSimulation = (theme: 'dark' | 'light') => {
     sizeRef.current = { w: canvas.clientWidth || 600, h: canvas.clientHeight || 450 };
 
     const animate = () => {
-      sim.update();
+      // The ResizeObserver keeps the buffer equal to the rendered CSS box; read
+      // it each frame so physics + draw share the same px space after resizes.
+      if (canvas.width > 0 && canvas.height > 0) {
+        sizeRef.current = { w: canvas.width, h: canvas.height };
+      }
+      sim.update(sizeRef.current.w, sizeRef.current.h);
       sim.draw(
         ctx,
         sizeRef.current.w,

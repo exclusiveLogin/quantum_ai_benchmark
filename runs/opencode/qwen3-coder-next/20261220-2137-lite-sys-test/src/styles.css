@@ -232,6 +232,10 @@ body {
   background: radial-gradient(circle at center, #0f0f16 0%, #0a0a0f 100%);
 }
 
+[data-theme='light'] .scene-zone {
+  background: radial-gradient(circle at center, #ffffff 0%, #eef0f6 100%);
+}
+
 .scene-info {
   margin-top: 16px;
   display: flex;

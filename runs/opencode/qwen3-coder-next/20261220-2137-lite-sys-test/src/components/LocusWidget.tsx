@@ -12,18 +12,38 @@ interface Moment {
   energy: number;
 }
 
+/** Darken a hex colour for the light theme so the plot stays readable on white. */
+function ink(hex: string, isLight: boolean, factor = 0.58): string {
+  if (!isLight) return hex;
+  const h = hex.replace('#', '');
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  const m = (c: number) => Math.max(0, Math.min(255, Math.round(c * factor)));
+  return `rgb(${m(r)},${m(g)},${m(b)})`;
+}
+
+function rgba(hex: string, alpha: number): string {
+  const h = hex.replace('#', '');
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 /**
  * Locus of energy distribution. For each node it computes the real moments of
  * its particle cloud from the last frame — centroid, σ and the covariance
  * (→ 1σ ellipse with the principal-axis tilt), plus the node energy
- * (load × voltage × particles). Colour is the node colour, selected nodes
- * glow. The locus curve runs through the centroids in node order.
+ * (load × voltage × particles). Colour is the current accent; selected nodes
+ * are brighter and glow. Energy → core size is monotonic; axes share one scale.
  *
  * Reads only the SceneView abstraction from context — never the engine.
  */
 export const LocusWidget = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { getSnapshot, nodeSelection } = useScene().view;
+  const { theme, accentColor } = useScene();
   const animationRef = useRef<number>();
 
   useEffect(() => {
@@ -36,6 +56,10 @@ export const LocusWidget = () => {
     const centerX = canvas.width / 2;
     const centerY = canvas.height / 2;
     const maxRadius = Math.min(canvas.width, canvas.height) / 2 - 16;
+    const isLight = theme === 'light';
+    const plot = ink(accentColor, isLight, 0.58);
+    const gridColor = isLight ? 'rgba(80,80,110,0.25)' : 'rgba(120,120,140,0.25)';
+    const curveColor = isLight ? 'rgba(60,60,90,0.5)' : 'rgba(255,255,255,0.5)';
 
     const computeMoments = (): Moment[] => {
       const pts = getSnapshot(canvas.width, canvas.height);
@@ -93,7 +117,7 @@ export const LocusWidget = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       // Grid rings (uniform scale on both axes so the shape is undistorted).
-      ctx.strokeStyle = 'rgba(120,120,140,0.25)';
+      ctx.strokeStyle = gridColor;
       ctx.lineWidth = 0.5;
       for (let r = 20; r < maxRadius; r += 20) {
         ctx.beginPath();
@@ -105,7 +129,7 @@ export const LocusWidget = () => {
       const maxEnergy = Math.max(1, ...moments.map((m) => m.energy));
 
       // Locus curve through the centroids.
-      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.strokeStyle = curveColor;
       ctx.lineWidth = 0.6;
       ctx.beginPath();
       moments.forEach((m) => {
@@ -114,9 +138,8 @@ export const LocusWidget = () => {
       ctx.closePath();
       ctx.stroke();
 
-      // Ellipses + cores.
+      // Ellipses + cores in the current accent.
       moments.forEach((m, n) => {
-        const hue = 175 + n * 24;
         const selected = nodeSelection.includes(n);
         const scale = 1 + Math.sqrt(m.energy / maxEnergy) * 0.8;
         const rx = Math.max(3, m.rx * scale);
@@ -127,7 +150,7 @@ export const LocusWidget = () => {
         ctx.rotate(m.angle);
         ctx.beginPath();
         ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = `hsla(${hue}, 100%, 62%, ${selected ? 0.75 : 0.4})`;
+        ctx.strokeStyle = rgba(plot, selected ? 0.85 : 0.4);
         ctx.lineWidth = selected ? 1.6 : 1;
         ctx.stroke();
         ctx.restore();
@@ -135,10 +158,10 @@ export const LocusWidget = () => {
         const coreSize = selected ? 4 : 2.6;
         ctx.beginPath();
         ctx.arc(m.cx, m.cy, coreSize, 0, Math.PI * 2);
-        ctx.fillStyle = `hsla(${hue}, 100%, ${selected ? 72 : 58}%, ${selected ? 1 : 0.7})`;
+        ctx.fillStyle = rgba(plot, selected ? 1 : 0.62);
         if (selected) {
           ctx.shadowBlur = 6;
-          ctx.shadowColor = `hsla(${hue}, 100%, 65%, 0.8)`;
+          ctx.shadowColor = rgba(plot, 0.8);
         }
         ctx.fill();
         ctx.shadowBlur = 0;
@@ -151,7 +174,7 @@ export const LocusWidget = () => {
     return () => {
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
     };
-  }, [getSnapshot, nodeSelection]);
+  }, [getSnapshot, nodeSelection, theme, accentColor]);
 
   return (
     <canvas
