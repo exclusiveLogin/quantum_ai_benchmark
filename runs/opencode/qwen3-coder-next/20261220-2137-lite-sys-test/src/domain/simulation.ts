@@ -271,17 +271,22 @@ export class Simulation {
 
     ctx.shadowBlur = 0;
 
-    // Cursor hint ring (stays on the common accent).
+    // Cursor hint ring (stays on the common accent). Visible reticle that tracks
+    // the pointer during movement; glow keeps it legible over the particle cloud.
     if (this.params.cursorDistance < 1000) {
       const cp = project(this.params.cursorX, this.params.cursorY, 0);
+      ctx.shadowBlur = 6;
+      ctx.shadowColor = accent;
       ctx.strokeStyle = accent;
-      ctx.lineWidth = 1.5;
-      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.85;
       ctx.setLineDash([]);
       ctx.beginPath();
-      ctx.arc(cp.sx, cp.sy, 18 * cp.persp, 0, Math.PI * 2);
+      ctx.arc(cp.sx, cp.sy, 24 * cp.persp, 0, Math.PI * 2);
       ctx.stroke();
     }
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
 
     // Shockwave ring (stays on the common accent).
     if (this.wave) {
