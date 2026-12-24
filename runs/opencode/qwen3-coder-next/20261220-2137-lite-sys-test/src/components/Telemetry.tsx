@@ -1,0 +1,44 @@
+import { useEffect } from 'react';
+import { useScene } from '../state/SceneContext';
+
+/**
+ * Telemetry terminal — the live log stream. Auto-scrolls to the newest line
+ * unless the user scrolled up to read history.
+ */
+export const Telemetry = () => {
+  const { logs, terminalRef, terminalScrolled, handleTerminalScroll } = useScene();
+
+  useEffect(() => {
+    if (terminalRef.current && !terminalScrolled) {
+      terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
+    }
+  }, [logs, terminalRef, terminalScrolled]);
+
+  return (
+    <div className="telemetry">
+      <div className="terminal">
+        <h3>TERMINAL</h3>
+        <div
+          className="log-container"
+          ref={terminalRef}
+          onScroll={handleTerminalScroll}
+        >
+          {logs.map((log) => (
+            <div
+              key={log.id}
+              className="log-line"
+              style={{ '--log-hue': log.hue } as React.CSSProperties}
+            >
+              <span className="timestamp">{log.timestamp}</span>
+              <span className="source" style={{ color: `hsl(${log.hue}, 100%, 70%)` }}>
+                {log.source}
+              </span>
+              <span className="level">{log.level}</span>
+              <span className="message">{log.message}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};

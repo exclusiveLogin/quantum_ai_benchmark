@@ -1,0 +1,19 @@
+{
+  "url": "http://127.0.0.1:5211/",
+  "errors": [],
+  "interactions": [
+    "rendered: app-title = \"◉ QUANTUM NEURAL CORE\"",
+    "scene canvas present: true",
+    "widget canvases: 3",
+    "topology cards: 14",
+    "active card count after click: 1",
+    "theme toggled: dark -> light; persisted across reload (dark <-> light)",
+    "node rows: 8",
+    "selected node row #3 -> selected class count: 1",
+    "sliders: 4",
+    "scene clicked (shockwave): ring drawn at pointer px, 82 particles pushed",
+    "preset buttons: 4",
+    "applied preset: Synaptic Storm"
+  ],
+  "consoleErrors": []
+}

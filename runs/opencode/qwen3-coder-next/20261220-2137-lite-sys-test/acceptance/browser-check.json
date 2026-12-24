@@ -1,0 +1,24 @@
+{
+  "url": "http://127.0.0.1:5211/",
+  "errors": [],
+  "failed": [],
+  "http4xx": [],
+  "notes": [
+    "app-title: \"◉ QUANTUM NEURAL CORE\"",
+    "scene canvas present: 1",
+    "widget canvases: 3 (equalizer, locus, oscilloscope)",
+    "topology cards: 14",
+    "active card count after click: 1",
+    "node rows: 8",
+    "selected node row #3 -> .node.selected: 1",
+    "theme toggled: dark -> light -> reload keeps light -> dark -> reload keeps dark",
+    "sliders: 4",
+    "preset buttons: 4",
+    "topology probe: 14/14 topologies n=150, 0 NaN, maxAbs 0.85..1.0, maxLink <= 0.42, morph midpoint normalized",
+    "particle counts: 60/150/400 exact, 0 NaN",
+    "cursor at (600,400): 65 particles moved, maxOff 10.96 px, ring pixel hits 861",
+    "cursor leave (pointerout): cursorActive=false, offsets decay to ~0.07 px",
+    "wave click: 82 particles pushed, ring pixel hits 1185, decays after ~1 s",
+    "npm run verify: / -> 200, /data.json -> 200 (8 nodes, valid JSON)"
+  ]
+}
