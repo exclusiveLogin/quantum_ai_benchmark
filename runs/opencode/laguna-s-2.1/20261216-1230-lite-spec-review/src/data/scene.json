@@ -1,0 +1,14 @@
+{
+  "particleCount": {
+    "default": 150,
+    "min": 60,
+    "max": 400,
+    "step": 10
+  },
+  "topologyDefault": "sphere",
+  "morphMs": 850,
+  "cursorRadiusPx": 160,
+  "cursorForce": 5200,
+  "springK": 3.4,
+  "ringColor": "#ffffff"
+}

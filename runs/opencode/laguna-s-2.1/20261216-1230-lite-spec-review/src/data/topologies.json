@@ -1,0 +1,122 @@
+[
+  {
+    "id": "sphere",
+    "label": "Fibonacci sphere",
+    "family": "base",
+    "plane": "3D",
+    "camera": "slight-tilt",
+    "links": "neighbour-by-radius"
+  },
+  {
+    "id": "torus",
+    "label": "Torus",
+    "family": "ring",
+    "plane": "XZ",
+    "camera": "above-ring",
+    "links": "ring-and-cross"
+  },
+  {
+    "id": "disc",
+    "label": "Disc",
+    "family": "ring",
+    "plane": "XZ",
+    "camera": "near-top",
+    "links": "radial-spiral"
+  },
+  {
+    "id": "helix",
+    "label": "Double helix",
+    "family": "spiral",
+    "plane": "3D",
+    "camera": "along-axis",
+    "links": "along-strands"
+  },
+  {
+    "id": "bundle",
+    "label": "Bundle",
+    "family": "bundle",
+    "plane": "3D",
+    "camera": "along-axis",
+    "links": "along-axis",
+    "litNodes": true,
+    "jagged": false
+  },
+  {
+    "id": "bundle-broken",
+    "label": "Broken bundle",
+    "family": "bundle",
+    "plane": "3D",
+    "camera": "across-axis",
+    "links": "segmented-with-sparks",
+    "litNodes": true,
+    "jagged": true
+  },
+  {
+    "id": "fractal-tree",
+    "label": "Fractal tree",
+    "family": "fractal",
+    "plane": "3D",
+    "camera": "into-root",
+    "links": "branches",
+    "recursionDepth": 5
+  },
+  {
+    "id": "fractal-shell",
+    "label": "Fractal shell",
+    "family": "fractal",
+    "plane": "3D",
+    "camera": "slow-orbit",
+    "links": "layer-surfaces",
+    "recursionDepth": 4
+  },
+  {
+    "id": "fractal-snowflake",
+    "label": "Fractal snowflake",
+    "family": "fractal",
+    "plane": "3D",
+    "camera": "near-frontal",
+    "links": "recursive-arms",
+    "recursionDepth": 4
+  },
+  {
+    "id": "fractal-tetra",
+    "label": "Sierpinski tetra",
+    "family": "fractal",
+    "plane": "3D",
+    "camera": "isometric",
+    "links": "sub-tetra-edges",
+    "recursionDepth": 4
+  },
+  {
+    "id": "shard-field",
+    "label": "Shard field",
+    "family": "cluster",
+    "plane": "3D",
+    "camera": "low-orbit",
+    "links": "rare-long"
+  },
+  {
+    "id": "vortex",
+    "label": "Vortex",
+    "family": "spiral",
+    "plane": "3D",
+    "camera": "into-throat",
+    "links": "spiral-funnel"
+  },
+  {
+    "id": "lattice-cube",
+    "label": "Cube lattice",
+    "family": "lattice",
+    "plane": "3D",
+    "camera": "isometric",
+    "links": "axis-aligned"
+  },
+  {
+    "id": "nebula",
+    "label": "Nebula",
+    "family": "cloud",
+    "plane": "3D",
+    "camera": "slow-orbit",
+    "links": "dense-core-sparse-edge"
+  }
+]

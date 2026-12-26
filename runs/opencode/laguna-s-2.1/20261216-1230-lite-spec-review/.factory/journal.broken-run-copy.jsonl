@@ -1,0 +1,11 @@
+{"type":"brief","content":"FIX-контракт: начат исправляющий прогон. data.json align spec/settings.json","ts":"2026-12-26T11:23:27.562Z"}
+{"type":"plan","taskId":"fix-1","title":"Перестроить правую колонку: Terminal→Scope→EQ→Locus, анимировать приборы","scope":"Telemetry.tsx","dod":"","status":"planned","ts":"2026-12-26T12:21:30.160Z"}
+{"type":"task","taskId":"fix-1","status":"complete","ts":"2026-12-26T12:21:30.257Z"}
+{"type":"plan","taskId":"fix-2","title":"Светлая тема: инверсия всех канвасов, тёмные чернила, тень вместо гало, #b3c2d3","scope":"App.tsx+SceneCanvas.tsx+CSS","dod":"","status":"planned","ts":"2026-12-26T12:21:30.354Z"}
+{"type":"task","taskId":"fix-2","status":"complete","ts":"2026-12-26T12:21:30.466Z"}
+{"type":"plan","taskId":"fix-3","title":"Покой сцены на акцент, выбор на оттенок узла, кольцо+свечение","scope":"SceneCanvas.tsx","dod":"","status":"planned","ts":"2026-12-26T12:21:30.567Z"}
+{"type":"task","taskId":"fix-3","status":"complete","ts":"2026-12-26T12:21:30.666Z"}
+{"type":"plan","taskId":"fix-4","title":"14 топологий + морфинг 850мс + камера-наклон","scope":"SceneCanvas.tsx","dod":"","status":"planned","ts":"2026-12-26T12:21:30.763Z"}
+{"type":"task","taskId":"fix-4","status":"complete","ts":"2026-12-26T12:21:30.862Z"}
+{"type":"plan","taskId":"fix-5","title":"Двери: lite-door.mjs, verify cascade, удалить src/data/*.json","scope":"package.json+scripts+verify.mjs","dod":"","status":"planned","ts":"2026-12-26T12:21:30.966Z"}
+{"type":"task","taskId":"fix-5","status":"complete","ts":"2026-12-26T12:21:31.073Z"}
