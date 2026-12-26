@@ -1,0 +1,10 @@
+[
+  { "id": "NX-01", "label": "Cortex Alpha", "channel": "QCH-01", "voltage": 0.84, "load": 0.41, "hue": 196, "hex": "#4cc5f0" },
+  { "id": "NX-02", "label": "Cortex Beta", "channel": "QCH-02", "voltage": 0.77, "load": 0.35, "hue": 220, "hex": "#4c83f0" },
+  { "id": "NX-03", "label": "Synapse Ring", "channel": "QCH-03", "voltage": 1.12, "load": 0.72, "hue": 244, "hex": "#574cf0" },
+  { "id": "NX-04", "label": "Axon Bridge", "channel": "QCH-04", "voltage": 0.65, "load": 0.28, "hue": 268, "hex": "#994cf0" },
+  { "id": "NX-05", "label": "Dendrite Halo", "channel": "QCH-05", "voltage": 0.93, "load": 0.55, "hue": 292, "hex": "#db4cf0" },
+  { "id": "NX-06", "label": "Myelin Lattice", "channel": "QCH-06", "voltage": 0.58, "load": 0.22, "hue": 316, "hex": "#f04cc5" },
+  { "id": "NX-07", "label": "Quantum Gate", "channel": "QCH-07", "voltage": 1.26, "load": 0.88, "hue": 340, "hex": "#f04c83" },
+  { "id": "NX-08", "label": "Coherence Pool", "channel": "QCH-08", "voltage": 0.71, "load": 0.33, "hue": 4, "hex": "#f0574c" }
+]

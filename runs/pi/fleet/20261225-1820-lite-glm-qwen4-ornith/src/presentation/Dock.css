@@ -1,0 +1,235 @@
+/* Dock.tsx (T6): четыре слайдера, пресеты, звук. Геометрия и переменные
+ * темы/акцента — без цветов в файле (--fill/--preset-hex приходят с узла).
+ * Состояния — UI-CONTRACT §5.1–§5.2, типографика — §4, слайдеры — §5.2. */
+
+.dock {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 10px 14px;
+  min-width: 0;
+}
+
+/* ── слайдеры: сетка 2×2, на 1280 все контролы видны ── */
+.dock-sliders {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+  min-width: 0;
+}
+
+.dock-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.dock-slider-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Подпись слайдера слева, значение справа цветом акцента (§5.2, §6.4). */
+.dock .dock-label {
+  font-size: 11px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.dock .slider-value {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: color 240ms ease;
+}
+
+/* Трек 4px, заполнение от минимума акцентом, ползунок 12px со свечением. */
+.dock-range {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--accent) 0 var(--fill),
+    rgba(var(--accent-rgb), 0.22) var(--fill) 100%
+  );
+  cursor: pointer;
+  transition: background 240ms ease;
+}
+
+.dock-range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.dock-range::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: var(--glow-soft);
+  transition: transform 120ms ease-out, box-shadow 240ms ease;
+}
+
+.dock-range:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+.dock-range:active::-webkit-slider-thumb {
+  transform: scale(1.05);
+}
+
+.dock-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: var(--glow-soft);
+  transition: transform 120ms ease-out;
+}
+
+.dock-range:hover::-moz-range-thumb {
+  transform: scale(1.15);
+}
+
+.dock-range:active::-moz-range-thumb {
+  transform: scale(1.05);
+}
+
+/* ── пресеты: заголовок + 4 кнопки с точкой акцента пресета ── */
+.dock-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 0 0 auto;
+}
+
+.dock .zone-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  color: var(--accent);
+  transition: color 240ms ease;
+}
+
+.preset-row {
+  display: flex;
+  gap: 8px;
+}
+
+.preset-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text);
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--glow-chrome);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out,
+    box-shadow 240ms ease;
+}
+
+.preset-button:hover {
+  border-color: rgba(var(--accent-rgb), 0.6);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+
+.preset-button:active {
+  background: rgba(var(--accent-rgb), 0.16);
+  transform: translateY(1px);
+}
+
+/* Активный пресет — состояние selected (UI-CONTRACT §5). */
+.preset-button.is-active {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.12);
+  box-shadow: var(--glow-soft);
+}
+
+.preset-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--preset-hex);
+  flex: 0 0 auto;
+}
+
+.preset-label {
+  white-space: nowrap;
+}
+
+/* ── звук: крайняя справа, aria-pressed, по умолчанию ВЫКЛ ── */
+.dock-sound {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.sound-button {
+  padding: 7px 14px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--glow-chrome);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out,
+    box-shadow 240ms ease;
+}
+
+.sound-button:hover {
+  border-color: rgba(var(--accent-rgb), 0.6);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+
+.sound-button:active {
+  background: rgba(var(--accent-rgb), 0.16);
+  transform: translateY(1px);
+}
+
+.sound-button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.12);
+  box-shadow: var(--glow-soft);
+}
+
+/* Фокус с клавиатуры — единое правило §5. */
+.preset-button:focus-visible,
+.sound-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

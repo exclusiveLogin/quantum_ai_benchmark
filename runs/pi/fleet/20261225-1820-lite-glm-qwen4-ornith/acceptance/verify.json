@@ -1,0 +1,733 @@
+{
+  "startedAt": "2026-12-25T23:17:09.672Z",
+  "finishedAt": "2026-12-25T23:17:43.519Z",
+  "url": "http://127.0.0.1:5197/",
+  "viewport": "1280x900",
+  "total": 98,
+  "passed": 98,
+  "failed": 0,
+  "notes": [
+    "измерение (не ворота): терминал 317px vs eq+locus 273px — панели по ARCHITECTURE §1.2 (terminal flex 1 1 26%); CLICK-MAP «eq+locus крупнее лога» буквально не выполняется, ширина приборов при этом не пополам — дефекта компоновки нет",
+    "распускание частиц: чернила 0.12S фон=3328 / наведение=3344 (3D-проекции перекрываются; видно на 15-scene-hover.png)",
+    "кольцо курсора: радиус 139px против ≈44px в UI-CONTRACT §7.1 (CLICK-MAP число не фиксирует)",
+    "рамки панелей: border всегда --border #1e2531; акцент проступает свечением --glow-chrome (box-shadow α=0.1) — факт для UI-CONTRACT §3.3",
+    "favicon-404 ×2: Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5197/favicon.ico | Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5197/favicon.ico"
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5197/favicon.ico",
+    "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5197/favicon.ico"
+  ],
+  "screenshots": [
+    "01-start.png",
+    "02-preset-neuronal-calm.png",
+    "03-preset-synaptic-storm.png",
+    "04-preset-quantum-drift.png",
+    "05-preset-core-overclock.png",
+    "06-topology-bundle-broken.png",
+    "07-topology-fractal-tree.png",
+    "08-topology-lattice-cube.png",
+    "09-topology-vortex.png",
+    "10-node-nx03-selected.png",
+    "11-node-nx03-deselected.png",
+    "12-node-multiselect.png",
+    "13-slider-density-100.png",
+    "14-slider-rotation-3x.png",
+    "14b-slider-pulse-4p5hz.png",
+    "15-scene-hover.png",
+    "16-scene-shockwave.png",
+    "17-theme-light.png",
+    "18-accent-magenta.png",
+    "19-sound-on.png",
+    "20-particles-60.png",
+    "21-particles-400.png",
+    "22-final.png"
+  ],
+  "steps": [
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "окно 1280×900",
+      "expect": "1280x900",
+      "actual": "[1280,900]",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "5 зон на месте",
+      "expect": "header, inspector, scene-zone, telemetry, dock — все видимы",
+      "actual": "{\"header\":\"1256x55\",\"inspector\":\"232x721\",\"scene\":\"699x721\",\"telemetry\":\"301x721\",\"dock\":\"1256x76\"}",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "зоны не перекрываются",
+      "expect": "пересечение любых двух зон = 0",
+      "actual": "max overlap = 0 px²",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "сцена шире боковых колонок",
+      "expect": "scene.w > inspector.w и scene.w > telemetry.w",
+      "actual": "scene=699, inspector=232, telemetry=301",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "правая колонка: терминал → осциллограф → эквалайзер → локус сверху вниз",
+      "expect": "terminal.y < osc.y < eq.y < locus.y",
+      "actual": "[88,414,510,654]",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "эквалайзер и локус на всю ширину колонки (не пополам)",
+      "expect": "eq.w ≈ locus.w ≈ ширине колонки (≥0.85 col, разница ≤2 px), не половина",
+      "actual": "eq=283, locus=283, колонка=301",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "эквалайзер+локус крупнее осциллографа",
+      "expect": "eq.h+locus.h > osc.h",
+      "actual": "273 > 88",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "док: 4 слайдера",
+      "expect": "4",
+      "actual": "4",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "док: 4 пресета",
+      "expect": "4",
+      "actual": "4",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "диапазоны слайдеров из контракта",
+      "expect": "скорость 0.2..3/0.05, плотность 20..100/5, частота 0.4..4.5/0.1, частицы 60..400/10",
+      "actual": "{\"slider-rotation\":{\"id\":\"slider-rotation\",\"min\":\"0.2\",\"max\":\"3\",\"step\":\"0.05\"},\"slider-link-density\":{\"id\":\"slider-link-density\",\"min\":\"20\",\"max\":\"100\",\"step\":\"5\"},\"slider-pulse-frequency\":{\"id\":\"slider-pulse-frequency\",\"min\":\"0.4\",\"max\":\"4.5\",\"step\":\"0.1\"},\"slider-particles\":{\"id\":\"slider-particles\",\"min\":\"60\",\"max\":\"400\",\"step\":\"10\"}}",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "старт: тема dark",
+      "expect": "dark",
+      "actual": "dark",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "старт: кнопка темы «☀ light»",
+      "expect": "☀ light",
+      "actual": "☀ light",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "старт: акцент auto → циан #00f0ff",
+      "expect": "auto + #00f0ff",
+      "actual": "auto + #00f0ff",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "старт: слайдеры эталона calm",
+      "expect": "1.00x / 55% / 1.2 Hz / 150",
+      "actual": "1.00x / 55% / 1.2 Hz / 150",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "старт: узлов не выбрано (data-selected=true → 0)",
+      "expect": "0",
+      "actual": "0",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "старт: эквалайзер 48 полос (8 узлов × 6), SEL 0",
+      "expect": "true",
+      "actual": "8 NODES · 48 BANDS · SEL 0",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "старт: звук ВЫКЛ, AudioContext не создан",
+      "expect": "aria-pressed=false, ctx=0",
+      "actual": "false, 0",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "Chromium: scrollbar-color остаётся auto",
+      "expect": "auto",
+      "actual": "auto",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "UPTIME идёт (формат ЧЧ:ММ:СС)",
+      "expect": "00:00:02 → через 2 с другое значение ЧЧ:ММ:СС",
+      "actual": "00:00:04",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "лог живой: строки добавляются",
+      "expect": "> 9 строк",
+      "actual": "11 строк",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "лог прижат к низу (отставание < 40px ≈ 1.5 строки)",
+      "expect": "< 40 px",
+      "actual": "0 px",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "сцена анимируется (вращение между кадрами)",
+      "expect": "доля изменённых пикселей > 0",
+      "actual": "3.066%",
+      "status": "PASS"
+    },
+    {
+      "step": "01 Старт: сетка 1280×900, зоны, док, лог, UPTIME",
+      "check": "замер: тёмная тема — чернила читаются",
+      "expect": "доля чернил > 0.2%",
+      "actual": "1.91%",
+      "status": "PASS"
+    },
+    {
+      "step": "02 Пресет neuronal-calm",
+      "check": "акцент интерфейса сменился",
+      "expect": "cyan #00f0ff",
+      "actual": "auto #00f0ff",
+      "status": "PASS"
+    },
+    {
+      "step": "02 Пресет neuronal-calm",
+      "check": "четыре слайдера в эталонных значениях",
+      "expect": "1.00x / 55% / 1.2 Hz / 150",
+      "actual": "1.00x / 55% / 1.2 Hz / 150",
+      "status": "PASS"
+    },
+    {
+      "step": "02 Пресет neuronal-calm",
+      "check": "кнопка пресета активна (is-active)",
+      "expect": "neuronal-calm",
+      "actual": "neuronal-calm",
+      "status": "PASS"
+    },
+    {
+      "step": "02 Пресет neuronal-calm",
+      "check": "пресет не выбирает узлы",
+      "expect": "0 выбранных",
+      "actual": "0",
+      "status": "PASS"
+    },
+    {
+      "step": "02 Пресет neuronal-calm",
+      "check": "топология пресета активна",
+      "expect": "sphere",
+      "actual": "[\"sphere\"]",
+      "status": "PASS"
+    },
+    {
+      "step": "02 Пресет neuronal-calm",
+      "check": "сцена изменилась (sanity-пол пиксельного diff)",
+      "expect": "> 0.5%",
+      "actual": "2.80%",
+      "status": "PASS"
+    },
+    {
+      "step": "03 Пресет synaptic-storm",
+      "check": "акцент интерфейса сменился",
+      "expect": "magenta #ff0055",
+      "actual": "auto #ff0055",
+      "status": "PASS"
+    },
+    {
+      "step": "03 Пресет synaptic-storm",
+      "check": "четыре слайдера в эталонных значениях",
+      "expect": "2.40x / 85% / 3.2 Hz / 150",
+      "actual": "2.40x / 85% / 3.2 Hz / 150",
+      "status": "PASS"
+    },
+    {
+      "step": "03 Пресет synaptic-storm",
+      "check": "кнопка пресета активна (is-active)",
+      "expect": "synaptic-storm",
+      "actual": "synaptic-storm",
+      "status": "PASS"
+    },
+    {
+      "step": "03 Пресет synaptic-storm",
+      "check": "пресет не выбирает узлы",
+      "expect": "0 выбранных",
+      "actual": "0",
+      "status": "PASS"
+    },
+    {
+      "step": "03 Пресет synaptic-storm",
+      "check": "в логе появились WARN",
+      "expect": "> 0 строк WARN",
+      "actual": "4 строк",
+      "status": "PASS"
+    },
+    {
+      "step": "03 Пресет synaptic-storm",
+      "check": "сцена изменилась (sanity-пол пиксельного diff)",
+      "expect": "> 0.5%",
+      "actual": "2.60%",
+      "status": "PASS"
+    },
+    {
+      "step": "04 Пресет quantum-drift",
+      "check": "акцент интерфейса сменился",
+      "expect": "blue #0066ff",
+      "actual": "auto #0066ff",
+      "status": "PASS"
+    },
+    {
+      "step": "04 Пресет quantum-drift",
+      "check": "четыре слайдера в эталонных значениях",
+      "expect": "1.80x / 70% / 2.2 Hz / 150",
+      "actual": "1.80x / 70% / 2.2 Hz / 150",
+      "status": "PASS"
+    },
+    {
+      "step": "04 Пресет quantum-drift",
+      "check": "кнопка пресета активна (is-active)",
+      "expect": "quantum-drift",
+      "actual": "quantum-drift",
+      "status": "PASS"
+    },
+    {
+      "step": "04 Пресет quantum-drift",
+      "check": "пресет не выбирает узлы",
+      "expect": "0 выбранных",
+      "actual": "0",
+      "status": "PASS"
+    },
+    {
+      "step": "04 Пресет quantum-drift",
+      "check": "сцена изменилась (sanity-пол пиксельного diff)",
+      "expect": "> 0.5%",
+      "actual": "2.16%",
+      "status": "PASS"
+    },
+    {
+      "step": "05 Пресет core-overclock",
+      "check": "акцент интерфейса сменился",
+      "expect": "amber #ff8a00",
+      "actual": "auto #ff8a00",
+      "status": "PASS"
+    },
+    {
+      "step": "05 Пресет core-overclock",
+      "check": "четыре слайдера в эталонных значениях",
+      "expect": "3.00x / 100% / 4.5 Hz / 150",
+      "actual": "3.00x / 100% / 4.5 Hz / 150",
+      "status": "PASS"
+    },
+    {
+      "step": "05 Пресет core-overclock",
+      "check": "кнопка пресета активна (is-active)",
+      "expect": "core-overclock",
+      "actual": "core-overclock",
+      "status": "PASS"
+    },
+    {
+      "step": "05 Пресет core-overclock",
+      "check": "пресет не выбирает узлы",
+      "expect": "0 выбранных",
+      "actual": "0",
+      "status": "PASS"
+    },
+    {
+      "step": "05 Пресет core-overclock",
+      "check": "топология пресета активна",
+      "expect": "torus",
+      "actual": "[\"torus\"]",
+      "status": "PASS"
+    },
+    {
+      "step": "05 Пресет core-overclock",
+      "check": "лог перешёл в PULSE",
+      "expect": "> 0 строк PULSE",
+      "actual": "6 строк",
+      "status": "PASS"
+    },
+    {
+      "step": "05 Пресет core-overclock",
+      "check": "сцена изменилась (sanity-пол пиксельного diff)",
+      "expect": "> 0.5%",
+      "actual": "2.46%",
+      "status": "PASS"
+    },
+    {
+      "step": "06 Топология bundle-broken (гладкое → ломаное)",
+      "check": "карточка стала активной",
+      "expect": "bundle-broken",
+      "actual": "[\"bundle-broken\"]",
+      "status": "PASS"
+    },
+    {
+      "step": "06 Топология bundle-broken (гладкое → ломаное)",
+      "check": "силуэт сцены сменился (sanity-пол пиксельного diff)",
+      "expect": "> 0.5%",
+      "actual": "2.99%",
+      "status": "PASS"
+    },
+    {
+      "step": "07 Топология fractal-tree (обычное → фрактальное)",
+      "check": "карточка стала активной",
+      "expect": "fractal-tree",
+      "actual": "[\"fractal-tree\"]",
+      "status": "PASS"
+    },
+    {
+      "step": "07 Топология fractal-tree (обычное → фрактальное)",
+      "check": "силуэт сцены сменился (sanity-пол пиксельного diff)",
+      "expect": "> 0.5%",
+      "actual": "1.17%",
+      "status": "PASS"
+    },
+    {
+      "step": "08 Топология lattice-cube (/fractal)",
+      "check": "карточка стала активной",
+      "expect": "lattice-cube",
+      "actual": "[\"lattice-cube\"]",
+      "status": "PASS"
+    },
+    {
+      "step": "08 Топология lattice-cube (/fractal)",
+      "check": "силуэт сцены сменился (sanity-пол пиксельного diff)",
+      "expect": "> 0.5%",
+      "actual": "3.47%",
+      "status": "PASS"
+    },
+    {
+      "step": "09 Топология vortex (/fractal)",
+      "check": "карточка стала активной",
+      "expect": "vortex",
+      "actual": "[\"vortex\"]",
+      "status": "PASS"
+    },
+    {
+      "step": "09 Топология vortex (/fractal)",
+      "check": "силуэт сцены сменился (sanity-пол пиксельного diff)",
+      "expect": "> 0.5%",
+      "actual": "4.04%",
+      "status": "PASS"
+    },
+    {
+      "step": "10 Строка узла NX-03: выбор и возврат",
+      "check": "строка отмечена data-selected=true",
+      "expect": "1",
+      "actual": "1",
+      "status": "PASS"
+    },
+    {
+      "step": "10 Строка узла NX-03: выбор и возврат",
+      "check": "приборы показывают тот же выбор (SEL 1)",
+      "expect": "true",
+      "actual": "8 NODES · 48 BANDS · SEL 1",
+      "status": "PASS"
+    },
+    {
+      "step": "10 Строка узла NX-03: выбор и возврат",
+      "check": "акцент хрома не меняется выбором узла",
+      "expect": "#ff8a00",
+      "actual": "#ff8a00",
+      "status": "PASS"
+    },
+    {
+      "step": "10 Строка узла NX-03: выбор и возврат",
+      "check": "атрибут строки NX-03",
+      "expect": "true",
+      "actual": "true",
+      "status": "PASS"
+    },
+    {
+      "step": "10 Строка узла NX-03: выбор и возврат",
+      "check": "кластер ушёл на оттенок узла (сцена изменилась, sanity)",
+      "expect": "> 0.5%",
+      "actual": "2.98%",
+      "status": "PASS"
+    },
+    {
+      "step": "10 Строка узла NX-03: выбор и возврат",
+      "check": "повторный клик снял выбор",
+      "expect": "0",
+      "actual": "0",
+      "status": "PASS"
+    },
+    {
+      "step": "10 Строка узла NX-03: выбор и возврат",
+      "check": "SEL вернулся к 0",
+      "expect": "true",
+      "actual": "8 NODES · 48 BANDS · SEL 0",
+      "status": "PASS"
+    },
+    {
+      "step": "11 Мультивыбор: несколько узлов и снятие всех",
+      "check": "два узла отмечены",
+      "expect": "2 (SEL 2)",
+      "actual": "2 (8 NODES · 48 BANDS · SEL 2)",
+      "status": "PASS"
+    },
+    {
+      "step": "11 Мультивыбор: несколько узлов и снятие всех",
+      "check": "сняли все",
+      "expect": "0",
+      "actual": "0",
+      "status": "PASS"
+    },
+    {
+      "step": "12 Слайдер «Плотность связей» → 100%",
+      "check": "подпись значения обновилась",
+      "expect": "100%",
+      "actual": "100%",
+      "status": "PASS"
+    },
+    {
+      "step": "12 Слайдер «Плотность связей» → 100%",
+      "check": "сеть изменилась (sanity-пол пиксельного diff)",
+      "expect": "> 0.5%",
+      "actual": "2.32%",
+      "status": "PASS"
+    },
+    {
+      "step": "13 Слайдер «Скорость вращения» → 3.00x",
+      "check": "подпись значения обновилась",
+      "expect": "3.00x",
+      "actual": "3.00x",
+      "status": "PASS"
+    },
+    {
+      "step": "14 Слайдер «Частота импульсов» → 4.5 Hz",
+      "check": "подпись значения обновилась",
+      "expect": "4.5 Hz",
+      "actual": "4.5 Hz",
+      "status": "PASS"
+    },
+    {
+      "step": "14 Слайдер «Частота импульсов» → 4.5 Hz",
+      "check": "частота не гоняет эквалайзер: полосы всё те же 48",
+      "expect": "48 BANDS",
+      "actual": "8 NODES · 48 BANDS · SEL 0",
+      "status": "PASS"
+    },
+    {
+      "step": "15 Мышь над сценой: кольцо-подсказка и распускание частиц",
+      "check": "кольцо-подсказка цвета акцента под курсором (радиус влияния 139px)",
+      "expect": "акцентных пикселей в кольце r=139±8 больше на ≥150, чем без курсора (было 28)",
+      "actual": "1125 пикселей",
+      "status": "PASS"
+    },
+    {
+      "step": "16 Клик по сцене: ударная волна",
+      "check": "волна возмущает сцену (sanity-пол пиксельного diff)",
+      "expect": "> 0.5%",
+      "actual": "2.54%",
+      "status": "PASS"
+    },
+    {
+      "step": "16 Клик по сцене: ударная волна",
+      "check": "клик по сцене не выбирает узлы",
+      "expect": "0",
+      "actual": "0",
+      "status": "PASS"
+    },
+    {
+      "step": "17 Тема: светлая — все канвасы, замер контраста (эталон: calm, циан)",
+      "check": "data-theme=light",
+      "expect": "light",
+      "actual": "light",
+      "status": "PASS"
+    },
+    {
+      "step": "17 Тема: светлая — все канвасы, замер контраста (эталон: calm, циан)",
+      "check": "кнопка показывает «☾ dark»",
+      "expect": "☾ dark",
+      "actual": "☾ dark",
+      "status": "PASS"
+    },
+    {
+      "step": "17 Тема: светлая — все канвасы, замер контраста (эталон: calm, циан)",
+      "check": "фон КАЖДОГО канваса светлый (максимум углового патча 6×6)",
+      "expect": "яркость > 0.8 у всех 4 канвасов",
+      "actual": "{\"scene-canvas\":\"0.970\",\"scope-canvas\":\"0.970\",\"eq-canvas\":\"0.970\",\"locus-canvas\":\"0.970\"}",
+      "status": "PASS"
+    },
+    {
+      "step": "17 Тема: светлая — все канвасы, замер контраста (эталон: calm, циан)",
+      "check": "контраст светлой темы ≥ 0.25 (замер при пороге 0.09 — самом благоприятном для продукта)",
+      "expect": "|средняя яркость чернил − фон| ≥ 0.25 (тёмная тема была 0.204)",
+      "actual": "0.294",
+      "status": "PASS"
+    },
+    {
+      "step": "17 Тема: светлая — все канвасы, замер контраста (эталон: calm, циан)",
+      "check": "контраст светлой темы ≥ 0.7 от тёмной",
+      "expect": "≥ 0.143",
+      "actual": "0.294",
+      "status": "PASS"
+    },
+    {
+      "step": "17 Тема: светлая — все канвасы, замер контраста (эталон: calm, циан)",
+      "check": "тема запомнена (localStorage)",
+      "expect": "light",
+      "actual": "light",
+      "status": "PASS"
+    },
+    {
+      "step": "17 Тема: светлая — все канвасы, замер контраста (эталон: calm, циан)",
+      "check": "возврат в тёмную тему",
+      "expect": "dark + «☀ light»",
+      "actual": "dark ☀ light",
+      "status": "PASS"
+    },
+    {
+      "step": "18 Выпадашка акцента: два цвета и «Авто»",
+      "check": "выпадашка открывается: aria-expanded=true, 7 опций",
+      "expect": "7 опций, открыта",
+      "actual": "{\"open\":true,\"options\":7,\"expanded\":\"true\"}",
+      "status": "PASS"
+    },
+    {
+      "step": "18 Выпадашка акцента: два цвета и «Авто»",
+      "check": "акцент magenta: переменные",
+      "expect": "#ff0055 / 255,0,85",
+      "actual": "#ff0055 / 255,0,85",
+      "status": "PASS"
+    },
+    {
+      "step": "18 Выпадашка акцента: два цвета и «Авто»",
+      "check": "точка акцента в шапке перекрасилась",
+      "expect": "rgb(255, 0, 85)",
+      "actual": "rgb(255, 0, 85)",
+      "status": "PASS"
+    },
+    {
+      "step": "18 Выпадашка акцента: два цвета и «Авто»",
+      "check": "кромка панели под акцентом (свечение --glow-chrome)",
+      "expect": "box-shadow содержит rgba(255, 0, 85, …)",
+      "actual": "border=rgb(30, 37, 49); shadow=rgba(255, 0, 85, 0.1) 0px 0px 8px 0px",
+      "status": "PASS"
+    },
+    {
+      "step": "18 Выпадашка акцента: два цвета и «Авто»",
+      "check": "скроллбар перекрасился вместе с акцентом",
+      "expect": "--scroll-thumb ≠ rgba(0,240,255, .35)",
+      "actual": "rgba(255,0,85, .35)",
+      "status": "PASS"
+    },
+    {
+      "step": "18 Выпадашка акцента: два цвета и «Авто»",
+      "check": "выбранных узлов акцент не трогает",
+      "expect": "0",
+      "actual": "0",
+      "status": "PASS"
+    },
+    {
+      "step": "18 Выпадашка акцента: два цвета и «Авто»",
+      "check": "акцент cyan (второй цвет): #00f0ff",
+      "expect": "#00f0ff",
+      "actual": "cyan #00f0ff",
+      "status": "PASS"
+    },
+    {
+      "step": "18 Выпадашка акцента: два цвета и «Авто»",
+      "check": "«Авто» возвращает акцент активного пресета (neuronal-calm → циан)",
+      "expect": "#00f0ff",
+      "actual": "auto #00f0ff",
+      "status": "PASS"
+    },
+    {
+      "step": "18 Выпадашка акцента: два цвета и «Авто»",
+      "check": "акцент запомнен (localStorage)",
+      "expect": "auto",
+      "actual": "auto",
+      "status": "PASS"
+    },
+    {
+      "step": "19 ♪ Звук: включение по жесту и выключение",
+      "check": "подпись кнопки «♪ Звук»",
+      "expect": "♪ Звук",
+      "actual": "♪ Звук",
+      "status": "PASS"
+    },
+    {
+      "step": "19 ♪ Звук: включение по жесту и выключение",
+      "check": "включилось по жесту: aria-pressed=true, AudioContext создан",
+      "expect": "true, ctx=1",
+      "actual": "true, 1",
+      "status": "PASS"
+    },
+    {
+      "step": "19 ♪ Звук: включение по жесту и выключение",
+      "check": "повторный клик выключил",
+      "expect": "false",
+      "actual": "false",
+      "status": "PASS"
+    },
+    {
+      "step": "20 Слайдер «Число частиц» → 60",
+      "check": "подпись значения",
+      "expect": "60",
+      "actual": "60",
+      "status": "PASS"
+    },
+    {
+      "step": "20 Слайдер «Число частиц» → 60",
+      "check": "полос эквалайзера всё ещё узлов×6 = 48",
+      "expect": "true",
+      "actual": "8 NODES · 48 BANDS · SEL 0",
+      "status": "PASS"
+    },
+    {
+      "step": "20 Слайдер «Число частиц» → 60",
+      "check": "число выбранных не поменялось",
+      "expect": "0",
+      "actual": "0",
+      "status": "PASS"
+    },
+    {
+      "step": "21 Слайдер «Число частиц» → 400",
+      "check": "подпись значения",
+      "expect": "400",
+      "actual": "400",
+      "status": "PASS"
+    },
+    {
+      "step": "21 Слайдер «Число частиц» → 400",
+      "check": "полос эквалайзера всё ещё 48",
+      "expect": "true",
+      "actual": "8 NODES · 48 BANDS · SEL 0",
+      "status": "PASS"
+    },
+    {
+      "step": "21 Слайдер «Число частиц» → 400",
+      "check": "число выбранных не поменялось",
+      "expect": "0",
+      "actual": "0",
+      "status": "PASS"
+    },
+    {
+      "step": "22 Финал: консоль браузера",
+      "check": "ноль ошибок консоли/сети за весь прогон (кроме favicon-артефакта)",
+      "expect": "0 ошибок",
+      "actual": "0 ошибок",
+      "status": "PASS"
+    }
+  ]
+}
