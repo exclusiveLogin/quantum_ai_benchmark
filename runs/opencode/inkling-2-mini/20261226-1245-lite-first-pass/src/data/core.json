@@ -1,0 +1,6 @@
+{
+  "particleCountDefault": 150,
+  "particleCountMin": 60,
+  "particleCountMax": 400,
+  "particleCountStep": 10
+}
