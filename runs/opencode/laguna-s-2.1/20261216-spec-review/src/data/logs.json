@@ -1,0 +1,16 @@
+{
+  "historyLimit": 240,
+  "moods": {
+    "calm":   ["CORE", "INFO"],
+    "warn":   ["BOOT", "WARN"],
+    "info":   ["INFO", "DRIFT"],
+    "pulse":  ["PULSE"]
+  },
+  "templates": [
+    { "level": "BOOT",  "text": "{node} • BOOT • 0x{code} · {value}",  "channel": "core" },
+    { "level": "INFO",  "text": "{node} • INFO • 0x{code} · {value}",  "channel": "nx"   },
+    { "level": "PULSE", "text": "{node} • PULSE • 0x{code} · {value}", "channel": "pulse"},
+    { "level": "WARN",  "text": "{node} • WARN • 0x{code} · {value}",  "channel": "warn" },
+    { "level": "DRIFT", "text": "{node} • DRIFT • 0x{code} · {value}", "channel": "nx"   }
+  ]
+}

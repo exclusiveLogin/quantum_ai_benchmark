@@ -1,0 +1,19 @@
+{
+  "count": 2,
+  "items": [
+    {
+      "id": "ch1",
+      "label": "импульсы",
+      "color": "#00f0ff",
+      "character": "spiky",
+      "description": "частые пики — импульсные всплески нейронов"
+    },
+    {
+      "id": "ch2",
+      "label": "энергия ядра",
+      "color": "#ff6b9d",
+      "character": "wave",
+      "description": "медленная волна — нагрузка на ядро"
+    }
+  ]
+}

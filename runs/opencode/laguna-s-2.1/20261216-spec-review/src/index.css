@@ -1,0 +1,153 @@
+/* ===== Quantum Neural Core — стили (lite) ===== */
+/* Тёмный «дорогой» HUD, плотная сетка, моноширинные акценты. */
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%; width: 100%; overflow: hidden;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  background: var(--bg, #07090e); color: var(--ink, #d4d9e3);
+}
+
+#root { height: 100%; width: 100%; display: block; }
+
+/* ── Сетка экрана: CSS Grid 3×3 + док внизу ── */
+.qnc-app {
+  display: grid;
+  grid-template-areas:
+    "header header header"
+    "inspector scene telemetry"
+    "dock dock dock";
+  grid-template-rows: auto 1fr auto;
+  grid-template-columns: 280px 1fr 340px;
+  gap: 1px; /* тонкая линия между панелями */
+  width: 100%; height: 100%;
+  background: var(--border, rgba(255,255,255,0.06));
+}
+
+/* ── Шапка (span 3 колонки) ── */
+.qnc-header {
+  grid-area: header;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0 14px; height: 36px;
+  background: var(--panel, #0c1018); border-bottom: 1px solid var(--border);
+  font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
+}
+
+.qnc-header__left { display: flex; align-items: center; gap: 8px; }
+.qnc-header__dot  { width: 6px; height: 6px; border-radius: 50%; box-shadow: 0 0 6px currentColor; }
+.qnc-header__title    { font-weight: 700; letter-spacing: 0.12em; }
+.qnc-header__subtitle { color: var(--muted, #6b728a); letter-spacing: normal; text-transform: none; font-size: 11px; }
+
+.qnc-header__right { display: flex; align-items: center; gap: 10px; }
+
+/* Выпадашка акцента */
+.qnc-accent-select, .qnc-theme-btn, .qnc-clear-btn,
+.qnc-preset-btn, .qnc-sound-btn {
+  font-family: inherit; font-size: 12px; text-transform: uppercase;
+  letter-spacing: 0.06em; cursor: pointer; transition: all 0.18s ease;
+  background: var(--panel); border: 1px solid var(--border, rgba(255,255,255,0.06));
+}
+
+.qnc-accent-select { padding: 2px 8px; border-radius: 3px; }
+.qnc-accent-select:focus, .qnc-theme-btn:focus { outline: 1px solid var(--accent); outline-offset: 1px; }
+.qnc-header__accent-dot { width: 5px; height: 5px; border-radius: 50%; box-shadow: 0 0 4px currentColor; }
+
+/* UPTIME + статус */
+.qnc-uptime { font-variant-numeric: tabular-nums; letter-spacing: normal; text-transform: none; color: var(--ink); }
+.qnc-status { padding: 1px 6px; border-radius: 2px; font-size: 10px; text-transform: uppercase; }
+.qnc-status--online { background: rgba(61,209,134,0.15); color: #3ddc84; box-shadow: 0 0 6px #3ddc84; }
+
+/* Кнопка темы */
+.qnc-theme-btn { padding: 2px 8px; border-radius: 3px; font-size: 11px; }
+
+/* ── Инспектор (col 1) ── */
+.qnc-inspector { grid-area: inspector; background: var(--panel); overflow-y: auto; display: flex; flex-direction: column; }
+.qnc-zone-title { margin: 6px 8px; font-size: 10px; letter-spacing: 0.1em; color: var(--muted); }
+
+/* Список узлов — тонкие строки, волосяные разделители */
+.qnc-node-list { flex: 1; overflow-y: auto; border-bottom: 1px solid var(--border); }
+.qnc-node-row {
+  display: grid; grid-template-columns: 48px 1fr 90px; align-items: center; gap: 6px;
+  padding: 2px 8px; height: 22px; font-size: 11px; cursor: pointer;
+  border-bottom: 1px solid rgba(255,255,255,0.03); transition: all 0.14s ease;
+}
+.qnc-node-row:hover { background: rgba(255,255,255,0.04); }
+.qnc-node-row--selected { background: rgba(0,240,255,0.06); box-shadow: inset 1px 0 0 var(--accent); }
+
+/* Скроллбары в тему (не системные) */
+.qnc-inspector::-webkit-scrollbar, .qnc-log::-webkit-scrollbar { width: 8px; }
+.qnc-inspector::-webkit-scrollbar-track, .qnc-log::-webkit-scrollbar-track { background: var(--scroll-track); }
+.qnc-inspector::-webkit-scrollbar-thumb, .qnc-log::-webkit-scrollbar-thumb {
+  background: rgba(0,240,255,0.35); border-radius: 4px; transition: all 0.18s ease;
+}
+.qnc-inspector::-webkit-scrollbar-thumb:hover, .qnc-log::-webkit-scrollbar-thumb:hover {
+  background: var(--accent); box-shadow: 0 0 4px currentColor;
+}
+
+/* Кнопка "снять все" */
+.qnc-clear-btn { margin: 2px 8px; padding: 1px 6px; font-size: 9px; border-radius: 2px; }
+
+/* Спецификация ядра — карточки топологий */
+.qnc-spec-title { margin: 4px 8px 2px; font-size: 10px; color: var(--muted); }
+.qnc-topology-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 0 8px 6px; flex: 1; overflow-y: auto; }
+
+.qnc-topology-card {
+  position: relative; text-align: left; padding: 4px 6px; font-size: 9px; border-radius: 2px;
+  transition: all 0.18s ease; overflow: hidden; height: 56px; display: flex; flex-direction: column;
+}
+.qnc-topology-card:hover { transform: translateY(-1px); box-shadow: 0 0 8px var(--accent); }
+.qnc-topology-label   { font-weight: 600; margin-bottom: 2px; color: var(--ink); }
+.qnc-topology-desc    { flex: 1; color: var(--muted); font-size: 7px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
+.qnc-topology-marker  { position: absolute; top: 2px; right: 4px; width: 5px; height: 5px; border-radius: 50%; box-shadow: 0 0 4px currentColor; }
+
+/* Счётчик выбранных */
+.qnc-selection-counter { margin: 1px 8px; font-size: 9px; color: var(--muted); height: 16px; }
+
+/* ── Сцена (col 2) ── */
+.qnc-scene { grid-area: scene; position: relative; background: radial-gradient(circle at center, #05070c, #030408); overflow: hidden; }
+.qnc-canvas-2d { display: block; width: 100%; height: 100%; }
+
+/* ── Телеметрия (col 3) ── */
+.qnc-telemetry { grid-area: telemetry; background: var(--panel); overflow-y: auto; display: flex; flex-direction: column; }
+
+/* Приборы — друг под другом, во всю ширину колонки */
+.qnc-widgets { display: flex; flex-direction: column; gap: 2px; padding: 4px; height: calc(100% - 88px - 26%); }
+
+.qnc-widget { position: relative; width: 100%; background: rgba(0,0,0,0.15); border-radius: 2px; border: 1px solid var(--border); }
+.qnc-equalizer { height: 112px; } /* самый крупный блок */
+.qnc-locus    { height: 84px; margin-top: auto; }
+
+.qnc-widget-caption { position: absolute; bottom: 0; left: 0; right: 0; padding: 1px 4px; font-size: 8px; color: var(--muted); background: rgba(0,0,0,0.3); text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* Осциллограф — ниже приборов (~88px) */
+.qnc-scope { position: relative; height: 88px; padding: 2px 4px; border-top: 1px solid var(--border); }
+.qnc-scope canvas { display: block; width: 100%; height: 100%; }
+.qnc-scope-legend { display: flex; gap: 10px; font-size: 9px; margin-top: 2px; }
+
+/* Лог — компактный (~26% высоты, минимум 88px) */
+.qnc-log {
+  flex: 1 1 26%; min-height: 88px; overflow-y: auto; font-size: 10px; line-height: 1.4;
+  padding: 4px 6px; border-top: 1px solid var(--border); letter-spacing: 0.03em;
+}
+
+.qnc-log-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Док (span 3 колонки) ── */
+.qnc-dock { grid-area: dock; display: flex; align-items: center; justify-content: space-between; padding: 4px 12px; height: 30px; background: var(--panel); border-top: 1px solid var(--border); gap: 8px; }
+
+.qnc-sliders { display: flex; align-items: center; gap: 16px; flex: 1; overflow: hidden; }
+.qnc-slider-label { font-size: 10px; color: var(--muted); white-space: nowrap; min-width: 90px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+.qnc-presets { display: flex; align-items: center; gap: 4px; }
+.qnc-preset-btn { padding: 2px 8px; font-size: 10px; border-radius: 2px; position: relative; overflow: hidden; height: 22px; }
+.qnc-preset-btn--active { box-shadow: 0 0 6px var(--accent); background: rgba(0,240,255,0.1); }
+.qnc-preset-dot { position: absolute; left: 3px; top: 3px; width: 4px; height: 4px; border-radius: 50%; box-shadow: 0 0 3px currentColor; }
+
+.qnc-sound-btn { padding: 2px 8px; font-size: 10px; border-radius: 2px; height: 22px; }
+.qnc-sound-btn--on { background: rgba(61,255,157,0.1); box-shadow: 0 0 6px #3ddc84; color: #3ddc84; }
+
+.qnc-dock-hint { font-size: 9px; color: var(--muted); white-space: nowrap; text-transform: uppercase; letter-spacing: 0.05em; margin-left: auto; }
+
+/* ── Светлая тема (переключается через CSS-переменные) ── */
+.qnc-app[style*="--bg"] { /* переменные задаются inline из THEME_VARS в App.tsx */ }

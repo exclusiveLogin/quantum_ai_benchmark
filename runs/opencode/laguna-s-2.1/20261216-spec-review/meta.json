@@ -1,0 +1,17 @@
+{
+  "author": "laguna-s-2.1",
+  "sandbox": "opencode",
+  "model": {
+    "id": "poolside/laguna-s-2.1",
+    "provider": "lmstudio"
+  },
+  "modes": ["lite"],
+  "runAt": "2026-12-17T12:33:00Z",
+  "device": {
+    "platform": "win32",
+    "viewport": { "width": 1280, "height": 900 }
+  },
+  "skills": [],
+  "revised": false,
+  "revisionLog": []
+}
