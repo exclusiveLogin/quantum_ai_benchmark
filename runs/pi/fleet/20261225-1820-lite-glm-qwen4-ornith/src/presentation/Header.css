@@ -1,0 +1,268 @@
+/* Header.tsx (T6): шапка. Только геометрия и переменные темы/акцента — цветов
+ * в файле нет (var(--*) + data.json). Состояния — UI-CONTRACT §5, типографика
+ * — §4, тайминги — §8 (hover/active 120–160 мс, смена акцента 240 мс). */
+
+/* Выпадашка акцента перекрывает сцену только на время выбора: зоне шапки
+ * разрешаем видимый перелив поверх сетки (не наложение зон). */
+.zone--header {
+  overflow: visible;
+  z-index: 30;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 14px;
+  min-width: 0;
+}
+
+/* ── бренд ── */
+.brand-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: var(--glow-soft);
+  flex: 0 0 auto;
+  transition: background 240ms ease, box-shadow 240ms ease;
+}
+
+.brand {
+  font-size: 15px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  line-height: 1.2;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.brand-sub {
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+
+/* ── правая группа: акцент, uptime, статус, тема ── */
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 0 0 auto;
+}
+
+/* Выпадашка акцента (UI-CONTRACT §6.1, §9: accent-select + accent-dot). */
+.accent-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.accent-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text);
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 160ms ease-out, background-color 160ms ease-out,
+    box-shadow 240ms ease;
+}
+
+.accent-trigger:hover {
+  border-color: rgba(var(--accent-rgb), 0.6);
+  background: rgba(var(--accent-rgb), 0.08);
+  box-shadow: var(--glow-soft);
+}
+
+.accent-trigger:active {
+  background: rgba(var(--accent-rgb), 0.16);
+  transform: translateY(1px);
+}
+
+.accent-trigger[aria-expanded='true'] {
+  border-color: var(--accent);
+  box-shadow: var(--glow-soft);
+}
+
+.accent-trigger-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: 0 0 auto;
+  transition: background 240ms ease;
+}
+
+.accent-trigger-label {
+  white-space: nowrap;
+}
+
+.accent-caret {
+  font-size: 9px;
+  color: var(--text-dim);
+}
+
+/* Меню: поверх сетки, в цвет темы, без наложения зон в покое. */
+.accent-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 190px;
+  padding: 5px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--glow-chrome), 0 8px 18px rgba(0, 0, 0, 0.25);
+  z-index: 40;
+}
+
+.accent-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.accent-option:hover {
+  border-color: rgba(var(--accent-rgb), 0.6);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+
+.accent-option.is-current {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.12);
+  box-shadow: var(--glow-soft);
+}
+
+.accent-option-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot);
+  flex: 0 0 auto;
+}
+
+.accent-option-label {
+  white-space: nowrap;
+}
+
+/* Точка текущего акцента рядом с выпадашкой. */
+.accent-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: var(--glow-soft);
+  flex: 0 0 auto;
+  transition: background 240ms ease, box-shadow 240ms ease;
+}
+
+/* UPTIME: подпись + живое значение (UI-CONTRACT §6.1, §4). */
+.uptime {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.uptime-label {
+  font-size: 10px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-dim);
+}
+
+.uptime-value {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Статус ядра: зелёный с точкой-индикатором. */
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ok);
+  white-space: nowrap;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+
+/* Кнопка темы: скруглённая, с рамкой; подпись по факту темы (§5.1). */
+.theme-toggle {
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text);
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 160ms ease-out, background-color 160ms ease-out,
+    box-shadow 240ms ease;
+}
+
+.theme-toggle:hover {
+  border-color: rgba(var(--accent-rgb), 0.6);
+  background: rgba(var(--accent-rgb), 0.08);
+  box-shadow: var(--glow-soft);
+}
+
+.theme-toggle:active {
+  background: rgba(var(--accent-rgb), 0.16);
+  transform: translateY(1px);
+}
+
+/* Фокус с клавиатуры — единое правило §5. */
+.accent-trigger:focus-visible,
+.accent-option:focus-visible,
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

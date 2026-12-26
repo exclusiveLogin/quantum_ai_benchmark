@@ -1,0 +1,166 @@
+/* Telemetry.tsx + telemetry/* (T5): правая колонка приборов. Только геометрия
+ * и токены темы/акцента — цветов в файле нет (var(--*) + data.json). */
+
+/* Контейнер колонки: панели сверху вниз, занимают всю высоту зоны. */
+.telemetry {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  padding: 8px;
+}
+
+/* Панель: вложенный блок, рамка + свечение хрома. */
+.panel {
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--glow-chrome);
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Высоты панелей по ARCHITECTURE §1.2. */
+.panel--terminal {
+  flex: 1 1 26%;
+  min-height: 88px;
+}
+.panel--oscilloscope {
+  flex: 0 0 88px;
+  height: 88px;
+}
+.panel--equalizer {
+  flex: 1 1 0;
+  min-height: 84px;
+}
+.panel--locus {
+  flex: 1 1 0;
+  min-height: 84px;
+}
+
+/* Заголовок панели + подпись прибора в одну строку. */
+./* Заголовки зон и подписи приборов (UI-CONTRACT §4: CAPS, трекинг). */
+.zone-title {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+}
+.caption {
+  font-size: 9px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.10em;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.panel-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 6px 2px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* Канвасы приборов: занимают всё оставшееся пространство панели. */
+.scope-canvas,
+.eq-canvas,
+.locus-canvas {
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  background: var(--canvas-bg);
+}
+
+/* Легенда каналов осциллографа (UI-CONTRACT §6.4), цветом канала. */
+.scope-legend {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 10px;
+  padding: 2px 6px 3px;
+  border-top: 1px solid var(--hairline);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.scope-ch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.scope-ch::before {
+  content: '';
+  width: 8px;
+  height: 3px;
+  border-radius: 1px;
+}
+.scope-ch--1::before {
+  background: #00f0ff;
+}
+.scope-ch--2::before {
+  background: #f04cc5;
+}
+
+/* Терминал: прокрутка только внутри, прижат к низу. */
+.log-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 3px 6px;
+  scroll-behavior: smooth;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.log-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Новая строка: только она анимируется (UI-CONTRACT §5.4). */
+.log-line--new {
+  animation: log-in 240ms ease-out;
+}
+@keyframes log-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Скетч правой колонки до загрузки данных. */
+.telemetry-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 8px;
+}
+.telemetry-skeleton__row {
+  flex: 1 1 0;
+  min-height: 20px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: var(--panel-raised);
+}
+.telemetry-skeleton__row--term {
+  flex: 1 1 26%;
+  min-height: 88px;
+}
+.telemetry-skeleton__row--grow {
+  flex: 2 1 0;
+}

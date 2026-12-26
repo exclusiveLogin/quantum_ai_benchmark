@@ -1,0 +1,178 @@
+/* Inspector.tsx (T6): строки узлов + карточки топологий. Геометрия и переменные
+ * темы/акцента/узла (--node-color/--node-rgb/--node-ink с строки) — без цветов
+ * в файле. Состояния — UI-CONTRACT §5, строки узлов — §5.3, типографика — §4. */
+
+.inspector {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 10px 12px;
+}
+
+/* Прокрутка только внутри инспектора (ARCHITECTURE §1). */
+.inspector-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-right: 2px;
+}
+
+.inspector-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Заголовки зон: капс с разделителем «•», акцентом (UI-CONTRACT §4).
+ * Скоуп на зону — чтобы общий .zone-title телеметрии не перебивал кегль. */
+.inspector .zone-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  color: var(--accent);
+  transition: color 240ms ease;
+}
+
+/* ── строки узлов (8) ── */
+.node-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--panel-raised);
+  overflow: hidden;
+}
+
+.node {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  font-family: inherit;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+.node + .node {
+  border-top: 1px solid var(--hairline);
+}
+
+.node:hover {
+  background: rgba(var(--accent-rgb), 0.06);
+}
+
+/* selected: планка цвета узла, тонировка фона узлом, свечение узла (§5.3). */
+.node[data-selected='true'] {
+  background: rgba(var(--node-rgb), 0.12);
+  box-shadow: inset 2px 0 0 var(--node-color), var(--glow-node);
+}
+
+.node[data-selected='true']:hover {
+  background: rgba(var(--node-rgb), 0.16);
+}
+
+.node-id {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--node-color);
+  flex: 0 0 auto;
+}
+
+[data-theme='light'] .node-id {
+  color: var(--node-ink);
+}
+
+.node-name {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.node-meta {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-dim);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* ── карточки топологий (14) ── */
+.topology-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.topology-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  font-family: inherit;
+  text-align: left;
+  color: inherit;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--glow-chrome);
+  cursor: pointer;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out,
+    box-shadow 240ms ease;
+}
+
+.topology-card:hover {
+  border-color: rgba(var(--accent-rgb), 0.6);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+
+.topology-card:active {
+  background: rgba(var(--accent-rgb), 0.16);
+  transform: translateY(1px);
+}
+
+/* Активная топология — состояние selected (UI-CONTRACT §5). */
+.topology-card.is-active {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.12);
+  box-shadow: var(--glow-soft);
+}
+
+.card-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.card-body {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+
+/* Фокус с клавиатуры — единое правило §5. */
+.node:focus-visible,
+.topology-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
