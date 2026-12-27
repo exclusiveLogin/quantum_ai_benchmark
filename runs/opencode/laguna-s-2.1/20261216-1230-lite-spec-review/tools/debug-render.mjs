@@ -1,11 +1,12 @@
 import { chromium } from 'playwright';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import http from 'node:http';
 import { existsSync } from 'node:fs';
 import process from 'node:process';
 
 const PORT = 5173;
 const URL = `http://127.0.0.1:${PORT}`;
+const win = process.platform === 'win32';
 
 /** Ждать, пока сервер ответит. */
 function waitForServer(timeout = 15000) {
@@ -26,18 +27,20 @@ function waitForServer(timeout = 15000) {
 // Запускаем lite-сервер, если dist/ есть
 let serverProc = null;
 if (existsSync('dist/index.html')) {
+  // stdio inherit: диагностика двери (EADDRINUSE и т.п.) видна сразу, а не тонет в пайпах.
   serverProc = spawn('node', ['scripts/lite-door.mjs', '--port', String(PORT)], {
-    stdio: 'pipe', shell: process.platform === 'win32',
+    stdio: 'inherit', shell: win,
   });
 }
 
+// Код выхода держим в переменной: process.exit() внутри try проскакивает мимо
+// finally — и дверь-сервер остаётся висеть на порту зомби.
+let exitCode = 1;
 try {
   const ready = await waitForServer();
   if (!ready) {
     console.error('debug-render: lite-сервер не стартовал');
-    process.exit(1);
-  }
-
+  } else {
   const browser = await chromium.launch({ headless: true });
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
@@ -71,9 +74,14 @@ try {
 
   const ok = content.hasReactRoot && content.rootChildren > 0 && content.hasCanvas;
   console.log(`\ndebug-render: ${ok ? 'PASS' : 'FAIL'} (root=${content.hasReactRoot}, children=${content.rootChildren}, canvas=${content.canvasCount})`);
-  process.exit(ok ? 0 : 1);
+  exitCode = ok ? 0 : 1;
+  }
 } finally {
+  // win32: под shell:true spawn создаёт cmd-обёртку — kill() гасит только её,
+  // node-ребёнок продолжает слушать порт (зомби-дверь). Убиваем всё дерево.
   if (serverProc) {
-    serverProc.kill();
+    if (win) spawnSync('taskkill', ['/pid', String(serverProc.pid), '/T', '/F']);
+    else serverProc.kill();
   }
 }
+process.exit(exitCode);

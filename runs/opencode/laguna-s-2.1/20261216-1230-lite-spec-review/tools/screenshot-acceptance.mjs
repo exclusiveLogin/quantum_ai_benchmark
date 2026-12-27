@@ -13,12 +13,13 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import process from 'node:process';
 
 const PORT = 5188;
 const URL = `http://127.0.0.1:${PORT}`;
+const win = process.platform === 'win32';
 const OUT_DIR = 'acceptance/';
 
 /* ── Чистка старых кадров: удаляем все .png в acceptance/, чтобы не мешали ── */
@@ -164,6 +165,10 @@ try {
 
   await browser.close();
 } finally {
-  /* Убежиться, что сервер остановлен независимо от исхода */
-  if (serverProc) serverProc.kill();
+  /* Убежиться, что сервер остановлен независимо от исхода.
+   * win32: под shell:true kill() гасит только cmd-обёртку — гасим всё дерево. */
+  if (serverProc) {
+    if (win) spawnSync('taskkill', ['/pid', String(serverProc.pid), '/T', '/F']);
+    else serverProc.kill();
+  }
 }

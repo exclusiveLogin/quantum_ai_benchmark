@@ -53,10 +53,10 @@ function hslaStr(h: number, s: number, l: number, a: number): string {
   return `hsla(${Math.round(hNorm * 10) / 10}, ${Math.round(sNorm)}%, ${Math.round(lNorm)}%, ${Math.round(aNorm * 1000) / 1000})`;
 }
 
-/** Цвет покоя: из акцентного hex. В светлой теме — тёмные насыщенные чернила. */
+/** Цвет покоя: из акцентного hex. В светлой теме — тёмные насыщенные чернила (темнее для контраста на светлом фоне). */
 function restColor(accentHex: string, theme: 'dark' | 'light'): string {
   const [h, s, l] = hexToHsl(accentHex);
-  if (theme === 'light') return hslaStr(h, Math.min(s * 1.1, 100), Math.max(l * 0.45, 12), 1);
+  if (theme === 'light') return hslaStr(h, Math.min(s * 1.15, 100), Math.max(l * 0.38, 8), 1);
   return hslaStr(h, s, Math.min(l, 85), 1);
 }
 
@@ -385,9 +385,12 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
     /* ── Цвета из акцента (пересчитываются на каждом входе эффекта — смена темы/акцента перекрашивает канвас) ── */
     const accentHsl = hexToHsl(sceneParams.accentHex || '#00f0ff');
     const restColorStr = restColor(sceneParams.accentHex || '#00f0ff', sceneParams.theme);
-    const lightInk = (l: number) => Math.max(l * 0.45, 12);
+    const lightInk = (l: number) => Math.max(l * 0.35, 9);
 
     const camZ = 4;
+    /* Масштаб сцены: облако занимает заметную часть зоны (≈45–50 % ширины канваса),
+       а не малую центральную область. */
+    const SCENE_SCALE = 1.9;
     const R = data.scene.cursorRadiusPx || 160;
     const cursorForce = data.scene.cursorForce || 5200;
     /* Пружина возврата: коэффициент из данных (springK) → доля гашения смещения за кадр */
@@ -396,7 +399,7 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
 
     /* ── Вспомогательные функции ── */
     const project = ([x, y, z]: P3): [number, number] => {
-      const s = (canvas.offsetWidth / 2) / (camZ + z);
+      const s = ((canvas.offsetWidth / 2) * SCENE_SCALE) / (camZ + z);
       return [x * s, y * s];
     };
 
@@ -500,7 +503,8 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
       sceneSnapshot.frameTime = time;
       sceneSnapshot.selectedCount = selectedNodes.size;
 
-      /* ── Рендер частиц: глубина монотонно (ближние крупнее/ярче) ── */
+      /* ── Рендер частиц: глубина монотонно (ближние крупнее/ярче); в светлой теме базовая альфа выше ── */
+      const baseAlpha = sceneParams.theme === 'light' ? 0.72 : 0.55;
       for (const i of order) {
         const item = rotated[i];
         const nodeIdx = nodeOfParticle(i, pc);
@@ -527,11 +531,11 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
         off.y = (off.y + fy * pushGain) * retain;
 
         const depthNorm = Math.min(1, Math.max(0, (item[2] + 1.6) / 3.6));
-        const size = 1.8 + depthNorm * 1.0; // 1.8..2.8 px
+        const size = 3.2 + depthNorm * 2.0; // 3.2..5.2 px
         const nodeHue = data.nodes[nodeIdx]?.hue ?? 200;
         const anySelected = selectedNodes.size > 0;
 
-        ctx.globalAlpha = anySelected && !isSelected ? 0.32 : 0.55 + depthNorm * 0.45;
+        ctx.globalAlpha = anySelected && !isSelected ? 0.32 : baseAlpha + depthNorm * (1 - baseAlpha);
         ctx.fillStyle = isSelected ? hslaStr(nodeHue, 95, 65 + depthNorm * 20, 1) : restColorStr;
         if (isSelected) {
           ctx.shadowBlur = 10;
@@ -592,7 +596,9 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
       /* ── Связи: градиентная прозрачность + мерцание ──
          cutoff ≥ 0.001 (защита от деления на ноль при плотности 0),
          alpha клампится в [0;1] внутри hslaStr — NaN не доходит до addColorStop. */
-      ctx.globalCompositeOperation = 'lighter';
+      // На тёмном фоне аддитивное сложение даёт свечение; на светлом оно «съедает» тёмные
+      // чернила связей — в светлой теме рисуем обычным композитингом.
+      ctx.globalCompositeOperation = sceneParams.theme === 'light' ? 'source-over' : 'lighter';
       const densityCutoff = Math.max(sceneParams.linkDensity, 0.001);
       const maxPerNode = Math.max(1, Math.min(8, data.linkStyle?.maxPerNode ?? 5));
       const phases = linkPhasesRef.current;
@@ -615,7 +621,7 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
           const ll = isSelectedLink ? 75 : (sceneParams.theme === 'light' ? lightInk(accentHsl[2]) : accentHsl[2]);
 
           const phase = phases.length > 0 ? phases[linkIdx % phases.length] : 0;
-          const alpha = 0.42 * (1 - d3 / densityCutoff) + Math.sin(time * sceneParams.pulseHz + phase) * 0.04;
+          const alpha = 0.55 * (1 - d3 / densityCutoff) + Math.sin(time * sceneParams.pulseHz + phase) * 0.04;
           const aMid = Math.min(1, Math.max(0, alpha * 0.25));
 
           const grad = ctx.createLinearGradient(si[0], si[1], sj[0], sj[1]);

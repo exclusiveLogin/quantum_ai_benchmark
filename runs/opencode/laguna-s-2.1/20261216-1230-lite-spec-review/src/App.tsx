@@ -46,13 +46,18 @@ const THEME_VARS: Record<string, Record<string, string>> = {
     '--muted': '#6b728a', '--scroll-track': 'rgba(255,255,255,0.03)',
     '--canvas-bg': '#05070c', '--grid': 'rgba(255,255,255,0.16)',
     '--track': 'rgba(255,255,255,0.22)',
+    '--row-line': 'rgba(255,255,255,0.03)', '--row-hover': 'rgba(255,255,255,0.04)',
+    '--caption-bg': 'rgba(0, 0, 0, 0.25)',
   },
   light: {
     '--bg': '#f4f6fa', '--panel': '#e9eef7',
     '--border': '#b3c2d3', '--ink': '#1a202c',
-    '--muted': '#8a8f9d', '--scroll-track': 'rgba(0,0,0,0.04)',
+    /* Подписи: #8a8f9d давал ≈2.4:1 на панели — поднят до ≈5.9:1 (#4a5568). */
+    '--muted': '#4a5568', '--scroll-track': 'rgba(0,0,0,0.04)',
     '--canvas-bg': '#e9eef7', '--grid': 'rgba(0, 0, 0, 0.34)',
     '--track': 'rgba(20,40,70,0.28)',
+    '--row-line': 'rgba(11, 18, 32, 0.12)', '--row-hover': 'rgba(11, 18, 32, 0.06)',
+    '--caption-bg': 'rgba(255, 255, 255, 0.55)',
   },
 };
 

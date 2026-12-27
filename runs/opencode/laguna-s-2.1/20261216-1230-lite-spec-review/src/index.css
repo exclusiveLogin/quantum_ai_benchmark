@@ -23,6 +23,11 @@ html, body {
   gap: 1px; /* тонкая линия между панелями */
   width: 100%; height: 100%;
   background: var(--border, rgba(255,255,255,0.06));
+  /* Цвет текста задаём ЗДЕСЬ, а не на body: переменные темы висят на .qnc-app,
+     и только здесь var(--ink) резолвится в правильный цвет обеих тем.
+     Иначе всё ненепосредственно покрашенное (бренд в шапке и т.п.) наследует
+     fallback #d4d9e3 от body и становится невидимым в светлой теме. */
+  color: var(--ink, #d4d9e3);
 }
 
 /* ── Шапка (span 3 колонки) ── */
@@ -70,9 +75,9 @@ html, body {
 .qnc-node-row {
   display: grid; grid-template-columns: 48px 1fr 96px; align-items: center; gap: 6px;
   padding: 2px 8px; height: 24px; font-size: 11px; cursor: pointer;
-  border-bottom: 1px solid rgba(255,255,255,0.03); transition: all 0.14s ease;
+  border-bottom: 1px solid var(--row-line, rgba(255,255,255,0.03)); transition: all 0.14s ease;
 }
-.qnc-node-row:hover { background: rgba(255,255,255,0.04); }
+.qnc-node-row:hover { background: var(--row-hover, rgba(255,255,255,0.04)); }
 .qnc-node-row--selected { background: rgba(0,240,255,0.06); box-shadow: inset 1px 0 0 var(--accent); }
 .qnc-node-channel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qnc-clear-btn { margin: 2px 8px; padding: 1px 6px; font-size: 9px; border-radius: 2px; }
@@ -111,10 +116,11 @@ html, body {
 
 /* 3-4. Эквалайзер и Локус — самый крупный блок, друг под другом, во всю ширину колонки */
 .qnc-equalizer, .qnc-locus { height: 140px; }
-.qnc-widget { position: relative; width: 100%; border: 1px solid var(--border); border-top: none; }
-.qnc-widget-canvas { display: block; width: 100%; height: 100%; }
-.qnc-widget-caption { position: absolute; bottom: 0; left: 0; right: 0; padding: 1px 4px; font-size: 8px; color: var(--muted);
-  background: rgba(0, 0, 0, 0.25); text-transform: uppercase; letter-spacing: 0.05em; }
+.qnc-widget { display: flex; flex-direction: column; width: 100%; border: 1px solid var(--border); border-top: none; }
+.qnc-widget-canvas { display: block; width: 100%; flex: 1 1 0; min-height: 0; }
+/* Подпись прибора — отдельной строкой ПОД графиком, а не плашкой поверх него. */
+.qnc-widget-caption { position: static; padding: 1px 4px 2px; font-size: 8px; color: var(--muted);
+  background: var(--caption-bg, rgba(0, 0, 0, 0.25)); text-transform: uppercase; letter-spacing: 0.05em; }
 
 /* Лог — компактный, ~26 % высоты */
 .qnc-log {
