@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { sceneSnapshot, resetSnapshot, DepthHistogram } from '../lib/sceneStore';
+import { sceneSnapshot, resetSnapshot } from '../lib/sceneStore';
+
+type P3 = [number, number, number];
 
 interface SceneData {
   nodes: Array<{ id: string; name: string; voltage: number; load: number; hue: number; hex?: string }>;
   scene: { particleCount: { default: number }; cursorRadiusPx?: number; cursorForce?: number; springK?: number; morphMs?: number };
   topologies?: Array<{ id: string; label: string; family: string; camera?: string; links?: string; plane?: string; jagged?: boolean }>;
+  linkStyle?: { maxPerNode?: number };
 }
 interface SceneParams {
   speed: number; linkDensity: number; pulseHz: number; particleCount: number;
@@ -12,13 +15,21 @@ interface SceneParams {
 }
 interface SceneCanvasProps { data: SceneData; selectedNodes: Set<string>; sceneParams: SceneParams }
 
-/* ── Утилиты ── */
+/* ── Утилиты цвета ── */
 
-/** Преобразовать hex (#00f0ff) → [h, s%, l%]. */
-function hexToHsl(hex: string): [number, number, number] {
-  const r = parseInt(hex.slice(1, 3), 16) / 255;
-  const g = parseInt(hex.slice(3, 5), 16) / 255;
-  const b = parseInt(hex.slice(5, 7), 16) / 255;
+/** Число → безопасное: NaN/±∞ → запасное значение. */
+function safeNum(v: number, fallback: number): number {
+  return Number.isFinite(v) ? v : fallback;
+}
+
+/** Преобразовать hex (#00f0ff) → [h, s%, l%]; невалидный hex → безопасный циан. */
+function hexToHsl(hex: string | undefined): [number, number, number] {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? '');
+  if (!m) return [187, 100, 50];
+  const raw = m[1];
+  const r = parseInt(raw.slice(0, 2), 16) / 255;
+  const g = parseInt(raw.slice(2, 4), 16) / 255;
+  const b = parseInt(raw.slice(4, 6), 16) / 255;
   const max = Math.max(r, g, b), min = Math.min(r, g, b);
   const l = (max + min) / 2;
   let h = 0, s = 0;
@@ -29,14 +40,24 @@ function hexToHsl(hex: string): [number, number, number] {
     else if (max === g) h = ((b - r) / d + 2) * 60;
     else h = ((r - g) / d + 4) * 60;
   }
+  if (!Number.isFinite(h) || !Number.isFinite(s) || !Number.isFinite(l)) return [187, 100, 50];
   return [h, s * 100, l * 100];
+}
+
+/** hsla-строка с проверкой: h→[0;360), s/l→[0;100], a→[0;1]; NaN/±∞ наружу не проходят. */
+function hslaStr(h: number, s: number, l: number, a: number): string {
+  const hNorm = ((safeNum(h, 187) % 360) + 360) % 360;
+  const sNorm = Math.min(100, Math.max(0, safeNum(s, 100)));
+  const lNorm = Math.min(100, Math.max(0, safeNum(l, 50)));
+  const aNorm = Math.min(1, Math.max(0, safeNum(a, 0.42)));
+  return `hsla(${Math.round(hNorm * 10) / 10}, ${Math.round(sNorm)}%, ${Math.round(lNorm)}%, ${Math.round(aNorm * 1000) / 1000})`;
 }
 
 /** Цвет покоя: из акцентного hex. В светлой теме — тёмные насыщенные чернила. */
 function restColor(accentHex: string, theme: 'dark' | 'light'): string {
   const [h, s, l] = hexToHsl(accentHex);
-  if (theme === 'light') return `hsl(${h}, ${Math.min(s * 1.1, 100)}%, ${Math.max(l * 0.45, 12)}%)`;
-  return `hsl(${h}, ${s}%, ${Math.min(l, 85)}%)`;
+  if (theme === 'light') return hslaStr(h, Math.min(s * 1.1, 100), Math.max(l * 0.45, 12), 1);
+  return hslaStr(h, s, Math.min(l, 85), 1);
 }
 
 /** ease-in-out для морфинга. */
@@ -53,8 +74,8 @@ const CAMERA_TILT: Record<string, number> = {
 
 /* ── Топологии (14 штук по MATH.md §6) ── */
 
-function fibonacciSphere(n: number): Array<[number, number, number]> {
-  const pts: Array<[number, number, number]> = [];
+function fibonacciSphere(n: number): P3[] {
+  const pts: P3[] = [];
   const phi = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < n; i++) {
     const y = 1 - (i / (n - 1)) * 2;
@@ -64,9 +85,9 @@ function fibonacciSphere(n: number): Array<[number, number, number]> {
   return pts;
 }
 
-function torusPoints(n: number): Array<[number, number, number]> {
+function torusPoints(n: number): P3[] {
   const R = 0.6, r = 0.25;
-  const pts: Array<[number, number, number]> = [];
+  const pts: P3[] = [];
   for (let i = 0; i < n; i++) {
     const t1 = (i / n) * Math.PI * 2;
     const t2 = ((i / n) * 37) % (Math.PI * 2);
@@ -75,8 +96,8 @@ function torusPoints(n: number): Array<[number, number, number]> {
   return pts;
 }
 
-function discSpiral(n: number): Array<[number, number, number]> {
-  const pts: Array<[number, number, number]> = [];
+function discSpiral(n: number): P3[] {
+  const pts: P3[] = [];
   for (let i = 0; i < n; i++) {
     const f = i / n;
     const r = Math.sqrt(f);
@@ -86,8 +107,8 @@ function discSpiral(n: number): Array<[number, number, number]> {
   return pts;
 }
 
-function doubleHelix(n: number): Array<[number, number, number]> {
-  const pts: Array<[number, number, number]> = [];
+function doubleHelix(n: number): P3[] {
+  const pts: P3[] = [];
   for (let i = 0; i < n; i++) {
     const t = (i / n) * Math.PI * 6;
     const strand = i % 2 === 0 ? 1 : -1;
@@ -97,8 +118,8 @@ function doubleHelix(n: number): Array<[number, number, number]> {
 }
 
 /** Плотный пучок вдоль общей оси (цилиндр). */
-function bundlePoints(n: number): Array<[number, number, number]> {
-  const pts: Array<[number, number, number]> = [];
+function bundlePoints(n: number): P3[] {
+  const pts: P3[] = [];
   for (let i = 0; i < n; i++) {
     const t = i / n;
     const z = (t - 0.5) * 1.8;
@@ -110,10 +131,10 @@ function bundlePoints(n: number): Array<[number, number, number]> {
 }
 
 /** Пучок с разорванными сегментами + искры на стыках. */
-function bundleBrokenPoints(n: number): Array<[number, number, number]> {
+function bundleBrokenPoints(n: number): P3[] {
   const segments = 5;
-  const perSeg = Math.floor(n / segments);
-  const pts: Array<[number, number, number]> = [];
+  const perSeg = Math.max(1, Math.floor(n / segments));
+  const pts: P3[] = [];
   for (let s = 0; s < segments; s++) {
     const z0 = (s / segments - 0.5) * 1.8;
     const z1 = ((s + 1) / segments - 0.5) * 1.8;
@@ -134,9 +155,9 @@ function bundleBrokenPoints(n: number): Array<[number, number, number]> {
   return pts.slice(0, n);
 }
 
-/** Вихрь — спиральная фуннель, сходящаяся к горловине. */
-function vortexPoints(n: number): Array<[number, number, number]> {
-  const pts: Array<[number, number, number]> = [];
+/** Вихрь — спиральная воронка, сходящаяся к горловине. */
+function vortexPoints(n: number): P3[] {
+  const pts: P3[] = [];
   for (let i = 0; i < n; i++) {
     const t = i / n;
     const r = 0.7 * (1 - t * 0.8);
@@ -148,17 +169,18 @@ function vortexPoints(n: number): Array<[number, number, number]> {
 }
 
 /** Фрактальное дерево — рекурсивное ветвление, 5 уровней. */
-function fractalTreePoints(n: number): Array<[number, number, number]> {
-  const pts: Array<[number, number, number]> = [];
+function fractalTreePoints(n: number): P3[] {
+  const pts: P3[] = [];
   let remaining = n;
-  function branch(pos: [number, number, number], dir: [number, number, number], len: number, depth: number): void {
+  function branch(pos: P3, dir: P3, len: number, depth: number): void {
     if (depth <= 0 || remaining <= 0) return;
-    pts.push([...pos]); remaining--;
+    pts.push([pos[0], pos[1], pos[2]]); remaining--;
     const newLen = len * 0.6;
     for (let b = 0; b < 3; b++) {
       const a = (b - 1) * 0.45;
-      const [dx, dy] = [dir[0] * Math.cos(a) - dir[1] * Math.sin(a), dir[0] * Math.sin(a) + dir[1] * Math.cos(a)];
-      const next: [number, number, number] = [pos[0] + dx * newLen, pos[1] + dy * newLen, pos[2]];
+      const dx = dir[0] * Math.cos(a) - dir[1] * Math.sin(a);
+      const dy = dir[0] * Math.sin(a) + dir[1] * Math.cos(a);
+      const next: P3 = [pos[0] + dx * newLen, pos[1] + dy * newLen, pos[2]];
       branch(next, [dx, dy, 0], newLen, depth - 1);
     }
   }
@@ -168,10 +190,10 @@ function fractalTreePoints(n: number): Array<[number, number, number]> {
 }
 
 /** Фрактальная оболочка — вложенные сферы, каждая ~вдвое меньше. */
-function fractalShellPoints(n: number): Array<[number, number, number]> {
-  const pts: Array<[number, number, number]> = [];
+function fractalShellPoints(n: number): P3[] {
+  const pts: P3[] = [];
   const shells = 4;
-  const perShell = Math.floor(n / shells);
+  const perShell = Math.max(1, Math.floor(n / shells));
   const phi = Math.PI * (3 - Math.sqrt(5));
   for (let s = 0; s < shells; s++) {
     const r = 0.7 * (1 - s * 0.22);
@@ -186,17 +208,18 @@ function fractalShellPoints(n: number): Array<[number, number, number]> {
 }
 
 /** Фрактальная снежинка — шестилистая звезда с рекурсивными ветвями. */
-function fractalSnowflakePoints(n: number): Array<[number, number, number]> {
-  const pts: Array<[number, number, number]> = [];
+function fractalSnowflakePoints(n: number): P3[] {
+  const pts: P3[] = [];
   let remaining = n;
-  function arm(start: [number, number, number], dir: [number, number, number], len: number, depth: number): void {
+  function arm(start: P3, dir: P3, len: number, depth: number): void {
     if (depth <= 0 || remaining <= 0) return;
-    pts.push([...start]); remaining--;
+    pts.push([start[0], start[1], start[2]]); remaining--;
     const newLen = len * 0.45;
     for (let b = 0; b < 2; b++) {
       const a = (b === 0 ? 0.35 : -0.35);
-      const [dx, dy] = [dir[0] * Math.cos(a) - dir[1] * Math.sin(a), dir[0] * Math.sin(a) + dir[1] * Math.cos(a)];
-      const next: [number, number, number] = [start[0] + dx * newLen, start[1] + dy * newLen, 0];
+      const dx = dir[0] * Math.cos(a) - dir[1] * Math.sin(a);
+      const dy = dir[0] * Math.sin(a) + dir[1] * Math.cos(a);
+      const next: P3 = [start[0] + dx * newLen, start[1] + dy * newLen, 0];
       arm(next, [dx, dy, 0], newLen, depth - 1);
       start = [start[0] + dir[0] * newLen, start[1] + dir[1] * newLen, 0];
     }
@@ -210,23 +233,23 @@ function fractalSnowflakePoints(n: number): Array<[number, number, number]> {
 }
 
 /** Силовой тетраэдр (Sierpinski) — рекурсивная подпалка тетраэдра. */
-function fractalTetraPoints(n: number): Array<[number, number, number]> {
-  const pts: Array<[number, number, number]> = [];
+function fractalTetraPoints(n: number): P3[] {
+  const pts: P3[] = [];
   let remaining = n;
   const s3 = 1 / Math.sqrt(3);
-  const v1: [number, number, number] = [0.7, 0, -0.7 * s3];
-  const v2: [number, number, number] = [-0.7, 0, -0.7 * s3];
-  const v3: [number, number, number] = [0, 0.7, 0.7 * s3];
-  const v4: [number, number, number] = [0, -0.7, 0.7 * s3];
-  function tetra(p1, p2, p3, p4, depth): void {
-    if (depth <= 0 || remaining <= 0) { if (remaining > 0) { pts.push([...p1]); remaining--; } return; }
-    const mid = (a, b) => [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2];
-    const m12 = mid(p1,p2), m13 = mid(p1,p3), m14 = mid(p1,p4);
-    const m23 = mid(p2,p3), m24 = mid(p2,p4), m34 = mid(p3,p4);
-    tetra(p1, m12, m13, m14, depth-1);
-    tetra(p2, m12, m23, m24, depth-1);
-    tetra(p3, m13, m23, m34, depth-1);
-    tetra(p4, m14, m24, m34, depth-1);
+  const v1: P3 = [0.7, 0, -0.7 * s3];
+  const v2: P3 = [-0.7, 0, -0.7 * s3];
+  const v3: P3 = [0, 0.7, 0.7 * s3];
+  const v4: P3 = [0, -0.7, 0.7 * s3];
+  const mid = (a: P3, b: P3): P3 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  function tetra(p1: P3, p2: P3, p3: P3, p4: P3, depth: number): void {
+    if (depth <= 0 || remaining <= 0) { if (remaining > 0) { pts.push([p1[0], p1[1], p1[2]]); remaining--; } return; }
+    const m12 = mid(p1, p2), m13 = mid(p1, p3), m14 = mid(p1, p4);
+    const m23 = mid(p2, p3), m24 = mid(p2, p4), m34 = mid(p3, p4);
+    tetra(p1, m12, m13, m14, depth - 1);
+    tetra(p2, m12, m23, m24, depth - 1);
+    tetra(p3, m13, m23, m34, depth - 1);
+    tetra(p4, m14, m24, m34, depth - 1);
   }
   tetra(v1, v2, v3, v4, 4);
   while (pts.length < n) pts.push([0, 0, 0]);
@@ -234,10 +257,10 @@ function fractalTetraPoints(n: number): Array<[number, number, number]> {
 }
 
 /** Поле осколков — плотные сгустки с редкими длинными связями. */
-function shardFieldPoints(n: number): Array<[number, number, number]> {
-  const pts: Array<[number, number, number]> = [];
+function shardFieldPoints(n: number): P3[] {
+  const pts: P3[] = [];
   const shards = 6;
-  const perShard = Math.floor(n / shards);
+  const perShard = Math.max(1, Math.floor(n / shards));
   for (let s = 0; s < shards; s++) {
     const cx = (s / shards * 2 - 1) * 0.6;
     const cy = (((s * 0.7) % 1) * 2 - 1) * 0.5;
@@ -253,13 +276,13 @@ function shardFieldPoints(n: number): Array<[number, number, number]> {
 }
 
 /** Трёхмерная решётка с рёбрами строго по осям. */
-function latticeCubePoints(n: number): Array<[number, number, number]> {
-  const pts: Array<[number, number, number]> = [];
+function latticeCubePoints(n: number): P3[] {
+  const pts: P3[] = [];
   const side = Math.ceil(Math.cbrt(n));
   for (let i = 0; i < side && pts.length < n; i++) {
     for (let j = 0; j < side && pts.length < n; j++) {
       for (let k = 0; k < side && pts.length < n; k++) {
-        pts.push([(i / (side-1) - 0.5) * 1.4, (j / (side-1) - 0.5) * 1.4, (k / (side-1) - 0.5) * 1.4]);
+        pts.push([(i / (side - 1) - 0.5) * 1.4, (j / (side - 1) - 0.5) * 1.4, (k / (side - 1) - 0.5) * 1.4]);
       }
     }
   }
@@ -268,8 +291,8 @@ function latticeCubePoints(n: number): Array<[number, number, number]> {
 }
 
 /** Туманность — плотное ядро, рыхлый рваный край. */
-function nebulaPoints(n: number): Array<[number, number, number]> {
-  const pts: Array<[number, number, number]> = [];
+function nebulaPoints(n: number): P3[] {
+  const pts: P3[] = [];
   for (let i = 0; i < n; i++) {
     const u = Math.random(); const v = Math.random();
     const r = 0.7 * Math.pow(u, 2.5); // плотно в центре, редко снаружи
@@ -281,7 +304,7 @@ function nebulaPoints(n: number): Array<[number, number, number]> {
 }
 
 /** Сборщик топологий по id (14 штук). */
-function buildTopology(n: number, topology: string): Array<[number, number, number]> {
+function buildTopology(n: number, topology: string): P3[] {
   switch (topology) {
     case 'sphere':          return fibonacciSphere(n);
     case 'torus':           return torusPoints(n);
@@ -301,7 +324,7 @@ function buildTopology(n: number, topology: string): Array<[number, number, numb
   }
 }
 
-/** Сцена Canvas 2D — частицы по топологии, связи с градиентом и мерцанием. */
+/** Сцена Canvas 2D — частицы по топологии, связи с градиентом и мерцанием, курсор, клик-волна. */
 export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -310,12 +333,11 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
   const cursorInRef = useRef(false);
   const wavesRef = useRef<Array<{ x: number; y: number; age: number }>>([]);
 
-  /* ── Состояние морфинга ── */
-  const morphFromRef = useRef<Array<[number, number, number]> | null>(null);
-  const morphToRef = useRef<Array<[number, number, number]> | null>(null);
+  /* ── Состояние морфинга (таймер на performance.now — живёт через перезапуски эффекта) ── */
+  const morphFromRef = useRef<P3[] | null>(null);
+  const morphToRef = useRef<P3[] | null>(null);
   const morphStartRef = useRef<number>(0);
-  const morphDurationRef = useRef<number>(850);
-  const currentPointsRef = useRef<Array<[number, number, number]>>([]);
+  const currentPointsRef = useRef<P3[]>([]);
 
   /* ── Параметры камеры ── */
   const angleXRef = useRef<number>(0);
@@ -325,7 +347,7 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
   const offsetsRef = useRef<Array<{ x: number; y: number }>>([]);
   const linkPhasesRef = useRef<number[]>([]);
 
-  /* ── Предыдущие параметры для детекции смены топологии ── */
+  /* ── Предыдущие параметры для детекции смены топологии (только первый вход) ── */
   const prevTopologyRef = useRef<string>('');
   const prevParticleCountRef = useRef<number>(0);
 
@@ -345,187 +367,183 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
     resize();
     window.addEventListener('resize', resize);
 
-    /* ── Инициализация точек топологии ── */
-    const particleCount = sceneParams.particleCount || data.scene.particleCount.default || 150;
-    const topologyId = sceneParams.activeTopology || 'sphere';
-    const points = buildTopology(particleCount, topologyId);
-    currentPointsRef.current = points;
+    /* ── Точки создаются один раз: смена топологии → морфинг, смена числа → сброс (в render) ── */
+    if (currentPointsRef.current.length === 0) {
+      const pc0 = sceneParams.particleCount || data.scene.particleCount.default || 150;
+      const topo0 = sceneParams.activeTopology || 'sphere';
+      currentPointsRef.current = buildTopology(pc0, topo0);
+      offsetsRef.current = currentPointsRef.current.map(() => ({ x: 0, y: 0 }));
+      prevTopologyRef.current = topo0;
+      prevParticleCountRef.current = pc0;
+    }
+    /* ── Фазы связей: запас с запасом (до 6 связей на частицу), добор при росте числа частиц ── */
+    const phasesNeed = Math.max(sceneParams.particleCount, 256) * 6;
+    while (linkPhasesRef.current.length < phasesNeed) {
+      linkPhasesRef.current.push(Math.random() * Math.PI * 2);
+    }
 
-    /* ── Инициализация фаз и смещений ── */
-    offsetsRef.current = points.map(() => ({ x: 0, y: 0 }));
-    linkPhasesRef.current = [];
-    for (let i = 0; i < particleCount * 3; i++) linkPhasesRef.current.push(Math.random() * Math.PI * 2);
-
-    prevTopologyRef.current = topologyId;
-    prevParticleCountRef.current = particleCount;
-
-    /* ── Цвета из акцента ── */
+    /* ── Цвета из акцента (пересчитываются на каждом входе эффекта — смена темы/акцента перекрашивает канвас) ── */
     const accentHsl = hexToHsl(sceneParams.accentHex || '#00f0ff');
     const restColorStr = restColor(sceneParams.accentHex || '#00f0ff', sceneParams.theme);
+    const lightInk = (l: number) => Math.max(l * 0.45, 12);
 
     const camZ = 4;
     const R = data.scene.cursorRadiusPx || 160;
+    const cursorForce = data.scene.cursorForce || 5200;
+    /* Пружина возврата: коэффициент из данных (springK) → доля гашения смещения за кадр */
+    const retain = 1 - 0.03 * (data.scene.springK || 3.4);
+    const pushGain = 0.02;
 
     /* ── Вспомогательные функции ── */
-    const project = ([x, y, z]: [number, number, number]): [number, number] => {
+    const project = ([x, y, z]: P3): [number, number] => {
       const s = (canvas.offsetWidth / 2) / (camZ + z);
       return [x * s, y * s];
     };
 
-    const dist3 = (a: [number, number, number], b: [number, number, number]): number =>
-      Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
+    const dist3 = (a: P3, b: P3): number =>
+      Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
     const nodeCount = data.nodes.length;
     const nodeOfParticle = (i: number, pc: number): number =>
       Math.floor(i * nodeCount / pc);
 
     let time = 0;
-    let frameId: number;
+    let frameId = 0;
 
     const render = () => {
       time += 1 / 60;
-      const pc = sceneParams.particleCount || 150;
+      const pc = sceneParams.particleCount || data.scene.particleCount.default || 150;
 
-      /* ── Морфинг: переключение топологии с плавной интерполяцией 850мс ── */
+      /* ── Морфинг: смена топологии при том же числе частиц → 850 мс ease-in-out, смена числа → мгновенный сброс ── */
       const newTopology = sceneParams.activeTopology || 'sphere';
       if (newTopology !== prevTopologyRef.current || pc !== prevParticleCountRef.current) {
         const targetPoints = buildTopology(pc, newTopology);
-        const curPoints = currentPointsRef.current.length === pc
-          ? currentPointsRef.current
-          : buildTopology(pc, prevTopologyRef.current);
-
-        if (newTopology !== prevTopologyRef.current && pc === prevParticleCountRef.current) {
-          // Плавный морфинг — 850мс ease-in-out
-          morphFromRef.current = curPoints;
-          morphToRef.current = targetPoints;
-          morphStartRef.current = time;
-        } else {
-          // Мгентный сброс (см. число частиц)
+        if (pc !== prevParticleCountRef.current) {
           currentPointsRef.current = targetPoints;
+          offsetsRef.current = targetPoints.map(() => ({ x: 0, y: 0 }));
           morphFromRef.current = null;
           morphToRef.current = null;
+        } else {
+          const from = currentPointsRef.current.length === pc
+            ? currentPointsRef.current
+            : buildTopology(pc, prevTopologyRef.current || newTopology);
+          morphFromRef.current = from.map(p => [p[0], p[1], p[2]] as P3);
+          morphToRef.current = targetPoints;
+          morphStartRef.current = performance.now();
         }
         prevTopologyRef.current = newTopology;
         prevParticleCountRef.current = pc;
       }
 
-      /* ── Интерполяция морфинга ── */
-      const morphT = morphFromRef.current ? (time - morphStartRef.current) / (morphDurationRef.current / 1000) : 1;
-      const morphProgress = Math.min(morphT, 1);
+      /* ── Интерполяция морфинга (~850 мс из scene.morphMs) ── */
+      const morphMs = Math.max(1, data.scene.morphMs || 850);
+      const morphProgress = morphFromRef.current
+        ? Math.min(1, (performance.now() - morphStartRef.current) / morphMs)
+        : 1;
       const eased = easeInOut(morphProgress);
 
-      let pts: Array<[number, number, number]>;
-      if (morphFromRef.current && morphProgress < 1) {
-        pts = morphFromRef.current.map((p, i) => [
-          p[0] + (morphToRef.current![i][0] - p[0]) * eased,
-          p[1] + (morphToRef.current![i][1] - p[1]) * eased,
-          p[2] + (morphToRef.current![i][2] - p[2]) * eased,
-        ] as [number, number, number]);
+      let pts: P3[];
+      if (morphFromRef.current && morphToRef.current && morphProgress < 1) {
+        pts = morphFromRef.current.map((p, i) => {
+          const t = morphToRef.current![i] ?? p;
+          return [
+            p[0] + (t[0] - p[0]) * eased,
+            p[1] + (t[1] - p[1]) * eased,
+            p[2] + (t[2] - p[2]) * eased,
+          ] as P3;
+        });
         currentPointsRef.current = pts;
       } else {
         pts = currentPointsRef.current;
         morphFromRef.current = null;
+        morphToRef.current = null;
       }
 
-      /* ── Плавный поворот камеры к целевому наклону топологии ── */
+      /* Смещения всегда в размерности точек */
+      if (offsetsRef.current.length !== pts.length) {
+        offsetsRef.current = pts.map(() => ({ x: 0, y: 0 }));
+      }
+
+      /* ── Плавный доворот камеры к наклону топологии + непрерывное вращение ── */
       const targetTilt = CAMERA_TILT[newTopology] ?? 0.3;
       angleXRef.current += (targetTilt - angleXRef.current) * 0.012;
-
-      /* ── Непрерывное вращение ── */
       angleYRef.current += 0.003 * sceneParams.speed;
 
-      const fov = canvas.offsetWidth / 2;
-
       /* ── Очистка канваса (светлый/тёмный фон) ── */
-      if (sceneParams.theme === 'light') {
-        ctx.fillStyle = '#e9eef7';
-      } else {
-        ctx.fillStyle = '#05070c';
-      }
+      ctx.fillStyle = sceneParams.theme === 'light' ? '#e9eef7' : '#05070c';
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.save(); ctx.translate(canvas.offsetWidth / 2, canvas.offsetHeight / 2);
+      ctx.save();
+      ctx.translate(canvas.offsetWidth / 2, canvas.offsetHeight / 2);
 
-      /* ── Координаты курсора в сцене ── */
+      /* ── Курсор: экранные координаты канваса и координаты после translate(центр) ── */
       const rect = canvas.getBoundingClientRect();
-      const cx = (cursorPosRef.current.x - rect.left - canvas.offsetWidth / 2) * 0.3;
-      const cy = (cursorPosRef.current.y - rect.top - canvas.offsetHeight / 2) * 0.3;
-      const cursorActive = cursorInRef.current && cursorPosRef.current.x >= 0;
+      const mx = cursorPosRef.current.x - rect.left;
+      const my = cursorPosRef.current.y - rect.top;
+      const cursorActive = cursorInRef.current && mx >= 0 && my >= 0
+        && mx <= canvas.offsetWidth && my <= canvas.offsetHeight;
+      const mcx = mx - canvas.offsetWidth / 2;
+      const mcy = my - canvas.offsetHeight / 2;
 
       /* ── Сортировка по Z ── */
       const cosX = Math.cos(angleXRef.current), sinX = Math.sin(angleXRef.current);
       const cosY = Math.cos(angleYRef.current), sinY = Math.sin(angleYRef.current);
 
-      const rotated = pts.map((p): [number, number, number, number, number, number] => {
-        // Поворот Y → X (камера)
-        const ry: [number, number, number] = [
-          cosY * p[0] - sinY * p[2], p[1],
-          sinY * p[0] + cosY * p[2]
-        ];
-        const rx: [number, number, number] = [
-          ry[0], cosX * ry[1] - sinX * ry[2], sinX * ry[1] + cosX * ry[2]
-        ];
-        return [rx[0], rx[1], rx[2], 0, 0, 0]; // scratch
+      const rotated: P3[] = pts.map((p) => {
+        const ry: P3 = [cosY * p[0] - sinY * p[2], p[1], sinY * p[0] + cosY * p[2]];
+        return [ry[0], cosX * ry[1] - sinX * ry[2], sinX * ry[1] + cosX * ry[2]] as P3;
       });
+      const order = Array.from(rotated.keys()).sort((a, b) => rotated[a][2] - rotated[b][2]);
 
-      const ordered = rotated.map((r, i) => ({ ...r, i })).sort((a, b) => a[2] - b[2]);
-
-      /* ── Сброс sceneSnapshot ── */
+      /* ── Сброс снимка приборов ── */
       resetSnapshot();
       sceneSnapshot.frameTime = time;
       sceneSnapshot.selectedCount = selectedNodes.size;
 
-      /* ── Рендер частиц ── */
-      for (const item of ordered) {
-        const i = item.i;
+      /* ── Рендер частиц: глубина монотонно (ближние крупнее/ярче) ── */
+      for (const i of order) {
+        const item = rotated[i];
         const nodeIdx = nodeOfParticle(i, pc);
         const nodeId = `NX-${String(nodeIdx + 1).padStart(2, '0')}`;
         const isSelected = selectedNodes.has(nodeId);
 
-        /* Сила курсора: (1-d/R)²·F/d с монотонным затуханием к границе R */
-        const dx = item[0] - cx;
-        const dy = item[1] - cy;
-        const d = Math.hypot(dx, dy);
-
-        let fx = 0, fy = 0;
-        if (d < R && d > 0.1 && cursorActive) {
-          const strength = ((1 - d / R) ** 2) * (data.scene.cursorForce || 5200) / d;
-          fx += dx * strength; fy += dy * strength;
-        }
-
-        /* Пружина возврата */
-        const k = data.scene.springK || 3.4;
+        const screen = project(item);
         const off = offsetsRef.current[i];
-        off.x = off.x * 0.85 - fx * 0.0005 + off.x * (1 - 0.85);
-        off.y = off.y * 0.85 - fy * 0.0005 + off.y * (1 - 0.85);
 
-        const screen = project([item[0], item[1], item[2]]);
-        const depthFactor = Math.max(0, 1 - (camZ + item[2]) / (camZ + 1.5));
-        const size = Math.max(1.8, 2.8 * depthFactor);
+        /* Отталкивание курсором: (1-d/R)²·F/d от курсора, монотонно к 0 на границе R;
+           сравнение в экранных координатах — одни единицы у частиц и курсора */
+        const dxp = screen[0] + off.x - mcx;
+        const dyp = screen[1] + off.y - mcy;
+        const d = Math.hypot(dxp, dyp);
+        let fx = 0, fy = 0;
+        if (cursorActive && d < R && d > 0.001) {
+          const falloff = 1 - d / R;
+          const push = falloff * falloff * cursorForce / Math.max(d, 24);
+          fx = (dxp / d) * push;
+          fy = (dyp / d) * push;
+        }
+        /* Пружина возврата к нулю + отталкивание */
+        off.x = (off.x + fx * pushGain) * retain;
+        off.y = (off.y + fy * pushGain) * retain;
 
-        /* Цвет: покой → акцент, выбор → оттенок узла */
-        const restColorFinal = selectedNodes.size > 0 && !isSelected
-          ? restColor(sceneParams.accentHex, sceneParams.theme).replace(/[^,]+(?=%)/, '0.32')
-          : restColorStr;
+        const depthNorm = Math.min(1, Math.max(0, (item[2] + 1.6) / 3.6));
+        const size = 1.8 + depthNorm * 1.0; // 1.8..2.8 px
+        const nodeHue = data.nodes[nodeIdx]?.hue ?? 200;
+        const anySelected = selectedNodes.size > 0;
 
-        ctx.fillStyle = isSelected
-          ? `hsl(${data.nodes[nodeIdx]?.hue ?? 200}, 95%, ${65 + depthFactor * 20}%)`
-          : restColorFinal;
-
+        ctx.globalAlpha = anySelected && !isSelected ? 0.32 : 0.55 + depthNorm * 0.45;
+        ctx.fillStyle = isSelected ? hslaStr(nodeHue, 95, 65 + depthNorm * 20, 1) : restColorStr;
         if (isSelected) {
           ctx.shadowBlur = 10;
           ctx.shadowColor = sceneParams.theme === 'light'
-            ? `hsl(${data.nodes[nodeIdx]?.hue ?? 200}, 95%, ${Math.max((data.nodes[nodeIdx]?.hue ?? 200) * 0.45, 15)}%)`
-            : `hsl(${data.nodes[nodeIdx]?.hue ?? 200}, 95%, 80%)`;
-        } else if (selectedNodes.size > 0) {
-          ctx.globalAlpha = 0.32;
+            ? hslaStr(nodeHue, 95, Math.max(nodeHue * 0.45, 15), 1)
+            : hslaStr(nodeHue, 95, 80, 1);
+        } else {
+          ctx.shadowBlur = 0;
         }
-
-        if (depthFactor > 0) {
-          ctx.beginPath();
-          ctx.arc(screen[0] + off.x, screen[1] + off.y, size / 2, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        ctx.beginPath();
+        ctx.arc(screen[0] + off.x, screen[1] + off.y, size / 2, 0, Math.PI * 2);
+        ctx.fill();
 
         /* ── Сбор статистики для приборов (EQ + Locus) ── */
         const hist = sceneSnapshot.depthHistograms[nodeIdx];
@@ -533,30 +551,28 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
           const depthBin = Math.min(5, Math.max(0, Math.floor((5 * (item[2] + 1) / 2))));
           hist.bins[depthBin]++;
         }
-
         const stats = sceneSnapshot.nodeStats[nodeIdx];
-        if (stats && depthFactor > 0) {
+        if (stats) {
           stats.centroid[0] += screen[0] + off.x;
           stats.centroid[1] += screen[1] + off.y;
           stats.count++;
-          stats.hue = data.nodes[nodeIdx]?.hue ?? 200;
-          stats.energy = (data.nodes[nodeIdx]?.load || 0) * (data.nodes[nodeIdx]?.voltage || 0) * (stats.count);
+          stats.hue = nodeHue;
+          stats.energy = (data.nodes[nodeIdx]?.load || 0) * (data.nodes[nodeIdx]?.voltage || 0) * stats.count;
         }
       }
 
-      ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
 
       /* ── Финализация статистики (центроиды, дисперсия, эллипс) ── */
       for (let ni = 0; ni < nodeCount; ni++) {
         const s = sceneSnapshot.nodeStats[ni];
         if (s.count > 1) {
           s.centroid = [s.centroid[0] / s.count, s.centroid[1] / s.count] as [number, number];
-          // Второй проход: вычислить дисперсию и ковариацию
           let sumX2 = 0, sumY2 = 0, sumXY = 0;
-          for (const item of ordered) {
-            const ni2 = nodeOfParticle(item.i, pc);
-            if (ni2 !== ni) continue;
-            const screen = project([item[0], item[1], item[2]]);
+          for (const i of order) {
+            if (nodeOfParticle(i, pc) !== ni) continue;
+            const screen = project(rotated[i]);
             const dx = screen[0] - s.centroid[0];
             const dy = screen[1] - s.centroid[1];
             sumX2 += dx * dx; sumY2 += dy * dy; sumXY += dx * dy;
@@ -573,86 +589,87 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
         }
       }
 
-      /* ── Связи: градиентная прозрачность + мерцание ── */
-      const densityCutoff = sceneParams.linkDensity * 1.0;
-      let linkIdx = 0;
+      /* ── Связи: градиентная прозрачность + мерцание ──
+         cutoff ≥ 0.001 (защита от деления на ноль при плотности 0),
+         alpha клампится в [0;1] внутри hslaStr — NaN не доходит до addColorStop. */
       ctx.globalCompositeOperation = 'lighter';
+      const densityCutoff = Math.max(sceneParams.linkDensity, 0.001);
+      const maxPerNode = Math.max(1, Math.min(8, data.linkStyle?.maxPerNode ?? 5));
+      const phases = linkPhasesRef.current;
+      let linkIdx = 0;
 
       for (let i = 0; i < pts.length; i++) {
-        if (dist3(pts[i], [cx, cy, 0]) > R * 2.2) continue;
-        for (let j = i + 1; j < Math.min(i + 6, pts.length); j++) {
+        const jEnd = Math.min(i + 1 + maxPerNode, pts.length);
+        for (let j = i + 1; j < jEnd; j++) {
           const d3 = dist3(pts[i], pts[j]);
           if (d3 >= densityCutoff) continue;
 
           const si = project(pts[i]);
           const sj = project(pts[j]);
           const piNodeIdx = nodeOfParticle(i, pc);
+          const isSelectedLink = selectedNodes.size > 0
+            && selectedNodes.has(`NX-${String(piNodeIdx + 1).padStart(2, '0')}`);
 
-          /* Цвет связи: покой → акцент, выбор → оттенок узла */
-          let linkColor: string;
-          if (selectedNodes.size > 0 && selectedNodes.has(`NX-${String(piNodeIdx + 1).padStart(2, '0')}`)) {
-            const hue = data.nodes[piNodeIdx]?.hue ?? 200;
-            linkColor = `hsla(${hue}, 85%, 75%, `;
-          } else {
-            linkColor = `hsla(${accentHsl[0]}, ${accentHsl[1]}%, ${sceneParams.theme === 'light' ? Math.max(accentHsl[2] * 0.45, 12) : accentHsl[2]}%, `;
-          }
+          const lh = isSelectedLink ? (data.nodes[piNodeIdx]?.hue ?? 200) : accentHsl[0];
+          const ls = isSelectedLink ? 85 : accentHsl[1];
+          const ll = isSelectedLink ? 75 : (sceneParams.theme === 'light' ? lightInk(accentHsl[2]) : accentHsl[2]);
 
-          const alpha = 0.42 * (1 - d3 / densityCutoff) + Math.sin(time * sceneParams.pulseHz + linkPhasesRef.current[linkIdx]) * 0.04;
+          const phase = phases.length > 0 ? phases[linkIdx % phases.length] : 0;
+          const alpha = 0.42 * (1 - d3 / densityCutoff) + Math.sin(time * sceneParams.pulseHz + phase) * 0.04;
+          const aMid = Math.min(1, Math.max(0, alpha * 0.25));
 
           const grad = ctx.createLinearGradient(si[0], si[1], sj[0], sj[1]);
-          grad.addColorStop(0,   `${linkColor}${Math.max(alpha, 0)})`);
-          grad.addColorStop(0.5, `${linkColor}${alpha * 0.25})`);
-          grad.addColorStop(1,   `${linkColor}${Math.max(alpha, 0)})`);
+          grad.addColorStop(0, hslaStr(lh, ls, ll, alpha));
+          grad.addColorStop(0.5, hslaStr(lh, ls, ll, aMid));
+          grad.addColorStop(1, hslaStr(lh, ls, ll, alpha));
 
-          ctx.strokeStyle = grad; ctx.lineWidth = 1.2;
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 1.2;
           ctx.beginPath(); ctx.moveTo(si[0], si[1]); ctx.lineTo(sj[0], sj[1]); ctx.stroke();
           linkIdx++;
         }
       }
+      ctx.globalCompositeOperation = 'source-over';
 
       /* ── Фоновое свечение (на акценте) ── */
-      if (!cursorActive) {
-        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 300);
-        grad.addColorStop(0, `hsla(${accentHsl[0]}, ${accentHsl[1]}%, ${sceneParams.theme === 'light' ? '20' : '60'}%, 0.06)`);
-        grad.addColorStop(1, `hsla(${accentHsl[0]}, ${accentHsl[1]}%, ${sceneParams.theme === 'light' ? '12' : '30'}%, 0)`);
-        ctx.fillStyle = grad;
-        ctx.fillRect(-canvas.offsetWidth / 2, -canvas.offsetHeight / 2, canvas.offsetWidth, canvas.offsetHeight);
-        ctx.globalCompositeOperation = 'source-over';
-      }
+      const glowL = sceneParams.theme === 'light' ? 20 : 60;
+      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 300);
+      grad.addColorStop(0, hslaStr(accentHsl[0], accentHsl[1], glowL, 0.06));
+      grad.addColorStop(1, hslaStr(accentHsl[0], accentHsl[1], glowL, 0));
+      ctx.fillStyle = grad;
+      ctx.fillRect(-canvas.offsetWidth / 2, -canvas.offsetHeight / 2, canvas.offsetWidth, canvas.offsetHeight);
 
       /* ── Кольцо-подсказка курсора (на акценте) ── */
       if (cursorActive) {
         const ringRadius = Math.min(R, 120);
         const pulse = 1 + Math.sin(time * 2) * 0.03;
-        ctx.strokeStyle = `hsla(${accentHsl[0]}, ${accentHsl[1]}%, ${sceneParams.theme === 'light' ? Math.max(accentHsl[2] * 0.45, 12) : accentHsl[2]}%, 0.45)`;
+        ctx.strokeStyle = hslaStr(accentHsl[0], accentHsl[1], sceneParams.theme === 'light' ? lightInk(accentHsl[2]) : accentHsl[2], 0.45);
         ctx.lineWidth = 1;
         ctx.setLineDash([2, 4]);
         ctx.beginPath();
-        ctx.arc(cx, cy, ringRadius * pulse, 0, Math.PI * 2);
+        ctx.arc(mcx, mcy, ringRadius * pulse, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
       }
 
-      /* ── Ударная волна (на акценте, ~0.7с) ── */
+      /* ── Ударная волна по клику (~0.7 с, от точки клика, на акценте) ── */
       for (let k = wavesRef.current.length - 1; k >= 0; k--) {
         const w = wavesRef.current[k];
         w.age += 1 / 60;
         const life = 0.7;
         if (w.age > life) { wavesRef.current.splice(k, 1); continue; }
 
-        const progress = w.age / life;
-        const radius = w.age * 320 * (1 - progress * 0.9);
-        const alpha = (1 - progress) * 0.35;
+        const p = w.age / life;
+        const radius = 8 + p * R * 1.1;      // растёт от точки клика
+        const alpha = (1 - p) * 0.5;          // затухает до нуля
         const wcx = w.x - rect.left - canvas.offsetWidth / 2;
         const wcy = w.y - rect.top - canvas.offsetHeight / 2;
 
-        ctx.strokeStyle = `hsla(${accentHsl[0]}, ${accentHsl[1]}%, ${sceneParams.theme === 'light' ? Math.max(accentHsl[2] * 0.45, 12) : '75'}%, ${alpha})`;
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([3, 5]);
+        ctx.strokeStyle = hslaStr(accentHsl[0], accentHsl[1], sceneParams.theme === 'light' ? lightInk(accentHsl[2]) : 75, alpha);
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(wcx, wcy, radius, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.setLineDash([]);
       }
 
       ctx.restore();
@@ -663,23 +680,28 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
     return () => { window.removeEventListener('resize', resize); cancelAnimationFrame(frameId); };
   }, [data, selectedNodes, sceneParams]);
 
-  /* ── Обработчики курсора и клика (через рефы — без замыканий) ── */
+  /* ── Обработчики курсора и клика — на самом canvas ── */
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return;
     cursorPosRef.current = { x: e.clientX, y: e.clientY };
     cursorInRef.current = true;
   };
 
   const handlePointerLeave = () => { cursorInRef.current = false; };
 
-  const handleClick = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     wavesRef.current.push({ x: e.clientX, y: e.clientY, age: 0 });
+    if (wavesRef.current.length > 12) wavesRef.current.splice(0, wavesRef.current.length - 12);
   };
 
   return (
-    <main className="qnc-scene" onPointerMove={handlePointerMove} onPointerLeave={handlePointerLeave} onClick={handleClick}>
-      <canvas ref={canvasRef} className="qnc-canvas-2d" />
+    <main className="qnc-scene">
+      <canvas
+        ref={canvasRef}
+        className="qnc-canvas-2d"
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
+        onClick={handleClick}
+      />
     </main>
   );
 }

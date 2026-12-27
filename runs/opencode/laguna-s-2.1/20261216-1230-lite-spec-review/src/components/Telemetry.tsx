@@ -4,7 +4,6 @@ import { sceneSnapshot } from '../lib/sceneStore';
 interface SceneData {
   channels: Array<{ id: string; label: string; color: string; character: string }>;
   nodes: Array<{ id: string; name: string; voltage: number; load: number; hue: number; hex?: string }>;
-  scene: { pulseHz?: number };
 }
 
 interface TelemetryProps {
@@ -50,7 +49,7 @@ export default function Telemetry({ data, selectedNodes, pulseHz, activePresetId
       {/* 3. ЭКВАЛАЙЗЕР-СПЕКТРОГРАФ — самый крупный блок */}
       <EqualizerWidget
         data={data} selectedNodes={selectedNodes}
-        accentHex={accentHex} theme={theme} speed={data.scene?.pulseHz || 1.2}
+        accentHex={accentHex} theme={theme} speed={pulseHz}
       />
 
       {/* 4. ЛОКУС РАСПРЕДЕЛЕНИЯ ЭНЕРГИИ */}

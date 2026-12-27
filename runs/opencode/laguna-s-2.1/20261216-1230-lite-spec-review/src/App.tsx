@@ -45,12 +45,14 @@ const THEME_VARS: Record<string, Record<string, string>> = {
     '--border': 'rgba(255,255,255,0.06)', '--ink': '#d4d9e3',
     '--muted': '#6b728a', '--scroll-track': 'rgba(255,255,255,0.03)',
     '--canvas-bg': '#05070c', '--grid': 'rgba(255,255,255,0.16)',
+    '--track': 'rgba(255,255,255,0.22)',
   },
   light: {
     '--bg': '#f4f6fa', '--panel': '#e9eef7',
     '--border': '#b3c2d3', '--ink': '#1a202c',
     '--muted': '#8a8f9d', '--scroll-track': 'rgba(0,0,0,0.04)',
     '--canvas-bg': '#e9eef7', '--grid': 'rgba(0, 0, 0, 0.34)',
+    '--track': 'rgba(20,40,70,0.28)',
   },
 };
 

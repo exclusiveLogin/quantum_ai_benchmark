@@ -33,7 +33,6 @@ export default function Inspector({ nodes, selectedNodes, toggleNode, clearSelec
               className={`qnc-node-row ${selected ? 'qnc-node-row--selected' : ''}`}
               onClick={() => toggleNode(node.id)}
               data-selected={selected || undefined}
-              style={{ '--hue': hue }}
             >
               <span className="qnc-node-id"  style={{ color: `hsl(${hue},85%,70%)` }}>{node.id}</span>
               <span className="qnc-node-name">{node.name}</span>

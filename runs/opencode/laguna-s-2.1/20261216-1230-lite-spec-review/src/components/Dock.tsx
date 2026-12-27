@@ -41,7 +41,6 @@ export default function Dock({ data, speed, setSpeed, linkDensity, setLinkDensit
             key={p.id}
             className={`qnc-preset-btn ${activePresetId === p.id ? 'qnc-preset-btn--active' : ''}`}
             onClick={() => applyPreset(p)}
-            style={{ '--preset-accent': p.accent }}
           >
             <span className="qnc-preset-dot" style={{ background: p.accent }} />
             {p.label}
@@ -60,18 +59,24 @@ export default function Dock({ data, speed, setSpeed, linkDensity, setLinkDensit
   );
 }
 
-/** Универсальный слайдер с подписью и значением. */
+/** Универсальный слайдер с подписью и значением.
+ *  Трек видим всегда: заполненная часть — акцентом через CSS-var --fill,
+ *  бегунок крупный (14 px), зона клика высокая (18 px). */
 function Slider({ label, value, min, max, step, format, onChange }: {
   label: string; value: number; min: number; max: number; step: number;
   format: (v: number) => string; onChange: (v: number) => void;
 }) {
+  const span = Math.max(max - min, 0.0001);
+  const pct = Math.min(100, Math.max(0, ((value - min) / span) * 100));
   return (
     <div className="qnc-slider">
       <label className="qnc-slider-label">{label}</label>
       <div className="qnc-slider-row">
         <input type="range" min={min} max={max} step={step} value={value}
           onChange={(e) => onChange(parseFloat(e.target.value))}
-          className="qnc-slider-input" style={{ '--accent': 'var(--accent)' }} />
+          className="qnc-slider-input"
+          aria-label={label}
+          style={{ '--fill': `${pct}%` } as unknown as React.CSSProperties} />
         <span className="qnc-slider-value">{format(value)}</span>
       </div>
     </div>
