@@ -114,7 +114,10 @@ const clickCard = (i) => page.evaluate(idx => document.querySelectorAll('.qnc-to
 console.log('== обход топологий ==');
 for (let i = 0; i < TOPOLOGIES.length; i++) {
   await clickCard(i);
-  await sleep(1700); // морфинг 850 мс + запас
+  // Морфинг 850 мс, затем пауза ≥1200 мс до стабилизации наклона камеры:
+  // кадр topo-*.png снимается итоговый (целевой ракурс топологии),
+  // а не переходный/осевой, при котором формы читаются кольцами.
+  await sleep(850 + 1200);
   const m = await measure();
   const zone = Math.min(m.w, m.h);
   const dims = Math.max(m.maxX - m.minX, m.maxY - m.minY);

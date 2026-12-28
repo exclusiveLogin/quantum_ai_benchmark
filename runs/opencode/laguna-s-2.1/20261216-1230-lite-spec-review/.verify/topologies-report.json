@@ -1,183 +1,183 @@
 {
   "gates": {
     "topologies-centered-scaled": {
-      "ok": true
+      "ok": false
     },
     "ring-follows-cursor": {
       "ok": true,
-      "pixels1": 880,
-      "pixels2": 944,
+      "pixels1": 1347,
+      "pixels2": 2803,
       "err1": {
-        "x": 7.5,
-        "y": -8.5
+        "x": 4,
+        "y": 2.5
       },
       "err2": {
-        "x": -1,
-        "y": -3
+        "x": -7,
+        "y": -6
       }
     },
     "wave-at-click": {
       "ok": true,
-      "pixels": 912,
+      "pixels": 6205,
       "err": {
-        "x": 12.5,
-        "y": -9.5
+        "x": -0.5,
+        "y": 0
       }
     },
     "offsets-reset-on-topology-change": {
       "ok": true,
-      "dimRatio": 0.965,
+      "dimRatio": 1.022,
       "centerErr": {
-        "x": -6,
-        "y": 1
+        "x": 1,
+        "y": 0
       },
-      "cleanSpherePct": 56.4,
-      "displacedSpherePct": 56.2
+      "cleanSpherePct": 56.1,
+      "displacedSpherePct": 56.4
     }
   },
   "topologies": [
     {
       "id": "sphere",
       "pctZone": 56.2,
-      "offXpct": -0.15,
+      "offXpct": 0.08,
       "offYpct": -0.15,
-      "lit": 2807,
+      "lit": 2687,
       "ok": true
     },
     {
       "id": "torus",
-      "pctZone": 56.4,
-      "offXpct": 0.08,
-      "offYpct": 3.5,
-      "lit": 5948,
+      "pctZone": 62.2,
+      "offXpct": -0.08,
+      "offYpct": 3.12,
+      "lit": 5367,
       "ok": true
     },
     {
       "id": "disc",
-      "pctZone": 57.3,
-      "offXpct": -0.08,
-      "offYpct": 3.42,
-      "lit": 3134,
+      "pctZone": 50.6,
+      "offXpct": 1.75,
+      "offYpct": 1.9,
+      "lit": 3998,
       "ok": true
     },
     {
       "id": "helix",
-      "pctZone": 58.8,
-      "offXpct": 0.99,
-      "offYpct": 0.84,
-      "lit": 8255,
+      "pctZone": 58.4,
+      "offXpct": -0.46,
+      "offYpct": 1.82,
+      "lit": 5106,
       "ok": true
     },
     {
       "id": "bundle",
-      "pctZone": 61.9,
-      "offXpct": -3.88,
-      "offYpct": 1.67,
-      "lit": 11013,
+      "pctZone": 52.3,
+      "offXpct": -2.74,
+      "offYpct": 0.84,
+      "lit": 5609,
       "ok": true
     },
     {
       "id": "bundle-broken",
-      "pctZone": 61.1,
-      "offXpct": -1.98,
-      "offYpct": 1.98,
-      "lit": 3965,
+      "pctZone": 51.7,
+      "offXpct": -1.37,
+      "offYpct": 0.46,
+      "lit": 3206,
       "ok": true
     },
     {
       "id": "fractal-tree",
-      "pctZone": 61.7,
-      "offXpct": 0.61,
-      "offYpct": -0.3,
-      "lit": 8661,
+      "pctZone": 57.4,
+      "offXpct": -0.61,
+      "offYpct": -4.26,
+      "lit": 6517,
       "ok": true
     },
     {
       "id": "fractal-shell",
       "pctZone": 55.9,
-      "offXpct": -0.61,
-      "offYpct": -0.3,
-      "lit": 4372,
+      "offXpct": 0,
+      "offYpct": 0,
+      "lit": 4904,
       "ok": true
     },
     {
       "id": "fractal-snowflake",
-      "pctZone": 56.5,
-      "offXpct": -1.22,
-      "offYpct": -0.76,
-      "lit": 6388,
+      "pctZone": 54.3,
+      "offXpct": -4.26,
+      "offYpct": -2.2,
+      "lit": 5153,
       "ok": true
     },
     {
       "id": "fractal-tetra",
-      "pctZone": 60.5,
-      "offXpct": -0.46,
-      "offYpct": 1.22,
-      "lit": 9923,
-      "ok": true
+      "pctZone": 42.4,
+      "offXpct": -7.37,
+      "offYpct": -2.51,
+      "lit": 8390,
+      "ok": false
     },
     {
       "id": "shard-field",
-      "pctZone": 61.1,
-      "offXpct": -4.41,
-      "offYpct": -2.28,
-      "lit": 8473,
+      "pctZone": 47.9,
+      "offXpct": 0,
+      "offYpct": 2.66,
+      "lit": 9159,
       "ok": true
     },
     {
       "id": "vortex",
-      "pctZone": 60.9,
-      "offXpct": -2.51,
-      "offYpct": 0.3,
-      "lit": 9894,
+      "pctZone": 55.8,
+      "offXpct": -0.08,
+      "offYpct": 6,
+      "lit": 4508,
       "ok": true
     },
     {
       "id": "lattice-cube",
-      "pctZone": 53,
-      "offXpct": -2.2,
-      "offYpct": -0.91,
-      "lit": 3127,
+      "pctZone": 57.4,
+      "offXpct": -0.3,
+      "offYpct": 3.34,
+      "lit": 4421,
       "ok": true
     },
     {
       "id": "nebula",
-      "pctZone": 61.2,
-      "offXpct": -0.76,
-      "offYpct": -0.23,
-      "lit": 2429,
+      "pctZone": 60.6,
+      "offXpct": 0.76,
+      "offYpct": 1.14,
+      "lit": 3318,
       "ok": true
     }
   ],
   "ring": {
-    "pixels1": 880,
-    "pixels2": 944,
+    "pixels1": 1347,
+    "pixels2": 2803,
     "err1": {
-      "x": 7.5,
-      "y": -8.5
+      "x": 4,
+      "y": 2.5
     },
     "err2": {
-      "x": -1,
-      "y": -3
+      "x": -7,
+      "y": -6
     },
     "ok": true
   },
   "wave": {
-    "pixels": 912,
+    "pixels": 6205,
     "err": {
-      "x": 12.5,
-      "y": -9.5
+      "x": -0.5,
+      "y": 0
     },
     "ok": true
   },
   "chain": {
-    "dimRatio": 0.965,
+    "dimRatio": 1.022,
     "centerErr": {
-      "x": -6,
-      "y": 1
+      "x": 1,
+      "y": 0
     },
-    "cleanSpherePct": 56.4,
-    "displacedSpherePct": 56.2,
+    "cleanSpherePct": 56.1,
+    "displacedSpherePct": 56.4,
     "ok": true
   }
 }

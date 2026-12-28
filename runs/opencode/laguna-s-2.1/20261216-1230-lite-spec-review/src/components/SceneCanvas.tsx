@@ -65,21 +65,23 @@ function easeInOut(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 }
 
-/** Угол камеры (наклон вокруг X) для каждой топологии. helix/bundle получили наклон:
-   без него цилиндр/виток вдоль z читаются плоской фигурой, а не 3D-объектом. */
+/** Угол камеры (наклон вокруг X) для каждой топологии. Осевые формы (helix/bundle/
+   bundle-broken/vortex) смотрят почти вбок: анфас вдоль оси превращает цилиндр/воронку
+   в «концентрические окружности», форма не читается (MATH.md §6). */
 const CAMERA_TILT: Record<string, number> = {
-  sphere: 0.3, torus: 0.8, disc: 1.2, helix: 0.4, bundle: 0.5, 'bundle-broken': 0.6,
+  sphere: 0.3, torus: 0.8, disc: 1.2, helix: 1.25, bundle: 1.2, 'bundle-broken': 1.2,
   'fractal-tree': 0.5, 'fractal-shell': 0.4, 'fractal-snowflake': 0.3, 'fractal-tetra': 0.6,
-  'shard-field': 0.5, vortex: 1.0, 'lattice-cube': 0.6, nebula: 0.4,
+  'shard-field': 0.5, vortex: 1.15, 'lattice-cube': 0.6, nebula: 0.4,
 };
 
 /** Мировой радиус после нормализации (подгонка под ≈50–60 % зоны сцены:
-   проекция зависит от силуэта формы — дереву/цилиндру нужен больший множитель).
-   Подобран численно: медиана экранного bbox по обороту камеры ∈ [52;59] %. */
+   проекция зависит от силуэта формы — дереву/воронке нужен больший множитель).
+   Подобран численно (topo-sim3): медиана экранного bbox по обороту камеры ∈ [52;57] %.
+   Для shard/lattice множитель согласован ещё и со структурой связей (cutoff 0.55). */
 const TOPO_SCALE: Record<string, number> = {
-  sphere: 1.14, torus: 1.15, disc: 1.18, helix: 1.24, bundle: 1.38, 'bundle-broken': 1.29,
-  vortex: 1.33, 'fractal-tree': 1.27, 'fractal-shell': 1.16, 'fractal-snowflake': 1.18,
-  'fractal-tetra': 1.26, 'shard-field': 1.7, 'lattice-cube': 1.35, nebula: 1.25,
+  sphere: 1.14, torus: 1.27, disc: 1.25, helix: 1.21, bundle: 1.29, 'bundle-broken': 1.24,
+  vortex: 1.37, 'fractal-tree': 1.29, 'fractal-shell': 1.14, 'fractal-snowflake': 1.19,
+  'fractal-tetra': 1.25, 'shard-field': 1.2, 'lattice-cube': 1.28, nebula: 1.41,
 };
 
 /** Центрирование по bbox (сдвиг формы в начало координат) + изотропный масштаб:
@@ -120,22 +122,35 @@ function fibonacciSphere(n: number): P3[] {
 }
 
 function torusPoints(n: number): P3[] {
-  const R = 0.6, r = 0.25;
+  const R = 0.62, r = 0.27;
   const pts: P3[] = [];
+  /* Структурированная решётка NR×6 на поверхности тора: угол трубки НЕ функция азимута
+     (раньше b=1.618·a — все точки ложились на одномерную «волнистую окружность»,
+     бублик читался тонким эллипсом без толщины). Соседи по кольцу (дуга 0.16) и по
+     трубке (0.28) внутри cutoff 0.55 — связи образуют сетку по поверхности бублика. */
+  const NT = 6;
+  const NR = Math.max(3, Math.ceil(n / NT));
   for (let i = 0; i < n; i++) {
-    const t1 = (i / n) * Math.PI * 2;
-    const t2 = ((i / n) * 37) % (Math.PI * 2);
-    pts.push([(R + r * Math.cos(t1)) * Math.cos(t2), r * Math.sin(t1), (R + r * Math.cos(t1)) * Math.sin(t2)]);
+    const ir = i % NR;
+    const it = Math.floor(i / NR) % NT;
+    const a = (ir / NR) * Math.PI * 2;
+    const b = (it / NT) * Math.PI * 2;
+    const ring = R + r * Math.cos(b);
+    pts.push([ring * Math.cos(a), r * Math.sin(b), ring * Math.sin(a)]);
   }
   return pts;
 }
 
 function discSpiral(n: number): P3[] {
   const pts: P3[] = [];
+  /* Золотая спираль r=f, 1.618 витка: радиальный шаг между пересечениями луча
+     равен 1/1.618 = 0.62 > cutoff 0.55 — межвитковая цепочка звеньев не образуется,
+     прямая-артефакт через весь диск исчезает. Сама спираль читается сплошной
+     яркой линией (шаг точек вдоль arms ~0.03), межвитковых связей нет вовсе. */
   for (let i = 0; i < n; i++) {
-    const f = i / n;
-    const r = Math.sqrt(f);
-    const a = f * Math.PI * 2 * 5.3;
+    const f = i / (n - 1);
+    const r = f;
+    const a = f * Math.PI * 2 * 1.618;
     pts.push([Math.cos(a) * r, 0, Math.sin(a) * r]);
   }
   return pts;
@@ -194,14 +209,16 @@ function bundleBrokenPoints(n: number): P3[] {
   return pts.slice(0, n);
 }
 
-/** Вихрь — спиральная воронка, сходящаяся к горловине. */
+/** Вихрь — спиральная воронка, сходящаяся к горловине. Выше и уже прежней
+    (h 2.2 при устье d 1.1 против h 1.5 при d 1.4): приземистая воронка при любом
+    ракурсе читалась «концентрическими кольцами», а не воронкой. */
 function vortexPoints(n: number): P3[] {
   const pts: P3[] = [];
   for (let i = 0; i < n; i++) {
-    const t = i / n;
-    const r = 0.7 * (1 - t * 0.8);
-    const angle = t * Math.PI * 2 * 5;
-    const z = (t - 0.5) * 1.5;
+    const t = i / (n - 1);
+    const r = 0.55 * (1 - t * 0.85);
+    const angle = t * Math.PI * 2 * 6;
+    const z = (t - 0.5) * 2.2;
     pts.push([Math.cos(angle) * r, Math.sin(angle) * r, z]);
   }
   return pts;
@@ -216,7 +233,7 @@ function fractalTreePoints(n: number): P3[] {
     pts.push([pos[0], pos[1], pos[2]]); remaining--;
     const newLen = len * 0.6;
     for (let b = 0; b < 3; b++) {
-      const a = (b - 1) * 0.45;
+      const a = (b - 1) * 0.35; // было 0.45: боковые ветви шли ниже горизонта, крона читалась «чашей»
       const dx = dir[0] * Math.cos(a) - dir[1] * Math.sin(a);
       const dy = dir[0] * Math.sin(a) + dir[1] * Math.cos(a);
       const next: P3 = [pos[0] + dx * newLen, pos[1] + dy * newLen, pos[2]];
@@ -224,21 +241,31 @@ function fractalTreePoints(n: number): P3[] {
     }
   }
   branch([0, -0.8, 0], [0, 1, 0], 0.5, 5);
-  while (pts.length < n) pts.push([0, 0, 0]);
+  const treeCount = pts.length;
+  /* Добивка — вдоль ствола (прежде кучей в (0,0,0) — тёмное пятно вне силуэта дерева). */
+  while (pts.length < n) {
+    const f = (pts.length - treeCount) / Math.max(1, n - treeCount);
+    pts.push([0, -0.8 + 0.8 * f, 0]);
+  }
   return pts.slice(0, n);
 }
 
 /** Фрактальная оболочка — вложенные сферы, каждая ~вдвое меньше. */
 function fractalShellPoints(n: number): P3[] {
   const pts: P3[] = [];
-  const shells = 4;
-  const perShell = Math.max(1, Math.floor(n / shells));
+  /* Радиусы делятся пополам (0.7/0.35/0.175/0.09), доли точек 50/25/15/10 % —
+     прежде убывали линейно (0.7/0.55/0.4/0.26) и внутренние сферы сливались
+     в сплошной шар, вложенность не читалась. */
+  const radii = [0.7, 0.35, 0.175, 0.09];
+  const fractions = [0.5, 0.25, 0.15, 0.1];
   const phi = Math.PI * (3 - Math.sqrt(5));
-  for (let s = 0; s < shells; s++) {
-    const r = 0.7 * (1 - s * 0.22);
-    for (let i = 0; i < perShell; i++) {
-      const y = 1 - (i / (perShell - 1)) * 2;
-      const rad = Math.sqrt(1 - y * y);
+  let idx = 0;
+  for (let s = 0; s < 4; s++) {
+    const cnt = Math.max(4, Math.round(n * fractions[s]));
+    const r = radii[s];
+    for (let i = 0; i < cnt && idx < n; i++, idx++) {
+      const y = 1 - (i / Math.max(1, cnt - 1)) * 2;
+      const rad = Math.sqrt(Math.max(0, 1 - y * y));
       pts.push([Math.cos(phi * i) * rad * r, y * r, Math.sin(phi * i) * rad * r]);
     }
   }
@@ -295,47 +322,88 @@ function fractalTetraPoints(n: number): P3[] {
   return pts.slice(0, n);
 }
 
-/** Поле осколков — плотные сгустки с редкими длинными связями. */
+/** Поле осколков — 9 плотных сгустков по золотой спирали + редкие длинные связи.
+    Сгустки на сфере R=0.55 при радиусе сгустка 0.18: после нормализации зазор между
+    ближайшими парами ≈0.47 < cutoff 0.55 (связываются 2-3 ближайшие пары — «редкие
+    длинные связи» из §6), остальные пары — за cutoff. Прежняя цепочка сгустков по линии
+    давала разнобойные точки без связей. Детерминированный ГПСЧ — воспроизводимость кадров. */
 function shardFieldPoints(n: number): P3[] {
-  const pts: P3[] = [];
-  const shards = 6;
-  const perShard = Math.max(1, Math.floor(n / shards));
+  const shards = 9, R = 0.55, cr = 0.18;
+  let seed = 42;
+  const rnd = (): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const phi = Math.PI * (3 - Math.sqrt(5));
+  const centers: P3[] = [];
   for (let s = 0; s < shards; s++) {
-    const cx = (s / shards * 2 - 1) * 0.6;
-    const cy = (((s * 0.7) % 1) * 2 - 1) * 0.5;
-    const cz = (((s * 1.3) % 1) * 2 - 1) * 0.5;
-    for (let i = 0; i < perShard; i++) {
-      const r = 0.08 * Math.sqrt(Math.random());
-      const ang = Math.random() * Math.PI * 2;
-      pts.push([cx + Math.cos(ang) * r, cy + Math.sin(ang) * r, cz + (Math.random() - 0.5) * 0.1]);
+    const y = 1 - (2 * s + 1) / shards;
+    const r = Math.sqrt(1 - y * y);
+    const g = phi * s;
+    centers.push([r * Math.cos(g) * R, y * R, r * Math.sin(g) * R]);
+  }
+  const ball = (c: P3): P3 => {
+    const rr = cr * Math.cbrt(rnd());
+    const th = Math.acos(2 * rnd() - 1);
+    const ph = rnd() * Math.PI * 2;
+    return [c[0] + rr * Math.sin(th) * Math.cos(ph), c[1] + rr * Math.cos(th), c[2] + rr * Math.sin(th) * Math.sin(ph)];
+  };
+  const pts: P3[] = [];
+  for (const c of centers) {
+    for (let i = 0; i < Math.floor(n / shards); i++) pts.push(ball(c));
+  }
+  while (pts.length < n) pts.push(ball(centers[Math.floor(rnd() * shards)]));
+  return pts.slice(0, n);
+}
+
+/** Ближайшая-кубическая упаковка сетки: a·b·c = n (кубичность, аспект ≤2.6), иначе
+    a×a×c с частичным верхним слоем. Прежний ceil(cbrt) оставлял до 30 % пустых узлов
+    (150 точек в сетке 6×6×6) — решётка читалась дырявой. Шаг 1 (мировой): после
+    нормализации TOPO_SCALE 1.28 → шаг ≈0.34 < cutoff 0.55, рёбра по осям связываются,
+    диагонали (0.48 и 0.59) — почти нет (α≤0.06). */
+function latticeDims(n: number): [number, number, number] {
+  let best: [number, number, number] | null = null;
+  let bestQ = -1;
+  for (let a = Math.floor(Math.cbrt(n)) + 1; a >= 2; a--) {
+    if (n % a !== 0) continue;
+    const m = n / a;
+    for (let b = a; b <= m && b * b <= m * 2 + 1; b++) {
+      if (m % b !== 0) continue;
+      const c = m / b;
+      if (c < b || c / b > 2.6) continue;
+      const q = a / c; // кубичность: чем ближе a к c, тем «кубичнее» коробка
+      if (q > bestQ) { bestQ = q; best = [a, b, c]; }
     }
   }
-  while (pts.length < n) pts.push([0, 0, 0]);
-  return pts.slice(0, n);
+  if (best) return best;
+  const a = Math.max(2, Math.round(Math.cbrt(n)));
+  return [a, a, Math.ceil(n / (a * a))];
 }
 
 /** Трёхмерная решётка с рёбрами строго по осям. */
 function latticeCubePoints(n: number): P3[] {
+  const [A, B, C] = latticeDims(n);
   const pts: P3[] = [];
-  const side = Math.ceil(Math.cbrt(n));
-  for (let i = 0; i < side && pts.length < n; i++) {
-    for (let j = 0; j < side && pts.length < n; j++) {
-      for (let k = 0; k < side && pts.length < n; k++) {
-        pts.push([(i / (side - 1) - 0.5) * 1.4, (j / (side - 1) - 0.5) * 1.4, (k / (side - 1) - 0.5) * 1.4]);
+  for (let k = 0; k < C && pts.length < n; k++) {
+    for (let j = 0; j < B && pts.length < n; j++) {
+      for (let i = 0; i < A && pts.length < n; i++) {
+        pts.push([i - (A - 1) / 2, j - (B - 1) / 2, k - (C - 1) / 2]);
       }
     }
   }
-  while (pts.length < n) pts.push([0, 0, 0]);
-  return pts.slice(0, n);
+  return pts;
 }
 
-/** Туманность — плотное ядро, рыхлый рваный край. */
+/** Туманность — плотное ядро, рыхлый рваный край. Отдельные случайные числа на радиус
+    и направление: прежде u шёл и в r, и в полярный угол — ядро корреляцией стягивалось
+    к полюсу (яркий узел сбоку, ядро не в центре). ГПСЧ детерминирован — кадры воспроизводимы. */
 function nebulaPoints(n: number): P3[] {
   const pts: P3[] = [];
+  let seed = 7;
+  const rnd = (): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
   for (let i = 0; i < n; i++) {
-    const u = Math.random(); const v = Math.random();
-    const r = 0.7 * Math.pow(u, 2.5); // плотно в центре, редко снаружи
-    const theta = Math.acos(2 * u - 1);
+    const u1 = rnd();
+    const u2 = rnd();
+    const v = rnd();
+    const r = 0.7 * Math.pow(u1, 2.2); // плотно в центре, редко снаружи
+    const theta = Math.acos(2 * u2 - 1);
     const phi = v * Math.PI * 2;
     pts.push([r * Math.sin(theta) * Math.cos(phi), r * Math.cos(theta), r * Math.sin(theta) * Math.sin(phi)]);
   }
@@ -514,9 +582,13 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
         offsetsRef.current = pts.map(() => ({ x: 0, y: 0 }));
       }
 
-      /* ── Плавный доворот камеры к наклону топологии + непрерывное вращение ── */
+      /* ── Плавный доворот камеры к наклону топологии + непрерывное вращение ──
+         Коэффициент 0.11/кадр (60 fps): остаток exp(−6.6·t) — 10 % за ~0.35 с,
+         2 % за ~0.59 с. Медленный лерп (0.012 ≈ 1.4 с до половины перехода) ловил
+         кадр пробы в переходном/осевом ракурсе: helix/bundle/vortex читались
+         концентрическими кольцами, в torus/disc связи прорисовывались через отверстие. */
       const targetTilt = CAMERA_TILT[newTopology] ?? 0.3;
-      angleXRef.current += (targetTilt - angleXRef.current) * 0.012;
+      angleXRef.current += (targetTilt - angleXRef.current) * 0.11;
       angleYRef.current += 0.003 * sceneParams.speed;
 
       /* ── Очистка канваса (светлый/тёмный фон) ── */
@@ -552,6 +624,8 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
 
       /* ── Рендер частиц: глубина монотонно (ближние крупнее/ярче); в светлой теме базовая альфа выше ── */
       const baseAlpha = sceneParams.theme === 'light' ? 0.72 : 0.55;
+      /* Экранный радиус формы (максимум по частицам) — для дырочного guard связей */
+      let maxScreenR = 1;
       for (const i of order) {
         const item = rotated[i];
         const nodeIdx = nodeOfParticle(i, pc);
@@ -560,6 +634,8 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
 
         const screen = project(item);
         const off = offsetsRef.current[i];
+        const scrR = Math.hypot(screen[0], screen[1]);
+        if (scrR > maxScreenR) maxScreenR = scrR;
 
         /* Отталкивание курсором: (1-d/R)²·F/d от курсора, монотонно к 0 на границе R;
            сравнение в экранных координатах — одни единицы у частиц и курсора */
@@ -650,6 +726,12 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
       const maxPerNode = Math.max(1, Math.min(8, data.linkStyle?.maxPerNode ?? 5));
       const phases = linkPhasesRef.current;
       let linkIdx = 0;
+      /* Дырочные топологии (family «ring» из data.topologies — torus/disc): связь
+         не рисуется, если её проекция проходит ближе 0.25·R_проек к центру экрана.
+         Хорды дальних колец на наклоне+перспективе проваливаются в отверстие
+         («прямые через отверстие»); отверстие — проекционная особенность, поэтому
+         порог экранного пространства (в 3D эти хорды идут на 0.57·R от центра). */
+      const holeGuardActive = (data.topologies ?? []).some(t => t.id === newTopology && t.family === 'ring');
 
       for (let i = 0; i < pts.length; i++) {
         const jEnd = Math.min(i + 1 + maxPerNode, pts.length);
@@ -657,8 +739,21 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
           const d3 = dist3(pts[i], pts[j]);
           if (d3 >= densityCutoff) continue;
 
-          const si = project(pts[i]);
-          const sj = project(pts[j]);
+          /* Связи — из тех же повёрнутых точек, что и частицы (rotated).
+             Прежнее project(pts[i]) рисовало связи без поворота камеры: у torus
+             кольца b=0/b=π (y=0) и у disc все связи (y≡0) схлопывались в прямую
+             через центр, у helix/bundle/vortex связи выглядели кольцами. */
+          const si = project(rotated[i]);
+          const sj = project(rotated[j]);
+
+          /* Guard отверстия: сегмент проекции проходит ближе 0.25·R_проек к центру → без связи */
+          if (holeGuardActive) {
+            const dxC = sj[0] - si[0], dyC = sj[1] - si[1];
+            const l2 = dxC * dxC + dyC * dyC;
+            let tC = l2 > 0 ? -(si[0] * dxC + si[1] * dyC) / l2 : 0;
+            tC = Math.max(0, Math.min(1, tC));
+            if (Math.hypot(si[0] + dxC * tC, si[1] + dyC * tC) < 0.25 * maxScreenR) continue;
+          }
           const piNodeIdx = nodeOfParticle(i, pc);
           const isSelectedLink = selectedNodes.size > 0
             && selectedNodes.has(`NX-${String(piNodeIdx + 1).padStart(2, '0')}`);
