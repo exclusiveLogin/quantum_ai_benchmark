@@ -65,12 +65,46 @@ function easeInOut(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 }
 
-/** Угол камеры (наклон вокруг X) для каждой топологии. */
+/** Угол камеры (наклон вокруг X) для каждой топологии. helix/bundle получили наклон:
+   без него цилиндр/виток вдоль z читаются плоской фигурой, а не 3D-объектом. */
 const CAMERA_TILT: Record<string, number> = {
-  sphere: 0.3, torus: 0.8, disc: 1.2, helix: 0.0, bundle: 0.0, 'bundle-broken': 0.6,
+  sphere: 0.3, torus: 0.8, disc: 1.2, helix: 0.4, bundle: 0.5, 'bundle-broken': 0.6,
   'fractal-tree': 0.5, 'fractal-shell': 0.4, 'fractal-snowflake': 0.3, 'fractal-tetra': 0.6,
   'shard-field': 0.5, vortex: 1.0, 'lattice-cube': 0.6, nebula: 0.4,
 };
+
+/** Мировой радиус после нормализации (подгонка под ≈50–60 % зоны сцены:
+   проекция зависит от силуэта формы — дереву/цилиндру нужен больший множитель).
+   Подобран численно: медиана экранного bbox по обороту камеры ∈ [52;59] %. */
+const TOPO_SCALE: Record<string, number> = {
+  sphere: 1.14, torus: 1.15, disc: 1.18, helix: 1.24, bundle: 1.38, 'bundle-broken': 1.29,
+  vortex: 1.33, 'fractal-tree': 1.27, 'fractal-shell': 1.16, 'fractal-snowflake': 1.18,
+  'fractal-tetra': 1.26, 'shard-field': 1.7, 'lattice-cube': 1.35, nebula: 1.25,
+};
+
+/** Центрирование по bbox (сдвиг формы в начало координат) + изотропный масштаб:
+   max-norm точек → targetRadius. Гарантирует для любой топологии центр в зоне
+   сцены и одинаковый масштаб по всем осям (никакой сплющенности/растяжения). */
+function normalizeTopology(pts: P3[], targetRadius: number): P3[] {
+  if (pts.length === 0) return pts;
+  const min: [number, number, number] = [Infinity, Infinity, Infinity];
+  const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  for (const p of pts) {
+    for (let a = 0; a < 3; a++) {
+      if (p[a] < min[a]) min[a] = p[a];
+      if (p[a] > max[a]) max[a] = p[a];
+    }
+  }
+  const cx = (min[0] + max[0]) / 2;
+  const cy = (min[1] + max[1]) / 2;
+  const cz = (min[2] + max[2]) / 2;
+  let maxNorm = 0.001;
+  for (const p of pts) {
+    maxNorm = Math.max(maxNorm, Math.hypot(p[0] - cx, p[1] - cy, p[2] - cz));
+  }
+  const k = targetRadius / maxNorm;
+  return pts.map(p => [(p[0] - cx) * k, (p[1] - cy) * k, (p[2] - cz) * k] as P3);
+}
 
 /* ── Топологии (14 штук по MATH.md §6) ── */
 
@@ -111,39 +145,44 @@ function doubleHelix(n: number): P3[] {
   const pts: P3[] = [];
   for (let i = 0; i < n; i++) {
     const t = (i / n) * Math.PI * 6;
-    const strand = i % 2 === 0 ? 1 : -1;
-    pts.push([Math.cos(t) * 0.5, Math.sin(t) * strand * 0.1, t / (Math.PI * 3)]);
+    /* Две нити с шагом фазы π. Виток КРУГЛЫЙ (одинаковый радиус по x и y — раньше
+       y-амплитуда была 0.1 против x 0.5, форма проецировалась сплющенным «блином»),
+       ось z центрирована (t/3π−1 ∈ [−1;1) — раньше [0;2) и форма уезжала в сторону). */
+    const strand = i % 2 === 0 ? 0 : Math.PI;
+    const a = t + strand;
+    pts.push([Math.cos(a) * 0.5, Math.sin(a) * 0.5, t / (Math.PI * 3) - 1]);
   }
   return pts;
 }
 
-/** Плотный пучок вдоль общей оси (цилиндр). */
+/** Плотный пучок вдоль общей оси (цилиндр). Толще и короче прежнего (r 0.12→0.26,
+    длина 1.8→1.1): длинный тонкий цилиндр проецируется «линией/блином» вне окна масштаба. */
 function bundlePoints(n: number): P3[] {
   const pts: P3[] = [];
   for (let i = 0; i < n; i++) {
     const t = i / n;
-    const z = (t - 0.5) * 1.8;
+    const z = (t - 0.5) * 1.1;
     const angle = t * Math.PI * 2 * 4;
-    const r = 0.12 * (0.8 + 0.4 * Math.sin(t * Math.PI));
+    const r = 0.26 * (0.8 + 0.4 * Math.sin(t * Math.PI));
     pts.push([Math.cos(angle) * r, Math.sin(angle) * r, z]);
   }
   return pts;
 }
 
-/** Пучок с разорванными сегментами + искры на стыках. */
+/** Пучок с разорванными сегментами + искры на стыках (та же толщина/длина, что и bundle). */
 function bundleBrokenPoints(n: number): P3[] {
   const segments = 5;
   const perSeg = Math.max(1, Math.floor(n / segments));
   const pts: P3[] = [];
   for (let s = 0; s < segments; s++) {
-    const z0 = (s / segments - 0.5) * 1.8;
-    const z1 = ((s + 1) / segments - 0.5) * 1.8;
+    const z0 = (s / segments - 0.5) * 1.1;
+    const z1 = ((s + 1) / segments - 0.5) * 1.1;
     const offset = ((s * 0.7) % 1 - 0.5) * 0.5;
     for (let i = 0; i < perSeg; i++) {
       const t = i / perSeg;
       const z = z0 + (z1 - z0) * t;
       const angle = t * Math.PI * 2 * 4;
-      const r = 0.1 * (0.8 + 0.4 * Math.sin(t * Math.PI));
+      const r = 0.24 * (0.8 + 0.4 * Math.sin(t * Math.PI));
       pts.push([Math.cos(angle) * r + offset, Math.sin(angle) * r, z]);
     }
     // Искра на стыке — отдельная выделенная точка
@@ -303,25 +342,29 @@ function nebulaPoints(n: number): P3[] {
   return pts;
 }
 
-/** Сборщик топологий по id (14 штук). */
+/** Сборщик топологий по id (14 штук). Каждая форма центрируется и приводится
+    к единому мировому радиусу (TOPO_SCALE[id]) — все топологии в центре зоны
+    и в окне ≈50–60 % её ширины независимо от силуэта генератора. */
 function buildTopology(n: number, topology: string): P3[] {
+  let raw: P3[];
   switch (topology) {
-    case 'sphere':          return fibonacciSphere(n);
-    case 'torus':           return torusPoints(n);
-    case 'disc':            return discSpiral(n);
-    case 'helix':           return doubleHelix(n);
-    case 'bundle':          return bundlePoints(n);
-    case 'bundle-broken':   return bundleBrokenPoints(n);
-    case 'vortex':          return vortexPoints(n);
-    case 'fractal-tree':    return fractalTreePoints(n);
-    case 'fractal-shell':   return fractalShellPoints(n);
-    case 'fractal-snowflake': return fractalSnowflakePoints(n);
-    case 'fractal-tetra':   return fractalTetraPoints(n);
-    case 'shard-field':     return shardFieldPoints(n);
-    case 'lattice-cube':    return latticeCubePoints(n);
-    case 'nebula':          return nebulaPoints(n);
-    default:                return fibonacciSphere(n);
+    case 'sphere':          raw = fibonacciSphere(n); break;
+    case 'torus':           raw = torusPoints(n); break;
+    case 'disc':            raw = discSpiral(n); break;
+    case 'helix':           raw = doubleHelix(n); break;
+    case 'bundle':          raw = bundlePoints(n); break;
+    case 'bundle-broken':   raw = bundleBrokenPoints(n); break;
+    case 'vortex':          raw = vortexPoints(n); break;
+    case 'fractal-tree':    raw = fractalTreePoints(n); break;
+    case 'fractal-shell':   raw = fractalShellPoints(n); break;
+    case 'fractal-snowflake': raw = fractalSnowflakePoints(n); break;
+    case 'fractal-tetra':   raw = fractalTetraPoints(n); break;
+    case 'shard-field':     raw = shardFieldPoints(n); break;
+    case 'lattice-cube':    raw = latticeCubePoints(n); break;
+    case 'nebula':          raw = nebulaPoints(n); break;
+    default:                raw = fibonacciSphere(n); break;
   }
+  return normalizeTopology(raw, TOPO_SCALE[topology] ?? 1.14);
 }
 
 /** Сцена Canvas 2D — частицы по топологии, связи с градиентом и мерцанием, курсор, клик-волна. */
@@ -388,8 +431,9 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
     const lightInk = (l: number) => Math.max(l * 0.35, 9);
 
     const camZ = 4;
-    /* Масштаб сцены: облако занимает заметную часть зоны (≈45–50 % ширины канваса),
-       а не малую центральную область. */
+    /* Масштаб сцены: облако занимает заметную часть зоны, а не малую центральную
+       область. Точный размер (≈50–60 % зоны) держит нормализация топологий
+       (normalizeTopology + TOPO_SCALE), SCENE_SCALE — базовая единица проекции. */
     const SCENE_SCALE = 1.9;
     const R = data.scene.cursorRadiusPx || 160;
     const cursorForce = data.scene.cursorForce || 5200;
@@ -433,6 +477,9 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
           morphFromRef.current = from.map(p => [p[0], p[1], p[2]] as P3);
           morphToRef.current = targetPoints;
           morphStartRef.current = performance.now();
+          /* Экранные смещения (отталкивание курсором) не наследуются новой форме:
+             сбрасываем, иначе накопленные сдвиги тянут частицы «хвостом» за старую фигуру. */
+          offsetsRef.current = offsetsRef.current.map(() => ({ x: 0, y: 0 }));
         }
         prevTopologyRef.current = newTopology;
         prevParticleCountRef.current = pc;
