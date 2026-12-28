@@ -1,0 +1,56 @@
+{
+  "generatedAt": "2026-12-28T00:05:58.995Z",
+  "viewport": {
+    "width": 1280,
+    "height": 900
+  },
+  "frames": [
+    {
+      "name": "start",
+      "file": "start.png",
+      "bytes": 185114
+    },
+    {
+      "name": "node-select",
+      "file": "node-select.png",
+      "bytes": 201095
+    },
+    {
+      "name": "storm",
+      "file": "storm.png",
+      "bytes": 170498
+    },
+    {
+      "name": "overclock",
+      "file": "overclock.png",
+      "bytes": 219413
+    },
+    {
+      "name": "bundle-broken",
+      "file": "bundle-broken.png",
+      "bytes": 209948
+    },
+    {
+      "name": "light-theme",
+      "file": "light-theme.png",
+      "bytes": 229376
+    },
+    {
+      "name": "accent-menu",
+      "file": "accent-menu.png",
+      "bytes": 234915
+    },
+    {
+      "name": "sound-on",
+      "file": "sound-on.png",
+      "bytes": 229660
+    },
+    {
+      "name": "particles-400",
+      "file": "particles-400.png",
+      "bytes": 227132
+    }
+  ],
+  "consoleErrors": [],
+  "asset404": []
+}

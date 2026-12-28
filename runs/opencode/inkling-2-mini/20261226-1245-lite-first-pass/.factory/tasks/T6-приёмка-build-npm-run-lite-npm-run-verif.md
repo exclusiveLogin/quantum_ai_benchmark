@@ -1,6 +1,6 @@
 # T6 — Приёмка: build, npm run lite, npm run verify, кадры
 
-- статус: todo
+- статус: done
 - роль: lead
 - план: ПУСТО (дополни через `factory-log brief --id T6 ...`)
 - scope: acceptance/, scripts/verify*

@@ -1,0 +1,173 @@
+/**
+ * Инспектор: 8 строк узлов + карточки «Спецификация ядра».
+ * Токены — из CSS-переменных (src/styles/tokens.css). Скроллбар — в теме и акценте.
+ */
+
+.inspector {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding: 10px;
+  background: var(--panel, #0b0e14);
+  border: 1px solid var(--border, #1e2632);
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--edge, rgba(0, 240, 255, 0.1));
+  box-sizing: border-box;
+}
+
+.inspector__title,
+.inspector__spec-title {
+  margin: 0;
+  font: 600 10px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-dim, #93a1b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inspector__title {
+  color: var(--accent, #00f0ff);
+}
+
+/* Светлая тема: акцентные чернила заголовка — тёмные (канон §1). */
+html[data-theme='light'] .inspector__title {
+  color: var(--accent-ink, var(--accent, #00f0ff));
+}
+
+.inspector__spec-title {
+  margin-top: 4px;
+}
+
+/* --- узлы --- */
+
+.inspector__nodes {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.inspector__node {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.inspector__node:hover {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--border, #1e2632);
+}
+
+html[data-theme='light'] .inspector__node:hover {
+  background: rgba(20, 30, 45, 0.05);
+}
+
+.inspector__node:active {
+  transform: translateY(1px);
+}
+
+.inspector__node:focus-visible {
+  outline: 2px solid var(--accent, #00f0ff);
+  outline-offset: 1px;
+}
+
+.inspector__node[data-selected='true'] {
+  border-color: var(--border, #1e2632);
+}
+
+.inspector__node[data-selected='true'] .inspector__node-id {
+  text-shadow: 0 0 10px currentColor;
+}
+
+.inspector__node-id {
+  font: 700 11px/1.3 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.06em;
+  flex: 0 0 auto;
+}
+
+.inspector__node-name {
+  font: 500 11px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.03em;
+  color: var(--ink, #e8f0ff);
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inspector__node-meta {
+  font: 500 9px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+  color: var(--ink-dim, #93a1b8);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* --- карточки топологий --- */
+
+.inspector__specs {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.inspector__spec-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 9px;
+  text-align: left;
+  background: var(--panel-2, #10141c);
+  border: 1px solid var(--border, #1e2632);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 120ms ease, transform 60ms ease, box-shadow 120ms ease;
+}
+
+.inspector__spec-card:hover {
+  border-color: var(--accent-soft, rgba(0, 240, 255, 0.12));
+  transform: translateY(-1px);
+}
+
+.inspector__spec-card:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+.inspector__spec-card:focus-visible {
+  outline: 2px solid var(--accent, #00f0ff);
+  outline-offset: 1px;
+}
+
+.inspector__spec-card[data-active='true'] {
+  border-color: var(--accent, #00f0ff);
+  background: var(--accent-soft, rgba(0, 240, 255, 0.12));
+  box-shadow: 0 0 12px var(--accent-glow, rgba(0, 240, 255, 0.35));
+}
+
+.inspector__spec-card-title {
+  font: 600 10.5px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.05em;
+  color: var(--ink, #e8f0ff);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inspector__spec-card-desc {
+  font: 400 9px/1.45 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.03em;
+  color: var(--ink-dim, #93a1b8);
+}

@@ -1,0 +1,124 @@
+/**
+ * Токены тем и акцентов — контракт docs/UI-CONTRACT.md §1–2.
+ *
+ * Тема = один набор переменных: `dark`/`light` переключаются атрибутом
+ * `data-theme` на <html> (пишет App из store). Акцент — атрибут `data-accent`
+ * и переменные `--accent`/`--accent-rgb`, пишутся JS (store); CSS-значения
+ * ниже — fallback на случай, когда JS ещё не отработал.
+ *
+ * Скроллбары: тонкие (≈10px), в теме и акценте. Явные rgba() без color-mix;
+ * стандартные scrollbar-color/scrollbar-width — только внутри
+ * @supports not selector(::-webkit-scrollbar) (в Chromium остаётся auto).
+ */
+
+/* --- dark (по умолчанию) --- */
+:root,
+html[data-theme='dark'] {
+  --bg: #07090e;
+  --panel: #0b0e14;
+  --panel-2: #10141c;
+  --border: #1e2632;
+  --ink: #e8f0ff;
+  --ink-dim: #93a1b8;
+  --canvas-scene: #060810;
+  --canvas-instrument: #0a0d13;
+  --grid-line: rgba(255, 255, 255, 0.16);
+  --edge: rgba(0, 240, 255, 0.1);
+  --ok: #3ddc84;
+  --warn: #ff3b6b;
+  --log-core: #a06cff;
+  --log-nx: #00f0ff;
+  --log-pulse: #00f0ff;
+  --log-info: #93a1b8;
+  --ch1: #00f0ff;
+  --ch2: #ff5f9e;
+  /* Скроллбар идёт за акцентом (§2: --scroll-thumb меняется со сменой акцента). */
+  --scroll-track: rgba(255, 255, 255, 0.06);
+  --scroll-thumb: rgb(var(--accent-rgb) / 0.45);
+  --scroll-thumb-hot: rgb(var(--accent-rgb) / 0.85);
+}
+
+/* --- light --- */
+html[data-theme='light'] {
+  --bg: #eef3f9;
+  --panel: #f7fafd;
+  --panel-2: #ffffff;
+  --border: #b3c2d3;
+  --ink: #16202e;
+  --ink-dim: #4a5a70;
+  --canvas-scene: #f7fafd;
+  --canvas-instrument: #f7fafd;
+  --grid-line: rgba(22, 32, 46, 0.34);
+  --edge: rgba(20, 30, 45, 0.18);
+  --ok: #0f7a44;
+  --warn: #a11238;
+  --log-core: #5b2fb0;
+  --log-nx: #00626e;
+  --log-pulse: #00626e;
+  --log-info: #4a5a70;
+  --ch1: #00626e;
+  --ch2: #9e1f56;
+  /* Светлая тема: затемнённый акцент (пишет App: --accent-ink-rgb) — контраст. */
+  --scroll-track: rgba(20, 30, 45, 0.08);
+  --scroll-thumb: rgb(var(--accent-ink-rgb, 0 108 115) / 0.55);
+  --scroll-thumb-hot: rgb(var(--accent-ink-rgb, 0 108 115) / 0.9);
+}
+
+/* --- акценты (7): пишутся JS на <html>, ниже — fallback --- */
+html[data-accent='cyan'] {
+  --accent: #00f0ff;
+  --accent-rgb: 0 240 255;
+}
+html[data-accent='magenta'] {
+  --accent: #ff0055;
+  --accent-rgb: 255 0 85;
+}
+html[data-accent='blue'] {
+  --accent: #0066ff;
+  --accent-rgb: 0 102 255;
+}
+html[data-accent='amber'] {
+  --accent: #ff8a00;
+  --accent-rgb: 255 138 0;
+}
+html[data-accent='green'] {
+  --accent: #3ddc84;
+  --accent-rgb: 61 220 132;
+}
+html[data-accent='violet'] {
+  --accent: #a06cff;
+  --accent-rgb: 160 108 255;
+}
+
+:root {
+  --accent: #00f0ff;
+  --accent-rgb: 0 240 255;
+  /* Тёмная версия акцента (fallback = затемнённый циан; дальше пишет App). */
+  --accent-ink: #006c73;
+  --accent-ink-rgb: 0 108 115;
+  --accent-soft: rgb(var(--accent-rgb) / 0.12);
+  --accent-glow: rgb(var(--accent-rgb) / 0.35);
+}
+
+/* --- скроллбары (общие правила для лога и инспектора) --- */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: var(--scroll-track, rgba(255, 255, 255, 0.06));
+  border-radius: 5px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb, rgb(0 240 255 / 0.45));
+  border-radius: 5px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hot, rgb(0 240 255 / 0.85));
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb, rgb(0 240 255 / 0.45)) var(--scroll-track, rgba(255, 255, 255, 0.06));
+  }
+}

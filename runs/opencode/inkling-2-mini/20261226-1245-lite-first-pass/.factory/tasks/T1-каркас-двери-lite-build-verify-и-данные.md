@@ -1,6 +1,6 @@
 # T1 — Каркас, двери lite/build/verify и данные
 
-- статус: doing
+- статус: done
 - роль: developer
 - план: READY (3 шагов)
 - scope: package.json, index.html, vite.config.ts, tsconfig.json, src/data/*.json, data.json

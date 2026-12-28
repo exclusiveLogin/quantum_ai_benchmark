@@ -1,25 +1,26 @@
-﻿{
-    "name":  "qnc-run-lite",
-    "private":  true,
-    "version":  "0.1.0",
-    "type":  "module",
-    "description":  "Quantum Neural Core вЂ” РїСЂРѕРіРѕРЅ lite (С„СЂРѕРЅС‚ Р±РµР· СЃРµСЂРІРµСЂР°, Canvas 2D + Web Audio)",
-    "scripts":  {
-                    "dev":  "vite",
-                    "data":  "node scripts/build-data.mjs",
-                    "build":  "node scripts/build-data.mjs \u0026\u0026 tsc --noEmit \u0026\u0026 vite build",
-                    "lite":  "node scripts/lite-door.mjs",
-                    "verify":  "node scripts/verify.mjs"
-                },
-    "dependencies":  {
-                         "react":  "^18.3.1",
-                         "react-dom":  "^18.3.1"
-                     },
-    "devDependencies":  {
-                            "@types/react":  "^18.3.12",
-                            "@types/react-dom":  "^18.3.1",
-                            "typescript":  "^5.6.3",
-                            "vite":  "^5.4.11",
-                            "@vitejs/plugin-react":  "^4.3.4"
-                        }
+{
+  "name": "qnc-run-lite",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Quantum Neural Core — прогон lite (фронт без сервера, Canvas 2D + Web Audio)",
+  "scripts": {
+    "dev": "vite",
+    "data": "node scripts/build-data.mjs",
+    "build": "node scripts/build-data.mjs && tsc --noEmit && vite build",
+    "lite": "node scripts/lite-door.mjs",
+    "verify": "node scripts/verify.mjs"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright": "^1.66.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
 }

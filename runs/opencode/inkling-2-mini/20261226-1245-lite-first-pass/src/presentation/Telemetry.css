@@ -1,0 +1,213 @@
+/**
+ * Телеметрия: 4 панели правой колонки (терминал, осциллограф, эквалайзер, локус).
+ * Токены тем — из CSS-переменных (светлая тема подключается в T5);
+ * значения по умолчанию — тёмная тема.
+ */
+
+.telemetry {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--panel, #0b0e14);
+  border-left: 1px solid var(--border, #1e2632);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  background: var(--panel-2, #10141c);
+  border: 1px solid var(--border, #1e2632);
+  border-radius: 10px;
+}
+
+.panel__title {
+  margin: 0 0 6px;
+  font: 600 10px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-dim, #93a1b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel__caption {
+  margin: 6px 0 0;
+  font: 500 9.5px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.06em;
+  color: var(--ink-dim, #93a1b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- Терминал (лог) --- */
+
+.panel--terminal {
+  flex: 1 1 26%;
+  min-height: 88px;
+  /* Лог не должен отъедать всю высоту колонки: эквалайзер и локус вместе —
+     самый крупный блок телеметрии (канон §1), поэтому сверху — крышка. */
+  max-height: 264px;
+}
+
+.log {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  scroll-behavior: smooth;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .log {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb, rgba(0, 240, 255, 0.45)) var(--scroll-track, rgba(255, 255, 255, 0.06));
+  }
+}
+
+.log::-webkit-scrollbar {
+  width: 10px;
+}
+.log::-webkit-scrollbar-track {
+  background: var(--scroll-track, rgba(255, 255, 255, 0.06));
+  border-radius: 5px;
+}
+.log::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb, rgba(0, 240, 255, 0.45));
+  border-radius: 5px;
+}
+.log::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hot, rgba(0, 240, 255, 0.85));
+}
+
+.log__row {
+  font: 500 10px/1.6 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.03em;
+  color: var(--log-info, #93a1b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.log__row[data-source='CORE'] {
+  color: var(--log-core, #a06cff);
+}
+.log__row[data-source='NX'] {
+  color: var(--log-nx, #00f0ff);
+}
+.log__row[data-level='WARN'] {
+  color: var(--warn, #ff3b6b);
+}
+.log__row[data-level='PULSE'] {
+  color: var(--log-pulse, #00f0ff);
+}
+.log__row[data-level='INFO'] {
+  color: var(--log-info, #93a1b8);
+}
+.log__row:last-child {
+  animation: log-in 240ms ease;
+}
+
+@keyframes log-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* --- Осциллограф --- */
+
+.panel--scope {
+  flex: 0 0 auto;
+}
+
+.scope__canvas-wrap {
+  position: relative;
+  height: 88px;
+  flex: 0 0 88px;
+}
+
+.scope__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 6px;
+}
+
+.scope__legend {
+  display: flex;
+  gap: 12px;
+  padding-top: 6px;
+  font: 500 9.5px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.scope__legend-item {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- Эквалайзер --- */
+
+.panel--eq {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.eq__canvas-wrap {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 84px;
+}
+
+.eq__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 6px;
+}
+
+/* --- Локус --- */
+
+.panel--locus {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.locus__canvas-wrap {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 84px;
+}
+
+.locus__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 6px;
+}
