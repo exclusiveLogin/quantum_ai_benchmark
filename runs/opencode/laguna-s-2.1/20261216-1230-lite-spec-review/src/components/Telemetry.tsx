@@ -3,7 +3,15 @@ import { sceneSnapshot } from '../lib/sceneStore';
 
 interface SceneData {
   channels: Array<{ id: string; label: string; color: string; character: string }>;
-  nodes: Array<{ id: string; name: string; voltage: number; load: number; hue: number; hex?: string }>;
+  nodes: Array<{ id: string; name: string; channel: string; voltage: number; load: number; hue: number; hex?: string }>;
+  presets: Array<{ id: string; logMood: string }>;
+  logs: {
+    levels: Record<string, { color: string; label: string }>;
+    sources: Record<string, { color: string }>;
+    historyLimit: number;
+    animMs: number;
+    templates: Record<string, { source?: string; level: string; code?: number }>;
+  };
 }
 
 interface TelemetryProps {
@@ -15,21 +23,14 @@ interface TelemetryProps {
   theme: 'dark' | 'light';
 }
 
+/** Строка живого лога: [ЧЧ:ММ:СС.мсс] источник уровень код значение с единицей. */
 interface LogLine {
-  time: string; source: string; level: string; code: number; value: number;
+  id: number; time: string; source: string; level: string; code: string; value: string; unit: string;
 }
 
 /** Правая колонка телеметрии: терминал → осциллограф → эквалайзер → локус. */
 export default function Telemetry({ data, selectedNodes, pulseHz, activePresetId, accentHex, theme }: TelemetryProps) {
   const logContainerRef = useRef<HTMLDivElement>(null);
-
-  /* Автоскролл к низу, пока не отлистали вручную (DESIGN §Лог) */
-  const [userScrolled, setUserScrolled] = useState(false);
-  useEffect(() => {
-    const container = logContainerRef.current;
-    if (!container || userScrolled) return;
-    container.scrollTop = container.scrollHeight;
-  }, [sceneSnapshot.frameTime, userScrolled]);
 
   return (
     <aside className="qnc-telemetry">
@@ -37,8 +38,8 @@ export default function Telemetry({ data, selectedNodes, pulseHz, activePresetId
       <div className="qnc-telemetry__terminal">
         <h2 className="qnc-zone-title">ТЕЛЕМЕТРИЯ • TERMINAL</h2>
         <TerminalLog
-          data={data} activePresetId={activePresetId}
-          containerRef={logContainerRef} onUserScroll={() => setUserScrolled(true)}
+          data={data} pulseHz={pulseHz} activePresetId={activePresetId}
+          containerRef={logContainerRef}
           accentHex={accentHex} theme={theme}
         />
       </div>
@@ -58,35 +59,104 @@ export default function Telemetry({ data, selectedNodes, pulseHz, activePresetId
   );
 }
 
-/* ── Терминальный лог: строки появляются мягкой анимацией по одной ── */
-function TerminalLog({ data, activePresetId, containerRef, onUserScroll, accentHex, theme }: {
-  data: SceneData; activePresetId: string;
+/* ── Терминальный лог: растёт вживую и ограничен по истории (MATH.md §4/§7) ──
+   Интервал строк привязан к частоте импульсов пресета (pulseHz), тон — logMood
+   пресета, значения — из данных узлов/каналов (voltage/load/channel), не константы.
+   История обрезается до data.logs.historyLimit (240): старые строки удаляются СВЕРХУ.
+   Новая строка всплывает мягкой анимацией (data.logs.animMs); старые не
+   перемонтируются — стабильный монотонный ключ id. Автопрокрутка прижата к низу
+   до ручного скролла; плавность прокрутки — CSS scroll-behavior (0.15–0.25 c). */
+function TerminalLog({ data, pulseHz, activePresetId, containerRef, accentHex, theme }: {
+  data: SceneData; pulseHz: number; activePresetId: string;
   containerRef: React.RefObject<HTMLDivElement>;
-  onUserScroll: () => void; accentHex: string; theme: 'dark' | 'light';
+  accentHex: string; theme: 'dark' | 'light';
 }) {
   const [logLines, setLogLines] = useState<LogLine[]>([]);
+  /* Лог прижат к низу, пока не отлистали вручную; вернулись к низу — прилипает снова */
+  const [stickBottom, setStickBottom] = useState(true);
 
-  /* История растёт вживую — строки добавляются по одной с задержкой */
+  const pulseHzRef = useRef(pulseHz);
+  pulseHzRef.current = pulseHz;
+  const seqRef = useRef(0);   // монотонный id строки — стабильный ключ React
+  const t0Ref = useRef(0);    // старт сессии лога — от него ЧЧ:ММ:СС.мсс
+  const phaseRef = useRef(0); // накопитель фазы импульсов: PULSE-строки ровно с частотой pulseHz
+  const lastRef = useRef(0);
+
+  /* Живой лог: смена пресета перезапускает сессию (новые тон и частота); слайдер
+     pulseHz НЕ перезапускает — интервал читается по ref на каждом тике. */
   useEffect(() => {
-    const lines = generateStartupLog(data, activePresetId);
-    setLogLines([]); // сброс при смене пресета
-    let i = 0;
-    const interval = setInterval(() => {
-      if (i < lines.length) {
-        setLogLines(prev => [...prev, lines[i]]);
-        i++;
+    const limit = data.logs?.historyLimit ?? 240;
+    const mood = data.presets?.find(p => p.id === activePresetId)?.logMood ?? 'calm';
+    const t = data.logs.templates;
+    setLogLines([]);
+    setStickBottom(true);
+    seqRef.current = 0;
+    t0Ref.current = performance.now();
+    lastRef.current = t0Ref.current;
+    phaseRef.current = 0;
+
+    const push = (p: { source: string; level: string; code: string; value: string; unit: string }) => {
+      seqRef.current += 1;
+      const line: LogLine = { id: seqRef.current, time: fmtClock(performance.now() - t0Ref.current), ...p };
+      /* Кап истории: старые строки удаляются сверху (срез с конца, limit−1 + новая) */
+      setLogLines(prev => {
+        const next = prev.length >= limit ? prev.slice(-(limit - 1)) : prev;
+        return [...next, line];
+      });
+    };
+
+    /* BOOT — из шаблона data.logs.templates.boot; значение — напряжение ядра из данных */
+    push({
+      source: t.boot.source ?? 'CORE', level: t.boot.level, code: codeHex(t.boot.code ?? 1),
+      value: data.nodes[0].voltage.toFixed(3), unit: 'V',
+    });
+
+    let timer = 0;
+    const tick = () => {
+      const now = performance.now();
+      phaseRef.current += (pulseHzRef.current * (now - lastRef.current)) / 1000;
+      lastRef.current = now;
+      const ni = Math.floor(Math.random() * data.nodes.length);
+      const node = data.nodes[ni];
+      if (phaseRef.current >= 1) {
+        /* Импульс ядра — ровно с частотой импульсов пресета (шаблон templates.pulse) */
+        phaseRef.current -= 1;
+        push({
+          source: node.id, level: t.pulse.level, code: codeHex((t.pulse.code ?? 0x6d5a) + seqRef.current),
+          value: node.voltage.toFixed(3), unit: 'V',
+        });
+      } else if (node.load > 0.9 || (mood === 'warn' && Math.random() < 0.22)) {
+        /* Перегрузка узла (load из данных узлов) или warn-тон пресета */
+        push({ source: node.id, level: 'WARN', code: codeHex(0x5200 + ni), value: (node.load * 100).toFixed(1), unit: '%' });
+      } else if (mood === 'info' ? Math.random() < 0.5 : Math.random() < 0.25) {
+        /* Дрейф канала: источник — канал узла (node.channel), значение — от pulseHz и напряжения узла */
+        push({
+          source: `CH-${node.channel.slice(-1)}`, level: t.drift.level, code: codeHex(0x4300 + ni),
+          value: (pulseHzRef.current + (node.voltage - 1) * 0.05).toFixed(2), unit: 'Hz',
+        });
       } else {
-        clearInterval(interval);
+        /* Телеметрия узла: напряжение из данных узлов */
+        push({
+          source: node.id, level: t.nodeInfo.level, code: codeHex(0x6000 + ni),
+          value: node.voltage.toFixed(3), unit: 'V',
+        });
       }
-    }, 280);
-    return () => clearInterval(interval);
+      timer = window.setTimeout(tick, intervalMs(pulseHzRef.current));
+    };
+    timer = window.setTimeout(tick, intervalMs(pulseHzRef.current));
+    return () => clearTimeout(timer);
   }, [data, activePresetId]);
+
+  /* Автопрокрутка вниз до момента ручного скролла; плавность — CSS scroll-behavior */
+  useEffect(() => {
+    if (stickBottom && containerRef.current) containerRef.current.scrollTop = containerRef.current.scrollHeight;
+  }, [logLines, stickBottom, containerRef]);
 
   const handleScroll = () => {
     const c = containerRef.current;
     if (!c) return;
-    const nearBottom = c.scrollHeight - c.scrollTop - c.clientHeight < 40;
-    if (!nearBottom) onUserScroll();
+    /* Отлистали вверх → отклеились; вернулись к низу → прилипли снова */
+    setStickBottom(c.scrollHeight - c.scrollTop - c.clientHeight < 24);
   };
 
   return (
@@ -94,59 +164,30 @@ function TerminalLog({ data, activePresetId, containerRef, onUserScroll, accentH
       className="qnc-log" ref={containerRef}
       onScroll={handleScroll} style={{ '--accent': accentHex } as React.CSSProperties}
     >
-      {logLines.map((line, i) => {
-        if (!line) return null;  // страховка против дублирования строк при смене пресета
-        const color = lineSourceColor(line.source, line.level);
-        return (
-          <div key={`${line.time}-${i}`} className="qnc-log-line" style={{ color, animationDelay: `${i * 0.05}s` }}>
-            [{line.time}] {line.source} • {line.level} • 0x{line.code.toString(16).toUpperCase().padStart(4, '0')} · {line.value.toFixed(3)} V
-          </div>
-        );
-      })}
+      {logLines.map(line => (
+        <div
+          key={line.id} className="qnc-log-line"
+          style={{ color: data.logs.levels[line.level]?.color ?? '#9aa0b0', animationDuration: `${data.logs.animMs}ms` }}
+        >
+          [{line.time}] {line.source} {line.level} {line.code} {line.value} {line.unit}
+        </div>
+      ))}
     </div>
   );
 }
 
-/** Цвет источника в логе: CORE фиолетный, NX- циан, PULSE циан, WARN красный, INFO серый. */
-function lineSourceColor(source: string, level: string): string {
-  if (level === 'BOOT') return '#b793ff';
-  if (level === 'PULSE') return '#00e6d6';
-  if (level === 'WARN') return '#ff2a6d';
-  if (level === 'DRIFT') return '#7fdbca';
-  if (level === 'INFO') return '#9aa0b0';
-  if (source === 'CORE') return '#b793ff';
-  if (source.startsWith('NX')) return '#00f0ff';
-  return '#9aa0b0';
-}
+/** Период строк живого лога: привязан к частоте импульсов пресета (pulseHz) —
+    1.2 Hz → ~333 мс, 6 Hz → ~67 мс; полсекунды — потолок разреженности. */
+const intervalMs = (hz: number): number => 1000 / Math.max(0.5, hz * 2.5);
 
-/** Сгенерировать строки лога для стартового набора (история растёт вживую). */
-function generateStartupLog(data: SceneData, presetId: string): LogLine[] {
-  const lines: LogLine[] = [];
-  const nodeCount = data.nodes.length;
+/** Код события 0xXXXX из числового шаблона/индекса источника. */
+const codeHex = (n: number): string => `0x${(n & 0xffff).toString(16).toUpperCase().padStart(4, '0')}`;
 
-  lines.push({ time: '00:00:01.234', source: 'CORE', level: 'BOOT', code: 0x0001, value: data.nodes[6].voltage });
-
-  for (let i = 0; i < Math.min(5, nodeCount); i++) {
-    const node = data.nodes[i];
-    lines.push({
-      time: `00:00:0${i + 2}.${String(Math.random() * 1000).slice(0, 3)}`,
-      source: node.id, level: 'INFO', code: 0x6000 + i, value: node.voltage,
-    });
-  }
-
-  // PULSE импульс ядра
-  lines.push({ time: '00:00:07.882', source: data.nodes[7].id, level: 'PULSE', code: 0x6D59, value: 0.958 });
-
-  // Пulse-спиксы в зависимости от частоты
-  const pulseHz = 1.2;
-  for (let i = 0; i < 3; i++) {
-    lines.push({
-      time: `00:00:${(7.9 + i * (1 / pulseHz)).toFixed(3)}`,
-      source: data.nodes[7].id, level: 'PULSE', code: 0x6D5A + i, value: 0.9 + Math.random() * 0.05,
-    });
-  }
-
-  return lines;
+/** Метка времени строки: [ЧЧ:ММ:СС.мсс] от старта сессии лога. */
+function fmtClock(ms: number): string {
+  const pad = (v: number, w: number) => String(v).padStart(w, '0');
+  const s = Math.floor(ms / 1000);
+  return `${pad(Math.floor(s / 3600), 2)}:${pad(Math.floor(s / 60) % 60, 2)}:${pad(s % 60, 2)}.${pad(Math.floor(ms) % 1000, 3)}`;
 }
 
 /* ── Осциллограф: сетка, два канала, шлейф затухания ── */

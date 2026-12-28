@@ -34,27 +34,31 @@ export default function Dock({ data, speed, setSpeed, linkDensity, setLinkDensit
         <Slider label="Число частиц"       value={particleCount} min={pc.min} max={pc.max} step={pc.step} format={(v) => `${Math.round(v)}`} onChange={setParticleCount} />
       </div>
 
-      {/* Пресеты — кнопки с точкой-цветом акцента внутри */}
+      {/* Второй ряд: пресеты/звук + подсказка — слайдеры и пресеты не пересекаются */}
+      <div className="qnc-dock-row">
+      {/* Пресеты — кнопки с точкой-цветом акцента внутри; активный — data-active="true" */}
       <div className="qnc-presets">
         {data.presets.map(p => (
           <button
             key={p.id}
-            className={`qnc-preset-btn ${activePresetId === p.id ? 'qnc-preset-btn--active' : ''}`}
+            className="qnc-preset-btn"
+            data-active={activePresetId === p.id || undefined}
             onClick={() => applyPreset(p)}
           >
-            <span className="qnc-preset-dot" style={{ background: p.accent }} />
+            <span className="qnc-preset-dot" style={{ background: p.accent, boxShadow: `0 0 4px ${p.accent}66` }} />
             {p.label}
           </button>
         ))}
 
-        {/* Кнопка звука — по умолчанию ВЫКЛ, включается только после жеста */}
-        <button className={`qnc-sound-btn ${soundOn ? 'qnc-sound-btn--on' : ''}`} onClick={() => setSoundOn(!soundOn)}>
+        {/* Кнопка звука — по умолчанию ВЫКЛ, включается только после жеста; вкл = data-active */}
+        <button className="qnc-sound-btn" data-active={soundOn || undefined} onClick={() => setSoundOn(!soundOn)}>
           ♪ Звук {soundOn ? '(вкл)' : '(выкл)'}
         </button>
       </div>
 
       {/* Подсказка: параметры сцены */}
       <div className="qnc-dock-hint">частиц: {particleCount} · связей: {Math.round(linkDensity * 100)}% · темп: {fmtX(speed)}</div>
+      </div>
     </footer>
   );
 }

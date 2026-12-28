@@ -38,6 +38,22 @@ interface SceneData {
   particleCountControl: string;
 }
 
+/** rgba из hex + альфа — мягкие производные акцента для состояний кнопок. */
+function accentRgba(hex: string, alpha: number): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? '');
+  if (!m) return `rgba(0, 240, 255, ${alpha})`;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+/** CSS-переменные акцента: основной цвет + мягкая рамка/фон (--accent-soft)
+    и свечение (--accent-glow) — единая система состояний кнопок (spec/DESIGN.md). */
+const accentVars = (hex: string): Record<string, string> => ({
+  '--accent': hex,
+  '--accent-soft': accentRgba(hex, 0.28),
+  '--accent-glow': accentRgba(hex, 0.45),
+});
+
 /** Цвета темы — один набор CSS-переменных, не россыпь цветов по компонентам. */
 const THEME_VARS: Record<string, Record<string, string>> = {
   dark: {
@@ -168,7 +184,7 @@ export default function App() {
   /* ── Состояние загрузки: пока данные не загружены — скелетон ── */
   if (loading || !data) {
     return (
-      <div className="qnc-app" style={{ ...themeVars, '--accent': '#00f0ff' } as unknown as React.CSSProperties}>
+      <div className="qnc-app" style={{ ...themeVars, ...accentVars('#00f0ff') } as unknown as React.CSSProperties}>
         <header className="qnc-header">
           <div className="qnc-header__left">
             <span className="qnc-header__dot" style={{ background: '#00f0ff' }} />
@@ -176,7 +192,7 @@ export default function App() {
             <span className="qnc-header__subtitle">монитор нейро-ядра и телеметрии</span>
           </div>
         </header>
-        <aside className="qnc-inspector" style={{ '--accent': '#00f0ff' } as unknown as React.CSSProperties}>
+        <aside className="qnc-inspector" style={accentVars('#00f0ff') as unknown as React.CSSProperties}>
           <div style={{ padding: '8px' }}>Загрузка данных...</div>
         </aside>
       </div>
@@ -184,7 +200,7 @@ export default function App() {
   }
 
   return (
-    <div className="qnc-app" style={{ ...themeVars, '--accent': accentHex } as unknown as React.CSSProperties}>
+    <div className="qnc-app" style={{ ...themeVars, ...accentVars(accentHex) } as unknown as React.CSSProperties}>
       {/* Шапка — span 3 колонки */}
       <Header
         theme={theme} onThemeToggle={onThemeToggle}

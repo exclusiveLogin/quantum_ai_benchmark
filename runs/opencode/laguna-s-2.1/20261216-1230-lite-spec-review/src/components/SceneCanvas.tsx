@@ -71,7 +71,9 @@ function easeInOut(t: number): number {
 const CAMERA_TILT: Record<string, number> = {
   sphere: 0.3, torus: 0.8, disc: 1.2, helix: 1.25, bundle: 1.2, 'bundle-broken': 1.2,
   'fractal-tree': 0.5, 'fractal-shell': 0.4, 'fractal-snowflake': 0.3, 'fractal-tetra': 0.6,
-  'shard-field': 0.5, vortex: 1.15, 'lattice-cube': 0.6, nebula: 0.4,
+  /* Вихрь — косой ракурс: видно устье-эллипс и сужение к горловине; прежний 1.15
+     почти «сбоку» превращал коническую спираль в зигзаг-пружину. */
+  'shard-field': 0.5, vortex: 0.6, 'lattice-cube': 0.6, nebula: 0.4,
 };
 
 /** Мировой радиус после нормализации (подгонка под ≈50–60 % зоны сцены:
@@ -82,6 +84,20 @@ const TOPO_SCALE: Record<string, number> = {
   sphere: 1.14, torus: 1.27, disc: 1.25, helix: 1.21, bundle: 1.29, 'bundle-broken': 1.24,
   vortex: 1.37, 'fractal-tree': 1.29, 'fractal-shell': 1.14, 'fractal-snowflake': 1.19,
   'fractal-tetra': 1.25, 'shard-field': 1.2, 'lattice-cube': 1.28, nebula: 1.41,
+};
+
+/* Геометрия тора: радиус осевого кольца и трубки — нужны и генератору, и порогу «дырки». */
+const TORUS_R = 0.62;
+const TORUS_TUBE = 0.27;
+
+/* Порог «дырки» для кольцевых топологий: связь не рисуется, если отрезок в плоскости XZ
+   проходит ближе этого радиуса к оси фигуры (в нормализованных единицах — тех же, что
+   и cutoff связей). torus — радиус отверстия бублика (R−r)/(R+r)·масштаб: хорды
+   внутреннего кольца заходили в отверстие; disc — четверть радиуса: у спирали дырки
+   нет, но прямые-диаметры через центр не рисуем. */
+const HOLE_AXIS_RADIUS: Record<string, number> = {
+  torus: ((TORUS_R - TORUS_TUBE) / (TORUS_R + TORUS_TUBE)) * (TOPO_SCALE.torus ?? 1.27),
+  disc: 0.25 * (TOPO_SCALE.disc ?? 1.25),
 };
 
 /** Центрирование по bbox (сдвиг формы в начало координат) + изотропный масштаб:
@@ -122,7 +138,6 @@ function fibonacciSphere(n: number): P3[] {
 }
 
 function torusPoints(n: number): P3[] {
-  const R = 0.62, r = 0.27;
   const pts: P3[] = [];
   /* Структурированная решётка NR×6 на поверхности тора: угол трубки НЕ функция азимута
      (раньше b=1.618·a — все точки ложились на одномерную «волнистую окружность»,
@@ -135,8 +150,8 @@ function torusPoints(n: number): P3[] {
     const it = Math.floor(i / NR) % NT;
     const a = (ir / NR) * Math.PI * 2;
     const b = (it / NT) * Math.PI * 2;
-    const ring = R + r * Math.cos(b);
-    pts.push([ring * Math.cos(a), r * Math.sin(b), ring * Math.sin(a)]);
+    const ring = TORUS_R + TORUS_TUBE * Math.cos(b);
+    pts.push([ring * Math.cos(a), TORUS_TUBE * Math.sin(b), ring * Math.sin(a)]);
   }
   return pts;
 }
@@ -209,45 +224,91 @@ function bundleBrokenPoints(n: number): P3[] {
   return pts.slice(0, n);
 }
 
-/** Вихрь — спиральная воронка, сходящаяся к горловине. Выше и уже прежней
-    (h 2.2 при устье d 1.1 против h 1.5 при d 1.4): приземистая воронка при любом
-    ракурсе читалась «концентрическими кольцами», а не воронкой. */
+/** Вихрь — воронка, сходящаяся к горловине (MATH.md §6). Профиль вогнутый:
+    широкое устье, стенки круто сходят к узкой горловине (r ~ (1−t)^0.75), витков 3
+    (прежде 6 при ~25 точках на виток): в боковом ракурсе коническая спираль читалась
+    зигзаг-пружиной; 3 витка по ~50 точек дают гладкие вложенные кольца, стянутые
+    к горловине, а косой наклон камеры показывает устье и сужение. */
 function vortexPoints(n: number): P3[] {
   const pts: P3[] = [];
+  const turns = 3;
+  const rMouth = 0.55, rThroat = 0.06, height = 1.7;
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1);
-    const r = 0.55 * (1 - t * 0.85);
-    const angle = t * Math.PI * 2 * 6;
-    const z = (t - 0.5) * 2.2;
+    const r = rThroat + (rMouth - rThroat) * Math.pow(1 - t, 0.75);
+    const angle = t * Math.PI * 2 * turns;
+    const z = (t - 0.5) * height;
     pts.push([Math.cos(angle) * r, Math.sin(angle) * r, z]);
   }
   return pts;
 }
 
-/** Фрактальное дерево — рекурсивное ветвление, 5 уровней. */
+/** Фрактальное дерево — рекурсивное ветвление, 5 уровней, ветви короче к концам
+    (MATH.md §6). Читается деревом, а не веером: у каждой ветви лидер почти продолжает
+    её направление (стволовая линия), боковые ветви отходят шире и расходятся по азимуту
+    (объём, не плоский fan); точки лежат ВДОЛЬ ветвей — распределены по суммарной дуге
+    сегментов пропорционально длине. Прежде точками были только узлы рекурсии: крона
+    рассыпалась точками, добивка рисовала прямую-«ручку» — форма читалась «зонтом». */
 function fractalTreePoints(n: number): P3[] {
-  const pts: P3[] = [];
-  let remaining = n;
-  function branch(pos: P3, dir: P3, len: number, depth: number): void {
-    if (depth <= 0 || remaining <= 0) return;
-    pts.push([pos[0], pos[1], pos[2]]); remaining--;
-    const newLen = len * 0.6;
-    for (let b = 0; b < 3; b++) {
-      const a = (b - 1) * 0.35; // было 0.45: боковые ветви шли ниже горизонта, крона читалась «чашей»
-      const dx = dir[0] * Math.cos(a) - dir[1] * Math.sin(a);
-      const dy = dir[0] * Math.sin(a) + dir[1] * Math.cos(a);
-      const next: P3 = [pos[0] + dx * newLen, pos[1] + dy * newLen, pos[2]];
-      branch(next, [dx, dy, 0], newLen, depth - 1);
+  const segs: Array<{ a: P3; b: P3; len: number }> = [];
+  const grow = (pos: P3, dir: P3, len: number, depth: number): void => {
+    const end: P3 = [pos[0] + dir[0] * len, pos[1] + dir[1] * len, pos[2] + dir[2] * len];
+    segs.push({ a: pos, b: end, len });
+    if (depth <= 1) return; // 5 уровней сегментов: ствол + 4 порядка ветвления
+    /* Ортонормальный базис поперёк ветви — разворот детей по азимуту вокруг направления */
+    const ref: P3 = Math.abs(dir[1]) < 0.85 ? [0, 1, 0] : [1, 0, 0];
+    let p1: P3 = [
+      dir[1] * ref[2] - dir[2] * ref[1],
+      dir[2] * ref[0] - dir[0] * ref[2],
+      dir[0] * ref[1] - dir[1] * ref[0],
+    ];
+    const p1n = Math.hypot(p1[0], p1[1], p1[2]) || 1;
+    p1 = [p1[0] / p1n, p1[1] / p1n, p1[2] / p1n];
+    const p2: P3 = [
+      dir[1] * p1[2] - dir[2] * p1[1],
+      dir[2] * p1[0] - dir[0] * p1[2],
+      dir[0] * p1[1] - dir[1] * p1[0],
+    ];
+    /* Дети: лидер почти продолжает ветвь, боковые — шире и в разные стороны по азимуту.
+       Прежние ±0.35 симметрично в плоскости = веер; у дерева есть продолжение ствола. */
+    const kids: Array<[number, number]> = [
+      [0.12, 0],
+      [0.55, Math.PI * 0.62],
+      [-0.5, -Math.PI * 0.66],
+    ];
+    const newLen = len * 0.62; // ветви короче к концам
+    for (const [ang, az] of kids) {
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const cz = Math.cos(az), sz = Math.sin(az);
+      grow(end, [
+        dir[0] * ca + (p1[0] * cz + p2[0] * sz) * sa,
+        dir[1] * ca + (p1[1] * cz + p2[1] * sz) * sa,
+        dir[2] * ca + (p1[2] * cz + p2[2] * sz) * sa,
+      ], newLen, depth - 1);
     }
+  };
+  grow([0, -1, 0], [0, 1, 0], 0.5, 5);
+
+  /* n точек равномерно по суммарной дуге сегментов: густота пропорциональна длине —
+     ствол и толстые ветви несут больше точек, тонкие концы — меньше. */
+  const totalLen = segs.reduce((s, g) => s + g.len, 0) || 1;
+  const cum: number[] = [];
+  let acc = 0;
+  for (const g of segs) { acc += g.len; cum.push(acc); }
+  const pts: P3[] = [];
+  let seg = 0;
+  for (let m = 0; m < n; m++) {
+    const target = ((m + 0.5) / n) * acc;
+    while (seg < cum.length - 1 && cum[seg] < target) seg++;
+    const g = segs[seg];
+    const local = Math.min(1, Math.max(0, (target - (cum[seg] - g.len)) / g.len));
+    pts.push([
+      g.a[0] + (g.b[0] - g.a[0]) * local,
+      g.a[1] + (g.b[1] - g.a[1]) * local,
+      g.a[2] + (g.b[2] - g.a[2]) * local,
+    ]);
   }
-  branch([0, -0.8, 0], [0, 1, 0], 0.5, 5);
-  const treeCount = pts.length;
-  /* Добивка — вдоль ствола (прежде кучей в (0,0,0) — тёмное пятно вне силуэта дерева). */
-  while (pts.length < n) {
-    const f = (pts.length - treeCount) / Math.max(1, n - treeCount);
-    pts.push([0, -0.8 + 0.8 * f, 0]);
-  }
-  return pts.slice(0, n);
+  return pts;
 }
 
 /** Фрактальная оболочка — вложенные сферы, каждая ~вдвое меньше. */
@@ -298,18 +359,22 @@ function fractalSnowflakePoints(n: number): P3[] {
   return pts.slice(0, n);
 }
 
-/** Силовой тетраэдр (Sierpinski) — рекурсивная подпалка тетраэдра. */
+/** Силовой тетраэдр (Sierpinski) — рекурсивная подпалка тетраэдра, 4 уровня.
+    Прежде точками были углы ТЕРМИНАЛЬНЫХ подтетраэдров с капом remaining: DFS
+    успевал покрыть только ветви v1/v2 (и краешек v3) — угол v4 оставался пустым,
+    облако съезжало и не дотягивало до гейта размера (42–43 % зоны против 53–62).
+    Теперь собираются ВСЕ углы терминальных подтетраэдров (4^4 = 256), из них n
+    берутся равномерно по списку — покрытие полное и симметричное, детерминированно. */
 function fractalTetraPoints(n: number): P3[] {
-  const pts: P3[] = [];
-  let remaining = n;
   const s3 = 1 / Math.sqrt(3);
   const v1: P3 = [0.7, 0, -0.7 * s3];
   const v2: P3 = [-0.7, 0, -0.7 * s3];
   const v3: P3 = [0, 0.7, 0.7 * s3];
   const v4: P3 = [0, -0.7, 0.7 * s3];
+  const corners: P3[] = [];
   const mid = (a: P3, b: P3): P3 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
   function tetra(p1: P3, p2: P3, p3: P3, p4: P3, depth: number): void {
-    if (depth <= 0 || remaining <= 0) { if (remaining > 0) { pts.push([p1[0], p1[1], p1[2]]); remaining--; } return; }
+    if (depth <= 0) { corners.push([p1[0], p1[1], p1[2]]); return; }
     const m12 = mid(p1, p2), m13 = mid(p1, p3), m14 = mid(p1, p4);
     const m23 = mid(p2, p3), m24 = mid(p2, p4), m34 = mid(p3, p4);
     tetra(p1, m12, m13, m14, depth - 1);
@@ -318,8 +383,12 @@ function fractalTetraPoints(n: number): P3[] {
     tetra(p4, m14, m24, m34, depth - 1);
   }
   tetra(v1, v2, v3, v4, 4);
-  while (pts.length < n) pts.push([0, 0, 0]);
-  return pts.slice(0, n);
+  const pts: P3[] = [];
+  for (let i = 0; i < n; i++) {
+    const c = corners[Math.floor(((i + 0.5) * corners.length) / n) % corners.length];
+    pts.push([c[0], c[1], c[2]]);
+  }
+  return pts;
 }
 
 /** Поле осколков — 9 плотных сгустков по золотой спирали + редкие длинные связи.
@@ -624,8 +693,6 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
 
       /* ── Рендер частиц: глубина монотонно (ближние крупнее/ярче); в светлой теме базовая альфа выше ── */
       const baseAlpha = sceneParams.theme === 'light' ? 0.72 : 0.55;
-      /* Экранный радиус формы (максимум по частицам) — для дырочного guard связей */
-      let maxScreenR = 1;
       for (const i of order) {
         const item = rotated[i];
         const nodeIdx = nodeOfParticle(i, pc);
@@ -634,8 +701,6 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
 
         const screen = project(item);
         const off = offsetsRef.current[i];
-        const scrR = Math.hypot(screen[0], screen[1]);
-        if (scrR > maxScreenR) maxScreenR = scrR;
 
         /* Отталкивание курсором: (1-d/R)²·F/d от курсора, монотонно к 0 на границе R;
            сравнение в экранных координатах — одни единицы у частиц и курсора */
@@ -726,12 +791,14 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
       const maxPerNode = Math.max(1, Math.min(8, data.linkStyle?.maxPerNode ?? 5));
       const phases = linkPhasesRef.current;
       let linkIdx = 0;
-      /* Дырочные топологии (family «ring» из data.topologies — torus/disc): связь
-         не рисуется, если её проекция проходит ближе 0.25·R_проек к центру экрана.
-         Хорды дальних колец на наклоне+перспективе проваливаются в отверстие
-         («прямые через отверстие»); отверстие — проекционная особенность, поэтому
-         порог экранного пространства (в 3D эти хорды идут на 0.57·R от центра). */
-      const holeGuardActive = (data.topologies ?? []).some(t => t.id === newTopology && t.family === 'ring');
+      /* Дырочные топологии (HOLE_AXIS_RADIUS — torus/disc): связь не рисуется, если ОТРЕЗОК
+         в плоскости XZ (модельные координаты до поворота камеры) проходит ближе порога к
+         оси фигуры. torus — порог = радиус отверстия бублика: хорды внутреннего кольца
+         (все 90 при R=0.62, r=0.27, n=150) заходили в отверстие насквозь, а экранный
+         порог 0.25·R_проек их не ловил — связи торуса идут по кольцам трубки и до центра
+         экрана не доехали; disc — четверть радиуса: прямые-диаметры через центр спирали.
+         Модельное пространство — порог не зависит от наклона камеры и перспективы. */
+      const holeAxisR = HOLE_AXIS_RADIUS[newTopology] ?? 0;
 
       for (let i = 0; i < pts.length; i++) {
         const jEnd = Math.min(i + 1 + maxPerNode, pts.length);
@@ -746,13 +813,14 @@ export default function SceneCanvas({ data, selectedNodes, sceneParams }: SceneC
           const si = project(rotated[i]);
           const sj = project(rotated[j]);
 
-          /* Guard отверстия: сегмент проекции проходит ближе 0.25·R_проек к центру → без связи */
-          if (holeGuardActive) {
-            const dxC = sj[0] - si[0], dyC = sj[1] - si[1];
-            const l2 = dxC * dxC + dyC * dyC;
-            let tC = l2 > 0 ? -(si[0] * dxC + si[1] * dyC) / l2 : 0;
+          /* Guard отверстия: отрезок ближе порога к оси (в плоскости XZ) → без связи */
+          if (holeAxisR > 0) {
+            const ax = pts[i][0], az = pts[i][2];
+            const dxa = pts[j][0] - ax, dza = pts[j][2] - az;
+            const l2 = dxa * dxa + dza * dza;
+            let tC = l2 > 0 ? -(ax * dxa + az * dza) / l2 : 0;
             tC = Math.max(0, Math.min(1, tC));
-            if (Math.hypot(si[0] + dxC * tC, si[1] + dyC * tC) < 0.25 * maxScreenR) continue;
+            if (Math.hypot(ax + dxa * tC, az + dza * tC) < holeAxisR) continue;
           }
           const piNodeIdx = nodeOfParticle(i, pc);
           const isSelectedLink = selectedNodes.size > 0

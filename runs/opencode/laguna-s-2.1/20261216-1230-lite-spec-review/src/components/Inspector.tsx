@@ -67,16 +67,25 @@ export default function Inspector({ nodes, selectedNodes, toggleNode, clearSelec
   );
 }
 
-/** Карточка топологии — кнопка с морфингом. */
+/** Карточка топологии — кнопка с морфингом; активная — data-active="true".
+    Описание — одна короткая фраза по морфологии из MATH.md §6 (без дубля заголовка). */
 function TopologyCard({ topology, isActive, onClick }: { topology: TopologyDef; isActive: boolean; onClick: () => void }) {
   const desc = useMemo(() => {
     const map: Record<string, string> = {
-      sphere: 'Fibonacci-сфера по золотому сечению',
-      torus: 'кольцо в плоскости XZ (иначе схлопывается в ленту)',
-      disc: 'плоский диск почти сверху, спиральное заполнение',
-      helix: 'две нити со смещением 180°',
-      bundle: 'плотный рой вытянут вдоль общей оси',
-      'bundle-broken': 'те же нити, но порваны на сегменты (зигзаг)',
+      sphere: 'частицы на спирали золотого сечения',
+      torus: 'кольцо-бублик в плоскости XZ',
+      disc: 'плоский диск, спиральное заполнение',
+      helix: 'две нити со сдвигом фазы 180°',
+      bundle: 'плотный рой вдоль общей оси',
+      'bundle-broken': 'пучок, порванный на сегменты',
+      vortex: 'воронка, сходящаяся к горловине',
+      'fractal-tree': 'дерево: ствол и 4 порядка ветвей',
+      'fractal-shell': 'вложенные сферы: каждая вдвое меньше',
+      'fractal-snowflake': 'шестилистая звезда с ветвями',
+      'fractal-tetra': 'тетраэдр Серпинского, 4 уровня',
+      'shard-field': '9 сгустков + редкие длинные связи',
+      'lattice-cube': 'решётка с рёбрами по осям',
+      nebula: 'плотное ядро, рыхлый рваный край',
     };
     return map[topology.id] ?? topology.label;
   }, [topology]);
@@ -89,11 +98,16 @@ function TopologyCard({ topology, isActive, onClick }: { topology: TopologyDef; 
   };
 
   return (
-    <button className={`qnc-topology-card ${isActive ? 'qnc-topology-card--active' : ''}`} title={desc} onClick={onClick}>
+    <button
+      className="qnc-topology-card"
+      data-active={isActive || undefined}
+      title={desc}
+      onClick={onClick}
+    >
       <span className="qnc-topology-label">{topology.label}</span>
       <span className="qnc-topology-desc">{desc}</span>
       <span
-        className={`qnc-topology-marker ${isActive ? 'qnc-topology-marker--active' : ''}`}
+        className="qnc-topology-marker"
         style={{ background: familyColor[topology.family] ?? '#888' }}
       />
     </button>

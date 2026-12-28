@@ -46,25 +46,47 @@ html, body {
 
 .qnc-header__right { display: flex; align-items: center; gap: 10px; }
 
-/* Выпадашка акцента */
+/* ── Кнопки: единая система состояний (spec/DESIGN.md «интерактивные элементы») ──
+   default — рамка --border; hover — рамка --accent-soft + лёгкое свечение;
+   active (data-active="true") — обводка 1px акцентом + фон --accent-soft + свечение
+   --accent-glow; pressed — сдвиг; focus-visible — обводка 2px акцентом.
+   Подписи ≥ 11px, одна строка (без обрезки и переносов), скругления, ровная высота. */
 .qnc-accent-select, .qnc-theme-btn, .qnc-clear-btn,
 .qnc-preset-btn, .qnc-sound-btn {
-  font-family: inherit; font-size: 12px; text-transform: uppercase;
-  letter-spacing: 0.06em; cursor: pointer; transition: all 0.18s ease;
-  background: var(--panel); border: 1px solid var(--border, rgba(255,255,255,0.06));
+  font-family: inherit; font-size: 11px; text-transform: uppercase;
+  letter-spacing: 0.06em; cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 26px; padding: 0 10px; line-height: 1;
+  color: var(--ink); background: var(--panel);
+  border: 1px solid var(--border, rgba(255,255,255,0.06)); border-radius: 4px;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.08s ease;
 }
 
-.qnc-accent-select { padding: 2px 8px; border-radius: 3px; }
-.qnc-accent-select:focus, .qnc-theme-btn:focus { outline: 1px solid var(--accent); outline-offset: 1px; }
+.qnc-accent-select:hover, .qnc-theme-btn:hover, .qnc-clear-btn:hover:not(:disabled),
+.qnc-preset-btn:hover, .qnc-sound-btn:hover {
+  border-color: var(--accent-soft, var(--accent));
+  box-shadow: 0 0 8px var(--accent-glow, rgba(0, 240, 255, 0.35));
+}
+/* pressed — сдвиг/сжатие */
+.qnc-accent-select:active, .qnc-theme-btn:active, .qnc-clear-btn:active:not(:disabled),
+.qnc-preset-btn:active, .qnc-sound-btn:active { transform: translateY(1px); }
+/* активный режим/пресет — data-active="true": обводка акцентом + тонированный фон + свечение */
+.qnc-preset-btn[data-active="true"], .qnc-sound-btn[data-active="true"] {
+  border-color: var(--accent); background: var(--accent-soft);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+/* focus-visible — обводка 2px акцентом */
+.qnc-accent-select:focus-visible, .qnc-theme-btn:focus-visible, .qnc-clear-btn:focus-visible,
+.qnc-preset-btn:focus-visible, .qnc-sound-btn:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+.qnc-clear-btn:disabled { opacity: 0.5; cursor: default; box-shadow: none; }
 .qnc-header__accent-dot { width: 5px; height: 5px; border-radius: 50%; box-shadow: 0 0 4px currentColor; }
 
 /* UPTIME + статус */
 .qnc-uptime { font-variant-numeric: tabular-nums; letter-spacing: normal; text-transform: none; color: var(--ink); }
 .qnc-status { padding: 1px 6px; border-radius: 2px; font-size: 10px; text-transform: uppercase; }
 .qnc-status--online { background: rgba(61,209,134,0.15); color: #3ddc84; box-shadow: 0 0 6px #3ddc84; }
-
-/* Кнопка темы */
-.qnc-theme-btn { padding: 2px 8px; border-radius: 3px; font-size: 11px; }
 
 /* ── Инспектор (col 1) ── */
 .qnc-inspector { grid-area: inspector; background: var(--panel); overflow-y: auto; display: flex; flex-direction: column; }
@@ -80,21 +102,37 @@ html, body {
 .qnc-node-row:hover { background: var(--row-hover, rgba(255,255,255,0.04)); }
 .qnc-node-row--selected { background: rgba(0,240,255,0.06); box-shadow: inset 1px 0 0 var(--accent); }
 .qnc-node-channel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.qnc-clear-btn { margin: 2px 8px; padding: 1px 6px; font-size: 9px; border-radius: 2px; }
+.qnc-clear-btn { margin: 4px 8px 2px; align-self: flex-start; }
 
 /* Спецификация ядра — карточки топологий */
 .qnc-spec-title { margin: 4px 8px 2px; font-size: 10px; color: var(--muted); }
 .qnc-topology-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 0 8px 6px; flex: 1; overflow-y: auto; }
 
+/* Карточки топологий — та же система состояний, что и кнопки:
+   рамка --border в покое, hover — рамка --accent-soft + свечение, data-active — акцент. */
 .qnc-topology-card {
-  position: relative; text-align: left; padding: 4px 6px; font-size: 9px; border-radius: 2px;
-  transition: all 0.18s ease; overflow: hidden; height: 56px; display: flex; flex-direction: column;
-  background: var(--panel); color: var(--ink);
+  position: relative; text-align: left; padding: 6px 8px; font-size: 11px; border-radius: 4px;
+  font-family: inherit; cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.08s ease;
+  height: 64px; display: flex; flex-direction: column;
+  color: var(--ink); background: var(--panel);
+  border: 1px solid var(--border, rgba(255,255,255,0.06));
 }
-.qnc-topology-card:hover { transform: translateY(-1px); box-shadow: 0 0 8px var(--accent); }
-.qnc-topology-label   { font-weight: 600; margin-bottom: 2px; color: var(--ink); }
-.qnc-topology-desc    { flex: 1; color: var(--muted); font-size: 7px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
-.qnc-topology-marker  { position: absolute; top: 2px; right: 4px; width: 5px; height: 5px; border-radius: 50%; box-shadow: 0 0 4px currentColor; }
+.qnc-topology-card:hover {
+  border-color: var(--accent-soft, var(--accent));
+  box-shadow: 0 0 8px var(--accent-glow, rgba(0, 240, 255, 0.35));
+  transform: translateY(-1px);
+}
+.qnc-topology-card:active { transform: translateY(1px); }
+.qnc-topology-card[data-active="true"] {
+  border-color: var(--accent); background: var(--accent-soft);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+.qnc-topology-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.qnc-topology-label   { font-weight: 600; margin-bottom: 3px; color: var(--ink); padding-right: 10px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qnc-topology-desc    { flex: 1; color: var(--muted); font-size: 9px; line-height: 1.35; }
+.qnc-topology-marker  { position: absolute; top: 4px; right: 5px; width: 5px; height: 5px; border-radius: 50%; }
 
 /* Счётчик выбранных */
 .qnc-selection-counter { margin: 1px 8px; font-size: 9px; color: var(--muted); height: 16px; }
@@ -126,15 +164,21 @@ html, body {
 .qnc-log {
   flex: 1; overflow-y: auto; font-size: 10px; line-height: 1.4;
   padding: 4px 6px; border-top: 1px solid var(--border); letter-spacing: 0.03em;
+  /* Плавная автопрокрутка к низу (0.15–0.25 c), MATH.md §7 */
+  scroll-behavior: smooth;
 }
 .qnc-log-line {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   animation: logAppear 0.24s ease-out forwards; opacity: 0;
 }
-@keyframes logAppear { to { opacity: 1; transform: translateY(0); } }
+/* Новая строка мягко всплывает снизу (MATH.md §7) — только новая, старые не трогаем */
+@keyframes logAppear { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
 /* ── Док (span 3 колонки) ── */
-.qnc-dock { grid-area: dock; display: flex; align-items: center; justify-content: space-between; padding: 4px 12px; height: 52px; background: var(--panel); border-top: 1px solid var(--border); gap: 8px; }
+/* Док — два ряда: слайдеры отдельно, пресеты/звук отдельно. Одним рядом всё
+   не влезало: flex-сжатие позволяло кнопкам ужаться ниже контента (overflow:hidden
+   обнулял min-width) — текст обрезался, активная кнопка наезжала на значение слайдера. */
+.qnc-dock { grid-area: dock; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 5px 12px; min-height: 52px; background: var(--panel); border-top: 1px solid var(--border); }
 
 .qnc-sliders { display: flex; align-items: flex-start; gap: 14px; flex: 1; min-width: 0; }
 .qnc-slider { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 80px; }
@@ -142,13 +186,12 @@ html, body {
 .qnc-slider-row { display: flex; align-items: center; gap: 4px; }
 .qnc-slider-value { font-size: 9px; color: var(--ink); white-space: nowrap; min-width: 36px; text-align: right; }
 
-.qnc-presets { display: flex; align-items: center; gap: 4px; }
-.qnc-preset-btn { padding: 2px 8px; font-size: 10px; border-radius: 2px; position: relative; overflow: hidden; height: 22px; }
-.qnc-preset-btn--active { box-shadow: 0 0 6px var(--accent); background: rgba(0,240,255,0.1); }
-.qnc-preset-dot { position: absolute; left: 3px; top: 3px; width: 4px; height: 4px; border-radius: 50%; box-shadow: 0 0 3px currentColor; }
-
-.qnc-sound-btn { padding: 2px 8px; font-size: 10px; border-radius: 2px; height: 22px; }
-.qnc-sound-btn--on { background: rgba(61,255,157,0.1); box-shadow: 0 0 6px #3ddc84; color: #3ddc84; }
+.qnc-dock-row { display: flex; align-items: center; min-width: 0; }
+.qnc-presets { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+/* Кнопки в доке не сжимаются ниже своего контента: подписи одной строкой, без обрезки */
+.qnc-presets .qnc-preset-btn, .qnc-presets .qnc-sound-btn { flex: none; }
+/* Точка цвета акцента пресета внутри кнопки (свечение задаёт inline-стиль точки) */
+.qnc-preset-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; }
 
 /* Слайдер: видимая линия трека + заполнение акцентом (--fill ставит Dock), крупный бегунок,
    высокая зона клика (18 px) — управление мышью и пальцем без промахов */
