@@ -92,6 +92,8 @@
 }
 
 .log__row {
+  /* Строки не сжимаются по высоте при переполнении: скролл, а не сжатие. */
+  flex: 0 0 auto;
   font: 500 10px/1.6 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   letter-spacing: 0.03em;
   color: var(--log-info, #93a1b8);

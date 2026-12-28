@@ -220,6 +220,19 @@ export function Scene(props: SceneProps) {
 
       const projected = engine.project();
 
+      // Выбор — исключение на сцене (spec/DESIGN.md §4, spec/CLICK-MAP.md §3):
+      // кластер выбранного узла уходит с акцента на оттенок узла, становится
+      // крупнее и ярче, связи кластера — оттенок узла, остальные связи гаснут;
+      // без выбора всё в акценте. Волна, кольцо курсора и свечение — всегда
+      // на акценте (клик узел не красит).
+      const selectedNodes = new Set(
+        cur.selection
+          .map((id) => bundle.nodes.findIndex((n) => n.id === id))
+          .filter((i) => i >= 0),
+      );
+      const hasSelection = selectedNodes.size > 0;
+      const restDim = hasSelection ? 0.38 : 1;
+
       // Связи: градиент прозрачности вдоль отрезка + мерцание.
       const links = linksRef.current;
       for (const link of links) {
@@ -230,17 +243,24 @@ export function Scene(props: SceneProps) {
         const y0 = cy + a.y * unitScale;
         const x1 = cx + b.x * unitScale;
         const y1 = cy + b.y * unitScale;
+        // Связь выбранного кластера — оттенок узла (первый конец), покой — акцент.
+        const linkRgb = link.focused ? hexToRgb(cur.nodeHex[a.node] ?? accentHex) : accent;
         const la = (t: number) =>
-          Math.min(1, linkAlpha(link, t, nowMs, { gradient: true, flicker: true }) * lineBoost);
+          Math.min(
+            1,
+            linkAlpha(link, t, nowMs, { gradient: true, flicker: true }) *
+              lineBoost *
+              (link.focused ? 1 : restDim),
+          );
         const grad = ctx.createLinearGradient(x0, y0, x1, y1);
-        grad.addColorStop(0, rgba(accent, la(0)));
-        grad.addColorStop(0.5, rgba(accent, la(0.5)));
-        grad.addColorStop(1, rgba(accent, la(1)));
+        grad.addColorStop(0, rgba(linkRgb, la(0)));
+        grad.addColorStop(0.5, rgba(linkRgb, la(0.5)));
+        grad.addColorStop(1, rgba(linkRgb, la(1)));
         ctx.strokeStyle = grad;
         ctx.lineWidth = link.width * unitScale * 0.0055 * (lineBoost > 1 ? 1.25 : 1);
         ctx.setLineDash(link.dash ?? []);
         if (link.focused) {
-          ctx.shadowColor = rgba(accent, 0.8);
+          ctx.shadowColor = rgba(linkRgb, 0.8);
           ctx.shadowBlur = 6;
         } else {
           ctx.shadowBlur = 0;
@@ -253,22 +273,17 @@ export function Scene(props: SceneProps) {
         ctx.setLineDash([]);
       }
 
-      // Частицы: покой — акцент, выбранные кластеры — hex узла + свечение.
-      const selectedNodes = new Set(
-        cur.selection
-          .map((id) => bundle.nodes.findIndex((n) => n.id === id))
-          .filter((i) => i >= 0),
-      );
+      // Частицы: покой — акцент, выбранные кластеры — hex узла, крупнее и ярче.
       for (let i = 0; i < projected.length; i++) {
         const p = projected[i];
         const px = cx + p.x * unitScale;
         const py = cy + p.y * unitScale;
-        const r = Math.max(1.2, 0.011 * p.scale * unitScale);
         const nodeHex = cur.nodeHex[p.node] ?? '';
-        const isSelected = selectedNodes.has(p.node);
-        if (isSelected && nodeHex) {
+        const isSelected = hasSelection && nodeHex !== '' && selectedNodes.has(p.node);
+        const r = Math.max(1.2, 0.011 * p.scale * unitScale) * (isSelected ? 1.7 : 1);
+        if (isSelected) {
           const rgb = hexToRgb(nodeHex);
-          ctx.fillStyle = rgba(rgb, Math.min(1, Math.max(0.6, p.alpha) * lineBoost));
+          ctx.fillStyle = rgba(rgb, Math.min(1, Math.max(0.75, p.alpha) * lineBoost));
           ctx.shadowColor = rgba(rgb, 0.9);
           ctx.shadowBlur = 10;
         } else {

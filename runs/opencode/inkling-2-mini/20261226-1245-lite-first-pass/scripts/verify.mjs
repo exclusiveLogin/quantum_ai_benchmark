@@ -225,6 +225,29 @@ async function runBrowser() {
   const testid = (id) => page.locator(`[data-testid="${id}"]`);
   const attrOf = async (locator, name) => (await locator.getAttribute(name)) ?? '';
   const token = (name) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+  // Число пикселей канваса сцены, близких к hex (±tol по каждому каналу).
+  const scenePixelsNear = (hex, tol = 70) =>
+    page.evaluate(
+      ([h, t]) => {
+        const src = document.querySelector('[data-testid="scene-canvas"]');
+        if (!src || !src.width || !src.height) return -1;
+        const off = document.createElement('canvas');
+        off.width = src.width;
+        off.height = src.height;
+        const c = off.getContext('2d');
+        c.drawImage(src, 0, 0);
+        const img = c.getImageData(0, 0, off.width, off.height).data;
+        const hr = parseInt(h.slice(1, 3), 16);
+        const hg = parseInt(h.slice(3, 5), 16);
+        const hb = parseInt(h.slice(5, 7), 16);
+        let n = 0;
+        for (let i = 0; i < img.length; i += 4) {
+          if (Math.abs(img[i] - hr) < t && Math.abs(img[i + 1] - hg) < t && Math.abs(img[i + 2] - hb) < t) n++;
+        }
+        return n;
+      },
+      [hex, tol],
+    );
 
   const frameFiles = [];
   const frame = async (name, file) => {
@@ -265,12 +288,26 @@ async function runBrowser() {
     const scrollThumbStart = await token('--scroll-thumb');
     await frame('start', await shot('start', 1100));
 
-    // --- 2. node-select: клик по NX-03 → выбрана строка, приборы видят SEL.
+    // --- 2. node-select: клик по NX-03 → выбрана строка, приборы видят SEL,
+    // кластер на сцене ушёл с акцента на оттенок узла (spec/DESIGN.md §4).
     await testid('node-row-NX-03').click();
     check((await attrOf(testid('node-row-NX-03'), 'data-selected')) === 'true', 'node-select: NX-03 data-selected="true"');
     const eqCaption = await testid('equalizer').locator('.panel__caption').textContent();
     check((eqCaption ?? '').includes('SEL 1'), 'node-select: эквалайзер показывает SEL 1');
+    await page.waitForTimeout(350);
+    const nx03 = bundle.nodes.find((n) => n.id === 'NX-03');
+    const selPixels = await scenePixelsNear(nx03.hex);
+    check(selPixels > 400, `node-select: кластер NX-03 на сцене оттенком узла ${nx03.hex} (${selPixels} px)`);
     await frame('node-select', await shot('node-select'));
+    // Снятие выбора: кластер возвращается к акценту покоя.
+    await testid('node-row-NX-03').click();
+    await page.waitForTimeout(350);
+    const unselPixels = await scenePixelsNear(nx03.hex);
+    check(unselPixels < 200, `node-select: снятие выбора вернуло кластер к акценту (${unselPixels} px)`);
+    await testid('node-row-NX-03').click();
+    await page.waitForTimeout(350);
+    const reselPixels = await scenePixelsNear(nx03.hex);
+    check(reselPixels > 400, `node-select: повторный выбор снова красит кластер (${reselPixels} px)`);
 
     // --- 3. storm: пресет Synaptic Storm → акцент magenta, значения слайдеров.
     await testid('preset-synaptic-storm').click();

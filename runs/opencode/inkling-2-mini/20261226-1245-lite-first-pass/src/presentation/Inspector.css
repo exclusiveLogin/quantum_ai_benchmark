@@ -45,12 +45,16 @@ html[data-theme='light'] .inspector__title {
 /* --- узлы --- */
 
 .inspector__nodes {
+  /* Список не сжимается: инспектор скроллится целиком (overflow-y: auto). */
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
 
 .inspector__node {
+  /* Строка узла не сжимается по высоте при переполнении. */
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -118,12 +122,15 @@ html[data-theme='light'] .inspector__node:hover {
 /* --- карточки топологий --- */
 
 .inspector__specs {
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
 
 .inspector__spec-card {
+  /* Карточка не сжимается по высоте при переполнении. */
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 2px;
