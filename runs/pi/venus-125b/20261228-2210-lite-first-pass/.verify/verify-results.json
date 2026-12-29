@@ -1,0 +1,82 @@
+{
+  "passed": true,
+  "date": "2026-12-29T02:09:25.049Z",
+  "commands": [
+    {
+      "command": "npm run build",
+      "code": 0,
+      "out": ".verify/build-final.out"
+    },
+    {
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/acceptance.mjs",
+      "code": 0,
+      "out": ".verify/acceptance-final.out"
+    }
+  ],
+  "checks": [
+    {
+      "name": "package scripts",
+      "pass": true,
+      "detail": "{\"build\":\"tsc --noEmit && vite build && node scripts/copy-data.mjs\",\"lite\":\"node scripts/lite-door.mjs\",\"verify\":\"node scripts/verify.mjs\",\"accept\":\"node scripts/acceptance.mjs\"}"
+    },
+    {
+      "name": "relative base",
+      "pass": true,
+      "detail": "Vite base должен быть ./"
+    },
+    {
+      "name": "8 узлов",
+      "pass": true,
+      "detail": "nodes=8"
+    },
+    {
+      "name": "14 топологий",
+      "pass": true,
+      "detail": "topologies=14"
+    },
+    {
+      "name": "4 пресета",
+      "pass": true,
+      "detail": "presets=4"
+    },
+    {
+      "name": "2 канала",
+      "pass": true,
+      "detail": "channels=2"
+    },
+    {
+      "name": "150 частиц по умолчанию",
+      "pass": true,
+      "detail": "{\"default\":150,\"min\":60,\"max\":400,\"step\":10}"
+    },
+    {
+      "name": "240 записей лога",
+      "pass": true,
+      "detail": "240"
+    },
+    {
+      "name": "отдельные JSON-данные",
+      "pass": true,
+      "detail": "accents.json,channels.json,core.json,logs.json,nodes.json,presets.json,specs.json,topologies.json"
+    },
+    {
+      "name": "Canvas 2D без 3D-библиотек",
+      "pass": true,
+      "detail": "Three.js/Babylon.js не используются"
+    }
+  ],
+  "data": {
+    "nodes": 8,
+    "topologies": 14,
+    "presets": 4,
+    "channels": 2,
+    "particles": {
+      "default": 150,
+      "min": 60,
+      "max": 400,
+      "step": 10
+    },
+    "logHistoryLimit": 240
+  },
+  "ok": true
+}

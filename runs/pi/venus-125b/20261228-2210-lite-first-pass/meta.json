@@ -1,0 +1,17 @@
+{
+  "driver": "pi",
+  "model": "agent-venus-125ba6b",
+  "provider": "lmstudio (peer TS 100.107.0.112:1235)",
+  "skills": [],
+  "modes": [
+    "lite"
+  ],
+  "author": "Serenity",
+  "startedAt": "2026-12-29T00:00:00+03:00",
+  "finishedAt": "2026-12-29T02:10:00+03:00",
+  "setup": [
+    "Windows 11, node, Pi CLI (bionic-ts), LM Studio peer, один GPU-канал",
+    "нарезка задач, журнал, код и приёмка — сама модель (роль lead), без субагентов"
+  ],
+  "note": "Прогон lite агента venus-125b: модель сама нарезала 6 задач (plan+brief), вела журнал (36 событий, check 0 проблем), писала код и приёмку (40 кадров, verify 10/10). Стек, который модель перечислила в meta как skills (react/typescript/vite/canvas-2d/web-audio/playwright/journaling) — это стек проекта, не скиллы окружения; скиллы не применялись. Первый заход упал из-за выгрузки модели (opencode acp тянул inkling по глобальному конфигу) — починено лидом, прогон продолжен без потери сессии."
+}

@@ -1,0 +1,4 @@
+[
+  { "id": "CH1", "label": "CH1 импульсы", "character": "spike", "colorDark": "#00f0ff", "colorLight": "#007a8c", "windowMs": 6000, "sampleMs": 40 },
+  { "id": "CH2", "label": "CH2 энергия ядра", "character": "wave", "colorDark": "#ff4d8d", "colorLight": "#b31654", "windowMs": 6000, "sampleMs": 40 }
+]

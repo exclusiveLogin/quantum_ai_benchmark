@@ -1,0 +1,80 @@
+{
+  "nodes": [
+    { "id": "NX-01", "name": "Cortex Alpha", "channel": "QCH-01", "voltage": 0.84, "load": 0.41, "hue": 196, "hex": "#4cc5f0" },
+    { "id": "NX-02", "name": "Cortex Beta", "channel": "QCH-02", "voltage": 0.77, "load": 0.35, "hue": 220, "hex": "#4c83f0" },
+    { "id": "NX-03", "name": "Synapse Ring", "channel": "QCH-03", "voltage": 1.12, "load": 0.72, "hue": 244, "hex": "#574cf0" },
+    { "id": "NX-04", "name": "Axon Bridge", "channel": "QCH-04", "voltage": 0.65, "load": 0.28, "hue": 268, "hex": "#994cf0" },
+    { "id": "NX-05", "name": "Dendrite Halo", "channel": "QCH-05", "voltage": 0.93, "load": 0.55, "hue": 292, "hex": "#db4cf0" },
+    { "id": "NX-06", "name": "Myelin Lattice", "channel": "QCH-06", "voltage": 0.58, "load": 0.22, "hue": 316, "hex": "#f04cc5" },
+    { "id": "NX-07", "name": "Quantum Gate", "channel": "QCH-07", "voltage": 1.26, "load": 0.88, "hue": 340, "hex": "#f04c83" },
+    { "id": "NX-08", "name": "Coherence Pool", "channel": "QCH-08", "voltage": 0.71, "load": 0.33, "hue": 4, "hex": "#f0574c" }
+  ],
+  "presets": [
+    { "id": "neuronal-calm", "label": "Neuronal Calm", "accent": "#00f0ff", "topology": "sphere", "speed": 1.0, "linkDensity": 0.55, "pulseHz": 1.2, "logMood": "calm" },
+    { "id": "synaptic-storm", "label": "Synaptic Storm", "accent": "#ff0055", "topology": "bundle", "topologyAlt": "bundle-broken", "speed": 2.4, "linkDensity": 0.85, "pulseHz": 3.2, "logMood": "warn" },
+    { "id": "quantum-drift", "label": "Quantum Drift", "accent": "#0066ff", "topology": "vortex", "topologyAlt": "helix", "speed": 1.8, "linkDensity": 0.7, "pulseHz": 2.2, "logMood": "info" },
+    { "id": "core-overclock", "label": "Core Overclock", "accent": "#ff8a00", "topology": "torus", "speed": 3.0, "linkDensity": 1.0, "pulseHz": 4.5, "logMood": "pulse" }
+  ],
+  "accents": [
+    { "id": "auto", "label": "Авто (по пресету)", "hex": "" },
+    { "id": "cyan", "label": "Циан", "hex": "#00f0ff" },
+    { "id": "magenta", "label": "Магента", "hex": "#ff0055" },
+    { "id": "blue", "label": "Синий", "hex": "#0066ff" },
+    { "id": "amber", "label": "Янтарь", "hex": "#ff8a00" },
+    { "id": "green", "label": "Зелень", "hex": "#3ddc84" },
+    { "id": "violet", "label": "Фиолет", "hex": "#a06cff" }
+  ],
+  "channels": [
+    { "id": "CH1", "label": "CH1 импульсы", "character": "spike", "colorDark": "#00f0ff", "colorLight": "#007a8c", "windowMs": 6000, "sampleMs": 40 },
+    { "id": "CH2", "label": "CH2 энергия ядра", "character": "wave", "colorDark": "#ff4d8d", "colorLight": "#b31654", "windowMs": 6000, "sampleMs": 40 }
+  ],
+  "specs": [
+    { "id": "fibonacci-sphere", "title": "Fibonacci sphere", "description": "Particles on a golden-ratio spiral", "topology": "sphere" },
+    { "id": "custom-matrix", "title": "Canvas 2D", "description": "Custom X/Y/Z matrices and perspective", "topology": "torus" },
+    { "id": "dual-scope", "title": "Dual-channel scope", "description": "Осциллограф со шлейфом", "topology": "sphere" }
+  ],
+  "logs": [
+    { "id": "log-core-start", "source": "CORE", "level": "BOOT", "code": "0x51E7A0", "value": 0, "unit": "s", "mood": "calm" },
+    { "id": "log-core-clock", "source": "CORE", "level": "INFO", "code": "0x6D5961", "value": 1.0, "unit": "Hz", "mood": "calm" },
+    { "id": "log-nx01-pulse", "source": "NX-01", "level": "PULSE", "code": "0x2A9C41", "value": 0.84, "unit": "V", "mood": "pulse" },
+    { "id": "log-nx02-drift", "source": "NX-02", "level": "DRIFT", "code": "0x71B3D8", "value": 0.35, "unit": "load", "mood": "info" },
+    { "id": "log-nx03-pulse", "source": "NX-03", "level": "PULSE", "code": "0x6D5961", "value": 1.12, "unit": "V", "mood": "pulse" },
+    { "id": "log-nx04-info", "source": "NX-04", "level": "INFO", "code": "0x19A7C4", "value": 0.28, "unit": "load", "mood": "calm" },
+    { "id": "log-nx05-drift", "source": "NX-05", "level": "DRIFT", "code": "0x8E2FBB", "value": 0.93, "unit": "V", "mood": "info" },
+    { "id": "log-nx06-warn", "source": "NX-06", "level": "WARN", "code": "0xE64C66", "value": 0.22, "unit": "load", "mood": "warn" },
+    { "id": "log-nx07-warn", "source": "NX-07", "level": "WARN", "code": "0xF02C5A", "value": 1.26, "unit": "V", "mood": "warn" },
+    { "id": "log-nx08-pulse", "source": "NX-08", "level": "PULSE", "code": "0x6D5961", "value": 0.71, "unit": "V", "mood": "pulse" },
+    { "id": "log-core-drift", "source": "CORE", "level": "DRIFT", "code": "0x9C6DFF", "value": 0.72, "unit": "flux", "mood": "info" },
+    { "id": "log-core-warn", "source": "CORE", "level": "WARN", "code": "0xD2254B", "value": 0.88, "unit": "load", "mood": "warn" }
+  ],
+  "topologies": [
+    { "id": "sphere", "label": "Fibonacci sphere", "family": "base", "camera": "slight-tilt", "links": "neighbour-by-radius", "tilt": 0.22 },
+    { "id": "torus", "label": "Torus", "family": "ring", "plane": "XZ", "camera": "above-ring", "links": "ring-and-cross", "tilt": 0.68 },
+    { "id": "disc", "label": "Disc", "family": "ring", "plane": "XZ", "camera": "near-top", "links": "radial-spiral", "tilt": 1.12 },
+    { "id": "helix", "label": "Double helix", "family": "spiral", "camera": "along-axis", "links": "along-strands", "tilt": 0.35 },
+    { "id": "bundle", "label": "Bundle", "family": "bundle", "camera": "along-axis", "links": "along-axis", "litNodes": true, "tilt": 0.38 },
+    { "id": "bundle-broken", "label": "Broken bundle", "family": "bundle", "camera": "across-axis", "links": "segmented-with-sparks", "litNodes": true, "jagged": true, "tilt": 0.72 },
+    { "id": "fractal-tree", "label": "Fractal tree", "family": "fractal", "recursionDepth": 5, "camera": "into-root", "links": "branches", "tilt": 0.28 },
+    { "id": "fractal-shell", "label": "Fractal shell", "family": "fractal", "recursionDepth": 4, "camera": "slow-orbit", "links": "layer-surfaces", "tilt": 0.36 },
+    { "id": "fractal-snowflake", "label": "Fractal snowflake", "family": "fractal", "recursionDepth": 4, "camera": "near-frontal", "links": "recursive-arms", "tilt": 0.48 },
+    { "id": "fractal-tetra", "label": "Sierpinski tetra", "family": "fractal", "recursionDepth": 4, "camera": "isometric", "links": "sub-tetra-edges", "tilt": 0.55 },
+    { "id": "shard-field", "label": "Shard field", "family": "cluster", "camera": "low-orbit", "links": "rare-long", "tilt": 0.42 },
+    { "id": "vortex", "label": "Vortex", "family": "spiral", "camera": "into-throat", "links": "spiral-funnel", "tilt": 0.76 },
+    { "id": "lattice-cube", "label": "Cube lattice", "family": "lattice", "camera": "isometric", "links": "axis-aligned", "tilt": 0.62 },
+    { "id": "nebula", "label": "Nebula", "family": "cloud", "camera": "slow-orbit", "links": "dense-core-sparse-edge", "tilt": 0.34 }
+  ],
+  "core": {
+    "particleCount": { "default": 150, "min": 60, "max": 400, "step": 10 },
+    "rotationSpeed": { "default": 1.0, "min": 0.2, "max": 3.0, "step": 0.1 },
+    "linkDensity": { "default": 0.55, "min": 0.2, "max": 1.0, "step": 0.05 },
+    "pulseHz": { "default": 1.2, "min": 0.4, "max": 4.5, "step": 0.1 },
+    "morphMs": 850,
+    "maxLinksPerParticle": 5,
+    "linkCutoff": 0.42,
+    "logHistoryLimit": 240,
+    "logIntervalMs": { "calm": 1800, "warn": 900, "info": 1300, "pulse": 650 },
+    "soundEnabledByDefault": false,
+    "bandsPerNode": 6,
+    "source": "src/data + data.json"
+  }
+}
