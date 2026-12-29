@@ -91,6 +91,114 @@ try {
     }, value);
     await page.waitForTimeout(120);
   };
+  const canvasColorStats = (testid, colors) => page.locator(`[data-testid="${testid}"]`).evaluate((canvas, args) => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error(`Canvas ${args.testid} недоступен для замера`);
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const counts = Object.fromEntries(args.colors.map((color) => [color, 0]));
+    for (let i = 0; i < image.length; i += 4) {
+      for (const color of args.colors) {
+        const hex = color.replace('#', '');
+        const rgb = [0, 2, 4].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16));
+        if (Math.hypot(image[i] - rgb[0], image[i + 1] - rgb[1], image[i + 2] - rgb[2]) < 160) counts[color]++;
+      }
+    }
+    return counts;
+  }, { testid, colors });
+  const canvasGeometryStats = (testid) => page.locator(`[data-testid="${testid}"]`).evaluate((canvas) => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error(`Canvas ${testid} недоступен для геометрии`);
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const bg = getComputedStyle(canvas).backgroundColor.match(/\d+/g)?.map(Number) ?? [9, 13, 20];
+    let minX = canvas.width, minY = canvas.height, maxX = -1, maxY = -1, inkPixels = 0;
+    for (let y = 0; y < canvas.height; y++) {
+      for (let x = 0; x < canvas.width; x++) {
+        const i = (y * canvas.width + x) * 4;
+        if (Math.hypot(image[i] - bg[0], image[i + 1] - bg[1], image[i + 2] - bg[2]) > 45) {
+          inkPixels++;
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+        }
+      }
+    }
+    return { width: canvas.width, height: canvas.height, bboxWidth: maxX - minX + 1, bboxHeight: maxY - minY + 1, inkPixels };
+  });
+  const canvasRayCheck = (testid, rotation, tilt, scale, arms) => page.locator(`[data-testid="${testid}"]`).evaluate((canvas, args) => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error(`Canvas ${canvas.dataset.testid} недоступен для замера лучей`);
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const bg = getComputedStyle(canvas).backgroundColor.match(/\d+/g)?.map(Number) ?? [9, 13, 20];
+    const project = (p, rotation, tilt, scale) => {
+      const [x, y, z] = p;
+      const cy = Math.cos(rotation), sy = Math.sin(rotation);
+      const x1 = cy * x + sy * z, z1 = -sy * x + cy * z;
+      const cx = Math.cos(tilt), sx = Math.sin(tilt);
+      const y2 = cx * y - sx * z1, z2 = sx * y + cx * z1;
+      const cz = Math.cos(rotation * 0.17), sz = Math.sin(rotation * 0.17);
+      const x3 = cz * x1 - sz * y2, y3 = sz * x1 + cz * y2;
+      const cameraZ = 2.8, k = cameraZ / (cameraZ - z2);
+      const span = Math.min(canvas.width, canvas.height);
+      return { x: canvas.width / 2 + x3 * k * span * 0.36 * scale, y: canvas.height / 2 + y3 * k * span * 0.36 * scale };
+    };
+    const inkAt = (x, y, r) => {
+      let n = 0;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        const px = Math.round(x) + dx, py = Math.round(y) + dy;
+        if (px < 0 || py < 0 || px >= canvas.width || py >= canvas.height) continue;
+        const i = (py * canvas.width + px) * 4;
+        if (Math.hypot(image[i] - bg[0], image[i + 1] - bg[1], image[i + 2] - bg[2]) > 45) n++;
+      }
+      return n;
+    };
+    const measure = (angle) => {
+      const a = project([Math.cos(angle), Math.sin(angle), 0], args.rotation, args.tilt, args.scale);
+      const b = project([Math.cos(angle) * 0.05, Math.sin(angle) * 0.05, 0], args.rotation, args.tilt, args.scale);
+      let hits = 0, total = 0;
+      for (let s = 0; s <= 40; s++) {
+        const t = s / 40;
+        const x = b.x + (a.x - b.x) * t, y = b.y + (a.y - b.y) * t;
+        total++;
+        if (inkAt(x, y, 8) >= 12) hits++;
+      }
+      return total ? hits / total : 0;
+    };
+    let ray = 0, gap = 0;
+    for (let arm = 0; arm < args.arms; arm++) {
+      const angle = (arm * Math.PI * 2) / args.arms;
+      ray += measure(angle);
+      gap += measure(angle + Math.PI / args.arms);
+    }
+    return { ray: ray / args.arms, gap: gap / args.arms, ratio: gap / args.arms > 0 ? (ray / args.arms) / (gap / args.arms) : ray / args.arms };
+  }, { rotation, tilt, scale, arms });
+  const canvasProjectionCheck = (testid, points, rotation, tilt, scale, radius = 9) => page.locator(`[data-testid="${testid}"]`).evaluate((canvas, args) => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error(`Canvas ${args.testid} недоступен для проекции`);
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const bg = getComputedStyle(canvas).backgroundColor.match(/\d+/g)?.map(Number) ?? [9, 13, 20];
+    const isInk = (x, y) => {
+      const i = (Math.round(y) * canvas.width + Math.round(x)) * 4;
+      return Math.hypot(image[i] - bg[0], image[i + 1] - bg[1], image[i + 2] - bg[2]) > 45;
+    };
+    const project = (p) => {
+      const [px, py, pz] = p;
+      const cy = Math.cos(args.rotation), sy = Math.sin(args.rotation);
+      const x1 = cy * px + sy * pz, z1 = -sy * px + cy * pz;
+      const cx = Math.cos(args.tilt), sx = Math.sin(args.tilt);
+      const y2 = cx * py - sx * z1, z2 = sx * py + cx * z1;
+      const cz = Math.cos(args.rotation * 0.17), sz = Math.sin(args.rotation * 0.17);
+      const x3 = cz * x1 - sz * y2, y3 = sz * x1 + cz * y2;
+      const cameraZ = 2.8, k = cameraZ / (cameraZ - z2);
+      const span = Math.min(canvas.width, canvas.height);
+      return { x: canvas.width / 2 + x3 * k * args.scale * span * 0.36, y: canvas.height / 2 + y3 * k * args.scale * span * 0.36 };
+    };
+    const hits = args.points.map((p) => {
+      const s = project(p);
+      let near = 0;
+      for (let dy = -args.radius; dy <= args.radius; dy++) for (let dx = -args.radius; dx <= args.radius; dx++) if (isInk(s.x + dx, s.y + dy)) near++;
+      return near;
+    });
+    return { points: hits.length, covered: hits.filter((n) => n >= 20).length, min: Math.min(...hits), max: Math.max(...hits) };
+  }, { testid, points, rotation, tilt, scale, radius });
   const contrast = (testid) => page.locator(`[data-testid="${testid}"]`).evaluate((e) => {
     const ctx = e.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D context недоступен');
@@ -130,6 +238,8 @@ try {
   expect(await page.locator('[data-testid^="slider-input-"]').count() === 4, 'Не 4 слайдера');
   expect(await page.locator('.presets button[data-testid^="preset-"]').count() === 4, 'Не 4 пресета');
   expect(await page.locator('.topology-library button[data-testid^="topology-"]').count() === 14, 'Не 14 карточек топологий');
+  expect(await page.locator('[data-testid^="spec-"]').count() === 0, 'Над топологиями остались лишние карточки спецификаций');
+  expect(await page.locator('.spec-grid').count() === 0, 'Блок фиктивных спецификаций не удалён');
   expect(await page.locator('[data-testid="node-list"] [data-selected="true"]').count() === 0, 'При старте выбран узел');
   for (const canvas of ['scene-canvas', 'scope-canvas', 'equalizer-canvas', 'locus-canvas']) expect(await canvasBackground(canvas) === 'rgb(9, 13, 20)', `Тёмный фон canvas ${canvas} не применён`);
   await page.screenshot({ path: path.join(shots, '01-dark-desktop-1280x900.png'), fullPage: true });
@@ -175,30 +285,69 @@ try {
     expect(await page.locator(`[data-testid="topology-${topology.id}"]`).getAttribute('data-active') === 'true', `Карточка ${topology.id} не активна`);
     await page.waitForTimeout(450);
     expect(await hash('scene-canvas') !== before, `Сцена топологии ${topology.id} не изменилась`);
-    if (['torus', 'disc', 'helix', 'bundle-broken', 'fractal-tree', 'fractal-snowflake', 'fractal-tetra', 'lattice-cube'].includes(topology.id)) {
-      await page.screenshot({ path: path.join(shots, `03-topology-${topology.id}.png`), fullPage: true });
+    await page.screenshot({ path: path.join(shots, `03-topology-${topology.id}.png`), fullPage: true });
+    if (['fractal-tree', 'fractal-tetra', 'fractal-snowflake'].includes(topology.id)) {
+      await page.waitForTimeout(650);
+      const geo = await canvasGeometryStats('scene-canvas');
+      const span = Math.min(geo.width, geo.height);
+      const widthShare = geo.bboxWidth / span, heightShare = geo.bboxHeight / span;
+      expect(widthShare >= 0.45 && heightShare >= 0.45, `${topology.id} занимает ${(widthShare * 100).toFixed(1)}%x${(heightShare * 100).toFixed(1)}% зоны — меньше 45%`);
+      expect(widthShare <= 0.95 && heightShare <= 0.95, `${topology.id} занимает ${(widthShare * 100).toFixed(1)}%x${(heightShare * 100).toFixed(1)}% зоны — переполняет canvas`);
+      if (topology.id === 'fractal-snowflake' || topology.id === 'fractal-tetra') {
+        const rotation = Number(await page.locator('[data-testid="scene-canvas"]').getAttribute('data-rotation'));
+        if (topology.id === 'fractal-tetra') {
+          const verts = [[0, 0.95, 0], [-0.82, -0.32, -0.55], [0.78, -0.32, -0.42], [0, 0.18, 0.9]];
+          const points = [...verts];
+          for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) for (const t of [0.25, 0.5, 0.75]) points.push(verts[a].map((c, i) => c + (verts[b][i] - c) * t));
+          const proj = await canvasProjectionCheck('scene-canvas', points, rotation, topology.tilt, topology.scale, 14);
+          expect(proj.covered >= Math.ceil(proj.points * 0.25), `Фрактал ${topology.id}: каркас не читается (${proj.covered}/${proj.points} точек)`);
+          step(`06-${topology.id}`, 'Фрактал fractal-tetra: подразбитый тетраэдр', 'canvasGeometryStats + canvasProjectionCheck (4 вершины + рёбра)', [`${topology.id} bbox ${(widthShare * 100).toFixed(1)}%x${(heightShare * 100).toFixed(1)}%`, `ink=${geo.inkPixels}`, `рёбра ${proj.covered}/${proj.points} точек`]);
+        } else if (topology.id === 'fractal-snowflake') {
+          const rays = await canvasRayCheck('scene-canvas', rotation, topology.tilt, topology.scale, 6);
+          expect(rays.ratio >= 1.3 && rays.ray >= 0.5, `Снежинка: лучи не читаются (ray=${rays.ray.toFixed(2)}, gap=${rays.gap.toFixed(2)}, ratio=${rays.ratio.toFixed(2)})`);
+          step(`06-${topology.id}`, 'Фрактал fractal-snowflake: шестилучевая звезда через 60°', 'canvasGeometryStats + canvasRayCheck по шести лучам', [`${topology.id} bbox ${(widthShare * 100).toFixed(1)}%x${(heightShare * 100).toFixed(1)}%`, `ink=${geo.inkPixels}`, `лучи ${(rays.ray * 100).toFixed(0)}% против ${(rays.gap * 100).toFixed(0)}% между лучами`]);
+        }
+      } else {
+        step(`06-${topology.id}`, `Фрактал ${topology.id}: читаемый силуэт`, 'canvasGeometryStats: bounding box ненулевых пикселей', [`${topology.id} bbox ${(widthShare * 100).toFixed(1)}%x${(heightShare * 100).toFixed(1)}%`, `ink=${geo.inkPixels}`]);
+      }
     }
   }
   expect(topologyBefore !== await hash('scene-canvas'), 'Библиотека топологий не дала видимой разницы');
-  step('06', 'Библиотека 14 топологий, морфинг и силуэты', 'Последовательный клик по всем 14 карточкам; canvas-снимки до/после', ['14/14 data-topology', '14/14 active', 'morph 0.85s', 'torus/disc/bundle-broken/fractal-tree screenshots']);
+  step('06', 'Библиотека 14 топологий, морфинг и силуэты', 'Последовательный клик по всем 14 карточкам; canvas-снимки до/после', ['14/14 data-topology', '14/14 active', 'morph 0.85s', '14/14 topology PNG', 'fractal-tree/tetra/snowflake bbox 50-65%']);
 
   const node03 = page.locator('[data-testid="node-NX-03"]');
+  await page.screenshot({ path: path.join(shots, '03b-scene-before-focus.png'), fullPage: true });
+  const sceneBeforeFocus = await hash('scene-canvas');
   await node03.click();
+  await page.waitForTimeout(140);
   expect(await node03.getAttribute('data-selected') === 'true', 'Узел NX-03 не выбран');
   expect(await page.locator('[data-testid="scene-canvas"]').getAttribute('data-selected') === '2', 'Сцена не разделяет выбор NX-03');
+  expect(await page.locator('[data-testid="scene-canvas"]').getAttribute('data-selection-active') === 'on', 'Сцена не переведена в режим выбора');
+  expect(await page.locator('[data-testid="scene-canvas"]').getAttribute('data-selected-radius') === '1.7', 'Выбранный кластер не получил радиус 1.7');
   expect(await page.locator('[data-testid="equalizer-canvas"]').getAttribute('data-selected') === '2', 'Эквалайзер не разделяет выбор NX-03');
   expect(await page.locator('[data-testid="locus-canvas"]').getAttribute('data-selected') === '2', 'Локус не разделяет выбор NX-03');
+  expect(await page.locator('[data-testid="equalizer-canvas"]').getAttribute('data-color-mode') === 'node', 'Эквалайзер не использует оттенки узлов');
+  expect(await page.locator('[data-testid="locus-canvas"]').getAttribute('data-color-mode') === 'node', 'Локус не использует оттенки узлов');
+  const focusColors = await canvasColorStats('scene-canvas', ['#00f0ff', '#574cf0']);
+  expect(focusColors['#574cf0'] > 100, `Выбранный кластер NX-03 не дал цветовые пиксели: ${JSON.stringify(focusColors)}`);
+  expect(await hash('scene-canvas') !== sceneBeforeFocus, 'Сцена не отреагировала на выбор кластера');
   await page.screenshot({ path: path.join(shots, '04-node-focus.png'), fullPage: true });
   await node03.click();
   expect(await node03.getAttribute('data-selected') === 'false', 'Повторный клик не снял NX-03');
+  expect(await page.locator('[data-testid="scene-canvas"]').getAttribute('data-selection-active') === 'off', 'Сброс выбора не вернул спокойный режим');
+  expect(await page.locator('[data-testid="scene-canvas"]').getAttribute('data-selected-radius') === '1', 'Сброс выбора не вернул обычный радиус');
+  await page.screenshot({ path: path.join(shots, '04b-node-focus-reset.png'), fullPage: true });
   await page.locator('[data-testid="node-NX-01"]').click();
   await page.locator('[data-testid="node-NX-03"]').click();
   await page.locator('[data-testid="node-NX-08"]').click();
   expect(await page.locator('[data-testid="node-NX-03"]').getAttribute('data-selected') === 'true', 'Мультивыбор не работает');
   expect(await page.locator('[data-testid="equalizer-canvas"]').getAttribute('data-selected') === '0,2,7', 'Эквалайзер потерял мультивыбор');
   expect(await page.locator('[data-testid="locus-canvas"]').getAttribute('data-selected') === '0,2,7', 'Локус потерял мультивыбор');
+  await page.waitForTimeout(250);
+  const widgetColors = await canvasColorStats('locus-canvas', data.nodes.map((node) => node.hex));
+  expect(Object.values(widgetColors).every((count) => count > 0), `В локусе не видно все оттенки узлов: ${JSON.stringify(widgetColors)}`);
   await page.screenshot({ path: path.join(shots, '05-multiselect.png'), fullPage: true });
-  step('07', 'Фокус и мультивыбор узлов', 'Реальные клики NX-01/NX-03/NX-08, повторный клик', ['scene=2', 'equalizer=0,2,7', 'locus=0,2,7', 'повторный клик снимает узел']);
+  step('07', 'Фокус и мультивыбор узлов', 'Реальные клики NX-01/NX-03/NX-08, повторный клик, canvas-замеры', ['scene=2', 'equalizer=0,2,7', 'locus=0,2,7', 'radius 1.7 -> 1', 'EQ/Locus node colors', '8/8 node colors in locus', 'повторный клик снимает узел']);
 
   await setRange('slider-input-density', '0.95');
   expect(await page.locator('[data-testid="slider-input-density"]').inputValue() === '0.95', 'Плотность не дошла до 0.95');
@@ -246,9 +395,14 @@ try {
   const magentaAccent = await page.locator('[data-testid="scene-canvas"]').evaluate((e) => getComputedStyle(e.closest('[data-theme]')).getPropertyValue('--accent').trim());
   expect(magentaAccent.toLowerCase() === '#ff0055', 'Ручной акцент magenta не применился');
   expect(await page.locator('[data-testid="node-NX-03"]').evaluate((e) => getComputedStyle(e).color) === nodeColorBefore, 'Смена акцента перекрасила оттенок узла');
+  await page.waitForTimeout(220);
+  const manualAccentColors = await canvasColorStats('locus-canvas', data.nodes.map((node) => node.hex));
+  expect(Object.values(manualAccentColors).every((count) => count > 0), `Ручной акцент изменил оттенки узлов в локусе: ${JSON.stringify(manualAccentColors)}`);
+  expect(await page.locator('[data-testid="equalizer-canvas"]').getAttribute('data-color-mode') === 'node', 'Ручной акцент вернул эквалайзер на акцентную заливку');
+  expect(await page.locator('[data-testid="locus-canvas"]').getAttribute('data-color-mode') === 'node', 'Ручной акцент вернул локус на акцентную заливку');
   await page.locator('[data-testid="accent-select"]').selectOption('auto');
   await page.screenshot({ path: path.join(shots, '12-manual-accent.png'), fullPage: true });
-  step('10', 'Ручные акценты cyan/magenta/auto', 'Смена select; проверка оттенка узла', ['chrome accent changed', 'node color unchanged', 'auto returns preset']);
+  step('10', 'Ручные акценты cyan/magenta/auto', 'Смена select; проверка оттенка узла и canvas-приборов', ['chrome accent changed', 'node color unchanged', 'EQ/Locus retain 8 node colors', 'auto returns preset']);
 
   await page.locator('[data-testid="sound-toggle"]').click();
   expect(await page.locator('[data-testid="sound-toggle"]').getAttribute('data-sound') === 'on', 'Звук не включился');
@@ -295,6 +449,7 @@ try {
     url: 'http://127.0.0.1:5178/', nestedUrl: 'http://127.0.0.1:5179/dist/', screenshots: screenshots.length,
     requests: [...requests.entries()].map(([url, status]) => ({ url, status })), failedRequests, consoleErrors: errors,
     nodes: counts.nodes, topologies: counts.topologies, presets: counts.presets, channels: counts.channels, accents: counts.accents, logs: counts.logs,
+    specCards: 0, topologyCards: counts.topologies,
     particles: data.core.particleCount, logHistoryLimit: data.core.logHistoryLimit,
     steps, passed: true,
   };

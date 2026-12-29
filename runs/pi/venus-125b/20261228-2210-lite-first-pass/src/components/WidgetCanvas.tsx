@@ -70,14 +70,17 @@ export function WidgetCanvas({ engineRef, mode, nodes, accent, theme, selectedNo
           peaksRef.current[i] = Math.max(target, peaksRef.current[i] - dt * 0.42);
           const x = 5 + (i / bands) * (width - 10);
           const w = Math.max(2, (width - 10) / bands - 1.5);
-          const selected = selectedRef.current.has(Math.floor(i / bandsPerNode));
-          const value = peaksRef.current[i];
+          const nodeIndex = Math.floor(i / bandsPerNode);
+          const selected = selectedRef.current.has(nodeIndex);
+          const hasSelection = selectedRef.current.size > 0;
+          const value = peaksRef.current[i] * (selected ? 1.18 : hasSelection ? 0.82 : 1);
           const breath = selected ? 0.85 + 0.15 * Math.sin(engine.state.time * engine.settings.rotationSpeed * 4) : 1;
-          context.fillStyle = rgba(accentRef.current, selected ? 0.92 : 0.62, light);
-          context.fillRect(x, height - 4 - value * (height - 12) * breath, w, Math.max(1, value * (height - 12) * breath));
+          const barHeight = Math.min(height - 10, Math.max(1, value * (height - 12) * breath));
+          context.fillStyle = rgba(nodes[nodeIndex].hex, selected ? 0.98 : hasSelection ? 0.36 : 0.68, light);
+          context.fillRect(x, height - 4 - barHeight, w, barHeight);
           if (selected) {
-            context.fillStyle = rgba(accentRef.current, 0.3, light);
-            context.fillRect(x, height - 8 - Math.min(1, value + 0.1) * (height - 14), w, 2);
+            context.fillStyle = rgba(nodes[nodeIndex].hex, 0.38, light);
+            context.fillRect(x, height - 8 - barHeight, w, 4);
           }
         }
       } else {
@@ -89,16 +92,18 @@ export function WidgetCanvas({ engineRef, mode, nodes, accent, theme, selectedNo
           const covariance = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
           for (const p of pointsOfNode) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) covariance[a][b] += (p[a] - center[a]) * (p[b] - center[b]) / count;
           const energy = node.load * node.voltage * count;
-          const radius = Math.sqrt(energy) * Math.min(width, height) * 0.09;
-          return { node, center, radius, energy, covariance, count };
+          const baseRadius = Math.sqrt(energy) * Math.min(width, height) * 0.09;
+          return { node, nodeIndex, center, radius: baseRadius, energy, covariance, count };
         });
         for (const point of points) {
           const c = project(point.center, engine.state.rotation, engine.state.tilt, width, height);
-          const selected = selectedRef.current.has(nodes.findIndex((n) => n.id === point.node.id));
-          context.fillStyle = rgba(accentRef.current, selected ? 0.95 : 0.68, light);
-          if (selected) { context.shadowColor = rgba(accentRef.current, 0.8, light); context.shadowBlur = 8; }
+          const selected = selectedRef.current.has(point.nodeIndex);
+          const hasSelection = selectedRef.current.size > 0;
+          const radius = point.radius * c.scale * (selected ? 1.35 : hasSelection ? 0.82 : 1);
+          context.fillStyle = rgba(point.node.hex, selected ? 0.98 : hasSelection ? 0.38 : 0.70, light);
+          if (selected) { context.shadowColor = rgba(point.node.hex, 0.84, light); context.shadowBlur = 12; }
           context.beginPath();
-          context.ellipse(c.x, c.y, Math.max(2, point.radius * c.scale), Math.max(2, point.radius * c.scale * 0.78), engine.state.rotation * 0.17, 0, Math.PI * 2);
+          context.ellipse(c.x, c.y, Math.max(2, radius), Math.max(2, radius * 0.78), engine.state.rotation * 0.17, 0, Math.PI * 2);
           context.fill();
           context.shadowBlur = 0;
         }
@@ -125,6 +130,8 @@ export function WidgetCanvas({ engineRef, mode, nodes, accent, theme, selectedNo
     data-testid={mode === 'equalizer' ? 'equalizer-canvas' : 'locus-canvas'}
     data-accent={accent}
     data-selected={Array.from(selectedNodes).sort((a, b) => a - b).join(',')}
+    data-color-mode="node"
+    data-selection-active={selectedNodes.size > 0 ? 'on' : 'off'}
     aria-label={mode === 'equalizer' ? 'Эквалайзер-спектрограф' : 'Локус распределения энергии'}
   />;
 }

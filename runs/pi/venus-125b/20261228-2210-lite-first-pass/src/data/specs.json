@@ -1,5 +1,0 @@
-[
-  { "id": "fibonacci-sphere", "title": "Fibonacci sphere", "description": "Particles on a golden-ratio spiral", "topology": "sphere" },
-  { "id": "custom-matrix", "title": "Canvas 2D", "description": "Custom X/Y/Z matrices and perspective", "topology": "torus" },
-  { "id": "dual-scope", "title": "Dual-channel scope", "description": "Осциллограф со шлейфом", "topology": "sphere" }
-]

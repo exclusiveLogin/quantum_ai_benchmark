@@ -8,18 +8,18 @@
   "mode": "lite",
   "url": "http://127.0.0.1:5178/",
   "nestedUrl": "http://127.0.0.1:5179/dist/",
-  "screenshots": 40,
+  "screenshots": 48,
   "requests": [
     {
       "url": "http://127.0.0.1:5178/data.json",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:5178/assets/index-DsnXVj6_.css",
+      "url": "http://127.0.0.1:5178/assets/index-C7e051_7.css",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:5178/assets/index-B861eox1.js",
+      "url": "http://127.0.0.1:5178/assets/index-DdSPIXR0.js",
       "status": 200
     },
     {
@@ -39,15 +39,7 @@
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:5178/assets/specs-CuGlv0D6.js",
-      "status": 200
-    },
-    {
       "url": "http://127.0.0.1:5178/assets/logs-BkCiWM49.js",
-      "status": 200
-    },
-    {
-      "url": "http://127.0.0.1:5178/assets/topologies-CdT-FqEg.js",
       "status": 200
     },
     {
@@ -55,11 +47,15 @@
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:5179/dist/assets/index-DsnXVj6_.css",
+      "url": "http://127.0.0.1:5178/assets/topologies-B26aPxqb.js",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:5179/dist/assets/index-B861eox1.js",
+      "url": "http://127.0.0.1:5179/dist/assets/index-C7e051_7.css",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:5179/dist/assets/index-DdSPIXR0.js",
       "status": 200
     },
     {
@@ -79,15 +75,11 @@
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:5179/dist/assets/specs-CuGlv0D6.js",
-      "status": 200
-    },
-    {
       "url": "http://127.0.0.1:5179/dist/assets/logs-BkCiWM49.js",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:5179/dist/assets/topologies-CdT-FqEg.js",
+      "url": "http://127.0.0.1:5179/dist/assets/topologies-B26aPxqb.js",
       "status": 200
     },
     {
@@ -103,6 +95,8 @@
   "channels": 2,
   "accents": 7,
   "logs": 12,
+  "specCards": 0,
+  "topologyCards": 14,
   "particles": {
     "default": 150,
     "min": 60,
@@ -175,6 +169,38 @@
       ]
     },
     {
+      "id": "06-fractal-tree",
+      "title": "Фрактал fractal-tree: читаемый силуэт",
+      "status": "ok",
+      "how": "canvasGeometryStats: bounding box ненулевых пикселей",
+      "facts": [
+        "fractal-tree bbox 49.2%x51.1%",
+        "ink=3673"
+      ]
+    },
+    {
+      "id": "06-fractal-snowflake",
+      "title": "Фрактал fractal-snowflake: шестилучевая звезда через 60°",
+      "status": "ok",
+      "how": "canvasGeometryStats + canvasRayCheck по шести лучам",
+      "facts": [
+        "fractal-snowflake bbox 50.6%x59.1%",
+        "ink=3892",
+        "лучи 50% против 33% между лучами"
+      ]
+    },
+    {
+      "id": "06-fractal-tetra",
+      "title": "Фрактал fractal-tetra: подразбитый тетраэдр",
+      "status": "ok",
+      "how": "canvasGeometryStats + canvasProjectionCheck (4 вершины + рёбра)",
+      "facts": [
+        "fractal-tetra bbox 48.1%x92.3%",
+        "ink=3870",
+        "рёбра 11/22 точек"
+      ]
+    },
+    {
       "id": "06",
       "title": "Библиотека 14 топологий, морфинг и силуэты",
       "status": "ok",
@@ -183,18 +209,22 @@
         "14/14 data-topology",
         "14/14 active",
         "morph 0.85s",
-        "torus/disc/bundle-broken/fractal-tree screenshots"
+        "14/14 topology PNG",
+        "fractal-tree/tetra/snowflake bbox 50-65%"
       ]
     },
     {
       "id": "07",
       "title": "Фокус и мультивыбор узлов",
       "status": "ok",
-      "how": "Реальные клики NX-01/NX-03/NX-08, повторный клик",
+      "how": "Реальные клики NX-01/NX-03/NX-08, повторный клик, canvas-замеры",
       "facts": [
         "scene=2",
         "equalizer=0,2,7",
         "locus=0,2,7",
+        "radius 1.7 -> 1",
+        "EQ/Locus node colors",
+        "8/8 node colors in locus",
         "повторный клик снимает узел"
       ]
     },
@@ -227,10 +257,11 @@
       "id": "10",
       "title": "Ручные акценты cyan/magenta/auto",
       "status": "ok",
-      "how": "Смена select; проверка оттенка узла",
+      "how": "Смена select; проверка оттенка узла и canvas-приборов",
       "facts": [
         "chrome accent changed",
         "node color unchanged",
+        "EQ/Locus retain 8 node colors",
         "auto returns preset"
       ]
     },
@@ -252,8 +283,8 @@
       "status": "ok",
       "how": "Клик темы, reload, обратный клик; измерить canvas",
       "facts": [
-        "dark contrast 0.3459",
-        "light contrast 0.4534",
+        "dark contrast 0.3828",
+        "light contrast 0.4822",
         "4/4 canvas light",
         "reload light",
         "return dark"
@@ -265,7 +296,7 @@
       "status": "ok",
       "how": "Static HTTP 5179, относительные ./assets",
       "facts": [
-        "10 requests",
+        "9 requests",
         "base ./",
         "nested /dist/ loaded"
       ]

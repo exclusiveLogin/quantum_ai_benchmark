@@ -87,6 +87,7 @@ export default function App(): JSX.Element {
   }, [data, accentId, preset]);
   const accent = accentId === 'auto' ? preset?.accent ?? '#00f0ff' : data?.accents.find((a) => a.id === accentId)?.hex ?? '#00f0ff';
   const topologyTilt = data?.topologies.find((t) => t.id === topologyId)?.tilt ?? 0.22;
+  const activeTopology = data?.topologies.find((t) => t.id === topologyId) ?? data?.topologies[0] ?? { scale: 1 };
 
   const appendLog = useCallback((entry: Omit<LogEntry, 'id' | 'time'>) => {
     setLogs((old) => {
@@ -208,14 +209,13 @@ export default function App(): JSX.Element {
           ><b>{node.id}</b><span>{node.name}</span><em>{node.channel} • {node.voltage.toFixed(2)} V</em></button>)}
         </div>
         <h3>СПЕЦИФИКАЦИЯ ЯДРА</h3>
-        <div className="spec-grid">{data.specs.map((spec) => <button type="button" key={spec.id} data-testid={`spec-${spec.id}`} data-active={topologyId === spec.topology} onClick={() => chooseTopology(spec.topology)}><strong>{spec.title}</strong><small>{spec.description}</small></button>)}</div>
         <div className="topology-library" data-testid="topology-library">
           {data.topologies.map((topology) => <button type="button" key={topology.id} data-testid={`topology-${topology.id}`} data-active={topologyId === topology.id} onClick={() => chooseTopology(topology.id)}><b>{topology.label}</b><small>{topology.id} · {topology.family}</small></button>)}
         </div>
       </aside>
       <section className="scene-zone" data-zone="scene" data-testid="zone-scene">
         <div className="zone-title"><span>СЦЕНА • CANVAS 2D</span><span data-testid="scene-topology">{topologyId} · {settings.particleCount} PARTICLES</span></div>
-        <SceneCanvas settings={settings} topology={topologyId} tilt={topologyTilt} accent={accent} theme={theme} selectedNodes={selected} onPulse={pulseScene} engineRef={engineRef} />
+        <SceneCanvas settings={settings} topology={topologyId} tilt={topologyTilt} scale={activeTopology.scale} accent={accent} theme={theme} selectedNodes={selected} nodeColors={data.nodes.map((node) => node.hex)} onPulse={pulseScene} engineRef={engineRef} />
       </section>
       <aside className="telemetry" data-zone="telemetry" data-testid="zone-telemetry">
         <section className="panel log-panel" data-testid="panel-terminal">

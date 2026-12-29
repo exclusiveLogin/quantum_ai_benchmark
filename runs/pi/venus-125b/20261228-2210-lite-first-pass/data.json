@@ -28,11 +28,6 @@
     { "id": "CH1", "label": "CH1 импульсы", "character": "spike", "colorDark": "#00f0ff", "colorLight": "#007a8c", "windowMs": 6000, "sampleMs": 40 },
     { "id": "CH2", "label": "CH2 энергия ядра", "character": "wave", "colorDark": "#ff4d8d", "colorLight": "#b31654", "windowMs": 6000, "sampleMs": 40 }
   ],
-  "specs": [
-    { "id": "fibonacci-sphere", "title": "Fibonacci sphere", "description": "Particles on a golden-ratio spiral", "topology": "sphere" },
-    { "id": "custom-matrix", "title": "Canvas 2D", "description": "Custom X/Y/Z matrices and perspective", "topology": "torus" },
-    { "id": "dual-scope", "title": "Dual-channel scope", "description": "Осциллограф со шлейфом", "topology": "sphere" }
-  ],
   "logs": [
     { "id": "log-core-start", "source": "CORE", "level": "BOOT", "code": "0x51E7A0", "value": 0, "unit": "s", "mood": "calm" },
     { "id": "log-core-clock", "source": "CORE", "level": "INFO", "code": "0x6D5961", "value": 1.0, "unit": "Hz", "mood": "calm" },
@@ -48,20 +43,20 @@
     { "id": "log-core-warn", "source": "CORE", "level": "WARN", "code": "0xD2254B", "value": 0.88, "unit": "load", "mood": "warn" }
   ],
   "topologies": [
-    { "id": "sphere", "label": "Fibonacci sphere", "family": "base", "camera": "slight-tilt", "links": "neighbour-by-radius", "tilt": 0.22 },
-    { "id": "torus", "label": "Torus", "family": "ring", "plane": "XZ", "camera": "above-ring", "links": "ring-and-cross", "tilt": 0.68 },
-    { "id": "disc", "label": "Disc", "family": "ring", "plane": "XZ", "camera": "near-top", "links": "radial-spiral", "tilt": 1.12 },
-    { "id": "helix", "label": "Double helix", "family": "spiral", "camera": "along-axis", "links": "along-strands", "tilt": 0.35 },
-    { "id": "bundle", "label": "Bundle", "family": "bundle", "camera": "along-axis", "links": "along-axis", "litNodes": true, "tilt": 0.38 },
-    { "id": "bundle-broken", "label": "Broken bundle", "family": "bundle", "camera": "across-axis", "links": "segmented-with-sparks", "litNodes": true, "jagged": true, "tilt": 0.72 },
-    { "id": "fractal-tree", "label": "Fractal tree", "family": "fractal", "recursionDepth": 5, "camera": "into-root", "links": "branches", "tilt": 0.28 },
-    { "id": "fractal-shell", "label": "Fractal shell", "family": "fractal", "recursionDepth": 4, "camera": "slow-orbit", "links": "layer-surfaces", "tilt": 0.36 },
-    { "id": "fractal-snowflake", "label": "Fractal snowflake", "family": "fractal", "recursionDepth": 4, "camera": "near-frontal", "links": "recursive-arms", "tilt": 0.48 },
-    { "id": "fractal-tetra", "label": "Sierpinski tetra", "family": "fractal", "recursionDepth": 4, "camera": "isometric", "links": "sub-tetra-edges", "tilt": 0.55 },
-    { "id": "shard-field", "label": "Shard field", "family": "cluster", "camera": "low-orbit", "links": "rare-long", "tilt": 0.42 },
-    { "id": "vortex", "label": "Vortex", "family": "spiral", "camera": "into-throat", "links": "spiral-funnel", "tilt": 0.76 },
-    { "id": "lattice-cube", "label": "Cube lattice", "family": "lattice", "camera": "isometric", "links": "axis-aligned", "tilt": 0.62 },
-    { "id": "nebula", "label": "Nebula", "family": "cloud", "camera": "slow-orbit", "links": "dense-core-sparse-edge", "tilt": 0.34 }
+    { "id": "sphere", "label": "Fibonacci sphere", "family": "base", "camera": "slight-tilt", "links": "neighbour-by-radius", "tilt": 0.22, "scale": 1 },
+    { "id": "torus", "label": "Torus", "family": "ring", "plane": "XZ", "camera": "above-ring", "links": "ring-and-cross", "tilt": 0.68, "scale": 1 },
+    { "id": "disc", "label": "Disc", "family": "ring", "plane": "XZ", "camera": "near-top", "links": "radial-spiral", "tilt": 1.12, "scale": 1 },
+    { "id": "helix", "label": "Double helix", "family": "spiral", "camera": "along-axis", "links": "along-strands", "tilt": 0.35, "scale": 1 },
+    { "id": "bundle", "label": "Bundle", "family": "bundle", "camera": "along-axis", "links": "along-axis", "litNodes": true, "tilt": 0.38, "scale": 1 },
+    { "id": "bundle-broken", "label": "Broken bundle", "family": "bundle", "camera": "across-axis", "links": "segmented-with-sparks", "litNodes": true, "jagged": true, "tilt": 0.72, "scale": 1 },
+    { "id": "fractal-tree", "label": "Fractal tree", "family": "fractal", "recursionDepth": 5, "camera": "into-root", "links": "branches", "tilt": 0.28, "scale": 1 },
+    { "id": "fractal-shell", "label": "Fractal shell", "family": "fractal", "recursionDepth": 4, "camera": "slow-orbit", "links": "layer-surfaces", "tilt": 0.36, "scale": 1 },
+    { "id": "fractal-snowflake", "label": "Fractal snowflake", "family": "fractal", "recursionDepth": 4, "camera": "near-frontal", "links": "recursive-arms", "tilt": 0.48, "scale": 1 },
+    { "id": "fractal-tetra", "label": "Sierpinski tetra", "family": "fractal", "recursionDepth": 4, "camera": "isometric", "links": "sub-tetra-edges", "tilt": 0.55, "scale": 1.25 },
+    { "id": "shard-field", "label": "Shard field", "family": "cluster", "camera": "low-orbit", "links": "rare-long", "tilt": 0.42, "scale": 1 },
+    { "id": "vortex", "label": "Vortex", "family": "spiral", "camera": "into-throat", "links": "spiral-funnel", "tilt": 0.76, "scale": 1 },
+    { "id": "lattice-cube", "label": "Cube lattice", "family": "lattice", "camera": "isometric", "links": "axis-aligned", "tilt": 0.62, "scale": 1 },
+    { "id": "nebula", "label": "Nebula", "family": "cloud", "camera": "slow-orbit", "links": "dense-core-sparse-edge", "tilt": 0.34, "scale": 1 }
   ],
   "core": {
     "particleCount": { "default": 150, "min": 60, "max": 400, "step": 10 },

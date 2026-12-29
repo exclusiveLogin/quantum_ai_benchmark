@@ -17,8 +17,113 @@ export function nodeForParticle(index: number, count: number, nodeCount = 8): nu
   return Math.floor((index * nodeCount) / count) % nodeCount;
 }
 
+type BranchSegment = { a: Vec3; b: Vec3 };
+const fractalPoints = new Map<string, Vec3[]>();
+const snowflakeCache = new Map<string, Vec3[]>();
+
+/** Плоская шестилучевая звезда: 6 лучей через 60° в XY, на каждом — рекурсивные боковые ветви короче. */
+function snowflakePoint(index: number, count: number, scale = 1): Vec3 {
+  const key = `${count}:${scale}`;
+  let points = snowflakeCache.get(key);
+  if (!points) {
+    const arms = 6;
+    const perArm = Math.ceil(count / arms);
+    const out: Vec3[] = [];
+    const ray = (start: Vec3, angle: number, length: number, depth: number, segs: BranchSegment[]) => {
+      const end: Vec3 = [start[0] + Math.cos(angle) * length, start[1] + Math.sin(angle) * length, 0];
+      segs.push({ a: start, b: end });
+      if (depth >= 3) return;
+      const at = (t: number): Vec3 => [start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t, 0];
+      ray(at(0.42), angle - Math.PI / 3, length * 0.55, depth + 1, segs);
+      ray(at(0.72), angle + Math.PI / 3, length * 0.4, depth + 1, segs);
+    };
+    for (let arm = 0; arm < arms; arm++) {
+      const segs: BranchSegment[] = [];
+      ray(v(0, 0, 0), (arm * Math.PI) / 3, 1.05, 1, segs);
+      const lengths = segs.map((segment) => Math.hypot(segment.b[0] - segment.a[0], segment.b[1] - segment.a[1], segment.b[2] - segment.a[2]));
+      const total = lengths.reduce((sum, length) => sum + length, 0);
+      const cumulative: number[] = [0];
+      for (const length of lengths) cumulative.push(cumulative[cumulative.length - 1] + length);
+      for (let k = 0; k < perArm; k++) {
+        const target = ((k + 0.5) / perArm) * total;
+        let lo = 0, hi = cumulative.length - 2;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (cumulative[mid] <= target) lo = mid; else hi = mid - 1;
+        }
+        const segment = segs[lo];
+        const t = random1(index + 1 + k * 97, 7700 + lo * 17, 713);
+        out.push(v((segment.a[0] + (segment.b[0] - segment.a[0]) * t) * scale, (segment.a[1] + (segment.b[1] - segment.a[1]) * t) * scale, 0));
+      }
+    }
+    points = out.slice(0, count);
+    snowflakeCache.set(key, points);
+  }
+  return points[index];
+}
+
+/** Рекурсивно разворачивает ветви в нормализованном пространстве и собирает точки вдоль рёбер. */
+function fractalTopologyPoint(topology: 'fractal-tree' | 'fractal-tetra', index: number, count: number, scale = 1): Vec3 {
+  const key = `${topology}:${count}:${scale}`;
+  let points = fractalPoints.get(key);
+  if (!points) {
+    const segments: BranchSegment[] = [];
+    if (topology === 'fractal-tree') {
+      const branch = (start: Vec3, angle: number, length: number, depth: number) => {
+        const end: Vec3 = [start[0] + Math.sin(angle) * length, start[1] + Math.cos(angle) * length, start[2] + Math.sin(angle * 0.6) * length * 0.12];
+        segments.push({ a: start, b: end });
+        if (depth >= 5) return;
+        const spread = 1.2 + depth * 0.01;
+        branch(end, angle - spread, length * 0.72, depth + 1);
+        branch(end, angle + spread, length * 0.72, depth + 1);
+      };
+      branch(v(0, -0.88, 0), 0, 0.7, 1);
+    } else {
+      // Подразбитый тетраэдр: 4 вершины, рёбра каждого уровня вложенности, точки вдоль рёбер.
+      const mid3 = (tetra: Vec3[], i: number, j: number): Vec3 => [(tetra[i][0] + tetra[j][0]) / 2, (tetra[i][1] + tetra[j][1]) / 2, (tetra[i][2] + tetra[j][2]) / 2];
+      const sub = (tetra: Vec3[], depth: number) => {
+        for (let e = 0; e < 6; e++) {
+          const from = tetra[Math.floor(e / 2) % 4], to = tetra[(Math.floor(e / 2) + 1) % 4];
+          segments.push({ a: from, b: to });
+        }
+        if (depth === 0) return;
+        const m01 = mid3(tetra, 0, 1), m02 = mid3(tetra, 0, 2), m03 = mid3(tetra, 0, 3), m12 = mid3(tetra, 1, 2), m13 = mid3(tetra, 1, 3), m23 = mid3(tetra, 2, 3);
+        sub([tetra[0], m01, m02, m03], depth - 1);
+        sub([tetra[1], m01, m12, m13], depth - 1);
+        sub([tetra[2], m02, m12, m23], depth - 1);
+        sub([tetra[3], m03, m13, m23], depth - 1);
+      };
+      sub([v(0, 0.95, 0), v(-0.82, -0.32, -0.55), v(0.78, -0.32, -0.42), v(0, 0.18, 0.9)], 3);
+    }
+      const tetraVerts: Vec3[] | null = topology === 'fractal-tetra'
+      ? [v(0, 0.95, 0), v(-0.82, -0.32, -0.55), v(0.78, -0.32, -0.42), v(0, 0.18, 0.9)]
+      : null;
+    const lengths = segments.map((segment) => Math.hypot(segment.b[0] - segment.a[0], segment.b[1] - segment.a[1], segment.b[2] - segment.a[2]));
+    const total = lengths.reduce((sum, length) => sum + length, 0);
+    const cumulative: number[] = [0];
+    for (const length of lengths) cumulative.push(cumulative[cumulative.length - 1] + length);
+    points = Array.from({ length: count }, (_, i) => {
+      if (tetraVerts && i % 12 === 0) {
+        const vertex = tetraVerts[(i / 12) % 4];
+        return v(vertex[0] * scale, vertex[1] * scale, vertex[2] * scale);
+      }
+      const target = ((i + 0.5) / count) * total;
+      let lo = 0, hi = cumulative.length - 2;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (cumulative[mid] <= target) lo = mid; else hi = mid - 1;
+      }
+      const segment = segments[lo];
+      const t = random1(i + 1, 7700 + lo * 17, 713);
+      return v((segment.a[0] + (segment.b[0] - segment.a[0]) * t) * scale, (segment.a[1] + (segment.b[1] - segment.a[1]) * t) * scale, (segment.a[2] + (segment.b[2] - segment.a[2]) * t) * scale);
+    });
+    fractalPoints.set(key, points);
+  }
+  return points[index];
+}
+
 /** Строит целевую форму; каждая топология имеет собственный силуэт и рисунок связей. */
-export function topologyPoint(topology: string, i: number, count: number): Vec3 {
+function topologyPointAt(topology: string, i: number, count: number, scale = 1): Vec3 {
   const r1 = random1(i + 1, 11);
   const r2 = random1(i + 1, 29);
   const r3 = random1(i + 1, 47);
@@ -56,19 +161,7 @@ export function topologyPoint(topology: string, i: number, count: number): Vec3 
       const spark = topology === 'bundle-broken' && within < 0.055 && i % 7 === 0;
       return v(offset[0] + (spark ? 0.24 : radius) * Math.cos(angle), axis + offset[1], offset[2] + (spark ? 0.24 : radius) * Math.sin(angle));
     }
-    case 'fractal-tree': {
-      let x = 0, y = -0.86, z = 0, angle = 0, length = 0.55, depth = 5, remaining = i % 31;
-      for (let level = 0; level < depth && remaining >= 0; level++) {
-        const branch = remaining % 2;
-        remaining = Math.floor(remaining / 2);
-        angle += (branch ? 0.52 : -0.52) * (0.62 + level * 0.13) + Math.sin(i * 0.17) * 0.08;
-        length *= 0.67;
-        x += Math.sin(angle) * length;
-        z += Math.cos(angle * 0.72) * length * (level === 0 ? 0.22 : 0.72);
-        y += Math.cos(angle * 0.36) * length;
-      }
-      return v(x * 0.72, y + 0.86, z * 0.72);
-    }
+    case 'fractal-tree': return fractalTopologyPoint('fractal-tree', i, count, scale);
     case 'fractal-shell': {
       const layers = 4;
       const per = Math.ceil(count / layers);
@@ -80,34 +173,8 @@ export function topologyPoint(topology: string, i: number, count: number): Vec3 
       const angle = within * GOLDEN_ANGLE;
       return v(radius * ring * Math.cos(angle), radius * y, radius * ring * Math.sin(angle));
     }
-    case 'fractal-snowflake': {
-      const arms = 6;
-      const depth = 4;
-      const per = Math.ceil(count / arms);
-      const arm = i % arms;
-      const t = Math.floor(i / arms) / Math.max(1, per - 1);
-      const spread = 0.18 * Math.PI;
-      let x = 0, y = 0, z = 0, length = 0.82;
-      for (let level = 0; level < depth; level++) {
-        const branch = (arm + level) % 2 ? 1 : -1;
-        const angle = (arm * Math.PI * 2) / arms + branch * spread * 0.42 * level;
-        const step = t * Math.pow(0.63, level);
-        x += length * Math.cos(angle) * Math.sin(step * Math.PI);
-        z += length * Math.sin(angle) * Math.sin(step * Math.PI);
-        y += length * 0.12 * Math.sin(step * Math.PI) + level * 0.025;
-      }
-      return v(x, y, z);
-    }
-    case 'fractal-tetra': {
-      const depth = 4;
-      const tetra: Vec3[] = [v(0, 0.82, 0), v(-0.68, -0.2, -0.45), v(0.62, -0.2, -0.35), v(0, 0.15, 0.72)];
-      const vertex = i % 4;
-      const level = Math.min(depth - 1, Math.floor(i / 4) % depth);
-      const center = v(0, -0.12, 0);
-      const p = tetra[vertex];
-      const blend = 1 - Math.pow(0.5, level + 1);
-      return v(lerp(center[0], p[0], blend), lerp(center[1], p[1], blend), lerp(center[2], p[2], blend));
-    }
+    case 'fractal-snowflake': return snowflakePoint(i, count, scale);
+    case 'fractal-tetra': return fractalTopologyPoint('fractal-tetra', i, count, scale);
     case 'shard-field': {
       const cluster = Math.floor(i / 40);
       const cx = (random1(cluster + 1, 71) - 0.5) * 1.45;
@@ -154,6 +221,10 @@ export function topologyPoint(topology: string, i: number, count: number): Vec3 
   }
 }
 
+export function topologyPoint(topology: string, i: number, count: number, scale = 1): Vec3 {
+  return topologyPointAt(topology, i, count, scale);
+}
+
 /** Поворачивает X, затем Y и Z собственными матрицами; перспектива применяется после поворота. */
 export function project(point: Vec3, rotation: number, tilt: number, width: number, height: number): { x: number; y: number; z: number; scale: number } {
   const [px, py, pz] = point;
@@ -183,19 +254,19 @@ export class SceneEngine {
 
   constructor(settings: SceneSettings) {
     this.settings = settings;
-    this.state = { topology: 'sphere', particleCount: settings.particleCount, rotation: 0, tilt: 0.22, targetTilt: 0.22, time: 0, wave: null, pointer: { x: 0, y: 0, active: false } };
+    this.state = { topology: 'sphere', particleCount: settings.particleCount, rotation: 0, tilt: 0.22, targetTilt: 0.22, scale: 1, time: 0, wave: null, pointer: { x: 0, y: 0, active: false } };
     this.setTopology('sphere', settings.particleCount, 0);
   }
 
-  setTopology(topology: string, count: number, now: number, tilt = 0.22): void {
+  setTopology(topology: string, count: number, now: number, tilt = 0.22, scale = 1): void {
     if (topology !== this.state.topology || count !== this.particles.length) {
       const old = new Map(this.particles.map((p) => [p.id, p]));
       this.particles = Array.from({ length: count }, (_, i) => {
-        const home = topologyPoint(topology, i, count);
+        const home = topologyPoint(topology, i, count, scale);
         const previous = old.get(i);
         return { id: i, home, position: previous?.position ?? home, velocity: previous?.velocity ?? v(0, 0, 0), nodeIndex: nodeForParticle(i, count), phase: random1(i + 1, 113) };
       });
-      this.state = { ...this.state, topology, particleCount: count, targetTilt: tilt };
+      this.state = { ...this.state, topology, particleCount: count, targetTilt: tilt, scale };
       this.morphStart = now;
       this.rebuildLinks();
     }

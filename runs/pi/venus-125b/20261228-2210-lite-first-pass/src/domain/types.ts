@@ -18,6 +18,7 @@ export interface SceneEngineState {
   rotation: number;
   tilt: number;
   targetTilt: number;
+  scale: number;
   time: number;
   wave: { x: number; y: number; radius: number; strength: number } | null;
   pointer: { x: number; y: number; active: boolean };
@@ -72,13 +73,6 @@ export interface ChannelDatum {
   sampleMs: number;
 }
 
-export interface SpecDatum {
-  id: string;
-  title: string;
-  description: string;
-  topology: string;
-}
-
 export interface LogDatum {
   id: string;
   source: string;
@@ -94,6 +88,7 @@ export interface TopologyDatum {
   label: string;
   family: string;
   camera: string;
+  scale: number;
   links: string;
   tilt: number;
   plane?: string;

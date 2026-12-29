@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "date": "2026-12-29T02:09:25.049Z",
+  "date": "2026-12-29T15:03:59.644Z",
   "commands": [
     {
       "command": "npm run build",
@@ -35,6 +35,11 @@
       "detail": "topologies=14"
     },
     {
+      "name": "14 карточек топологий без фиктивных спецификаций",
+      "pass": true,
+      "detail": "specs.json удалён, в App остались 14 карточек топологий"
+    },
+    {
       "name": "4 пресета",
       "pass": true,
       "detail": "presets=4"
@@ -57,7 +62,7 @@
     {
       "name": "отдельные JSON-данные",
       "pass": true,
-      "detail": "accents.json,channels.json,core.json,logs.json,nodes.json,presets.json,specs.json,topologies.json"
+      "detail": "accents.json,channels.json,core.json,logs.json,nodes.json,presets.json,topologies.json"
     },
     {
       "name": "Canvas 2D без 3D-библиотек",

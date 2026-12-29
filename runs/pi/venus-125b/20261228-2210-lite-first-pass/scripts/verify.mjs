@@ -37,6 +37,7 @@ check('package scripts', pkg.scripts?.build?.includes('tsc --noEmit') && pkg.scr
 check('relative base', fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf8').includes("base: './'"), 'Vite base должен быть ./');
 check('8 узлов', data.nodes.length === 8, `nodes=${data.nodes.length}`);
 check('14 топологий', data.topologies.length === 14, `topologies=${data.topologies.length}`);
+check('14 карточек топологий без фиктивных спецификаций', fs.readdirSync(path.join(root, 'src/data')).includes('topologies.json') && !fs.existsSync(path.join(root, 'src/data/specs.json')) && fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8').includes('topology-library'), 'specs.json удалён, в App остались 14 карточек топологий');
 check('4 пресета', data.presets.length === 4, `presets=${data.presets.length}`);
 check('2 канала', data.channels.length === 2, `channels=${data.channels.length}`);
 check('150 частиц по умолчанию', data.core.particleCount.default === 150, JSON.stringify(data.core.particleCount));
