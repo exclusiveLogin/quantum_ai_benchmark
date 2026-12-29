@@ -4,7 +4,7 @@
  */
 import { useCallback } from 'react';
 import { useCanvasFrame } from './useCanvasFrame';
-import { makePalette } from '../engine/palette';
+import { makePalette, nodeInk } from '../engine/palette';
 import { hexToRgb } from '../engine/color';
 import { store, useStoreVersion } from '../state/store';
 import type { SceneEngine } from '../engine/scene';
@@ -35,18 +35,21 @@ export const Equalizer = ({ engine }: { engine: SceneEngine }) => {
     ctx.lineTo(w - pad, base);
     ctx.stroke();
 
-    const accent = store.accentHex();
-    const rgb = hexToRgb(accent);
+    const focusAny = store.selected.size > 0;
     for (let g = 0; g < 8; g++) {
       const sel = store.selected.has(g);
+      // цвет группы — оттенок своего узла из data.json (не акцент);
+      // на светлой теме приглушён к чернилам, выбранный — чистый оттенок
+      const rgb = hexToRgb(nodeInk(pal, d.nodes[g].hex, sel));
       const gx = pad + g * groupStep;
+      const dim = focusAny && !sel ? pal.dimAlpha : 1;
+      const boost = sel ? 1.25 : 1;
       for (let b = 0; b < 6; b++) {
         const idx = g * 6 + b;
         const v = Math.max(0.02, engine.eqPeaks[idx]);
-        const bh = Math.max(1, v * (base - top - 6));
+        const bh = Math.min(base - top - 2, Math.max(1, v * (base - top - 6) * boost));
         const x = gx + b * step;
-        // акцент с разной долей к фону темы; выбранный узел — чистый акцент
-        // на светлом фоне акцент затемняем к тёмному, на тёмном — светлее к фону
+        // оттенок узла с разной долей полосы к фону темы
         const mix = pal.light ? 0.62 + b * 0.06 : 0.5 + b * 0.08;
         const ink = pal.light ? 24 : 0;
         const r = Math.round(ink + (rgb.r - ink) * mix);
@@ -55,10 +58,10 @@ export const Equalizer = ({ engine }: { engine: SceneEngine }) => {
         ctx.fillStyle = sel
           ? `rgb(${rgb.r},${rgb.g},${rgb.b})`
           : `rgb(${r},${gg},${bb})`;
-        ctx.globalAlpha = sel ? 1 : 0.72 + b * 0.05;
+        ctx.globalAlpha = (sel ? 1 : 0.72 + b * 0.05) * dim;
         ctx.fillRect(x, base - bh, bw, bh);
         // peak-hold: линия над текущей высотой
-        ctx.globalAlpha = sel ? 0.95 : 0.6;
+        ctx.globalAlpha = (sel ? 0.95 : 0.6) * dim;
         ctx.fillRect(x, Math.max(top, base - bh - 2), bw, 2);
       }
       ctx.globalAlpha = 1;
@@ -68,7 +71,7 @@ export const Equalizer = ({ engine }: { engine: SceneEngine }) => {
       ctx.moveTo(gx - groupGap / 2, base);
       ctx.lineTo(gx - groupGap / 2, base - 4);
       ctx.stroke();
-      ctx.fillStyle = sel ? (pal.light ? '#17202b' : accent) : pal.scopeGrid;
+      ctx.fillStyle = sel ? nodeInk(pal, d.nodes[g].hex, true) : pal.scopeGrid;
       ctx.font = '9px monospace';
       ctx.fillText(String(g + 1), gx + 1, h - 1);
     }

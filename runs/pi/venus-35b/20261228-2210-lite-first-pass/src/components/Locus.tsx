@@ -7,7 +7,7 @@
  */
 import { useCallback } from 'react';
 import { useCanvasFrame } from './useCanvasFrame';
-import { makePalette } from '../engine/palette';
+import { makePalette, nodeInk } from '../engine/palette';
 import { hexToRgb } from '../engine/color';
 import { store, useStoreVersion } from '../state/store';
 import type { SceneEngine } from '../engine/scene';
@@ -23,11 +23,9 @@ export const Locus = ({ engine }: { engine: SceneEngine }) => {
     const pal = makePalette(store.theme, store.accentHex(), d.accents);
     ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, w, h);
-    const accent = store.accentHex();
-    const ar = hexToRgb(accent);
     const bg = hexToRgb(pal.bg);
-    const tone = (t: number) => `rgb(${Math.round(bg.r + (ar.r - bg.r) * t)},${Math.round(bg.g + (ar.g - bg.g) * t)},${Math.round(bg.b + (ar.b - bg.b) * t)})`;
     const stats = engine.locus;
+    const focusAny = store.selected.size > 0;
     if (!stats.length) return;
     let total = 0;
     let maxE = 0.0001;
@@ -43,37 +41,43 @@ export const Locus = ({ engine }: { engine: SceneEngine }) => {
       const row = (g - col) / COLS;
       const cx = pad + cellW * (col + 0.5) + gapX * col;
       const cy = pad + cellH * (row + 0.5) + gapY * row;
-      // один коэффициент на obie оси: форма эллипса не искажается
-      const k = Math.max(0.01, Math.min((cellW / 2 - 2) / Math.max(0.001, s.ax), (cellH / 2 - 2) / Math.max(0.001, s.ay)));
+      const sel = store.selected.has(g);
+      // эллипс — оттенком своего узла; выбранный крупнее (×1.12) и ярче,
+      // невыбранный при активном выборе гаснет до dimAlpha.
+      const rgb = hexToRgb(nodeInk(pal, d.nodes[g].hex, sel));
+      const tone = (t: number) => `rgb(${Math.round(bg.r + (rgb.r - bg.r) * t)},${Math.round(bg.g + (rgb.g - bg.g) * t)},${Math.round(bg.b + (rgb.b - bg.b) * t)})`;
+      // один коэффициент на обе оси: форма эллипса не искажается
+      const k = Math.max(0.01, Math.min((cellW / 2 - 2) / Math.max(0.001, s.ax), (cellH / 2 - 2) / Math.max(0.001, s.ay)))
+        * (sel ? 1.12 : 1);
       const ax = s.ax * k;
       const ay = s.ay * k;
-      const sel = store.selected.has(g);
       const eN = Math.sqrt(Math.max(0, s.energy) / maxE);
-      const coreX = ax * (0.25 + 0.55 * eN);
-      const coreY = ay * (0.25 + 0.55 * eN);
+      const coreBoost = sel ? 1.3 : 1;
+      const coreX = ax * (0.25 + 0.55 * eN) * coreBoost;
+      const coreY = ay * (0.25 + 0.55 * eN) * coreBoost;
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(s.angle);
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = focusAny && !sel ? pal.dimAlpha : 1;
       ctx.beginPath();
       ctx.ellipse(0, 0, ax, ay, 0, 0, Math.PI * 2);
-      ctx.fillStyle = tone(0.2);
+      ctx.fillStyle = tone(sel ? 0.72 : 0.2);
       ctx.fill();
-      if (pal.selectedGlow && sel) {
-        ctx.shadowBlur = 10;
-        ctx.shadowColor = accent;
+      if (sel) {
+        ctx.shadowBlur = pal.selectedGlow ? 10 : 5;
+        ctx.shadowColor = tone(0.95);
       }
-      ctx.strokeStyle = sel ? accent : pal.locusRing;
+      ctx.strokeStyle = tone(sel ? 1 : 0.7);
       ctx.lineWidth = sel ? 1.8 : 1.3;
       ctx.stroke();
       ctx.shadowBlur = 0;
       ctx.beginPath();
       ctx.ellipse(0, 0, coreX, coreY, 0, 0, Math.PI * 2);
-      ctx.fillStyle = tone(sel ? 0.82 : 0.58);
+      ctx.fillStyle = tone(sel ? 0.95 : 0.58);
       ctx.fill();
-      ctx.fillStyle = sel ? accent : pal.scopeGrid;
+      ctx.fillStyle = tone(sel ? 1 : 0.85);
       ctx.beginPath();
-      ctx.arc(0, 0, 1.1 + eN, 0, Math.PI * 2);
+      ctx.arc(0, 0, (1.1 + eN) * coreBoost, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }

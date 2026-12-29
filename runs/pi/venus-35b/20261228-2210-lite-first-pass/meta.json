@@ -4,7 +4,7 @@
   "model": "agent-venus-35ba3b",
   "provider": "lmstudio (peer TS)",
   "startedAt": "2026-12-28T22:31:31+03:00",
-  "finishedAt": "2026-12-29T08:52:00+03:00",
+  "finishedAt": "2026-12-29T20:35:00+03:00",
   "modes": [
     "lite"
   ],
@@ -17,14 +17,14 @@
   "results": {
     "verdict": "PASS",
     "acceptance": {
-      "passed": 18,
-      "total": 18,
-      "screenshots": 25,
+      "passed": 24,
+      "total": 24,
+      "screenshots": 30,
       "consoleIssues": 0
     },
     "fps": {
-      "at150": 59.4,
-      "at400": 57.2
+      "at150": 60.4,
+      "at400": 52.3
     },
     "verify": {
       "steps": 13,
@@ -45,24 +45,76 @@
     "morphMs": 850,
     "contrast": {
       "scene": {
-        "p001": 0.149,
+        "p001": 0.165,
         "p50": 0.922,
         "p999": 0.947
       },
       "scope": {
-        "p001": 0.593,
+        "p001": 0.588,
         "p50": 0.947,
         "p999": 0.947
       },
       "eq": {
-        "p001": 0.247,
+        "p001": 0.035,
         "p50": 0.947,
         "p999": 0.947
       },
       "locus": {
-        "p001": 0.414,
+        "p001": 0.173,
         "p50": 0.947,
         "p999": 0.947
+      }
+    },
+    "t89": {
+      "selectedRadiusScale": 1.7,
+      "baseRadiusPx": 1.152,
+      "selectedRadiusPx": 1.958,
+      "dimAlpha": 0.3,
+      "unselectedAlpha": {
+        "rest": 0.69,
+        "selected": 0.205,
+        "restored": 0.69
+      },
+      "selectedNodeHex": "#574cf0",
+      "scenePixelAreaRatio": 2.33,
+      "scenePixelControlAreaRatio": 0.8,
+      "equalizer": {
+        "bars": 48,
+        "groups": 8,
+        "hueResidualMax": 0.004,
+        "selectedBarHeightPx": 43,
+        "restBarHeightPx": 35,
+        "selectedBarBoost": 1.23,
+        "selectedLuminance": 90,
+        "restLuminance": 50,
+        "unselectedGroupLuminance": {
+          "rest": 96,
+          "selected": 34
+        }
+      },
+      "locus": {
+        "ellipses": 8,
+        "coreAreaSelectedPx": 1632,
+        "coreAreaRestPx": 682,
+        "coreAreaRawRatio": 2.39,
+        "coreRatioAfterEllipseScale": 1.38,
+        "coreXSelected": 36.7,
+        "coreXRest": 25.2,
+        "otherCoresDimmedPx": 0
+      },
+      "sliderFillPct": {
+        "neuronal-calm": [31.03, 55.0, 19.51, 26.47],
+        "synaptic-storm": [79.31, 85.0, 68.29, 26.47],
+        "quantum-drift": [58.62, 70.0, 43.9, 26.47],
+        "core-overclock": [100.0, 100.0, 100.0, 26.47],
+        "afterInputSpeed1_5": 48.28,
+        "trackAccentPctAt100": 100.0,
+        "trackAccentPctAt50": 50.2
+      },
+      "cards": {
+        "specCards": 0,
+        "topologyCards": 14,
+        "removedLabelsFound": 0
       }
     },
     "ui": {
@@ -71,33 +123,16 @@
         "barsPerGroup": 6,
         "bars": 48,
         "barWidthPx": 5,
-        "canvas": [
-          369,
-          91
-        ],
+        "canvas": [369, 91],
         "peakLinesVerified": 96,
-        "heightsPx": [
-          4,
-          79
-        ]
+        "heightsPx": [4, 79]
       },
       "locus": {
         "layout": "4x2 small multiples",
         "components": 8,
-        "componentPx": [
-          1891,
-          2470
-        ],
-        "cellBoxPx": [
-          83,
-          29,
-          84,
-          38
-        ],
-        "canvas": [
-          369,
-          109
-        ],
+        "componentPx": [1891, 2470],
+        "cellBoxPx": [83, 29, 84, 38],
+        "canvas": [369, 109],
         "sumE": 67.25
       },
       "dock": {
@@ -107,12 +142,7 @@
         "clipped": 0,
         "textOverflow": 0,
         "minValueWidthPx": 44,
-        "box": [
-          10,
-          811.6,
-          1260,
-          78.4
-        ]
+        "box": [10, 811.6, 1260, 78.4]
       },
       "statesChecked": 13,
       "viewportsChecked": 4,
@@ -120,20 +150,28 @@
     }
   },
   "tasks": {
-    "total": 7,
-    "done": 7,
+    "total": 9,
+    "done": 9,
     "open": 0
   },
-  "note": "Прогон lite целиком в одной сессии: нарезка T1–T6, код, приёмка и отчёты — одна модель (роли lead/developer), без субагентов и без opencode CLI. T7 — допилка UI по разбору (EQ 8x6, локус 4x2 small multiples, чистый dock) с пиксельной приёмкой и полным перезапуском npm run verify.",
+  "note": "Прогон lite целиком в одной сессии: нарезка T1–T6, код, приёмка и отчёты — одна модель (роли lead/developer), без субагентов и без opencode CLI. T7 — допилка UI по разбору (EQ 8x6, локус 4x2 small multiples, чистый dock) с пиксельной приёмкой и полным перезапуском npm run verify. T8/T9 — выделение узла (×1.7, α=0.3, свои цвета узлов), подсветка EQ/локуса, синхронная заливка трека слайдеров, удаление трёх левых карточек-спецификации; приёмка расширена с 18 до 24 шагов, npm run verify перезапущен целиком (13/13 ok).",
   "artifacts": [
     "verdict.md",
+    "verify-final.log",
     "verify-run2.log",
     ".verify/verify_summary.json",
     "acceptance/results.json",
+    "acceptance/canvas/",
     "meta.json",
     ".ui-fix-out2.json",
     ".ui-states-out.json",
     ".ui-viewports-out.json",
     ".factory/journal.jsonl"
+  ],
+  "revised": true,
+  "revisions": 2,
+  "revisionLog": [
+    "ревизия 1 (лид, по разбору UI заказчиком): T8 — выбор узла: притухание акцента у невыбранных частиц/связей, выбранный кластер оттенком узла крупнее (×1.6-1.8) и ярче; приборы — EQ-группы и эллипсы локуса цветом своего узла, выбранные ярче/крупнее, невыбранные притухают (отклонение от DESIGN §роли цвета п.2); T9 — заливка трека слайдера следует за ползунком",
+    "ревизия 2 (лид, T8/T9 реализованы и приняты): palette.dimAlpha=0.3, selectedRadiusScale=1.7, nodeInk(); scene.selectionStats/debugParticles; EQ — цвет группы по data.hex, +25% столбик; локус — ×1.12 эллипс и +30% ядро; Dock --fill на input/change/рендере/пресетах; Inspector/specs/types/CSS — удалены карточки Canvas 2D, Dual-channel scope, Fibonacci sphere (остались 14 топологий). Приёмка: 24/24, 30 кадров, 0 инцидентов; verify 13/13. Измерено: radius ×1.700, α 0.690→0.205→0.690, EQ hue residual ≤0.004, столбик 35→43 px, ядро локуса ×1.38, fill 48.28% на input и 100% трек."
   ]
 }

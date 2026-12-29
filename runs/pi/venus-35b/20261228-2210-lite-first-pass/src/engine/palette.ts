@@ -29,7 +29,10 @@ export interface Palette {
   scopeCh2: string;
   eqTrack: string;
   locusRing: string;
-  dimLinkAlpha: number;
+  /** Alpha невыбранных связей и частиц при активном выборе (заказчик: ~0.3). */
+  dimAlpha: number;
+  /** Множитель радиуса выбранного шарика (заказчик: ×1.6–1.8). */
+  selectedRadiusScale: number;
 }
 
 export function makePalette(theme: 'dark' | 'light', accentHex: string, cfg: AccentConfig): Palette {
@@ -56,7 +59,8 @@ export function makePalette(theme: 'dark' | 'light', accentHex: string, cfg: Acc
       scopeCh2: darken('#ff5ca8', 0.6),
       eqTrack: 'rgba(51,65,85,0.3)',
       locusRing: 'rgba(30,41,59,0.62)',
-      dimLinkAlpha: 0.3,
+      dimAlpha: 0.3,
+      selectedRadiusScale: 1.7,
     };
   }
   return {
@@ -79,12 +83,17 @@ export function makePalette(theme: 'dark' | 'light', accentHex: string, cfg: Acc
     scopeCh2: '#ff5ca8',
     eqTrack: 'rgba(140,160,180,0.14)',
     locusRing: 'rgba(140,160,180,0.32)',
-    dimLinkAlpha: 0.35,
+    dimAlpha: 0.3,
+    selectedRadiusScale: 1.7,
   };
 }
 
-/** Цвет группы эквалайзера: акцент, выбранный — ярче. */
-export function eqColor(pal: Palette, selected: boolean, accentHex: string): string {
-  if (selected) return pal.light ? darken(accentHex, 0.5) : accentHex;
-  return pal.light ? darken(accentHex, 0.42) : accentHex;
+/**
+ * Оттенок узла из данных (hex из nodes.json) для сцены и приборов.
+ * В светлой теме затемняем к чернилам, чтобы сочинялись и шарики, и полосы.
+ */
+export function nodeInk(pal: Palette, hex: string, selected: boolean): string {
+  if (!pal.light) return hex;
+  return darken(hex, selected ? 0.3 : 0.5);
 }
+

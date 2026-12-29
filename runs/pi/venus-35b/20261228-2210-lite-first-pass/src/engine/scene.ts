@@ -8,6 +8,7 @@
  * 4)统计 кластеров для приборов 5) отрисовка.
  */
 import { TAU, clamp, lerp, easeInOut, hash3, rgba, darken } from './color';
+import { nodeInk } from './palette';
 import { shapePosition, sparkPositions } from './topologies';
 import { rotY, rotX, rotZ, pulseWave, energyWave, type Vec3 } from './scene-math';
 import { store } from '../state/store';
@@ -52,6 +53,19 @@ export class SceneEngine {
   private linkCount = 0;
   /** Сколько связей нарисовано в текущем кадре (после uniform-stride). */
   drawnLinks = 0;
+
+  /** Метрики выбора текущего кадра: чем подтверждается притухание и крупность. */
+  selectionStats = {
+    count: 0,
+    dimAlpha: 1,
+    radiusScale: 1,
+    baseRadius: 0,
+    selectedRadius: 0,
+    selectedColors: [] as string[],
+  };
+  /** Включается приёмкой на один кадр: engine.debugPick = true. */
+  debugPick = false;
+  debugParticles: Array<{ x: number; y: number; r: number; a: number; col: string; sel: boolean; node: number }> = [];
 
   // морфинг и камера
   private fromTopo = 'sphere';
@@ -462,7 +476,7 @@ export class SceneEngine {
         ctx.shadowColor = pal.selectedGlow ? rgba(node.hex, 0.6) : rgba(darken(node.hex, 0.55), 0.5);
       } else {
         const focusAny = focus.size > 0;
-        const endA = pal.linkEndAlpha * flick * (focusAny ? pal.dimLinkAlpha : 1);
+        const endA = pal.linkEndAlpha * flick * (focusAny ? pal.dimAlpha : 1);
         const midA = Math.max(pal.linkMidAlpha, endA * 0.24);
         const grad = ctx.createLinearGradient(x1, y1, x2, y2);
         grad.addColorStop(0, rgba(pal.restParticle, endA));
@@ -487,15 +501,35 @@ export class SceneEngine {
     this.order.sort((a, b) => this.sz[a] - this.sz[b]);
     const depthCfg = cfg.depth;
     const baseSize = Math.max(1, h / 640);
+    const focusAny = focus.size > 0;
+    // выбор: невыбранные гаснут до dimAlpha, выбранные — оттенок узла,
+    // крупнее (×1.7) и ярче со свечением; без выбора — прежний покой.
+    this.selectionStats.count = focus.size;
+    this.selectionStats.dimAlpha = focusAny ? pal.dimAlpha : 1;
+    this.selectionStats.radiusScale = focusAny ? pal.selectedRadiusScale : 1;
+    this.selectionStats.baseRadius = baseSize;
+    this.selectionStats.selectedRadius = baseSize * pal.selectedRadiusScale;
+    this.selectionStats.selectedColors = [];
+    if (this.debugPick) this.debugParticles.length = 0;
     for (const i of this.order) {
       const depthN = clamp((this.sz[i] + 1) / 2, 0, 1);
       const scale = lerp(depthCfg.farScale, depthCfg.nearScale, depthN);
-      const alpha = lerp(depthCfg.farAlpha, depthCfg.nearAlpha, depthN) * pal.restAlpha;
-      const r = (0.85 + this.sizeJitter[i] * 0.75) * scale * baseSize;
       const nodeIdx = Math.floor((i * NODE_COUNT) / n);
       const selected = focus.has(nodeIdx);
-      let col = pal.restParticle;
-      if (selected) col = pal.light ? darken(nodes[nodeIdx].hex, 0.62) : nodes[nodeIdx].hex;
+      const alpha = lerp(depthCfg.farAlpha, depthCfg.nearAlpha, depthN) * pal.restAlpha
+        * (focusAny && !selected ? pal.dimAlpha : 1);
+      const r = (0.85 + this.sizeJitter[i] * 0.75) * scale * baseSize
+        * (selected ? pal.selectedRadiusScale : 1);
+      const col = selected ? nodeInk(pal, nodes[nodeIdx].hex, true) : pal.restParticle;
+      if (selected && !this.selectionStats.selectedColors.includes(nodes[nodeIdx].hex)) {
+        this.selectionStats.selectedColors.push(nodes[nodeIdx].hex);
+      }
+      if (this.debugPick) {
+        this.debugParticles.push({
+          x: this.sx[i] + this.offX[i], y: this.sy[i] + this.offY[i],
+          r, a: alpha, col, sel: selected, node: nodeIdx,
+        });
+      }
       ctx.globalAlpha = alpha;
       ctx.fillStyle = col;
       if (selected) {

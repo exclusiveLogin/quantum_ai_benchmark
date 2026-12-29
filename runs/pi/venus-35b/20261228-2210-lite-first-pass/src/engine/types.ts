@@ -147,7 +147,6 @@ export interface SceneData {
 
 export interface SpecConfig {
   core: { title: string; subtitle: string; online: string; sourceBadge: string };
-  specCards: { id: string; title: string; lines: string[] }[];
   widgets: {
     equalizer: { title: string; caption: string; barsPerNode: number };
     locus: { title: string; caption: string };

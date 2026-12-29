@@ -5,23 +5,6 @@
     "online": "CORE ONLINE",
     "sourceBadge": "LITE · data.json"
   },
-  "specCards": [
-    {
-      "id": "geometry",
-      "title": "Fibonacci sphere",
-      "lines": ["particles on a golden-ratio spiral", "150 частиц по золотому углу"]
-    },
-    {
-      "id": "render",
-      "title": "Canvas 2D",
-      "lines": ["custom X/Y/Z matrices and perspective", "глубина — размер, яркость, размытие"]
-    },
-    {
-      "id": "scope",
-      "title": "dual-channel scope",
-      "lines": ["CH1 импульсы · CH2 энергия ядра", "осциллограф со шлейфом"]
-    }
-  ],
   "widgets": {
     "equalizer": { "title": "ЭКВАЛАЙЗЕР-СПЕКТРОГРАФ", "caption": "N NODES · M BANDS · SEL k", "barsPerNode": 6 },
     "locus": { "title": "ЛОКУС РАСПРЕДЕЛЕНИЯ ЭНЕРГИИ", "caption": "N NODES · LOCUS · ΣE" },

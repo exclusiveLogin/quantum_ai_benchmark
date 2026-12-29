@@ -1,6 +1,6 @@
 /**
  * Инспектор: 8 строк узлов (ID оттенком узла, канал и напряжение справа)
- * + библиотека топологий «СПЕЦИФИКАЦИЯ ЯДРА» + карточки-спецификации.
+ * + библиотека 14 топологий «СПЕЦИФИКАЦИЯ ЯДРА» (только они, без карточек-спецификаций).
  * Мультивыбор: клик по строке добавляет/снимает узел, пресет узлы не выбирает.
  */
 import { useCallback } from 'react';
@@ -61,16 +61,6 @@ export const Inspector = ({ engine }: { engine: SceneEngine }) => {
           })}
         </div>
 
-        <div className="spec-cards">
-          {d.specs.specCards.map((c) => (
-            <div key={c.id} className="spec-card">
-              <div className="spec-card-title">{c.title}</div>
-              {c.lines.map((line, i) => (
-                <div key={i} className="spec-card-line">{line}</div>
-              ))}
-            </div>
-          ))}
-        </div>
       </div>
     </section>
   );

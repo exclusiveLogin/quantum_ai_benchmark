@@ -300,7 +300,7 @@ if (!process.env.VERIFY_SKIP_ACCEPTANCE) {
     const res = JSON.parse(fs.readFileSync(path.join(root, 'acceptance', 'results.json'), 'utf8'));
     passed = res.stepsPassed; total = res.stepsTotal; issues = res.consoleIssues.length;
   } catch { /* факт провалим ниже */ }
-  const ok = r.code === 0 && passed === total && total === 18 && issues === 0;
+  const ok = r.code === 0 && passed === total && total >= 18 && issues === 0;
   record('acceptance', ok ? 'ok' : 'problem', 'node scripts/acceptance.mjs + acceptance/results.json',
     [`exitCode=${r.code}`, `шагов=${passed}/${total}`, `консоль-инцидентов=${issues}`, `кадров=${fs.readdirSync(path.join(root, 'acceptance')).filter((f) => f.endsWith('.png')).length}`],
     ok ? [] : [`acceptance не полон: code=${r.code}, ${passed}/${total}, issues=${issues}`]);

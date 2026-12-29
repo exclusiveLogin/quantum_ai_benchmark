@@ -354,33 +354,6 @@ input {
   white-space: nowrap;
 }
 
-.spec-cards {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.spec-card {
-  border: 1px solid var(--hairline);
-  border-radius: 7px;
-  padding: 7px 8px;
-  background: var(--panel2);
-}
-
-.spec-card-title {
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  color: var(--accent);
-  margin-bottom: 4px;
-}
-
-.spec-card-line {
-  font-size: 10px;
-  color: var(--ink-soft);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
 /* ---------- сцена ---------- */
 
 .scene-panel {
