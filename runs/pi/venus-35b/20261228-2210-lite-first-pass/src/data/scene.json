@@ -1,0 +1,204 @@
+{
+  "particleCount": {
+    "default": 150,
+    "min": 60,
+    "max": 400,
+    "step": 10,
+    "control": "dock-slider"
+  },
+  "topologyDefault": "sphere",
+  "morphMs": 850,
+  "cameraDistance": 3.4,
+  "figureSize": 1,
+  "topologyLibrary": [
+    {
+      "id": "sphere",
+      "label": "Fibonacci sphere",
+      "family": "base",
+      "camera": "slight-tilt",
+      "links": "neighbour-by-radius",
+      "tiltX": 0.34,
+      "tiltZ": 0,
+      "size": 1
+    },
+    {
+      "id": "torus",
+      "label": "Torus",
+      "family": "ring",
+      "camera": "above-ring",
+      "links": "ring-and-cross",
+      "tiltX": 1.12,
+      "tiltZ": 0,
+      "size": 1.05,
+      "plane": "XZ"
+    },
+    {
+      "id": "disc",
+      "label": "Disc",
+      "family": "ring",
+      "camera": "near-top",
+      "links": "radial-spiral",
+      "tiltX": 1.36,
+      "tiltZ": 0,
+      "size": 1.05,
+      "plane": "XZ"
+    },
+    {
+      "id": "helix",
+      "label": "Double helix",
+      "family": "spiral",
+      "camera": "along-axis",
+      "links": "along-strands",
+      "tiltX": 0.16,
+      "tiltZ": 0,
+      "size": 1
+    },
+    {
+      "id": "bundle",
+      "label": "Bundle",
+      "family": "bundle",
+      "camera": "along-axis",
+      "links": "along-axis",
+      "tiltX": 0.12,
+      "tiltZ": 0,
+      "size": 1,
+      "litNodes": true
+    },
+    {
+      "id": "bundle-broken",
+      "label": "Broken bundle",
+      "family": "bundle",
+      "camera": "across-axis",
+      "links": "segmented-with-sparks",
+      "tiltX": 0.38,
+      "tiltZ": 0.1,
+      "size": 1,
+      "litNodes": true,
+      "jagged": true
+    },
+    {
+      "id": "fractal-tree",
+      "label": "Fractal tree",
+      "family": "fractal",
+      "camera": "into-root",
+      "links": "branches",
+      "tiltX": 0.2,
+      "tiltZ": 0,
+      "size": 1.05,
+      "recursionDepth": 5
+    },
+    {
+      "id": "fractal-shell",
+      "label": "Fractal shell",
+      "family": "fractal",
+      "camera": "slow-orbit",
+      "links": "layer-surfaces",
+      "tiltX": 0.3,
+      "tiltZ": 0.05,
+      "size": 1,
+      "recursionDepth": 4
+    },
+    {
+      "id": "fractal-snowflake",
+      "label": "Fractal snowflake",
+      "family": "fractal",
+      "camera": "near-frontal",
+      "links": "recursive-arms",
+      "tiltX": 0.06,
+      "tiltZ": 0,
+      "size": 1,
+      "recursionDepth": 4
+    },
+    {
+      "id": "fractal-tetra",
+      "label": "Sierpinski tetra",
+      "family": "fractal",
+      "camera": "isometric",
+      "links": "sub-tetra-edges",
+      "tiltX": 0.46,
+      "tiltZ": 0.12,
+      "size": 1.05,
+      "recursionDepth": 4
+    },
+    {
+      "id": "shard-field",
+      "label": "Shard field",
+      "family": "cluster",
+      "camera": "low-orbit",
+      "links": "rare-long",
+      "tiltX": 0.52,
+      "tiltZ": -0.08,
+      "size": 1
+    },
+    {
+      "id": "vortex",
+      "label": "Vortex",
+      "family": "spiral",
+      "camera": "into-throat",
+      "links": "spiral-funnel",
+      "tiltX": 0.92,
+      "tiltZ": 0,
+      "size": 1
+    },
+    {
+      "id": "lattice-cube",
+      "label": "Cube lattice",
+      "family": "lattice",
+      "camera": "isometric",
+      "links": "axis-aligned",
+      "tiltX": 0.46,
+      "tiltZ": 0.12,
+      "size": 0.95
+    },
+    {
+      "id": "nebula",
+      "label": "Nebula",
+      "family": "cloud",
+      "camera": "slow-orbit",
+      "links": "dense-core-sparse-edge",
+      "tiltX": 0.36,
+      "tiltZ": -0.05,
+      "size": 1.05
+    }
+  ],
+  "linkStyle": {
+    "maxPerNode": 5,
+    "cutoffDefault": 0.42,
+    "gradientTransparency": true,
+    "flicker": true,
+    "glowOnlyWhenFocused": true,
+    "width": 0.8,
+    "decimation": "uniform-hash",
+    "focusLink": {
+      "alpha": [
+        0.15,
+        0.42
+      ],
+      "pulse": true,
+      "dashFlow": [
+        6,
+        7
+      ],
+      "lineWidth": 1.25,
+      "glow": "faint"
+    }
+  },
+  "depth": {
+    "nearScale": 1.45,
+    "farScale": 0.55,
+    "nearAlpha": 1,
+    "farAlpha": 0.38
+  },
+  "cursor": {
+    "radiusPx": 90,
+    "repelForce": 760,
+    "springK": 34,
+    "damping": 7.5
+  },
+  "wave": {
+    "speedPx": 620,
+    "lifeSec": 1,
+    "bandPx": 54,
+    "impulse": 820
+  }
+}

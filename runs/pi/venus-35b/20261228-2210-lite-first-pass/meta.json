@@ -1,0 +1,139 @@
+{
+  "author": "Serenity",
+  "driver": "pi",
+  "model": "agent-venus-35ba3b",
+  "provider": "lmstudio (peer TS)",
+  "startedAt": "2026-12-28T22:31:31+03:00",
+  "finishedAt": "2026-12-29T08:52:00+03:00",
+  "modes": [
+    "lite"
+  ],
+  "skills": [],
+  "setup": [
+    "Windows 11, node v24.12.0, npm 11.6.2, Pi CLI",
+    "LM Studio peer 100.107.0.112:1235 (bionic-ts), один GPU-канал",
+    "playwright-core 1.65.2, Chromium 159.0.8154.6 (revision 1255), headless"
+  ],
+  "results": {
+    "verdict": "PASS",
+    "acceptance": {
+      "passed": 18,
+      "total": 18,
+      "screenshots": 25,
+      "consoleIssues": 0
+    },
+    "fps": {
+      "at150": 59.4,
+      "at400": 57.2
+    },
+    "verify": {
+      "steps": 13,
+      "ok": 13,
+      "problem": 0,
+      "skip": 0
+    },
+    "logLines": 240,
+    "topologies": 14,
+    "presets": 4,
+    "panels": 8,
+    "sliders": 4,
+    "particles": {
+      "default": 150,
+      "min": 60,
+      "max": 400
+    },
+    "morphMs": 850,
+    "contrast": {
+      "scene": {
+        "p001": 0.149,
+        "p50": 0.922,
+        "p999": 0.947
+      },
+      "scope": {
+        "p001": 0.593,
+        "p50": 0.947,
+        "p999": 0.947
+      },
+      "eq": {
+        "p001": 0.247,
+        "p50": 0.947,
+        "p999": 0.947
+      },
+      "locus": {
+        "p001": 0.414,
+        "p50": 0.947,
+        "p999": 0.947
+      }
+    },
+    "ui": {
+      "equalizer": {
+        "groups": 8,
+        "barsPerGroup": 6,
+        "bars": 48,
+        "barWidthPx": 5,
+        "canvas": [
+          369,
+          91
+        ],
+        "peakLinesVerified": 96,
+        "heightsPx": [
+          4,
+          79
+        ]
+      },
+      "locus": {
+        "layout": "4x2 small multiples",
+        "components": 8,
+        "componentPx": [
+          1891,
+          2470
+        ],
+        "cellBoxPx": [
+          83,
+          29,
+          84,
+          38
+        ],
+        "canvas": [
+          369,
+          109
+        ],
+        "sumE": 67.25
+      },
+      "dock": {
+        "items": 18,
+        "overlaps": 0,
+        "outside": 0,
+        "clipped": 0,
+        "textOverflow": 0,
+        "minValueWidthPx": 44,
+        "box": [
+          10,
+          811.6,
+          1260,
+          78.4
+        ]
+      },
+      "statesChecked": 13,
+      "viewportsChecked": 4,
+      "consoleErrors": 0
+    }
+  },
+  "tasks": {
+    "total": 7,
+    "done": 7,
+    "open": 0
+  },
+  "note": "Прогон lite целиком в одной сессии: нарезка T1–T6, код, приёмка и отчёты — одна модель (роли lead/developer), без субагентов и без opencode CLI. T7 — допилка UI по разбору (EQ 8x6, локус 4x2 small multiples, чистый dock) с пиксельной приёмкой и полным перезапуском npm run verify.",
+  "artifacts": [
+    "verdict.md",
+    "verify-run2.log",
+    ".verify/verify_summary.json",
+    "acceptance/results.json",
+    "meta.json",
+    ".ui-fix-out2.json",
+    ".ui-states-out.json",
+    ".ui-viewports-out.json",
+    ".factory/journal.jsonl"
+  ]
+}

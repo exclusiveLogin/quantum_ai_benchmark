@@ -1,0 +1,186 @@
+{
+ "topologies": [
+  {
+   "id": "sphere",
+   "links": 366,
+   "bounds": [
+    88,
+    510,
+    165,
+    587
+   ],
+   "eq": 28.5,
+   "locus": 8
+  },
+  {
+   "id": "torus",
+   "links": 370,
+   "bounds": [
+    87,
+    507,
+    150,
+    550
+   ],
+   "eq": 23.8,
+   "locus": 8
+  },
+  {
+   "id": "disc",
+   "links": 370,
+   "bounds": [
+    96,
+    494,
+    176,
+    563
+   ],
+   "eq": 16,
+   "locus": 8
+  },
+  {
+   "id": "helix",
+   "links": 368,
+   "bounds": [
+    193,
+    403,
+    150,
+    590
+   ],
+   "eq": 23,
+   "locus": 8
+  },
+  {
+   "id": "bundle",
+   "links": 368,
+   "bounds": [
+    223,
+    369,
+    189,
+    575
+   ],
+   "eq": 17.2,
+   "locus": 8
+  },
+  {
+   "id": "bundle-broken",
+   "links": 372,
+   "bounds": [
+    230,
+    357,
+    199,
+    582
+   ],
+   "eq": 24.8,
+   "locus": 8
+  },
+  {
+   "id": "fractal-tree",
+   "links": 369,
+   "bounds": [
+    173,
+    409,
+    191,
+    509
+   ],
+   "eq": 14.9,
+   "locus": 8
+  },
+  {
+   "id": "fractal-shell",
+   "links": 321,
+   "bounds": [
+    86,
+    501,
+    165,
+    587
+   ],
+   "eq": 29.1,
+   "locus": 8
+  },
+  {
+   "id": "fractal-snowflake",
+   "links": 375,
+   "bounds": [
+    173,
+    436,
+    256,
+    504
+   ],
+   "eq": 11.2,
+   "locus": 8
+  },
+  {
+   "id": "fractal-tetra",
+   "links": 362,
+   "bounds": [
+    98,
+    496,
+    181,
+    556
+   ],
+   "eq": 25.2,
+   "locus": 8
+  },
+  {
+   "id": "shard-field",
+   "links": 366,
+   "bounds": [
+    145,
+    446,
+    289,
+    481
+   ],
+   "eq": 25.2,
+   "locus": 8
+  },
+  {
+   "id": "vortex",
+   "links": 339,
+   "bounds": [
+    30,
+    548,
+    277,
+    646
+   ],
+   "eq": 17.8,
+   "locus": 8
+  },
+  {
+   "id": "lattice-cube",
+   "links": 355,
+   "bounds": [
+    21,
+    506,
+    94,
+    580
+   ],
+   "eq": 26.9,
+   "locus": 8
+  },
+  {
+   "id": "nebula",
+   "links": 348,
+   "bounds": [
+    101,
+    492,
+    226,
+    493
+   ],
+   "eq": 20.9,
+   "locus": 8
+  }
+ ],
+ "distinctHashes": 14,
+ "rotationDelta": "23.1",
+ "cursor": 18.91406382744653,
+ "wave": {
+  "w0": 1,
+  "w1": 0,
+  "max": 18.014595743764
+ },
+ "sel": {
+  "size": 2,
+  "attr": "true"
+ },
+ "fps": 61,
+ "errors": []
+}
