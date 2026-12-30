@@ -1,0 +1,66 @@
+{
+  "linkStyle": {
+    "maxPerNode": 5,
+    "cutoffDefault": 0.42,
+    "gradientTransparency": true,
+    "flicker": true,
+    "glowOnlyWhenFocused": true,
+    "width": 0.8,
+    "decimation": "uniform-stride",
+    "focusLink": {
+      "alphaMin": 0.15,
+      "alphaMax": 0.42,
+      "pulse": true,
+      "dashFlow": [
+        6,
+        7
+      ],
+      "lineWidth": 1.25
+    }
+  },
+  "logStyle": {
+    "animated": true,
+    "animMs": 240,
+    "onlyNewItemAnimates": true,
+    "othersSlide": true,
+    "stableKeys": true,
+    "smoothScrollMs": 180,
+    "stickToBottomUntilUserScrolls": true,
+    "historyLimit": 240
+  },
+  "nodeClusters": {
+    "mapping": "contiguous-index-block",
+    "formula": "k = floor(i * nodeCount / particleCount)",
+    "why": "i % nodeCount перемешивает кластеры: центроиды совпадают, локус приборов схлопывается"
+  },
+  "particleRings": {
+    "rule": "no-particle-rings",
+    "forbidden": [
+      "обводки-контуры вокруг частиц",
+      "«эхо»",
+      "кольца в цвете акцента вокруг частиц"
+    ]
+  },
+  "lightTheme": {
+    "inverts": [
+      "chrome",
+      "panels",
+      "scene-canvas",
+      "scope-canvas",
+      "equalizer-canvas",
+      "locus-canvas"
+    ],
+    "canvasBackground": "light",
+    "ink": "dark-saturated",
+    "linkMidspanVisible": true,
+    "sceneContrastMin": 0.25,
+    "sceneContrastVsDarkMin": 0.7,
+    "panelBorder": "#b3c2d3"
+  },
+  "themes": [
+    "dark",
+    "light"
+  ],
+  "soundDefault": false,
+  "particleCountControl": "dock-slider"
+}

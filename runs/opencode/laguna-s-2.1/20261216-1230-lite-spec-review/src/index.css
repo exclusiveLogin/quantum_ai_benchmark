@@ -1,0 +1,244 @@
+/* ===== Quantum Neural Core — стили (lite) ===== */
+/* Тёмный «дорогой» HUD, плотная сетка, моноширинные акценты. */
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%; width: 100%; overflow: hidden;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  background: var(--bg, #07090e); color: var(--ink, #d4d9e3);
+}
+
+#root { height: 100%; width: 100%; display: block; }
+
+/* ── Сетка экрана: CSS Grid 3×3 + док внизу ── */
+.qnc-app {
+  display: grid;
+  grid-template-areas:
+    "header header header"
+    "inspector scene telemetry"
+    "dock dock dock";
+  grid-template-rows: auto 1fr auto;
+  grid-template-columns: 280px 1fr 340px;
+  gap: 1px; /* тонкая линия между панелями */
+  width: 100%; height: 100%;
+  background: var(--border, rgba(255,255,255,0.06));
+  /* Цвет текста задаём ЗДЕСЬ, а не на body: переменные темы висят на .qnc-app,
+     и только здесь var(--ink) резолвится в правильный цвет обеих тем.
+     Иначе всё ненепосредственно покрашенное (бренд в шапке и т.п.) наследует
+     fallback #d4d9e3 от body и становится невидимым в светлой теме. */
+  color: var(--ink, #d4d9e3);
+}
+
+/* ── Шапка (span 3 колонки) ── */
+.qnc-header {
+  grid-area: header;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0 14px; height: 36px;
+  background: var(--panel, #0c1018); border-bottom: 1px solid var(--border);
+  font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
+}
+
+.qnc-header__left { display: flex; align-items: center; gap: 8px; }
+.qnc-header__dot  { width: 6px; height: 6px; border-radius: 50%; box-shadow: 0 0 6px currentColor; }
+.qnc-header__title    { font-weight: 700; letter-spacing: 0.12em; }
+.qnc-header__subtitle { color: var(--muted, #6b728a); letter-spacing: normal; text-transform: none; font-size: 11px; }
+
+.qnc-header__right { display: flex; align-items: center; gap: 10px; }
+
+/* ── Кнопки: единая система состояний (spec/DESIGN.md «интерактивные элементы») ──
+   default — рамка --border; hover — рамка --accent-soft + лёгкое свечение;
+   active (data-active="true") — обводка 1px акцентом + фон --accent-soft + свечение
+   --accent-glow; pressed — сдвиг; focus-visible — обводка 2px акцентом.
+   Подписи ≥ 11px, одна строка (без обрезки и переносов), скругления, ровная высота. */
+.qnc-accent-select, .qnc-theme-btn, .qnc-clear-btn,
+.qnc-preset-btn, .qnc-sound-btn {
+  font-family: inherit; font-size: 11px; text-transform: uppercase;
+  letter-spacing: 0.06em; cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 26px; padding: 0 10px; line-height: 1;
+  color: var(--ink); background: var(--panel);
+  border: 1px solid var(--border, rgba(255,255,255,0.06)); border-radius: 4px;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.08s ease;
+}
+
+.qnc-accent-select:hover, .qnc-theme-btn:hover, .qnc-clear-btn:hover:not(:disabled),
+.qnc-preset-btn:hover, .qnc-sound-btn:hover {
+  border-color: var(--accent-soft, var(--accent));
+  box-shadow: 0 0 8px var(--accent-glow, rgba(0, 240, 255, 0.35));
+}
+/* pressed — сдвиг/сжатие */
+.qnc-accent-select:active, .qnc-theme-btn:active, .qnc-clear-btn:active:not(:disabled),
+.qnc-preset-btn:active, .qnc-sound-btn:active { transform: translateY(1px); }
+/* активный режим/пресет — data-active="true": обводка акцентом + тонированный фон + свечение */
+.qnc-preset-btn[data-active="true"], .qnc-sound-btn[data-active="true"] {
+  border-color: var(--accent); background: var(--accent-soft);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+/* focus-visible — обводка 2px акцентом */
+.qnc-accent-select:focus-visible, .qnc-theme-btn:focus-visible, .qnc-clear-btn:focus-visible,
+.qnc-preset-btn:focus-visible, .qnc-sound-btn:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+.qnc-clear-btn:disabled { opacity: 0.5; cursor: default; box-shadow: none; }
+.qnc-header__accent-dot { width: 5px; height: 5px; border-radius: 50%; box-shadow: 0 0 4px currentColor; }
+
+/* UPTIME + статус */
+.qnc-uptime { font-variant-numeric: tabular-nums; letter-spacing: normal; text-transform: none; color: var(--ink); }
+.qnc-status { padding: 1px 6px; border-radius: 2px; font-size: 10px; text-transform: uppercase; }
+.qnc-status--online { background: rgba(61,209,134,0.15); color: #3ddc84; box-shadow: 0 0 6px #3ddc84; }
+
+/* ── Инспектор (col 1) ── */
+.qnc-inspector { grid-area: inspector; background: var(--panel); overflow-y: auto; display: flex; flex-direction: column; }
+.qnc-zone-title { margin: 6px 8px; font-size: 10px; letter-spacing: 0.1em; color: var(--muted); }
+
+/* Список узлов — тонкие строки, волосяные разделители */
+.qnc-node-list { flex: 1; overflow-y: auto; border-bottom: 1px solid var(--border); }
+.qnc-node-row {
+  display: grid; grid-template-columns: 48px 1fr 96px; align-items: center; gap: 6px;
+  padding: 2px 8px; height: 24px; font-size: 11px; cursor: pointer;
+  border-bottom: 1px solid var(--row-line, rgba(255,255,255,0.03)); transition: all 0.14s ease;
+}
+.qnc-node-row:hover { background: var(--row-hover, rgba(255,255,255,0.04)); }
+.qnc-node-row--selected { background: rgba(0,240,255,0.06); box-shadow: inset 1px 0 0 var(--accent); }
+.qnc-node-channel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qnc-clear-btn { margin: 4px 8px 2px; align-self: flex-start; }
+
+/* Спецификация ядра — карточки топологий */
+.qnc-spec-title { margin: 4px 8px 2px; font-size: 10px; color: var(--muted); }
+.qnc-topology-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 0 8px 6px; flex: 1; overflow-y: auto; }
+
+/* Карточки топологий — та же система состояний, что и кнопки:
+   рамка --border в покое, hover — рамка --accent-soft + свечение, data-active — акцент. */
+.qnc-topology-card {
+  position: relative; text-align: left; padding: 6px 8px; font-size: 11px; border-radius: 4px;
+  font-family: inherit; cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.08s ease;
+  height: 64px; display: flex; flex-direction: column;
+  color: var(--ink); background: var(--panel);
+  border: 1px solid var(--border, rgba(255,255,255,0.06));
+}
+.qnc-topology-card:hover {
+  border-color: var(--accent-soft, var(--accent));
+  box-shadow: 0 0 8px var(--accent-glow, rgba(0, 240, 255, 0.35));
+  transform: translateY(-1px);
+}
+.qnc-topology-card:active { transform: translateY(1px); }
+.qnc-topology-card[data-active="true"] {
+  border-color: var(--accent); background: var(--accent-soft);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+.qnc-topology-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.qnc-topology-label   { font-weight: 600; margin-bottom: 3px; color: var(--ink); padding-right: 10px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qnc-topology-desc    { flex: 1; color: var(--muted); font-size: 9px; line-height: 1.35; }
+.qnc-topology-marker  { position: absolute; top: 4px; right: 5px; width: 5px; height: 5px; border-radius: 50%; }
+
+/* Счётчик выбранных */
+.qnc-selection-counter { margin: 1px 8px; font-size: 9px; color: var(--muted); height: 16px; }
+
+/* ── Сцена (col 2) ── */
+.qnc-scene { grid-area: scene; position: relative; background: var(--canvas-bg); overflow: hidden; }
+.qnc-canvas-2d { display: block; width: 100%; height: 100%; }
+
+/* ── Телеметрия (col 3) — 4 панели: терминал → осциллограф → эквалайзер → локус ── */
+.qnc-telemetry { grid-area: telemetry; background: var(--panel); overflow-y: auto; display: flex; flex-direction: column; }
+
+/* 1. Терминал (лог) — компактный, ~26 % высоты, минимум 88 px */
+.qnc-telemetry__terminal { flex: 1 1 26%; min-height: 88px; display: flex; flex-direction: column; }
+
+/* 2. Осциллограф — ~88 px */
+.qnc-scope { position: relative; height: 88px; padding: 2px 4px; border-top: 1px solid var(--border); }
+.qnc-scope-canvas { display: block; width: 100%; height: 100%; }
+.qnc-scope-legend { display: flex; gap: 10px; font-size: 9px; margin-top: 2px; }
+
+/* 3-4. Эквалайзер и Локус — самый крупный блок, друг под другом, во всю ширину колонки */
+.qnc-equalizer, .qnc-locus { height: 140px; }
+.qnc-widget { display: flex; flex-direction: column; width: 100%; border: 1px solid var(--border); border-top: none; }
+.qnc-widget-canvas { display: block; width: 100%; flex: 1 1 0; min-height: 0; }
+/* Подпись прибора — отдельной строкой ПОД графиком, а не плашкой поверх него. */
+.qnc-widget-caption { position: static; padding: 1px 4px 2px; font-size: 8px; color: var(--muted);
+  background: var(--caption-bg, rgba(0, 0, 0, 0.25)); text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* Лог — компактный, ~26 % высоты */
+.qnc-log {
+  flex: 1; overflow-y: auto; font-size: 10px; line-height: 1.4;
+  padding: 4px 6px; border-top: 1px solid var(--border); letter-spacing: 0.03em;
+  /* Плавная автопрокрутка к низу (0.15–0.25 c), MATH.md §7 */
+  scroll-behavior: smooth;
+}
+.qnc-log-line {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  animation: logAppear 0.24s ease-out forwards; opacity: 0;
+}
+/* Новая строка мягко всплывает снизу (MATH.md §7) — только новая, старые не трогаем */
+@keyframes logAppear { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ── Док (span 3 колонки) ── */
+/* Док — два ряда: слайдеры отдельно, пресеты/звук отдельно. Одним рядом всё
+   не влезало: flex-сжатие позволяло кнопкам ужаться ниже контента (overflow:hidden
+   обнулял min-width) — текст обрезался, активная кнопка наезжала на значение слайдера. */
+.qnc-dock { grid-area: dock; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 5px 12px; min-height: 52px; background: var(--panel); border-top: 1px solid var(--border); }
+
+.qnc-sliders { display: flex; align-items: flex-start; gap: 14px; flex: 1; min-width: 0; }
+.qnc-slider { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 80px; }
+.qnc-slider-label { font-size: 9px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; text-transform: uppercase; letter-spacing: 0.05em; }
+.qnc-slider-row { display: flex; align-items: center; gap: 4px; }
+.qnc-slider-value { font-size: 9px; color: var(--ink); white-space: nowrap; min-width: 36px; text-align: right; }
+
+.qnc-dock-row { display: flex; align-items: center; min-width: 0; }
+.qnc-presets { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+/* Кнопки в доке не сжимаются ниже своего контента: подписи одной строкой, без обрезки */
+.qnc-presets .qnc-preset-btn, .qnc-presets .qnc-sound-btn { flex: none; }
+/* Точка цвета акцента пресета внутри кнопки (свечение задаёт inline-стиль точки) */
+.qnc-preset-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; }
+
+/* Слайдер: видимая линия трека + заполнение акцентом (--fill ставит Dock), крупный бегунок,
+   высокая зона клика (18 px) — управление мышью и пальцем без промахов */
+.qnc-slider-input {
+  flex: 1; -webkit-appearance: none; appearance: none;
+  height: 18px; background: transparent; border-radius: 2px; outline: none; cursor: pointer;
+}
+.qnc-slider-input::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right,
+    var(--accent) 0%, var(--accent) var(--fill, 50%),
+    var(--track, rgba(128,140,160,0.45)) var(--fill, 50%), var(--track, rgba(128,140,160,0.45)) 100%);
+  border: 1px solid var(--border);
+}
+.qnc-slider-input::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--accent); border: 2px solid var(--panel);
+  box-shadow: 0 0 6px var(--accent); margin-top: -6px; cursor: grab;
+}
+.qnc-slider-input:active::-webkit-slider-thumb { cursor: grabbing; }
+.qnc-slider-input::-moz-range-track {
+  height: 4px; border-radius: 2px; background: var(--track, rgba(128,140,160,0.45)); border: 1px solid var(--border);
+}
+.qnc-slider-input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+.qnc-slider-input::-moz-range-thumb {
+  width: 12px; height: 12px; border-radius: 50%; background: var(--accent);
+  border: 2px solid var(--panel); box-shadow: 0 0 6px var(--accent); cursor: grab;
+}
+
+.qnc-dock-hint { font-size: 9px; color: var(--muted); white-space: nowrap; text-transform: uppercase; letter-spacing: 0.05em; margin-left: auto; }
+
+/* ── Светлая тема (переменные задаются inline из THEME_VARS в App.tsx) ── */
+/* В светлой теме: панели светлые, канвасы светлые, линии тёмные и сочные,
+   сетка ≈ 0.34, рамки #b3c2d3 — всё через CSS-переменные. */
+.qnc-app[style*="--bkg"] { /* inline vars */ }
+
+/* Скроллбары в тему и акцент */
+.qnc-inspector::-webkit-scrollbar,
+.qnc-log::-webkit-scrollbar { width: 8px; }
+.qnc-inspector::-webkit-scrollbar-track,
+.qnc-log::-webkit-scrollbar-track { background: var(--scroll-track); }
+.qnc-inspector::-webkit-scrollbar-thumb,
+.qnc-log::-webkit-scrollbar-thumb {
+  background: var(--accent); border-radius: 4px; opacity: 0.35;
+  transition: all 0.18s ease;
+}
+.qnc-inspector::-webkit-scrollbar-thumb:hover,
+.qnc-log::-webkit-scrollbar-thumb:hover {
+  opacity: 0.7; box-shadow: 0 0 4px currentColor;
+}

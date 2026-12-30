@@ -1,0 +1,51 @@
+{
+  "levels": {
+    "BOOT": {
+      "color": "#b793ff",
+      "label": "BOOT"
+    },
+    "PULSE": {
+      "color": "#00e6d6",
+      "label": "PULSE"
+    },
+    "WARN": {
+      "color": "#ff2a6d",
+      "label": "WARN"
+    },
+    "DRIFT": {
+      "color": "#7fdbca",
+      "label": "DRIFT"
+    },
+    "INFO": {
+      "color": "#9aa0b0",
+      "label": "INFO"
+    }
+  },
+  "sources": {
+    "CORE": {
+      "color": "#b793ff"
+    },
+    "NX": {
+      "color": "#00f0ff"
+    }
+  },
+  "historyLimit": 240,
+  "animMs": 240,
+  "templates": {
+    "boot": {
+      "source": "CORE",
+      "level": "BOOT",
+      "code": 1
+    },
+    "nodeInfo": {
+      "level": "INFO"
+    },
+    "pulse": {
+      "level": "PULSE",
+      "code": 27994
+    },
+    "drift": {
+      "level": "DRIFT"
+    }
+  }
+}

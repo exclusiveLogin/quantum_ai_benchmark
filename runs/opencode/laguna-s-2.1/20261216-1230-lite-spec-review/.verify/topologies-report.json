@@ -1,0 +1,183 @@
+{
+  "gates": {
+    "topologies-centered-scaled": {
+      "ok": false
+    },
+    "ring-follows-cursor": {
+      "ok": true,
+      "pixels1": 1348,
+      "pixels2": 2645,
+      "err1": {
+        "x": 3.5,
+        "y": 3
+      },
+      "err2": {
+        "x": -5,
+        "y": -10
+      }
+    },
+    "wave-at-click": {
+      "ok": true,
+      "pixels": 5814,
+      "err": {
+        "x": 0.5,
+        "y": -2.5
+      }
+    },
+    "offsets-reset-on-topology-change": {
+      "ok": true,
+      "dimRatio": 1.006,
+      "centerErr": {
+        "x": 0,
+        "y": 3
+      },
+      "cleanSpherePct": 56.4,
+      "displacedSpherePct": 56.4
+    }
+  },
+  "topologies": [
+    {
+      "id": "sphere",
+      "pctZone": 56.4,
+      "offXpct": 0.08,
+      "offYpct": -0.15,
+      "lit": 2673,
+      "ok": true
+    },
+    {
+      "id": "torus",
+      "pctZone": 62.2,
+      "offXpct": -0.08,
+      "offYpct": 3.12,
+      "lit": 4803,
+      "ok": true
+    },
+    {
+      "id": "disc",
+      "pctZone": 50.8,
+      "offXpct": 1.67,
+      "offYpct": 1.9,
+      "lit": 3988,
+      "ok": true
+    },
+    {
+      "id": "helix",
+      "pctZone": 58.4,
+      "offXpct": -0.46,
+      "offYpct": 1.82,
+      "lit": 5082,
+      "ok": true
+    },
+    {
+      "id": "bundle",
+      "pctZone": 52.4,
+      "offXpct": -2.66,
+      "offYpct": 0.76,
+      "lit": 5631,
+      "ok": true
+    },
+    {
+      "id": "bundle-broken",
+      "pctZone": 51.8,
+      "offXpct": -1.44,
+      "offYpct": 0.46,
+      "lit": 3252,
+      "ok": true
+    },
+    {
+      "id": "fractal-tree",
+      "pctZone": 48.9,
+      "offXpct": -1.06,
+      "offYpct": -3.42,
+      "lit": 6148,
+      "ok": true
+    },
+    {
+      "id": "fractal-shell",
+      "pctZone": 55.9,
+      "offXpct": 0,
+      "offYpct": -0.08,
+      "lit": 4865,
+      "ok": true
+    },
+    {
+      "id": "fractal-snowflake",
+      "pctZone": 54,
+      "offXpct": -4.33,
+      "offYpct": -2.43,
+      "lit": 5185,
+      "ok": true
+    },
+    {
+      "id": "fractal-tetra",
+      "pctZone": 45.7,
+      "offXpct": -5.85,
+      "offYpct": 0.08,
+      "lit": 8093,
+      "ok": false
+    },
+    {
+      "id": "shard-field",
+      "pctZone": 48,
+      "offXpct": 0.23,
+      "offYpct": 2.51,
+      "lit": 9052,
+      "ok": true
+    },
+    {
+      "id": "vortex",
+      "pctZone": 56.1,
+      "offXpct": -1.6,
+      "offYpct": 2.43,
+      "lit": 3373,
+      "ok": true
+    },
+    {
+      "id": "lattice-cube",
+      "pctZone": 57.4,
+      "offXpct": 0.46,
+      "offYpct": 3.19,
+      "lit": 4519,
+      "ok": true
+    },
+    {
+      "id": "nebula",
+      "pctZone": 61.4,
+      "offXpct": 2.28,
+      "offYpct": 1.6,
+      "lit": 3419,
+      "ok": true
+    }
+  ],
+  "ring": {
+    "pixels1": 1348,
+    "pixels2": 2645,
+    "err1": {
+      "x": 3.5,
+      "y": 3
+    },
+    "err2": {
+      "x": -5,
+      "y": -10
+    },
+    "ok": true
+  },
+  "wave": {
+    "pixels": 5814,
+    "err": {
+      "x": 0.5,
+      "y": -2.5
+    },
+    "ok": true
+  },
+  "chain": {
+    "dimRatio": 1.006,
+    "centerErr": {
+      "x": 0,
+      "y": 3
+    },
+    "cleanSpherePct": 56.4,
+    "displacedSpherePct": 56.4,
+    "ok": true
+  }
+}
