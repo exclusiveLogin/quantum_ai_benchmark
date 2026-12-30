@@ -489,11 +489,18 @@ function evaluatePolicyDecision(root, session, action, targetRaw, rel, canonHint
     }
 
     case 'diffuser': {
-      const okDiffuse = rel.startsWith('armory_spec/baseline/')
+      // В strict закрываем дыру обхода dev -> diffuser: diffuser не имеет права вручную править Baseline и пробы/тесты.
+      if (isStrict && (rel.startsWith('armory_spec/baseline/') || isProbeOrTest(rel))) {
+        return {
+          decision: 'deny',
+          reason: `${profile} (diffuser): правка Baseline и проб/тестов (${rel}) запрещена — чтобы не подгонять проверки при диффузии. Слияние в Baseline делает \`armory archive\`, пересмотр критериев — только через proposer/HITL.`,
+          canonHints,
+        };
+      }
+      const okDiffuse = (!isStrict && (rel.startsWith('armory_spec/baseline/') || isProbeOrTest(rel)))
         || rel.startsWith('armory_spec/history/')
         || rel.startsWith('armory_spec/goals/')
-        || rel.startsWith('armory_spec/tasks/')
-        || isProbeOrTest(rel);
+        || rel.startsWith('armory_spec/tasks/');
       if (okDiffuse) return { decision: 'allow', reason: 'diffuser: разрешено слияние/выравнивание', canonHints };
       if (!isStrict && meta && meta.scope.length > 0 && matchScope(rel, meta.scope)) {
         return { decision: 'warn', reason: `balanced (diffuser): мелкий фикс в ${rel} — предпочтительнее вернуть на доработку через \`armory reject\`.`, canonHints };
