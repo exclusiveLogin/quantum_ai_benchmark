@@ -1,0 +1,26 @@
+{
+  "name": "quantum-neural-core",
+  "version": "1.0.0",
+  "description": "Quantum Neural Core — монитор нейро-ядра и телеметрии (lite режим)",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "postbuild": "node copy-data.mjs",
+    "dev": "vite",
+    "lite": "node scripts/lite-door.mjs",
+    "full": "echo \"lite-only run: full stack not applicable\" && exit 0",
+    "down": "echo \"lite-only run: nothing to tear down\" && exit 0",
+    "verify": "npm run build && node scripts/verify.mjs"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.3",
+    "typescript": "^7.1.2",
+    "vite": "^5.4.11"
+  }
+}
