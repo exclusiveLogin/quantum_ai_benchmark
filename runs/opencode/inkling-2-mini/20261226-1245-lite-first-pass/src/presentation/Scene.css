@@ -1,0 +1,46 @@
+/**
+ * Токены сцены — единственные CSS-переменные, которые читает Canvas 2D.
+ * Акцент и фон — токены по умолчанию; data.json (акцент пресета/акцента)
+ * перекрывает акцент через inline-style на .scene, поэтому в JS цвета не хардкодятся.
+ */
+
+.scene {
+  /* токены цвета и прозрачности. Фон сцены берём из темовых токенов:
+     в светлой теме канвас сцены — светлый (канон §1). Акцент перекрывается
+     inline-стилем из данных (в светлой теме — затемнённая версия). */
+  --scene-accent: #00f0ff;
+  --scene-bg: var(--canvas-scene, #060810);
+  --scene-glow-opacity: 0.14;
+  --scene-ring-opacity: 0.22;
+  --scene-wave-opacity: 0.55;
+  --scene-vignette-opacity: 0.5;
+  --scene-line-boost: 1;
+
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--scene-bg);
+  border: 1px solid color-mix(in srgb, var(--scene-accent) 30%, transparent);
+  border-radius: 12px;
+}
+
+/* Светлая тема: свечение — тень, линии и ядра ярче (канон §1). */
+html[data-theme='light'] .scene {
+  --scene-glow-opacity: 0.10;
+  --scene-ring-opacity: 0.38;
+  --scene-wave-opacity: 0.85;
+  --scene-line-boost: 1.8;
+}
+
+.scene__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+  outline: none;
+}

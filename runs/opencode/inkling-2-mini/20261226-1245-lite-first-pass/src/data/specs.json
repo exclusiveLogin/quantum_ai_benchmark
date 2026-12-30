@@ -1,0 +1,18 @@
+{
+  "specs": [
+    { "topology": "sphere", "title": "Fibonacci sphere", "description": "частицы на золотом спиральном порядке" },
+    { "topology": "torus", "title": "Torus", "description": "кольцо в плоскости XZ, бублик при вращении" },
+    { "topology": "disc", "title": "Disc", "description": "плоская спираль, видна почти сверху" },
+    { "topology": "helix", "title": "Double helix", "description": "две нити со сдвигом на пол-оборота" },
+    { "topology": "bundle", "title": "Bundle", "description": "плотный рой вдоль общей оси" },
+    { "topology": "bundle-broken", "title": "Broken bundle", "description": "пучок с разрывами и искрами на стыках" },
+    { "topology": "fractal-tree", "title": "Fractal tree", "description": "ветвление рекурсией, 5 уровней" },
+    { "topology": "fractal-shell", "title": "Fractal shell", "description": "вложенные сферы, каждая вдвое меньше" },
+    { "topology": "fractal-snowflake", "title": "Fractal snowflake", "description": "шестилучевая звезда с рекурсивными ветвями" },
+    { "topology": "fractal-tetra", "title": "Sierpinski tetra", "description": "тетраэдр, подразбитый рекурсией" },
+    { "topology": "shard-field", "title": "Shard field", "description": "плотные сгустки, редкие длинные связи" },
+    { "topology": "vortex", "title": "Vortex", "description": "воронка, сходящаяся к горловине" },
+    { "topology": "lattice-cube", "title": "Cube lattice", "description": "трёхмерная сетка с рёбрами по осям" },
+    { "topology": "nebula", "title": "Nebula", "description": "плотное ядро, рыхлый рваный край" }
+  ]
+}

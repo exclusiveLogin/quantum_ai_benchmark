@@ -1,0 +1,21 @@
+{
+  "author": "Serenity",
+  "driver": "opencode",
+  "model": "thinkingmachines/inkling-2-mini",
+  "provider": "lmstudio",
+  "startedAt": "2026-12-26T12:45:00+03:00",
+  "modes": [
+    "lite"
+  ],
+  "skills": [],
+  "setup": [
+    "Windows 11, node 24.12, OpenCode CLI, LM Studio peer 100.107.0.112:1235 (lmstudio), один GPU-канал"
+  ],
+  "note": "Первый прогон inkling-2-mini потерян: ветка run/opencode-inkling-2-mini-20261208 указывала на старый main без папки прогона, PR не было. Этот прогон — повтор с нуля; контракт (docs/) написан сильной моделью (GLM), код пишет inkling-2-mini в своём прогоне. Первый заход inkling довёл T1-T5, дальше UI-доработка и приёмка (verify.mjs с 9 кадрами) сделаны GLM по поручению лида; журнал: T1-T4 вела inkling, T5-T7, заметки и verify — лид.",
+  "revisionLog": [
+    "UI-доработка (сильная модель, GLM: Pi developer): починка связки App/Telemetry (pulseHz/logMood), сетка зон 3x3, строки лога и инспектора flex: 0 0 auto (скролл вместо сжатия), выбор узла на сцене по DESIGN §4 (кластер оттенком узла, остальные связи гаснут); verify 99 -> 102"
+  ],
+  "revisions": 1,
+  "revised": true,
+  "finishedAt": "2026-12-27T22:30:00+03:00"
+}

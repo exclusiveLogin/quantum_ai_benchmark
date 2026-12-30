@@ -1,0 +1,4 @@
+@echo off
+chcp 65001 >nul
+cd /d "C:\Users\Fox\orca\workspaces\quantum_ai_benchmark\run-opencode-inkling-2-mini-20261208\runs\opencode\inkling-2-mini\20261226-1245-lite-first-pass"
+"C:\Users\Fox\AppData\Local\Microsoft\WinGet\Packages\Anomaly.OpenCode_Microsoft.Winget.Source_8wekyb3d8bbwe\opencode.exe" --auto -p "T5: допиши src/presentation/Dock.tsx и Dock.css (4 слайдера, 4 пресета, кнопка звука), src/application/store.ts (состояние и подписка), src/application/audio.ts (Web Audio по жесту, по умолчанию выкл), src/styles/tokens.css (токены dark/light и 7 акцентов по docs/UI-CONTRACT.md). Header.tsx и Inspector.tsx уже есть — не переписывай. Подписи и data-testid из docs/UI-CONTRACT.md. Подключи в App. Файлы пиши инструментом write. После шага npm run build и npx tsc --noEmit. Верни verdict."

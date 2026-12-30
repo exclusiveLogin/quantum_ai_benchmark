@@ -1,0 +1,6 @@
+{
+  "channels": [
+    { "id": "CH1", "label": "импульсы", "role": "ch1" },
+    { "id": "CH2", "label": "энергия ядра", "role": "ch2" }
+  ]
+}

@@ -1,0 +1,1 @@
+Файлы пиши только инструментом write, не через shell heredoc; фоновые серверы и долгие команды не запускай. Не печатай ТЗ. T7: итог. Перепиши verdict.md (PASS/FAIL с сигналами: build exit, verify, кадры, что сделано) и README.md (двери lite/build/verify, режим lite, раскладка папки). События журнала — через tools/factory-log.mjs из корня стенда. Верни verdict.

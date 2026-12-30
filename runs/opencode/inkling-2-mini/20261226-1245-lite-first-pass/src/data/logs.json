@@ -1,0 +1,16 @@
+{
+  "logMessages": [
+    { "level": "BOOT", "source": "CORE", "text": "ядро инициализировано" },
+    { "level": "BOOT", "source": "CORE", "text": "канал QCH синхронизирован" },
+    { "level": "INFO", "source": "CORE", "text": "поток данных стабилен" },
+    { "level": "INFO", "source": "NX", "text": "узел отчитался о нагрузке" },
+    { "level": "INFO", "source": "NX", "text": "канал открыт и синхронизирован" },
+    { "level": "PULSE", "source": "CORE", "text": "импульс передан в ядро" },
+    { "level": "PULSE", "source": "NX", "text": "импульс узла зафиксирован" },
+    { "level": "WARN", "source": "NX", "text": "перегрузка узла выше порога" },
+    { "level": "WARN", "source": "CORE", "text": "перегрев ядра, темп снижен" },
+    { "level": "DRIFT", "source": "NX", "text": "дрейф фазы кластера" },
+    { "level": "DRIFT", "source": "CORE", "text": "дрейф частоты, коррекция" },
+    { "level": "INFO", "source": "CORE", "text": "синхронизация пульса обновлена" }
+  ]
+}

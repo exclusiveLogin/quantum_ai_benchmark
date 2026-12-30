@@ -1,0 +1,199 @@
+/**
+ * Шапка: бренд + выпадашка акцента + точка акцента + UPTIME + CORE ONLINE + тема.
+ * Токены — из CSS-переменных (src/styles/tokens.css). Подписи — контракт UI-CONTRACT.md §4.
+ */
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 16px;
+  background: var(--panel, #0b0e14);
+  border: 1px solid var(--border, #1e2632);
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--edge, rgba(0, 240, 255, 0.1));
+  flex-wrap: wrap;
+}
+
+.header__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.header__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent, #00f0ff);
+  box-shadow: 0 0 10px var(--accent-glow, rgba(0, 240, 255, 0.35));
+  flex: 0 0 auto;
+}
+
+.header__brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.header__brand-title {
+  font: 700 14px/1.3 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink, #e8f0ff);
+  white-space: nowrap;
+}
+
+.header__brand-sub {
+  font: 500 10px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.06em;
+  color: var(--ink-dim, #93a1b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header__controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.header__accent {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.header__accent-label {
+  font: 600 9px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-dim, #93a1b8);
+}
+
+.header__accent-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header__accent-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 5px 26px 5px 10px;
+  font: 600 11px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+  color: var(--ink, #e8f0ff);
+  background:
+    linear-gradient(45deg, transparent 50%, var(--ink-dim, #93a1b8) 50%) calc(100% - 13px) 50% / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--ink-dim, #93a1b8) 50%, transparent 50%) calc(100% - 8px) 50% / 5px 5px no-repeat,
+    var(--panel-2, #10141c);
+  border: 1px solid var(--border, #1e2632);
+  border-radius: 7px;
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.header__accent-select:hover {
+  border-color: var(--accent-soft, rgba(0, 240, 255, 0.12));
+  box-shadow: 0 0 10px var(--accent-glow, rgba(0, 240, 255, 0.35));
+}
+
+.header__accent-select:focus-visible {
+  outline: 2px solid var(--accent, #00f0ff);
+  outline-offset: 2px;
+}
+
+.header__accent-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--border, #1e2632);
+  flex: 0 0 auto;
+  box-shadow: 0 0 8px var(--accent-glow, rgba(0, 240, 255, 0.35));
+}
+
+.header__uptime {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 4px;
+}
+
+.header__meta-label {
+  font: 600 9px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-dim, #93a1b8);
+}
+
+.header__uptime-value {
+  font: 700 15px/1.2 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.1em;
+  color: var(--accent, #00f0ff);
+}
+
+/* Светлая тема: акцентные чернила текста — тёмные (канон §1, контраст ≥ 0.25). */
+html[data-theme='light'] .header__uptime-value {
+  color: var(--accent-ink, var(--accent, #00f0ff));
+}
+
+.header__status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  font: 700 10px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ok, #3ddc84);
+  border: 1px solid var(--border, #1e2632);
+  border-radius: 7px;
+  background: var(--panel-2, #10141c);
+  white-space: nowrap;
+}
+
+.header__status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok, #3ddc84);
+  box-shadow: 0 0 8px var(--ok, #3ddc84);
+  animation: status-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes status-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.header__theme {
+  padding: 7px 14px;
+  font: 600 12px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.06em;
+  color: var(--ink, #e8f0ff);
+  background: var(--panel-2, #10141c);
+  border: 1px solid var(--border, #1e2632);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 120ms ease, transform 60ms ease, box-shadow 120ms ease;
+}
+
+.header__theme:hover {
+  border-color: var(--accent-soft, rgba(0, 240, 255, 0.12));
+  box-shadow: 0 0 10px var(--accent-glow, rgba(0, 240, 255, 0.35));
+}
+
+.header__theme:active {
+  transform: translateY(1px) scale(0.97);
+}
+
+.header__theme:focus-visible {
+  outline: 2px solid var(--accent, #00f0ff);
+  outline-offset: 2px;
+}
