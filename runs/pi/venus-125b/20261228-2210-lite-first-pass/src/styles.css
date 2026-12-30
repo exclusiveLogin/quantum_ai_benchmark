@@ -1,0 +1,48 @@
+:root {
+  --bg: #07090e;
+  --panel: #0d1118;
+  --panel-2: #10151e;
+  --ink: #d8e4f2;
+  --muted: #8ba1b8;
+  --line: rgba(150, 183, 207, 0.16);
+  --canvas-bg: #090d14;
+  --log-core: #a06cff;
+  --log-cyan: #00f0ff;
+  --log-warn: #ff3860;
+  --log-info: #8ba1b8;
+  color-scheme: dark;
+}
+[data-theme='light'] {
+  --bg: #edf2f7;
+  --panel: #f5f8fb;
+  --panel-2: #e9eff6;
+  --ink: #102134;
+  --muted: #45607a;
+  --line: #b3c2d3;
+  --canvas-bg: #edf4fa;
+  --log-core: #6531b8;
+  --log-cyan: #007a8c;
+  --log-warn: #bd1738;
+  --log-info: #425b72;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--bg); color: var(--ink); font: 12px/1.35 ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace; }
+button, input, select { font: inherit; color: inherit; }
+button, select, input { border: 1px solid var(--accent, var(--line)); }
+button { cursor: pointer; background: var(--panel-2); color: var(--ink); border-radius: 5px; }
+button:hover { filter: brightness(1.18); transform: translateY(-1px); }
+button:active { transform: translateY(1px); filter: brightness(.85); }
+button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent, #00f0ff); outline-offset: 2px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--scroll-track, var(--bg)); }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb, var(--accent)); border: 2px solid var(--scroll-track, var(--bg)); border-radius: 5px; }
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hot, var(--accent)); }
+* { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb, var(--accent)) var(--scroll-track, var(--bg)); }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb, var(--accent)) var(--scroll-track, var(--bg)); }
+}
+@supports not selector(::-webkit-scrollbar) {
+  @supports not selector(::-webkit-scrollbar) { * { scrollbar-color: var(--scroll-thumb, var(--accent)) var(--scroll-track, var(--bg)); scrollbar-width: thin; } }
+}

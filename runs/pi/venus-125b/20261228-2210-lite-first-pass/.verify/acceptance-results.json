@@ -1,0 +1,71 @@
+{
+  "viewport": {
+    "width": 1280,
+    "height": 900
+  },
+  "deviceScaleFactor": 1,
+  "headless": true,
+  "mode": "lite",
+  "url": "http://127.0.0.1:5178/",
+  "screenshots": 13,
+  "requests": [
+    {
+      "url": "http://127.0.0.1:5178/data.json",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:5178/assets/index-CTV8cDV7.css",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:5178/assets/index-DwS3h7oj.js",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:5178/assets/presets-DP562SH4.js",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:5178/assets/nodes-uRjXmr6O.js",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:5178/assets/accents-Bv03TRSx.js",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:5178/assets/channels-B4co3Kt9.js",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:5178/assets/specs-CuGlv0D6.js",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:5178/assets/logs-BkCiWM49.js",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:5178/assets/topologies-CdT-FqEg.js",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:5178/assets/core-BQslafUx.js",
+      "status": 200
+    }
+  ],
+  "failedRequests": [],
+  "consoleErrors": [],
+  "nodes": 8,
+  "topologies": 14,
+  "presets": 4,
+  "channels": 2,
+  "logHistoryLimit": 240,
+  "particles": {
+    "min": 60,
+    "default": 150,
+    "max": 400,
+    "step": 10
+  },
+  "passed": true
+}
