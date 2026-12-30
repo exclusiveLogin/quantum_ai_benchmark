@@ -1,0 +1,29 @@
+{
+  "list": [
+    { "id": "auto",    "label": "Авто (по пресету)", "hex": "" },
+    { "id": "cyan",    "label": "Циан",   "hex": "#00f0ff" },
+    { "id": "magenta", "label": "Магента", "hex": "#ff0055" },
+    { "id": "blue",    "label": "Синий",  "hex": "#0066ff" },
+    { "id": "amber",   "label": "Янтарь", "hex": "#ff8a00" },
+    { "id": "green",   "label": "Зелень", "hex": "#3ddc84" },
+    { "id": "violet",  "label": "Фиолет", "hex": "#a06cff" }
+  ],
+  "statusOnline": "#3ddc84",
+  "warn": "#ff4d6d",
+  "coreSource": "#a06cff",
+  "nodeSource": "#00f0ff",
+  "pulseSource": "#00f0ff",
+  "infoSource": "#8a97a8",
+  "lightTheme": {
+    "bg": "#eef2f7",
+    "panel": "#f7f9fc",
+    "ink": "#17202b",
+    "inkSoft": "#3d4c5c",
+    "border": "#b3c2d3",
+    "inkDarken": 0.42,
+    "linkMidAlpha": 0.52,
+    "gridAlpha": 0.34,
+    "restAlpha": 0.92,
+    "glowToShadow": true
+  }
+}

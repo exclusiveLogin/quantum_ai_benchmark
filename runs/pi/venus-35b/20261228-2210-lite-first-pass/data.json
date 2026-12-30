@@ -1,0 +1,643 @@
+{
+  "schema": 1,
+  "project": "Quantum Neural Core",
+  "mode": "lite",
+  "nodes": {
+    "count": 8,
+    "idPrefix": "NX-",
+    "channelPrefix": "QCH-",
+    "list": [
+      {
+        "id": "NX-01",
+        "name": "Cortex Alpha",
+        "channel": "QCH-01",
+        "voltage": 0.84,
+        "load": 0.41,
+        "hue": 196,
+        "hex": "#4cc5f0"
+      },
+      {
+        "id": "NX-02",
+        "name": "Cortex Beta",
+        "channel": "QCH-02",
+        "voltage": 0.77,
+        "load": 0.35,
+        "hue": 220,
+        "hex": "#4c83f0"
+      },
+      {
+        "id": "NX-03",
+        "name": "Synapse Ring",
+        "channel": "QCH-03",
+        "voltage": 1.12,
+        "load": 0.72,
+        "hue": 244,
+        "hex": "#574cf0"
+      },
+      {
+        "id": "NX-04",
+        "name": "Axon Bridge",
+        "channel": "QCH-04",
+        "voltage": 0.65,
+        "load": 0.28,
+        "hue": 268,
+        "hex": "#994cf0"
+      },
+      {
+        "id": "NX-05",
+        "name": "Dendrite Halo",
+        "channel": "QCH-05",
+        "voltage": 0.93,
+        "load": 0.55,
+        "hue": 292,
+        "hex": "#db4cf0"
+      },
+      {
+        "id": "NX-06",
+        "name": "Myelin Lattice",
+        "channel": "QCH-06",
+        "voltage": 0.58,
+        "load": 0.22,
+        "hue": 316,
+        "hex": "#f04cc5"
+      },
+      {
+        "id": "NX-07",
+        "name": "Quantum Gate",
+        "channel": "QCH-07",
+        "voltage": 1.26,
+        "load": 0.88,
+        "hue": 340,
+        "hex": "#f04c83"
+      },
+      {
+        "id": "NX-08",
+        "name": "Coherence Pool",
+        "channel": "QCH-08",
+        "voltage": 0.71,
+        "load": 0.33,
+        "hue": 4,
+        "hex": "#f0574c"
+      }
+    ]
+  },
+  "presets": {
+    "list": [
+      {
+        "id": "neuronal-calm",
+        "label": "Neuronal Calm",
+        "accent": "#00f0ff",
+        "topology": "sphere",
+        "speed": 1,
+        "linkDensity": 0.55,
+        "pulseHz": 1.2,
+        "logMood": "calm",
+        "logWeights": {
+          "BOOT": 0.5,
+          "INFO": 4,
+          "PULSE": 1,
+          "WARN": 0,
+          "DRIFT": 1.5
+        },
+        "hint": "спокойный холодный эталон"
+      },
+      {
+        "id": "synaptic-storm",
+        "label": "Synaptic Storm",
+        "accent": "#ff0055",
+        "topology": "bundle",
+        "topologyAlt": "bundle-broken",
+        "speed": 2.4,
+        "linkDensity": 0.85,
+        "pulseHz": 3.2,
+        "logMood": "warn",
+        "logWeights": {
+          "BOOT": 0.4,
+          "INFO": 2,
+          "PULSE": 3,
+          "WARN": 4,
+          "DRIFT": 1
+        },
+        "hint": "плотно, быстро, тревожный лог"
+      },
+      {
+        "id": "quantum-drift",
+        "label": "Quantum Drift",
+        "accent": "#0066ff",
+        "topology": "vortex",
+        "topologyAlt": "helix",
+        "speed": 1.8,
+        "linkDensity": 0.7,
+        "pulseHz": 2.2,
+        "logMood": "info",
+        "logWeights": {
+          "BOOT": 0.4,
+          "INFO": 4,
+          "PULSE": 1,
+          "WARN": 0.5,
+          "DRIFT": 3
+        },
+        "hint": "ровный дрейф, средний темп"
+      },
+      {
+        "id": "core-overclock",
+        "label": "Core Overclock",
+        "accent": "#ff8a00",
+        "topology": "torus",
+        "speed": 3,
+        "linkDensity": 1,
+        "pulseHz": 4.5,
+        "logMood": "pulse",
+        "logWeights": {
+          "BOOT": 0.3,
+          "INFO": 1,
+          "PULSE": 6,
+          "WARN": 1,
+          "DRIFT": 0.5
+        },
+        "hint": "максимум темпа и связей, перегрев"
+      }
+    ]
+  },
+  "scene": {
+    "particleCount": {
+      "default": 150,
+      "min": 60,
+      "max": 400,
+      "step": 10,
+      "control": "dock-slider"
+    },
+    "topologyDefault": "sphere",
+    "morphMs": 850,
+    "cameraDistance": 3.4,
+    "figureSize": 1,
+    "topologyLibrary": [
+      {
+        "id": "sphere",
+        "label": "Fibonacci sphere",
+        "family": "base",
+        "camera": "slight-tilt",
+        "links": "neighbour-by-radius",
+        "tiltX": 0.34,
+        "tiltZ": 0,
+        "size": 1
+      },
+      {
+        "id": "torus",
+        "label": "Torus",
+        "family": "ring",
+        "camera": "above-ring",
+        "links": "ring-and-cross",
+        "tiltX": 1.12,
+        "tiltZ": 0,
+        "size": 1.05,
+        "plane": "XZ"
+      },
+      {
+        "id": "disc",
+        "label": "Disc",
+        "family": "ring",
+        "camera": "near-top",
+        "links": "radial-spiral",
+        "tiltX": 1.36,
+        "tiltZ": 0,
+        "size": 1.05,
+        "plane": "XZ"
+      },
+      {
+        "id": "helix",
+        "label": "Double helix",
+        "family": "spiral",
+        "camera": "along-axis",
+        "links": "along-strands",
+        "tiltX": 0.16,
+        "tiltZ": 0,
+        "size": 1
+      },
+      {
+        "id": "bundle",
+        "label": "Bundle",
+        "family": "bundle",
+        "camera": "along-axis",
+        "links": "along-axis",
+        "tiltX": 0.12,
+        "tiltZ": 0,
+        "size": 1,
+        "litNodes": true
+      },
+      {
+        "id": "bundle-broken",
+        "label": "Broken bundle",
+        "family": "bundle",
+        "camera": "across-axis",
+        "links": "segmented-with-sparks",
+        "tiltX": 0.38,
+        "tiltZ": 0.1,
+        "size": 1,
+        "litNodes": true,
+        "jagged": true
+      },
+      {
+        "id": "fractal-tree",
+        "label": "Fractal tree",
+        "family": "fractal",
+        "camera": "into-root",
+        "links": "branches",
+        "tiltX": 0.2,
+        "tiltZ": 0,
+        "size": 1.05,
+        "recursionDepth": 5
+      },
+      {
+        "id": "fractal-shell",
+        "label": "Fractal shell",
+        "family": "fractal",
+        "camera": "slow-orbit",
+        "links": "layer-surfaces",
+        "tiltX": 0.3,
+        "tiltZ": 0.05,
+        "size": 1,
+        "recursionDepth": 4
+      },
+      {
+        "id": "fractal-snowflake",
+        "label": "Fractal snowflake",
+        "family": "fractal",
+        "camera": "near-frontal",
+        "links": "recursive-arms",
+        "tiltX": 0.06,
+        "tiltZ": 0,
+        "size": 1,
+        "recursionDepth": 4
+      },
+      {
+        "id": "fractal-tetra",
+        "label": "Sierpinski tetra",
+        "family": "fractal",
+        "camera": "isometric",
+        "links": "sub-tetra-edges",
+        "tiltX": 0.46,
+        "tiltZ": 0.12,
+        "size": 1.05,
+        "recursionDepth": 4
+      },
+      {
+        "id": "shard-field",
+        "label": "Shard field",
+        "family": "cluster",
+        "camera": "low-orbit",
+        "links": "rare-long",
+        "tiltX": 0.52,
+        "tiltZ": -0.08,
+        "size": 1
+      },
+      {
+        "id": "vortex",
+        "label": "Vortex",
+        "family": "spiral",
+        "camera": "into-throat",
+        "links": "spiral-funnel",
+        "tiltX": 0.92,
+        "tiltZ": 0,
+        "size": 1
+      },
+      {
+        "id": "lattice-cube",
+        "label": "Cube lattice",
+        "family": "lattice",
+        "camera": "isometric",
+        "links": "axis-aligned",
+        "tiltX": 0.46,
+        "tiltZ": 0.12,
+        "size": 0.95
+      },
+      {
+        "id": "nebula",
+        "label": "Nebula",
+        "family": "cloud",
+        "camera": "slow-orbit",
+        "links": "dense-core-sparse-edge",
+        "tiltX": 0.36,
+        "tiltZ": -0.05,
+        "size": 1.05
+      }
+    ],
+    "linkStyle": {
+      "maxPerNode": 5,
+      "cutoffDefault": 0.42,
+      "gradientTransparency": true,
+      "flicker": true,
+      "glowOnlyWhenFocused": true,
+      "width": 0.8,
+      "decimation": "uniform-hash",
+      "focusLink": {
+        "alpha": [
+          0.15,
+          0.42
+        ],
+        "pulse": true,
+        "dashFlow": [
+          6,
+          7
+        ],
+        "lineWidth": 1.25,
+        "glow": "faint"
+      }
+    },
+    "depth": {
+      "nearScale": 1.45,
+      "farScale": 0.55,
+      "nearAlpha": 1,
+      "farAlpha": 0.38
+    },
+    "cursor": {
+      "radiusPx": 90,
+      "repelForce": 760,
+      "springK": 34,
+      "damping": 7.5
+    },
+    "wave": {
+      "speedPx": 620,
+      "lifeSec": 1,
+      "bandPx": 54,
+      "impulse": 820
+    }
+  },
+  "channels": {
+    "list": [
+      {
+        "id": "CH1",
+        "label": "импульсы",
+        "hex": "#00f0ff",
+        "kind": "pulse",
+        "note": "частые пики, синхронны частоте импульсов"
+      },
+      {
+        "id": "CH2",
+        "label": "энергия ядра",
+        "hex": "#ff5ca8",
+        "kind": "energy",
+        "note": "медленная волна, следует суммарной энергии узлов"
+      }
+    ]
+  },
+  "logs": {
+    "historyLimit": 240,
+    "animMs": 240,
+    "smoothScrollMs": 180,
+    "pool": [
+      {
+        "id": "boot-1",
+        "level": "BOOT",
+        "sourceKind": "CORE",
+        "text": "инициализация ядра",
+        "unit": "OK",
+        "valueKind": "const",
+        "min": 0,
+        "max": 0
+      },
+      {
+        "id": "boot-2",
+        "level": "BOOT",
+        "sourceKind": "CORE",
+        "text": "загрузка решётки узлов",
+        "unit": "OK",
+        "valueKind": "const",
+        "min": 0,
+        "max": 0
+      },
+      {
+        "id": "info-1",
+        "level": "INFO",
+        "sourceKind": "CORE",
+        "text": "поток частиц стабилен",
+        "unit": "pc/s",
+        "valueKind": "particles",
+        "min": 0.94,
+        "max": 1.06
+      },
+      {
+        "id": "info-2",
+        "level": "INFO",
+        "sourceKind": "NODE",
+        "text": "канал в допуске",
+        "unit": "V",
+        "valueKind": "voltage",
+        "min": 0.96,
+        "max": 1.04
+      },
+      {
+        "id": "info-3",
+        "level": "INFO",
+        "sourceKind": "NODE",
+        "text": "фазовый сдвиг в узле",
+        "unit": "rad",
+        "valueKind": "phase",
+        "min": 0,
+        "max": 6.283
+      },
+      {
+        "id": "pulse-1",
+        "level": "PULSE",
+        "sourceKind": "PULSE",
+        "text": "импульс синапса",
+        "unit": "mV",
+        "valueKind": "pulse",
+        "min": 120,
+        "max": 940
+      },
+      {
+        "id": "pulse-2",
+        "level": "PULSE",
+        "sourceKind": "NODE",
+        "text": "разряд в обмотке",
+        "unit": "mT",
+        "valueKind": "load",
+        "min": 0.4,
+        "max": 2.4
+      },
+      {
+        "id": "pulse-3",
+        "level": "PULSE",
+        "sourceKind": "CORE",
+        "text": "резонанс ядра",
+        "unit": "Hz",
+        "valueKind": "resonance",
+        "min": 0.8,
+        "max": 3.4
+      },
+      {
+        "id": "warn-1",
+        "level": "WARN",
+        "sourceKind": "NODE",
+        "text": "рост нагрузки узла",
+        "unit": "%",
+        "valueKind": "loadPercent",
+        "min": 61,
+        "max": 99
+      },
+      {
+        "id": "warn-2",
+        "level": "WARN",
+        "sourceKind": "CORE",
+        "text": "квантовый шум превышен",
+        "unit": "sigma",
+        "valueKind": "noise",
+        "min": 3.1,
+        "max": 9.8
+      },
+      {
+        "id": "drift-1",
+        "level": "DRIFT",
+        "sourceKind": "CORE",
+        "text": "дрейф когерентности",
+        "unit": "ms",
+        "valueKind": "drift",
+        "min": 0.4,
+        "max": 8.9
+      },
+      {
+        "id": "drift-2",
+        "level": "DRIFT",
+        "sourceKind": "NODE",
+        "text": "коррекция фазы",
+        "unit": "rad",
+        "valueKind": "phase",
+        "min": 0,
+        "max": 6.283
+      }
+    ],
+    "focusMark": {
+      "sourceKind": "NODE",
+      "level": "INFO",
+      "text": "фокус узла",
+      "unit": "V",
+      "valueKind": "voltage"
+    },
+    "presetMark": {
+      "sourceKind": "CORE",
+      "level": "INFO",
+      "text": "пресет применён",
+      "unit": "",
+      "valueKind": "const"
+    },
+    "themeMark": {
+      "sourceKind": "CORE",
+      "level": "INFO",
+      "text": "смена темы",
+      "unit": "",
+      "valueKind": "const"
+    },
+    "accentMark": {
+      "sourceKind": "CORE",
+      "level": "INFO",
+      "text": "акцент выбран",
+      "unit": "",
+      "valueKind": "const"
+    },
+    "soundMarkOn": {
+      "sourceKind": "CORE",
+      "level": "INFO",
+      "text": "звук включён",
+      "unit": "",
+      "valueKind": "const"
+    },
+    "soundMarkOff": {
+      "sourceKind": "CORE",
+      "level": "INFO",
+      "text": "звук выключен",
+      "unit": "",
+      "valueKind": "const"
+    },
+    "topologyMark": {
+      "sourceKind": "CORE",
+      "level": "INFO",
+      "text": "морфинг топологии",
+      "unit": "",
+      "valueKind": "const"
+    }
+  },
+  "accents": {
+    "list": [
+      {
+        "id": "auto",
+        "label": "Авто (по пресету)",
+        "hex": ""
+      },
+      {
+        "id": "cyan",
+        "label": "Циан",
+        "hex": "#00f0ff"
+      },
+      {
+        "id": "magenta",
+        "label": "Магента",
+        "hex": "#ff0055"
+      },
+      {
+        "id": "blue",
+        "label": "Синий",
+        "hex": "#0066ff"
+      },
+      {
+        "id": "amber",
+        "label": "Янтарь",
+        "hex": "#ff8a00"
+      },
+      {
+        "id": "green",
+        "label": "Зелень",
+        "hex": "#3ddc84"
+      },
+      {
+        "id": "violet",
+        "label": "Фиолет",
+        "hex": "#a06cff"
+      }
+    ],
+    "statusOnline": "#3ddc84",
+    "warn": "#ff4d6d",
+    "coreSource": "#a06cff",
+    "nodeSource": "#00f0ff",
+    "pulseSource": "#00f0ff",
+    "infoSource": "#8a97a8",
+    "lightTheme": {
+      "bg": "#eef2f7",
+      "panel": "#f7f9fc",
+      "ink": "#17202b",
+      "inkSoft": "#3d4c5c",
+      "border": "#b3c2d3",
+      "inkDarken": 0.42,
+      "linkMidAlpha": 0.52,
+      "gridAlpha": 0.34,
+      "restAlpha": 0.92,
+      "glowToShadow": true
+    }
+  },
+  "specs": {
+    "core": {
+      "title": "QUANTUM NEURAL CORE",
+      "subtitle": "монитор нейро-ядра и телеметрии",
+      "online": "CORE ONLINE",
+      "sourceBadge": "LITE · data.json"
+    },
+    "widgets": {
+      "equalizer": {
+        "title": "ЭКВАЛАЙЗЕР-СПЕКТРОГРАФ",
+        "caption": "N NODES · M BANDS · SEL k",
+        "barsPerNode": 6
+      },
+      "locus": {
+        "title": "ЛОКУС РАСПРЕДЕЛЕНИЯ ЭНЕРГИИ",
+        "caption": "N NODES · LOCUS · ΣE"
+      },
+      "oscilloscope": {
+        "title": "ОСЦИЛЛОГРАФ",
+        "windowSec": 4
+      },
+      "terminal": {
+        "title": "ТЕЛЕМЕТРИЯ • TERMINAL"
+      }
+    }
+  }
+}

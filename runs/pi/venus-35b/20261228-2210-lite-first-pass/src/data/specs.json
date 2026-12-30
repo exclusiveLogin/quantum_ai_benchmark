@@ -1,0 +1,14 @@
+{
+  "core": {
+    "title": "QUANTUM NEURAL CORE",
+    "subtitle": "монитор нейро-ядра и телеметрии",
+    "online": "CORE ONLINE",
+    "sourceBadge": "LITE · data.json"
+  },
+  "widgets": {
+    "equalizer": { "title": "ЭКВАЛАЙЗЕР-СПЕКТРОГРАФ", "caption": "N NODES · M BANDS · SEL k", "barsPerNode": 6 },
+    "locus": { "title": "ЛОКУС РАСПРЕДЕЛЕНИЯ ЭНЕРГИИ", "caption": "N NODES · LOCUS · ΣE" },
+    "oscilloscope": { "title": "ОСЦИЛЛОГРАФ", "windowSec": 4.0 },
+    "terminal": { "title": "ТЕЛЕМЕТРИЯ • TERMINAL" }
+  }
+}

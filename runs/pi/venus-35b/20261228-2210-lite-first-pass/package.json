@@ -1,0 +1,25 @@
+{
+  "name": "qnc-venus-35b-lite",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Quantum Neural Core — lite-прогон: статика + data.json, двери lite/build/verify самодостаточны",
+  "scripts": {
+    "build": "node scripts/build-data.mjs && vite build && node scripts/build-data.mjs --copy",
+    "lite": "node scripts/lite-door.mjs",
+    "verify": "node scripts/verify.mjs",
+    "acceptance": "node scripts/acceptance.mjs"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright-core": "1.65.2",
+    "typescript": "~5.6.3",
+    "vite": "^5.4.11"
+  }
+}

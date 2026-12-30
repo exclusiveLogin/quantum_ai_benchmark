@@ -1,0 +1,26 @@
+{
+  "historyLimit": 240,
+  "animMs": 240,
+  "smoothScrollMs": 180,
+  "pool": [
+    { "id": "boot-1", "level": "BOOT", "sourceKind": "CORE", "text": "инициализация ядра",        "unit": "OK",  "valueKind": "const", "min": 0, "max": 0 },
+    { "id": "boot-2", "level": "BOOT", "sourceKind": "CORE", "text": "загрузка решётки узлов",  "unit": "OK",  "valueKind": "const", "min": 0, "max": 0 },
+    { "id": "info-1", "level": "INFO", "sourceKind": "CORE", "text": "поток частиц стабилен",   "unit": "pc/s", "valueKind": "particles", "min": 0.94, "max": 1.06 },
+    { "id": "info-2", "level": "INFO", "sourceKind": "NODE", "text": "канал в допуске",         "unit": "V",   "valueKind": "voltage", "min": 0.96, "max": 1.04 },
+    { "id": "info-3", "level": "INFO", "sourceKind": "NODE", "text": "фазовый сдвиг в узле",    "unit": "rad", "valueKind": "phase", "min": 0, "max": 6.283 },
+    { "id": "pulse-1", "level": "PULSE", "sourceKind": "PULSE", "text": "импульс синапса",      "unit": "mV",  "valueKind": "pulse", "min": 120, "max": 940 },
+    { "id": "pulse-2", "level": "PULSE", "sourceKind": "NODE", "text": "разряд в обмотке",      "unit": "mT",  "valueKind": "load", "min": 0.4, "max": 2.4 },
+    { "id": "pulse-3", "level": "PULSE", "sourceKind": "CORE", "text": "резонанс ядра",         "unit": "Hz",  "valueKind": "resonance", "min": 0.8, "max": 3.4 },
+    { "id": "warn-1", "level": "WARN", "sourceKind": "NODE", "text": "рост нагрузки узла",      "unit": "%",   "valueKind": "loadPercent", "min": 61, "max": 99 },
+    { "id": "warn-2", "level": "WARN", "sourceKind": "CORE", "text": "квантовый шум превышен",  "unit": "sigma", "valueKind": "noise", "min": 3.1, "max": 9.8 },
+    { "id": "drift-1", "level": "DRIFT", "sourceKind": "CORE", "text": "дрейф когерентности",  "unit": "ms",  "valueKind": "drift", "min": 0.4, "max": 8.9 },
+    { "id": "drift-2", "level": "DRIFT", "sourceKind": "NODE", "text": "коррекция фазы",        "unit": "rad", "valueKind": "phase", "min": 0, "max": 6.283 }
+  ],
+  "focusMark": { "sourceKind": "NODE", "level": "INFO", "text": "фокус узла", "unit": "V", "valueKind": "voltage" },
+  "presetMark": { "sourceKind": "CORE", "level": "INFO", "text": "пресет применён", "unit": "", "valueKind": "const" },
+  "themeMark": { "sourceKind": "CORE", "level": "INFO", "text": "смена темы", "unit": "", "valueKind": "const" },
+  "accentMark": { "sourceKind": "CORE", "level": "INFO", "text": "акцент выбран", "unit": "", "valueKind": "const" },
+  "soundMarkOn":  { "sourceKind": "CORE", "level": "INFO", "text": "звук включён", "unit": "", "valueKind": "const" },
+  "soundMarkOff": { "sourceKind": "CORE", "level": "INFO", "text": "звук выключен", "unit": "", "valueKind": "const" },
+  "topologyMark": { "sourceKind": "CORE", "level": "INFO", "text": "морфинг топологии", "unit": "", "valueKind": "const" }
+}
