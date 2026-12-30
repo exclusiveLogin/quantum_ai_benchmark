@@ -1,0 +1,15 @@
+[
+  {
+    "id": "eq-spectrograph",
+    "label": "ЭКВАЛАЙЗЕР-СПЕКТРОГРАФ",
+    "kind": "equalizer",
+    "caption": "N NODES · M BANDS · SEL k",
+    "bandsPerNode": 6
+  },
+  {
+    "id": "energy-locus",
+    "label": "ЛОКУС РАСПРЕДЕЛЕНИЯ ЭНЕРГИИ",
+    "kind": "locus",
+    "caption": "N NODES · LOCUS · ΣE …"
+  }
+]

@@ -1,0 +1,110 @@
+/* Токены дизайн-системы qnc. Все цвета — через переменные; разметка без цветов.
+ * Тёмная тема — по умолчанию (data-theme="dark"). Светлая — через
+ * data-theme="light" на <html>; акцент — через data-accent и --accent/--accent-rgb. */
+
+:root {
+  /* Тема: dark (по умолчанию) */
+  --bg: #07090e;
+  --panel: #0b0f16;
+  --panel-raised: #10141d;
+  --canvas-bg: #05070c;
+  --border: #1e2531;
+  --hairline: #161c28;
+  --text: #d7e1ee;
+  --text-dim: #7d8b9e;
+  --text-mute: #5a6674;
+  --grid-line: rgba(151, 175, 205, 0.16);
+  --ok: #3ddc84;
+  --warn: #ff4d6d;
+
+  --glow-chrome: 0 0 8px rgba(var(--accent-rgb), 0.10);
+  --glow-soft: 0 0 12px rgba(var(--accent-rgb), 0.35);
+  --glow-node: 0 0 10px var(--node-color);
+
+  /* Скроллбары: из переменной --accent-rgb, перекрашиваются с акцентом. */
+  --scroll-thumb: rgba(var(--accent-rgb), 0.35);
+  --scroll-thumb-hot: rgba(var(--accent-rgb), 0.65);
+  --scroll-track: rgba(255, 255, 255, 0.05);
+
+  /* Акцент по умолчанию (cyan) — main.tsx пересчитывает его под выбранный акцент. */
+  --accent: #00f0ff;
+  --accent-rgb: 0, 240, 255;
+
+  font-family: var(--font-mono);
+}
+
+[data-theme="light"] {
+  --bg: #eef3f8;
+  --panel: #f7fafd;
+  --panel-raised: #ffffff;
+  --canvas-bg: #f4f8fc;
+  --border: #b3c2d3;
+  --hairline: #c9d5e2;
+  --text: #16202b;
+  --text-dim: #43505f;
+  --text-mute: #66788c;
+  --grid-line: rgba(23, 42, 66, 0.34);
+  --ok: #1a5c37;
+  --warn: #8c2a3c;
+
+  --glow-chrome: 0 1px 4px rgba(23, 42, 66, 0.12);
+  --glow-soft: 0 0 10px rgba(var(--accent-rgb), 0.18);
+  --glow-node: 0 0 10px var(--node-ink);
+
+  --scroll-track: rgba(19, 32, 48, 0.06);
+
+  --accent: #00f0ff;
+  --accent-rgb: 0, 240, 255;
+}
+
+/* Типографика — один моноширинный стек (UI-CONTRACT §4). */
+:root {
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "Roboto Mono", "Consolas",
+    "Courier New", ui-monospace, monospace;
+}
+
+/* Базовый сброс, чтобы окно приёмки 1280×900 держалось без скролла страницы. */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+/* Скроллбары: только webkit-путь в Chromium; scrollbar-color — только в Firefox. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--scroll-track);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hot);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+    scrollbar-width: thin;
+  }
+}

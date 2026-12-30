@@ -1,0 +1,22 @@
+{
+  "author": "Serenity",
+  "driver": "hermes+pi (fleet по слайсам)",
+  "model": "fleet: huihui-glm-5.3-flash-abliterated + qwen/qwen4-35b-a3b + ornith-1.5-35b-a3b + ornith-1.5-9b",
+  "provider": "bionic-ts (LM Studio peer 100.107.0.112:1235) + bionic (localhost:1234)",
+  "startedAt": "2026-12-25T18:20:00+03:00",
+  "modes": [
+    "lite"
+  ],
+  "skills": [
+    "factory-director",
+    "factory-brief"
+  ],
+  "setup": [
+    "Windows 11, git-bash, Orca worktree qnc_fleet, ветка run/pi-fleet-20261225 от origin/main",
+    "пир: desktop-rq5um6v 100.107.0.112:1235 (LM Studio, Strix Halo), провайдер Pi bionic-ts",
+    "локально: ornith-1.5-9b на 127.0.0.1:1234 (RTX 3080), провайдер Pi bionic",
+    "задание lite, реального времени 2026-12-25"
+  ],
+  "note": "Необычный прогон: не одна модель, а флот по слайсам — сильная модель на архитектуру и UI-контракт, быстрые на код. Распределение: huihui-glm-5.3-flash-abliterated (Q2_K_XL, vision, 1M) — архитектура, UI-контракт, шапка/док/темы, аудит кадров; qwen/qwen4-35b-a3b (Q8_0, MoE, vision, 1M) — домен/математика и сцена canvas; ornith-1.5-35b-a3b (Q8_0, MoE, vision) — каркас/данные и приборы; ornith-1.5-9b (локально) — микро-правки. Оркестратор — Hermes (factory-director): режет нарезку, ведёт журнал, поднимает Pi-слайсы через orca terminal create, вердикт читает из сессий ~/.pi/agent/sessions. Сравнивать этот прогон с одиночными по метрикам «модель против модели» нельзя: в нём четыре модели, в поле model записан состав. Цель — проверить, выигрывает ли разнесение сильных сторон по слайсам.\n\nХод прогона: T1 GLM (designer, high) — контракт docs/ARCHITECTURE.md + docs/UI-CONTRACT.md; T2 ornith-35b — каркас/двери/данные; T3 домен и T4 сцена — qwen4-35b; T5 приборы — ornith-35b; T6 шапка/инспектор/док/стор/темы/звук — GLM; T7 приёмка (npm run verify, CDP-драйвер) — qwen4-35b, честный FAIL на контрасте светлой сцены 0.135; T7.1 фикс readPalette — GLM; T8 аудит кадров и вердикт — ornith-1.5-122b (в коде не участвовал). Итог: build 0, verify 98/98, 23 кадра в acceptance/, аудит PASS, 3 косметических отступления.\n\nГрабли и вмешательства: (1) якоря в брифах T2 были от корня стенда, а cwd среза — папка прогона: ornith-35b ушёл в find / и провисел 29 мин, якоря переписаны абсолютными; (2) у роли developer стояло thinking: xhigh — перебивало --thinking и qwen4 сжёг 16K вывода на размышления (stopReason=length): поле убрано из роли, срез перезапущен на medium; (3) на T7 qwen4 снова ушёл в find / (48 мин) — убит вручную, сирота find от T2 висел 19 ч CPU; (4) или гонялся: tui-idle в Orca ловит паузы размышления, подписка переведена на ватчер jsonl сессии по stopReason.",
+  "finishedAt": "2026-12-26T02:25:00+03:00"
+}

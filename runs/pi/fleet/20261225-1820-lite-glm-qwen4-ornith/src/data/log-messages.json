@@ -1,0 +1,14 @@
+[
+  { "level": "BOOT", "source": "CORE", "text": "QUANTUM CORE ONLINE" },
+  { "level": "BOOT", "source": "CORE", "text": "профиль калибровки загружен" },
+  { "level": "INFO", "source": "CORE", "text": "фаза когерентности стабильна" },
+  { "level": "INFO", "source": "CORE", "text": "перекалибровка сенсорной матрицы завершена" },
+  { "level": "INFO", "source": "CORE", "text": "буфер телеметрии синхронизирован" },
+  { "level": "PULSE", "source": "CORE", "text": "импульс проведён по каналу QCH" },
+  { "level": "PULSE", "source": "CORE", "text": "пик яркости ядро превышен" },
+  { "level": "WARN", "source": "CORE", "text": "дрейф частоты за пределами допуска" },
+  { "level": "WARN", "source": "CORE", "text": "перегрев синаптической связи" },
+  { "level": "DRIFT", "source": "CORE", "text": "дрейф решётки: фаза +0.03" },
+  { "level": "DRIFT", "source": "CORE", "text": "спиральность потока меняется" },
+  { "level": "DRIFT", "source": "CORE", "text": "микросмещение узла скомпенсировано" }
+]

@@ -1,0 +1,123 @@
+[
+  {
+    "id": "sphere",
+    "label": "Fibonacci sphere",
+    "caption": "particles on a golden-ratio spiral",
+    "family": "base",
+    "camera": "slight-tilt",
+    "links": "neighbour-by-radius"
+  },
+  {
+    "id": "torus",
+    "label": "Torus",
+    "caption": "ring folded in the XZ plane",
+    "family": "ring",
+    "plane": "XZ",
+    "camera": "above-ring",
+    "links": "ring-and-cross"
+  },
+  {
+    "id": "disc",
+    "label": "Disc",
+    "caption": "flat spiral seen near-top",
+    "family": "ring",
+    "plane": "XZ",
+    "camera": "near-top",
+    "links": "radial-spiral"
+  },
+  {
+    "id": "helix",
+    "label": "Double helix",
+    "caption": "two strands half a turn apart",
+    "family": "spiral",
+    "camera": "along-axis",
+    "links": "along-strands"
+  },
+  {
+    "id": "bundle",
+    "label": "Bundle",
+    "caption": "fibers packed along one axis",
+    "family": "bundle",
+    "camera": "along-axis",
+    "links": "along-axis",
+    "litNodes": true
+  },
+  {
+    "id": "bundle-broken",
+    "label": "Broken bundle",
+    "caption": "jagged segments with sparks",
+    "family": "bundle",
+    "camera": "across-axis",
+    "links": "segmented-with-sparks",
+    "litNodes": true,
+    "jagged": true
+  },
+  {
+    "id": "fractal-tree",
+    "label": "Fractal tree",
+    "caption": "recursive branching, 5 levels",
+    "family": "fractal",
+    "recursionDepth": 5,
+    "camera": "into-root",
+    "links": "branches"
+  },
+  {
+    "id": "fractal-shell",
+    "label": "Fractal shell",
+    "caption": "nested spheres, twice smaller each",
+    "family": "fractal",
+    "recursionDepth": 4,
+    "camera": "slow-orbit",
+    "links": "layer-surfaces"
+  },
+  {
+    "id": "fractal-snowflake",
+    "label": "Fractal snowflake",
+    "caption": "six-armed recursive star",
+    "family": "fractal",
+    "recursionDepth": 4,
+    "camera": "near-frontal",
+    "links": "recursive-arms"
+  },
+  {
+    "id": "fractal-tetra",
+    "label": "Sierpinski tetra",
+    "caption": "tetrahedron subdivided by recursion",
+    "family": "fractal",
+    "recursionDepth": 4,
+    "camera": "isometric",
+    "links": "sub-tetra-edges"
+  },
+  {
+    "id": "shard-field",
+    "label": "Shard field",
+    "caption": "dense clusters, rare long links",
+    "family": "cluster",
+    "camera": "low-orbit",
+    "links": "rare-long"
+  },
+  {
+    "id": "vortex",
+    "label": "Vortex",
+    "caption": "funnel converging into the throat",
+    "family": "spiral",
+    "camera": "into-throat",
+    "links": "spiral-funnel"
+  },
+  {
+    "id": "lattice-cube",
+    "label": "Cube lattice",
+    "caption": "axis-aligned edges only",
+    "family": "lattice",
+    "camera": "isometric",
+    "links": "axis-aligned"
+  },
+  {
+    "id": "nebula",
+    "label": "Nebula",
+    "caption": "dense core, ragged sparse edge",
+    "family": "cloud",
+    "camera": "slow-orbit",
+    "links": "dense-core-sparse-edge"
+  }
+]
