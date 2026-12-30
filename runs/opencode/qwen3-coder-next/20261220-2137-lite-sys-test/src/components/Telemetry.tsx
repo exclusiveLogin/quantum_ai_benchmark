@@ -2,8 +2,10 @@ import { useEffect } from 'react';
 import { useScene } from '../state/SceneContext';
 
 /**
- * Telemetry terminal — the live log stream. Auto-scrolls to the newest line
- * unless the user scrolled up to read history.
+ * Телеметрия • TERMINAL. Формат строки (MATH §4 / DESIGN §Телеметрия):
+ * `[ЧЧ:ММ:СС.мсс] источник уровень код значение` — время от старта сессии,
+ * источник (CORE/NX-0N), уровень, hex-код, значение с единицей. Строки не
+ * обрезаются, лог прижат к низу (автопрокрутка), история — 240 строк.
  */
 export const Telemetry = () => {
   const { logs, terminalRef, terminalScrolled, handleTerminalScroll } = useScene();
@@ -15,30 +17,20 @@ export const Telemetry = () => {
   }, [logs, terminalRef, terminalScrolled]);
 
   return (
-    <div className="telemetry">
-      <div className="terminal">
-        <h3>TERMINAL</h3>
-        <div
-          className="log-container"
-          ref={terminalRef}
-          onScroll={handleTerminalScroll}
-        >
-          {logs.map((log) => (
-            <div
-              key={log.id}
-              className="log-line"
-              style={{ '--log-hue': log.hue } as React.CSSProperties}
-            >
-              <span className="timestamp">{log.timestamp}</span>
-              <span className="source" style={{ color: `hsl(${log.hue}, 100%, 70%)` }}>
-                {log.source}
-              </span>
-              <span className="level">{log.level}</span>
-              <span className="message">{log.message}</span>
-            </div>
-          ))}
+    <div
+      className="log-container"
+      ref={terminalRef}
+      onScroll={handleTerminalScroll}
+    >
+      {logs.map((log) => (
+        <div key={log.id} className="log-line" title={log.message}>
+          <span className="log-time">[{log.time}]</span>
+          <span className={`log-src ${log.source === 'CORE' ? 'core' : 'nx'}`}>{log.source}</span>
+          <span className={`log-lvl ${log.level.toLowerCase()}`}>{log.level}</span>
+          <span className="log-code">{log.code}</span>
+          <span className="log-value">{log.value}</span>
         </div>
-      </div>
+      ))}
     </div>
   );
 };

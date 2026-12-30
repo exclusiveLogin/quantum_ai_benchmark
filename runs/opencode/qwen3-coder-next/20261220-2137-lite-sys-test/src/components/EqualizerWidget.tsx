@@ -1,28 +1,32 @@
 import { useRef, useEffect } from 'react';
 import { useScene } from '../state/SceneContext';
+import { useCanvasBuffer } from '../hooks/useCanvasBuffer';
+import { nodes } from '../data/nodes';
 
-/** Darken a hex colour for the light theme so bars stay readable on white. */
-function ink(hex: string, isLight: boolean, factor = 0.55): string {
-  if (!isLight) return hex;
-  const h = hex.replace('#', '');
-  const r = parseInt(h.slice(0, 2), 16);
-  const g = parseInt(h.slice(2, 4), 16);
-  const b = parseInt(h.slice(4, 6), 16);
-  const m = (c: number) => Math.max(0, Math.min(255, Math.round(c * factor)));
-  return `rgb(${m(r)},${m(g)},${m(b)})`;
-}
+const NODE_COUNT = 8;
+const BANDS_PER_NODE = 6;
+const TOTAL_BANDS = NODE_COUNT * BANDS_PER_NODE;
 
 /**
- * Equalizer-spectrograph. Bars = nodes × 6. For each node the bars are its
- * particles distributed over depth layers (closer to the camera → taller), so
- * rotation, tilt and morphing move the bars live. Bars are painted in the
- * current accent; selected node groups are brighter and breathe.
+ * ЭКВАЛАЙЗЕР-СПЕКТРОГРАФ (MATH §5). Полосы идут группами по узлам (8 групп × 6
+ * полос); внутри группы полосы — распределение частиц узла по глубине (ближние
+ * к камере растут), поэтому вращение, наклон и морфинг двигают прибор вживую.
+ * У полос пик-холд; выбранная группа ярче, крупнее и «дышит» темпом сцены.
+ * Прибор не управляется частотой импульсов и не берёт каналы осциллографа.
+ *
+ * Цвет группы — оттенок СВОЕГО узла (8 оттенков из данных), выбранная ярче,
+ * невыбранные притухают. Это осознанное отклонение от DESIGN §Роли цвета п.2
+ * (канон: группы на акценте) — решение ревизии 4, зафиксировано в verdict.md.
+ * Подпись: `8 NODES · 48 BANDS · SEL k`.
  */
 export const EqualizerWidget = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { getSnapshot, nodeSelection } = useScene().view;
-  const { theme, accentColor } = useScene();
+  const { theme } = useScene();
   const animationRef = useRef<number>();
+  const peaksRef = useRef(new Float32Array(TOTAL_BANDS));
+  const lastTsRef = useRef(performance.now());
+  useCanvasBuffer(canvasRef);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -30,66 +34,94 @@ export const EqualizerWidget = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const nodesCount = 8;
-    const barsPerNode = 6;
-    const totalBars = nodesCount * barsPerNode;
-    const barWidth = canvas.width / totalBars;
-    const barGap = 0.4;
     const isLight = theme === 'light';
-    const barColor = ink(accentColor, isLight, 0.58);
+    const lightness = isLight ? 32 : 62;
+    const bg = isLight ? '#f7f9fc' : '#0a0e15';
+    const labelInk = isLight ? 'rgba(23, 32, 44, 0.72)' : 'rgba(190, 202, 220, 0.7)';
+    const selCount = nodeSelection.length;
+    const hasSel = selCount > 0; // без выбора все группы полной силы
 
-    const draw = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const draw = (now: number) => {
+      const dt = Math.min(0.1, Math.max(0.001, (now - lastTsRef.current) / 1000));
+      lastTsRef.current = now;
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
 
-      const pts = getSnapshot(canvas.width, canvas.height);
+      const pts = getSnapshot(w, h);
 
-      // Depth histogram per node: bin z ∈ [-1.5, 1.5] into barsPerNode layers.
-      const bins: number[][] = [];
-      for (let n = 0; n < nodesCount; n++) bins.push(new Array(barsPerNode).fill(0));
+      // Depth histogram per node: z ∈ [-1.5, 1.5] → 6 bands (правая полоса группы
+      // = ближние частицы: при вращении столбики перетекают вживую).
+      const bins: Float32Array[] = [];
+      for (let n = 0; n < NODE_COUNT; n++) bins.push(new Float32Array(BANDS_PER_NODE));
       for (const p of pts) {
         const t = (p.z + 1.5) / 3.0;
-        const bi = Math.max(0, Math.min(barsPerNode - 1, Math.floor(t * barsPerNode)));
-        bins[p.nodeIndex][bi]++;
+        const bi = Math.max(0, Math.min(BANDS_PER_NODE - 1, Math.floor(t * BANDS_PER_NODE)));
+        bins[p.nodeIndex][bi] += 1;
       }
 
-      for (let n = 0; n < nodesCount; n++) {
+      const labelTop = 12;
+      const plotH = Math.max(10, h - labelTop - 2);
+      const barW = w / TOTAL_BANDS;
+      const gap = barW > 4 ? 1.2 : 0.6;
+      const peaks = peaksRef.current;
+
+      for (let n = 0; n < NODE_COUNT; n++) {
         const selected = nodeSelection.includes(n);
-        const breathe = selected ? 0.85 + 0.15 * Math.sin(performance.now() / 200 + n) : 1;
-        // Normalise each node by its own deepest layer so every node reads as a
-        // live column group, and closer layers stand taller ("closer → further").
+        const hue = nodes[n] ? nodes[n].hue : 196;
+        const breathe = selected ? 0.85 + 0.15 * Math.sin(now / 200 + n) : 1;
+        // Нормировка по самому высокому столбику узла: группа всегда читается
+        // живой колонкой, ближние слои выше.
         let nodeMax = 1;
-        for (let b = 0; b < barsPerNode; b++) {
-          if (bins[n][b] > nodeMax) nodeMax = bins[n][b];
-        }
-        for (let b = 0; b < barsPerNode; b++) {
-          const value = (bins[n][b] / nodeMax) * breathe;
-          const barH = canvas.height * value;
-          ctx.globalAlpha = selected ? 1 : 0.45;
-          ctx.fillStyle = barColor;
-          ctx.fillRect(
-            (n * barsPerNode + b) * barWidth + barGap,
-            canvas.height - barH,
-            barWidth - barGap * 2,
-            barH
-          );
+        for (let b = 0; b < BANDS_PER_NODE; b++) if (bins[n][b] > nodeMax) nodeMax = bins[n][b];
+
+        for (let b = 0; b < BANDS_PER_NODE; b++) {
+          const idx = n * BANDS_PER_NODE + b;
+          const x = idx * barW;
+          let v = (bins[n][b] / nodeMax) * breathe;
+          if (selected) v *= 1.18; // выбранная группа заметно крупнее
+          if (v > 1) v = 1;
+          // Пик-холд: пиковая отметка держится и плавно падает.
+          peaks[idx] = Math.max(v, peaks[idx] - 0.45 * dt);
+
+          const barH = plotH * v;
+          ctx.fillStyle = `hsla(${hue}, 80%, ${lightness}%, ${selected ? 1 : hasSel ? 0.36 : 1})`;
+          if (selected) {
+            ctx.shadowBlur = 6;
+            ctx.shadowColor = `hsla(${hue}, 80%, ${lightness}%, 0.8)`;
+          } else {
+            ctx.shadowBlur = 0;
+          }
+          ctx.fillRect(x + gap / 2, h - barH, Math.max(1, barW - gap), barH);
+          ctx.shadowBlur = 0;
+
+          const peakH = plotH * peaks[idx];
+          if (peakH > 1) {
+            ctx.fillStyle = `hsla(${hue}, 80%, ${isLight ? 24 : 76}%, ${selected ? 0.95 : hasSel ? 0.5 : 0.9})`;
+            ctx.fillRect(x + gap / 2, h - peakH - 1.5, Math.max(1, barW - gap), 1.5);
+          }
         }
       }
-      ctx.globalAlpha = 1;
+
+      // Подпись прибора: число узлов, полос и выбранных.
+      ctx.fillStyle = labelInk;
+      ctx.font = '700 8px Consolas, "Courier New", monospace';
+      ctx.textBaseline = 'top';
+      ctx.fillText(
+        `${NODE_COUNT} NODES · ${TOTAL_BANDS} BANDS · SEL ${selCount}`,
+        4,
+        2
+      );
+
       animationRef.current = requestAnimationFrame(draw);
     };
 
-    draw();
+    animationRef.current = requestAnimationFrame(draw);
     return () => {
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
     };
-  }, [getSnapshot, nodeSelection, theme, accentColor]);
+  }, [getSnapshot, nodeSelection, theme]);
 
-  return (
-    <canvas
-      ref={canvasRef}
-      width={188}
-      height={110}
-      className="equalizer"
-    />
-  );
+  return <canvas ref={canvasRef} className="widget-canvas" aria-label="Equalizer spectrograph" />;
 };

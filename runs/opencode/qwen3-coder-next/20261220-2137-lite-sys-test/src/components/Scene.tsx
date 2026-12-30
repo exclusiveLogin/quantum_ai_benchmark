@@ -2,10 +2,9 @@ import { useScene } from '../state/SceneContext';
 import { SimulationCanvas } from './SimulationCanvas';
 
 /**
- * The scene zone: the 3D particle cloud plus its readout. This is the one view
- * layer that talks to the engine directly — it renders the canvas, drives the
- * cursor repulsion (pointer move) and the click shockwave, and shows the live
- * rotation / link / pulse / selection readout.
+ * Сцена • CANVAS 2D. Единственный view-слой, говорящий с движком напрямую:
+ * рендерит канвас, гонит репульсию курсора (pointer move) и ударную волну
+ * (клик), показывает живой readout вращения/связей/пульса/выбора.
  */
 export const Scene = () => {
   const {
@@ -29,25 +28,28 @@ export const Scene = () => {
   };
   const handleClick = (x: number, y: number) => {
     engine.current?.triggerWave(x, y);
-    addLog('CORE', 'INFO', 'Shockwave triggered', 200);
+    addLog('CORE', 'PULSE', 'Shockwave triggered');
   };
 
   return (
     <section className="scene-zone">
-      <SimulationCanvas
-        ref={canvasRef}
-        width={600}
-        height={450}
-        onClick={handleClick}
-        onPointerMove={handlePointerMove}
-        onPointerLeave={handlePointerLeave}
-      />
+      <div className="zone-head">СЦЕНА • CANVAS 2D</div>
+      <div className="scene-canvas-box">
+        <SimulationCanvas
+          ref={canvasRef}
+          width={600}
+          height={450}
+          onClick={handleClick}
+          onPointerMove={handlePointerMove}
+          onPointerLeave={handlePointerLeave}
+        />
+      </div>
       <div className="scene-info">
-        <div className="info-item">Rotation: {rotationSpeed.toFixed(2)}x</div>
-        <div className="info-item">Links: {(linkDensity * 100).toFixed(0)}%</div>
-        <div className="info-item">Pulse: {pulseHz.toFixed(1)} Hz</div>
-        <div className="info-item">Selected: {nodeSelection.length} nodes</div>
-        <div className="info-item">Topology: {topology}</div>
+        <span className="info-item">Rotation: {rotationSpeed.toFixed(2)}x</span>
+        <span className="info-item">Links: {(linkDensity * 100).toFixed(0)}%</span>
+        <span className="info-item">Pulse: {pulseHz.toFixed(1)} Hz</span>
+        <span className="info-item">Selected: {nodeSelection.length} nodes</span>
+        <span className="info-item">Topology: {topology}</span>
       </div>
     </section>
   );

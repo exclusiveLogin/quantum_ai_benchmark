@@ -1,5 +1,6 @@
 import { useRef, useEffect } from 'react';
 import { useScene } from '../state/SceneContext';
+import { useCanvasBuffer } from '../hooks/useCanvasBuffer';
 import { nodes } from '../data/nodes';
 
 interface Moment {
@@ -12,39 +13,25 @@ interface Moment {
   energy: number;
 }
 
-/** Darken a hex colour for the light theme so the plot stays readable on white. */
-function ink(hex: string, isLight: boolean, factor = 0.58): string {
-  if (!isLight) return hex;
-  const h = hex.replace('#', '');
-  const r = parseInt(h.slice(0, 2), 16);
-  const g = parseInt(h.slice(2, 4), 16);
-  const b = parseInt(h.slice(4, 6), 16);
-  const m = (c: number) => Math.max(0, Math.min(255, Math.round(c * factor)));
-  return `rgb(${m(r)},${m(g)},${m(b)})`;
-}
-
-function rgba(hex: string, alpha: number): string {
-  const h = hex.replace('#', '');
-  const r = parseInt(h.slice(0, 2), 16);
-  const g = parseInt(h.slice(2, 4), 16);
-  const b = parseInt(h.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
+const NODE_COUNT = 8;
 
 /**
- * Locus of energy distribution. For each node it computes the real moments of
- * its particle cloud from the last frame — centroid, σ and the covariance
- * (→ 1σ ellipse with the principal-axis tilt), plus the node energy
- * (load × voltage × particles). Colour is the current accent; selected nodes
- * are brighter and glow. Energy → core size is monotonic; axes share one scale.
+ * ЛОКУС РАСПРЕДЕЛЕНИЯ ЭНЕРГИИ (MATH §5). На каждый узел — его центр, разброс и
+ * ориентация: эллипс 2σ ковариации ПРОЕКЦИИ облака частиц узла (пиксельное
+ * пространство, единый масштаб по обеим осям — форма не искажается), плюс ядро,
+ * размер которого монотонно растёт от энергии узла (нагрузка × напряжение ×
+ * число частиц кластера). Фигура меняется вместе с топологией и морфингом.
+ * Никаких колец/спирали — 8 эллипсов + ядра + подпись `8 NODES · LOCUS · ΣE …`.
  *
- * Reads only the SceneView abstraction from context — never the engine.
+ * Цвет эллипса/ядра — оттенок СВОЕГО узла (отклонение от DESIGN §Роли цвета
+ * п.2, канон — акцент), выбранная ярче и крупнее, невыбранные притухают.
  */
 export const LocusWidget = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { getSnapshot, nodeSelection } = useScene().view;
-  const { theme, accentColor } = useScene();
+  const { theme } = useScene();
   const animationRef = useRef<number>();
+  useCanvasBuffer(canvasRef);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -52,22 +39,20 @@ export const LocusWidget = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const nodesCount = 8;
-    const centerX = canvas.width / 2;
-    const centerY = canvas.height / 2;
-    const maxRadius = Math.min(canvas.width, canvas.height) / 2 - 16;
     const isLight = theme === 'light';
-    const plot = ink(accentColor, isLight, 0.58);
-    const gridColor = isLight ? 'rgba(80,80,110,0.25)' : 'rgba(120,120,140,0.25)';
-    const curveColor = isLight ? 'rgba(60,60,90,0.5)' : 'rgba(255,255,255,0.5)';
+    const lightness = isLight ? 32 : 62;
+    const bg = isLight ? '#f7f9fc' : '#0a0e15';
+    const labelInk = isLight ? 'rgba(23, 32, 44, 0.72)' : 'rgba(190, 202, 220, 0.7)';
+    const hasSel = nodeSelection.length > 0; // без выбора все эллипсы полной силы
 
+    /** Моменты облака узла в пиксельном пространстве данного канваса. */
     const computeMoments = (): Moment[] => {
       const pts = getSnapshot(canvas.width, canvas.height);
       const result: Moment[] = [];
-      for (let n = 0; n < nodesCount; n++) {
+      for (let n = 0; n < NODE_COUNT; n++) {
         const group = pts.filter((p) => p.nodeIndex === n);
         if (!group.length) {
-          result.push({ cx: centerX, cy: centerY, rx: 0, ry: 0, angle: 0, count: 0, energy: 0 });
+          result.push({ cx: 0, cy: 0, rx: 0, ry: 0, angle: 0, count: 0, energy: 0 });
           continue;
         }
         let mx = 0;
@@ -96,17 +81,18 @@ export const LocusWidget = () => {
         const det = sxx * syy - sxy * sxy;
         const disc = Math.max(0, (trace * trace) / 4 - det);
         const lam1 = trace / 2 + Math.sqrt(disc);
-        const lam2 = Math.max(0, trace - lam1);
+        const lam2 = Math.max(0, trace / 2 - Math.sqrt(disc));
         const angle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
         const nd = nodes[n];
-        const energy = (nd ? nd.load * nd.voltage : 0.5) * group.length;
+        // Энергия узла: нагрузка × напряжение × число частиц кластера (MATH §5).
+        const energy = (nd ? nd.load * nd.voltage : 0.5) * s;
         result.push({
           cx: mx,
           cy: my,
-          rx: Math.sqrt(lam1),
-          ry: Math.sqrt(lam2),
+          rx: Math.sqrt(Math.max(0, lam1)),
+          ry: Math.sqrt(Math.max(0, lam2)),
           angle,
-          count: group.length,
+          count: s,
           energy,
         });
       }
@@ -114,74 +100,88 @@ export const LocusWidget = () => {
     };
 
     const draw = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Grid rings (uniform scale on both axes so the shape is undistorted).
-      ctx.strokeStyle = gridColor;
-      ctx.lineWidth = 0.5;
-      for (let r = 20; r < maxRadius; r += 20) {
-        ctx.beginPath();
-        ctx.arc(centerX, centerY, r, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
 
       const moments = computeMoments();
-      const maxEnergy = Math.max(1, ...moments.map((m) => m.energy));
+      const maxEnergy = Math.max(1e-6, ...moments.map((m) => m.energy));
+      let sumEnergy = 0;
+      for (const m of moments) sumEnergy += m.energy;
 
-      // Locus curve through the centroids.
-      ctx.strokeStyle = curveColor;
-      ctx.lineWidth = 0.6;
-      ctx.beginPath();
-      moments.forEach((m) => {
-        ctx.lineTo(m.cx, m.cy);
-      });
-      ctx.closePath();
-      ctx.stroke();
+      const maxR = Math.min(w, h) / 2 - 10;
 
-      // Ellipses + cores in the current accent.
       moments.forEach((m, n) => {
+        if (m.count === 0) return;
         const selected = nodeSelection.includes(n);
-        const scale = 1 + Math.sqrt(m.energy / maxEnergy) * 0.8;
-        const rx = Math.max(3, m.rx * scale);
-        const ry = Math.max(2, m.ry * scale);
+        const hue = nodes[n] ? nodes[n].hue : 196;
+
+        // Эллипс 2σ: центр, разброс, ориентация облака. Единый масштаб по обеим
+        // осям (px по x и px по y) — шар остаётся шаром.
+        let rx = 2 * m.rx;
+        let ry = 2 * m.ry;
+        if (selected) {
+          rx *= 1.25;
+          ry *= 1.25;
+        }
+        rx = Math.max(3, Math.min(rx, maxR));
+        ry = Math.max(2, Math.min(ry, maxR));
+        const cx = Math.max(rx + 4, Math.min(w - rx - 4, m.cx));
+        const cy = Math.max(ry + 14, Math.min(h - ry - 4, m.cy));
 
         ctx.save();
-        ctx.translate(m.cx, m.cy);
+        ctx.translate(cx, cy);
         ctx.rotate(m.angle);
         ctx.beginPath();
         ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = rgba(plot, selected ? 0.85 : 0.4);
-        ctx.lineWidth = selected ? 1.6 : 1;
+        ctx.strokeStyle = `hsla(${hue}, 80%, ${lightness}%, ${selected ? 0.95 : hasSel ? 0.32 : 0.85})`;
+        ctx.lineWidth = selected ? 1.8 : hasSel ? 1 : 1.3;
+        if (selected) {
+          ctx.shadowBlur = 7;
+          ctx.shadowColor = `hsla(${hue}, 80%, ${lightness}%, 0.8)`;
+        }
         ctx.stroke();
         ctx.restore();
+        ctx.shadowBlur = 0;
 
-        const coreSize = selected ? 4 : 2.6;
+        // Ядро: размер монотонно растёт от энергии узла.
+        const coreR = 1.6 + 4.6 * Math.sqrt(m.energy / maxEnergy) * (selected ? 1.3 : 1);
         ctx.beginPath();
-        ctx.arc(m.cx, m.cy, coreSize, 0, Math.PI * 2);
-        ctx.fillStyle = rgba(plot, selected ? 1 : 0.62);
+        ctx.arc(cx, cy, Math.max(1.4, coreR), 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${hue}, 85%, ${isLight ? 28 : 70}%, ${selected ? 1 : hasSel ? 0.5 : 0.95})`;
         if (selected) {
-          ctx.shadowBlur = 6;
-          ctx.shadowColor = rgba(plot, 0.8);
+          ctx.shadowBlur = 8;
+          ctx.shadowColor = `hsla(${hue}, 85%, ${lightness}%, 0.85)`;
         }
         ctx.fill();
         ctx.shadowBlur = 0;
       });
 
+      // Подпись: сколько узлов учтено и суммарная энергия.
+      ctx.fillStyle = labelInk;
+      ctx.font = '700 8px Consolas, "Courier New", monospace';
+      ctx.textBaseline = 'top';
+      ctx.fillText(
+        `${NODE_COUNT} NODES · LOCUS · ΣE ${sumEnergy.toFixed(1)}`,
+        4,
+        2
+      );
+
       animationRef.current = requestAnimationFrame(draw);
     };
 
-    draw();
+    animationRef.current = requestAnimationFrame(draw);
     return () => {
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
     };
-  }, [getSnapshot, nodeSelection, theme, accentColor]);
+  }, [getSnapshot, nodeSelection, theme]);
 
   return (
     <canvas
       ref={canvasRef}
-      width={188}
-      height={110}
-      className="locus"
+      className="widget-canvas"
+      aria-label="Locus of energy distribution"
     />
   );
 };

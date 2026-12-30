@@ -214,9 +214,10 @@ export class Simulation {
       p.y = rz.y * breathe;
       p.z = rz.z;
 
-      const selected = this.params.nodeSelection.includes(p.nodeIndex);
-      p.size = selected ? 2.0 + pulse * 1.4 : 1.7;
-      p.alpha = selected ? 1 : 0.68;
+      // Базовый калибр покоя (1–2 px); выбранная кластерная точка рисуется крупнее
+      // и ярче в draw() (×1.6–1.8, свечение, оттенок узла).
+      p.size = 1.7;
+      p.alpha = 0.85;
 
       const persp = FOV / Math.max(0.1, FOV - p.z);
       const sx = cx + p.x * R * persp;
@@ -279,13 +280,13 @@ export class Simulation {
     const cy = height / 2;
     const R = Math.min(width, height) * SCENE_RADIUS;
 
-    // Background follows the active theme.
-    ctx.fillStyle = isLight ? '#f5f5fa' : '#0a0a0f';
+    // Background follows the active theme (светлый — той же семьи, что панели).
+    ctx.fillStyle = isLight ? '#f7f9fc' : '#0a0e15';
     ctx.fillRect(0, 0, width, height);
 
-    // On a light field the accent and node hues must be darkened to stay legible.
-    const accent = isLight ? this.shade(accentColor, 0.5) : accentColor;
-    const L = isLight ? 0.5 : 1;
+    // Чернила светлой темы — тёмные и сочные (DESIGN): оттенок данных сохраняется,
+    // светлота уходит вниз множителем ≈0.42 (канон ≈0.30–0.60).
+    const accent = isLight ? this.shade(accentColor, 0.42) : accentColor;
 
     const project = (x: number, y: number, z: number) => {
       const persp = FOV / Math.max(0.1, FOV - z);
@@ -301,7 +302,7 @@ export class Simulation {
     const focusInk = (hue: number, a: number) =>
       `hsla(${hue}, ${isLight ? 85 : 100}%, ${isLight ? 38 : 66}%, ${a})`;
     const density = Math.max(0, Math.min(1, this.params.linkDensity));
-    const midFactor = isLight ? 0.5 : 0.12;
+    const midFactor = isLight ? 0.55 : 0.12;
     ctx.setLineDash([]);
     ctx.lineDashOffset = 0;
     this.links.forEach((link) => {
@@ -324,9 +325,10 @@ export class Simulation {
       const flick = 0.72 + 0.28 * Math.sin(this.time * (0.5 + link.seed * 1.3) + link.phase);
       let endA: number;
       if (isFocus) {
-        endA = (0.15 + 0.27 * (0.5 + 0.5 * Math.sin(this.time * 2.1 + link.seed * 9))) * flick;
+        endA = (isLight ? 0.22 : 0.15) * (1 + 0.27 * (0.5 + 0.5 * Math.sin(this.time * 2.1 + link.seed * 9))) * flick;
       } else {
-        endA = 0.42 * flick * (hasSel ? 0.45 : 1);
+        // Невыбранные связи притухают (α≈0.3 от покоя), когда есть выбор узла.
+        endA = (isLight ? 0.55 : 0.42) * flick * (hasSel ? 0.3 : 1);
       }
       const c = (a: number) => (isFocus ? focusInk(hue, a) : withAlpha(accent, a));
 
@@ -334,6 +336,7 @@ export class Simulation {
       grad.addColorStop(0, c(endA));
       grad.addColorStop(0.5, c(endA * midFactor));
       grad.addColorStop(1, c(endA));
+      // Середина связи в светлой теме остаётся видимой (штрих не растворяется).
       ctx.strokeStyle = grad;
       ctx.lineWidth = isFocus ? 1.25 : 0.8;
       ctx.globalAlpha = 1;
@@ -360,29 +363,35 @@ export class Simulation {
     ctx.shadowBlur = 0;
 
     // Particles: the rest scene is painted in the current accent (never the
-    // node hue); a selected node's cluster switches to its identity hue and
-    // gets the soft glow. No outline rings anywhere.
+    // node hue); a selected node's cluster switches to its identity hue, becomes
+    // noticeably larger (×1.6–1.8), brighter, with the soft glow. No outline
+    // rings anywhere. When a selection exists the rest fades (α≈0.3).
     this.particles.forEach((p, i) => {
       const pr = project(p.x, p.y, p.z);
       const sx = pr.sx + this.offX[i];
       const sy = pr.sy + this.offY[i];
       const selected = this.params.nodeSelection.includes(p.nodeIndex);
       const hue = this.nodeHueOf(p.nodeIndex);
-      const size = p.size * pr.persp;
-      if (size < 0.2) return;
-      const alpha = Math.min(1, p.alpha * pr.persp);
-
       if (selected) {
-        ctx.fillStyle = `hsla(${hue}, 100%, ${Math.round(68 * L)}%, ${alpha})`;
-        ctx.shadowBlur = 8;
-        ctx.shadowColor = `hsla(${hue}, 100%, ${Math.round(68 * L)}%, 0.7)`;
+        // Выбранный кластер: оттенок узла, крупнее (×1.7±0.08, канон ×1.6–1.8),
+        // ярче, мягкое свечение; в светлой теме свечение — тёмная тень.
+        const breathe = 1.7 + 0.08 * Math.sin(this.time * 3.1 + i);
+        const r = p.size * breathe * pr.persp;
+        const ink = `hsla(${hue}, ${isLight ? 85 : 100}%, ${isLight ? 34 : 66}%, ${Math.min(1, pr.persp)})`;
+        ctx.fillStyle = ink;
+        ctx.shadowBlur = isLight ? 7 : 10;
+        ctx.shadowColor = `hsla(${hue}, ${isLight ? 85 : 100}%, ${isLight ? 28 : 66}%, ${isLight ? 0.5 : 0.75})`;
         ctx.beginPath();
-        ctx.arc(sx, sy, size * 1.35, 0, Math.PI * 2);
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
         ctx.fill();
-      } else {
         ctx.shadowBlur = 0;
-        ctx.fillStyle = withAlpha(accent, Math.min(1, alpha * (hasSel ? 0.38 : 0.85)));
-        const r = p.spark ? Math.max(size * 1.8, 3.0 * pr.persp) : size;
+      } else {
+        const dim = hasSel ? 0.3 : isLight ? 0.9 : 0.85;
+        const alpha = Math.min(1, dim * pr.persp);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = withAlpha(accent, alpha);
+        const r = p.spark ? Math.max(p.size * 1.8, 3.0 * pr.persp) : p.size * pr.persp;
+        if (r < 0.2) return;
         ctx.beginPath();
         ctx.arc(sx, sy, r, 0, Math.PI * 2);
         ctx.fill();

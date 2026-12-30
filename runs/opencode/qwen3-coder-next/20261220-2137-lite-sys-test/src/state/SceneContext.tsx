@@ -42,7 +42,7 @@ export interface SceneValue {
   handleTerminalScroll: (e: React.UIEvent<HTMLDivElement>) => void;
   // Presets + data
   applyPreset: (p: Preset) => void;
-  addLog: (source: string, level: string, message: string, hue: number) => void;
+  addLog: (source: string, level: string, message: string) => void;
   presets: Preset[];
   nodes: Node[];
   channels: Channel[];

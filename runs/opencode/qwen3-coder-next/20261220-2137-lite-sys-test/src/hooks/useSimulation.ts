@@ -4,16 +4,34 @@ import type { TopologyId } from '../domain/types';
 import { nodes } from '../data/nodes';
 import { presets } from '../data/presets';
 import { channels } from '../data/channels';
-import { logTemplates } from '../data/logTemplates';
+import { logTemplates, LEVELS_PER_MOOD } from '../data/logTemplates';
 import { core } from '../data/core';
 
 export interface LogEntry {
   id: string;
-  timestamp: string;
+  /** Время от старта сессии: ЧЧ:ММ:СС.мсс */
+  time: string;
+  /** 'CORE' или 'NX-01'..'NX-08' */
   source: string;
   level: string;
+  /** Hex-код записи: 0xXXXXXX */
+  code: string;
+  /** Значение с единицей: 0.958 V */
+  value: string;
   message: string;
-  hue: number;
+}
+
+const LOG_HISTORY = 240;
+
+/** ЧЧ:ММ:СС.мсс от старта сессии. */
+function sessionClock(elapsedMs: number): string {
+  const t = Math.max(0, elapsedMs);
+  const ms = String(Math.floor(t % 1000)).padStart(3, '0');
+  const s = Math.floor(t / 1000);
+  const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  return `${hh}:${mm}:${ss}.${ms}`;
 }
 
 /**
@@ -47,10 +65,30 @@ export const useSimulation = (theme: 'dark' | 'light') => {
   themeRef.current = theme;
   const sizeRef = useRef({ w: 600, h: 450 });
 
-  const addLog = useCallback((source: string, level: string, message: string, hue: number) => {
+  // Часы сессии и тон лога (задаёт пресет).
+  const sessionStartRef = useRef(performance.now());
+  const moodRef = useRef<string>('calm');
+
+  /** Строка лога: [ЧЧ:ММ:СС.мсс] источник уровень код значение. История 240. */
+  const addLog = useCallback((source: string, level: string, message: string) => {
+    const elapsed = performance.now() - sessionStartRef.current;
+    // Код — живой hex из текста, источника и часа сессии (не константа).
+    let h = 0;
+    for (let i = 0; i < message.length; i++) h = (h * 31 + message.charCodeAt(i)) >>> 0;
+    const nodeIdx = source.startsWith('NX-') ? Math.max(0, parseInt(source.slice(3), 10) - 1) : -1;
+    h = (h ^ ((nodeIdx + 3) * 0x9e3779b9) ^ Math.floor(elapsed)) >>> 0;
+    const code = `0x${h.toString(16).padStart(6, '0').slice(-6).toUpperCase()}`;
+    // Значение связано с данными узлов/каналов, не константа.
+    const value =
+      nodeIdx >= 0 && nodes[nodeIdx]
+        ? `${(nodes[nodeIdx].voltage * (0.88 + 0.24 * Math.random())).toFixed(3)} V`
+        : `${(0.5 + 0.45 * Math.sin(elapsed / 1000 * Math.PI * 2)).toFixed(3)} V`;
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
-    const timestamp = new Date().toISOString().replace('T', ' ').slice(0, 12);
-    setLogs((prev) => [...prev, { id, timestamp, source, level, message, hue }].slice(-240));
+    setLogs((prev) =>
+      [...prev, { id, time: sessionClock(elapsed), source, level, code, value, message }].slice(
+        -LOG_HISTORY
+      )
+    );
   }, []);
 
   // Create the engine once.
@@ -58,9 +96,9 @@ export const useSimulation = (theme: 'dark' | 'light') => {
     simRef.current = new Simulation(particleCount, topology);
     simRef.current.setNodeHues(nodes.map((n) => n.hue));
     setEngineReady(true);
-    addLog('CORE', 'INFO', 'System initialized', 270);
-    addLog('CORE', 'INFO', `Topology: ${topology}`, 270);
-    addLog('CORE', 'INFO', `Particles: ${particleCount}`, 270);
+    addLog('CORE', 'BOOT', 'System boot sequence initiated');
+    addLog('CORE', 'INFO', `Topology: ${topology}`);
+    addLog('CORE', 'INFO', `Particles: ${particleCount}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -100,7 +138,8 @@ export const useSimulation = (theme: 'dark' | 'light') => {
         themeRef.current === 'light'
       );
       setCurrentTime(new Date());
-      setUptime((prev) => prev + 0.05);
+      // UPTIME — реальные секунды от старта сессии (тот же старт, что и часы лога).
+      setUptime((performance.now() - sessionStartRef.current) / 1000);
       requestRef.current = requestAnimationFrame(animate);
     };
     requestRef.current = requestAnimationFrame(animate);
@@ -130,28 +169,39 @@ export const useSimulation = (theme: 'dark' | 'light') => {
     setTerminalScrolled(!isAtBottom);
   }, []);
 
-  const applyPreset = useCallback((preset: typeof presets[0]) => {
-    setTopology(preset.topology);
-    setRotationSpeed(preset.speed);
-    setLinkDensity(preset.linkDensity);
-    setPulseHz(preset.pulseHz);
-    setAccentColor(preset.accent);
-    addLog('CORE', 'INFO', `Preset applied: ${preset.label}`, 270);
-  }, [addLog]);
+  const applyPreset = useCallback(
+    (preset: typeof presets[0]) => {
+      setTopology(preset.topology);
+      setRotationSpeed(preset.speed);
+      setLinkDensity(preset.linkDensity);
+      setPulseHz(preset.pulseHz);
+      setAccentColor(preset.accent);
+      moodRef.current = preset.logMood;
+      addLog('CORE', 'INFO', `Preset applied: ${preset.label}`);
+    },
+    [addLog]
+  );
 
   const setParticleCount = useCallback((count: number) => {
     simRef.current?.setParticleCount(count);
     setParticleCountState(count);
   }, []);
 
-  // Auto-log generator paced by pulseHz.
+  // Авто-лог: строка = время · источник (ядро или узел) · уровень · код · значение.
+  // Частота — по ползунку импульсов; тон (уровни) — по пресету.
   useEffect(() => {
     if (!engineReady) return;
     let lastLogTime = Date.now();
     const interval = setInterval(() => {
       if (Date.now() - lastLogTime > 1000 / pulseHz) {
-        const template = logTemplates[Math.floor(Math.random() * logTemplates.length)];
-        addLog(template.source, template.level, template.message, template.hue);
+        const allowed = LEVELS_PER_MOOD[moodRef.current] || LEVELS_PER_MOOD.calm;
+        const pool = logTemplates.filter((t) => allowed.includes(t.level));
+        const template = pool[Math.floor(Math.random() * pool.length)] || logTemplates[0];
+        const source =
+          template.source === 'NODE'
+            ? `NX-0${1 + Math.floor(Math.random() * nodes.length)}`
+            : 'CORE';
+        addLog(source, template.level, template.message);
         lastLogTime = Date.now();
       }
     }, 100);
